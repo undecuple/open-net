@@ -132,8 +132,6 @@ func TestVersionAgreesCatchesEachPlace(t *testing.T) {
 		files[change[0]] = change[1]
 		if err := versionsAgree(newTree(t, files)); err == nil {
 			t.Errorf("%s: a disagreement was not caught", name)
-		} else {
-			t.Logf("%s: %v", name, err)
 		}
 	}
 }

@@ -23,16 +23,17 @@ reporting there too.
 
 ## Testing
 
-What CI runs, and what to run first:
+What to run first (CI runs these and more: the full list is in [.github/workflows/ci.yml](.github/workflows/ci.yml), and
+[AGENTS.md](AGENTS.md#before-you-commit) has the longer local list):
 
 ```sh
-gofmt -l server
+test -z "$(gofmt -l server)"
 go vet ./...
 go test -race ./...
 python3 tools/repo_check.py
 ```
 
-For changes under `app/`, also run `(cd app && gofmt -l . && go vet ./... && go test -race ./...)`, and `cargo test --locked` in `app/shell/` for the window.
+For changes under `app/`, also run `(cd app && test -z "$(gofmt -l .)" && go vet ./... && go test -mod=readonly -race ./...)`, and `cargo test --locked` in `app/shell/` for the window.
 
 The repository check is offline and uses Python's standard library plus Git. It checks tracked root filenames and
 top-level directories against `tools/repo_layout.json`, local Markdown links and heading/explicit anchors, and static

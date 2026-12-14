@@ -55,16 +55,18 @@ checked on the way. Pre-releases come often and on no schedule, whenever there i
    is not `VERSION`, and a dirty working tree. `--date YYYY-MM-DD` sets the heading's date. It writes the five files
    first and then builds the notes for the new version with `scripts/release-notes.sh`, failing if they do not build; a
    failure there leaves the five files changed for you to look at (`git diff`, `git checkout -- .` to undo).
-3. Review: `git diff` shows only those version places, the span and the CHANGELOG move. Then run the checks and read the
-   notes:
+3. Regenerate the files that state the version: `python3 tools/project_facts.py` (the README's Project Facts label,
+   `docs/project-facts.svg`) and `python3 tools/site.py` (`site/index.html`, `site/data.json`, `site/action.html`,
+   `site/discuss.html`). CI fails while they are stale. Review: `git diff` shows only those version places, the span, the
+   CHANGELOG move and the regenerated files. Then run the checks and read the notes:
 
    ```sh
    scripts/check-release.sh
    scripts/release-notes.sh 0.2.0
    ```
 
-4. Commit the five files by name as one commit, with nothing else in it, open a pull request, and merge it once CI is
-   green and it is reviewed. The script makes no commit, tag or push.
+4. Commit the five files and the regenerated ones by name as one commit (ten files for 0.16.0), with nothing else in it,
+   open a pull request, and merge it once CI is green and it is reviewed. The script makes no commit, tag or push.
 5. Tag the merge commit on `main`, and only with the maintainer's word:
 
    ```sh
@@ -111,8 +113,7 @@ tagged source.
    list the candidates with `awk -F'\t' '$6=="main"{print $1}' docs/features.tsv`, check each against the tagged tree (`git grep` at
    the tag, and the version's CHANGELOG section), leave a row whose feature is not in the tag at `main`, then run
    `python3 tools/features.py` and `python3 tools/site.py`. The bump script does not touch this column. The README's
-   "Project Facts" label states the version too: run `python3 tools/project_facts.py` after the bump and commit the new
-   `docs/project-facts.svg` with it (a unit test checks it, so CI fails when it is stale).
+   "Project Facts" label and the site were already regenerated with the bump (step 3).
 
 > [!NOTE]
 > One bump is one commit, made by the maintainer. A fix found after the tag goes into the next pre-release, never into a
