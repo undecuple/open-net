@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+- Server: the default in-memory score store (`-db off` or `memory`) now keeps at most 100000 players across all boards,
+  the same total as a score file. Before, only titles, boards per title and players per board were limited, so clients
+  could keep adding players on new boards until the server ran out of memory. A new player past the total gets ERROR 6;
+  a player already kept can still improve. `TestMemoryTotalLimit` fills the default store to the limit.
 - Docs and tests: rules that no longer matched the project are corrected. AGENTS.md and the pull request template say a
   wire change adds a capability bit or a message type (there is no protocol version number), the used-up dependency waiver
   is gone, the website rule allows several script files, and `check-deploy.sh` is run with `bash`. `docs/releasing.md`

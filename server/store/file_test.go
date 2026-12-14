@@ -348,8 +348,8 @@ func TestFileEntryLimit(t *testing.T) {
 	if _, err := f.Put(ctx, Key{"T", 0}, false, Entry{OnlineID: "a", Score: 5}); err != nil {
 		t.Fatalf("update at the limit: %v", err)
 	}
-	if NewMemory().(*memory).maxEntries != 0 || f.maxEntries == 0 {
-		t.Fatal("only the file backend has a total limit")
+	if NewMemory().(*memory).maxEntries != maxEntriesInAll || maxFileEntries != maxEntriesInAll {
+		t.Fatal("the memory and file backends keep different totals")
 	}
 }
 
