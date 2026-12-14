@@ -9,9 +9,10 @@ import (
 // The memory backend's limits: a Put that would go past one returns ErrFull.
 // An update of a player already on the board is never refused.
 const (
-	maxTitles          = 1000  // titles that may have boards
-	maxBoardsPerTitle  = 1000  // boards one title may have
-	maxEntriesPerBoard = 10000 // players on one board
+	maxTitles          = 1000   // titles that may have boards
+	maxBoardsPerTitle  = 1000   // boards one title may have
+	maxEntriesPerBoard = 10000  // players on one board
+	maxEntriesInAll    = 100000 // players across all boards, as many as the file backend keeps
 )
 
 // memory keeps the boards in maps, behind one lock. Everything goes with the
@@ -28,7 +29,7 @@ type memory struct {
 	maxTitles          int
 	maxBoardsPerTitle  int
 	maxEntriesPerBoard int
-	maxEntries         int // players across all boards; 0 for no limit (the file backend sets one)
+	maxEntries         int // players across all boards; 0 for no limit
 }
 
 type board struct {
@@ -45,6 +46,7 @@ func NewMemory() Store {
 		maxTitles:          maxTitles,
 		maxBoardsPerTitle:  maxBoardsPerTitle,
 		maxEntriesPerBoard: maxEntriesPerBoard,
+		maxEntries:         maxEntriesInAll,
 	}
 }
 

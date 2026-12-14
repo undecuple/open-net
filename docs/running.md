@@ -470,8 +470,8 @@ request gets ERROR 6 and the failure is logged at warn level.
   overwritten by the next save.
 
 `-max-req-rate` only limits requests per second on each connection; it does not bound the in-memory score store. The
-store has its own fixed limits: at most 1000 titles, 1000 boards per title and 10000 players per board. With `file:`
-there is one more: at most 100000 players across all boards, which keeps the file under 64 MiB. A score past any of them
+store has its own fixed limits: at most 1000 titles, 1000 boards per title, 10000 players per board and 100000 players
+across all boards (with `file:`, that total keeps the file under 64 MiB). A score past any of them
 gets ERROR 6 (see [docs/api.md](api.md#leaderboards)); a player already on a board can still improve.
 
 ### Backing up and restoring the score file

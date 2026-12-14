@@ -506,8 +506,8 @@ A board is keyed by (title, `board`). Each player keeps their best score only, a
 **RECORD_SCORE.** `board u32`, `order u8`, `score s64`, `comment blob`. `order` 1 means lower is better; any other value
 behaves as 0, higher is better, and is not validated. The first RECORD_SCORE on a board sets its order. The comment is at
 most 64 bytes, else ERROR 1. Reply SCORE_RECORDED with `rank u32`, the player's rank after recording, 1 for the best (their
-best stands if this one is worse). Memory store limits: 1000 titles, 1000 boards per title, 10000 players per board; past
-them ERROR 6.
+best stands if this one is worse). Memory store limits: 1000 titles, 1000 boards per title, 10000 players per board, 100000
+players across all boards; past them ERROR 6.
 
 **GET_RANKING.** `board`, `start u32` (a 1-based rank; 0 is ERROR 1), `count u16` (at most 100; more is ERROR 1).
 Reply RANKING with `total` (the number of players on the board) and `count` rows. A `count` of 0, or a `start` past the
@@ -712,7 +712,7 @@ being exactly these.
 | Stream accept wait | 10 s |
 | Stream idle | 600 s (`-relay-idle`), write stall 30 s |
 | UDP rate | 1000 a second per source and burst (`-max-udp-rate`), 4096 tracked sources |
-| Score store | 1000 titles, 1000 boards each, 10000 players per board |
+| Score store | 1000 titles, 1000 boards each, 10000 players per board, 100000 players across all boards |
 | C client | heartbeat 20 s; a send stalled 5 s ends the client; TCP connect uses the system timeout and the HELLO reply wait is 5 s; `psnr_connect_timeout` bounds both |
 
 ## 13. Versioning and compatibility

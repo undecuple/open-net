@@ -23,8 +23,33 @@ func newLimited(boards, entries int) *memory {
 
 func TestMemoryDefaultLimits(t *testing.T) {
 	m := NewMemory().(*memory)
-	if m.maxTitles != 1000 || m.maxBoardsPerTitle != 1000 || m.maxEntriesPerBoard != 10000 {
-		t.Fatalf("limits %d, %d and %d, want 1000, 1000 and 10000", m.maxTitles, m.maxBoardsPerTitle, m.maxEntriesPerBoard)
+	if m.maxTitles != 1000 || m.maxBoardsPerTitle != 1000 || m.maxEntriesPerBoard != 10000 || m.maxEntries != 100000 {
+		t.Fatalf("limits %d, %d, %d and %d, want 1000, 1000, 10000 and 100000",
+			m.maxTitles, m.maxBoardsPerTitle, m.maxEntriesPerBoard, m.maxEntries)
+	}
+}
+
+// TestMemoryTotalLimit fills the store NewMemory returns, with its default
+// limits, to 100000 players across ten full boards: the next new player on
+// another board is refused, and a player already kept can still improve.
+func TestMemoryTotalLimit(t *testing.T) {
+	ctx := context.Background()
+	m := NewMemory()
+	for b := uint32(1); b <= 10; b++ {
+		for i := 0; i < 10000; i++ {
+			if _, err := m.Put(ctx, Key{"T", b}, false, Entry{OnlineID: fmt.Sprint(i), Score: int64(i), At: at(i)}); err != nil {
+				t.Fatalf("board %d player %d: %v", b, i, err)
+			}
+		}
+	}
+	if _, err := m.Put(ctx, Key{"T", 11}, false, Entry{OnlineID: "new", Score: 1, At: at(0)}); !errors.Is(err, ErrFull) {
+		t.Fatalf("player 100001 on a new board: err %v, want ErrFull", err)
+	}
+	if _, err := m.Put(ctx, Key{"U", 1}, false, Entry{OnlineID: "new", Score: 1, At: at(0)}); !errors.Is(err, ErrFull) {
+		t.Fatalf("player 100001 of another title: err %v, want ErrFull", err)
+	}
+	if rank, err := m.Put(ctx, Key{"T", 1}, false, Entry{OnlineID: "0", Score: 1 << 40, At: at(1)}); err != nil || rank != 1 {
+		t.Fatalf("a kept player improving at the limit: rank %d err %v, want 1 and nil", rank, err)
 	}
 }
 

@@ -2516,7 +2516,7 @@ static inline int score_record(psnr_client* c, uint32_t board, uint8_t order, in
 ```
 
 An ERROR 1 means the comment is over 64 bytes. ERROR 6 means a limit would be passed (1000 titles, 1000 boards per
-title, 10000 players per board), or the score store failed or timed out; a player who is already on a full board can
+title, 10000 players per board, 100000 players in all), or the score store failed or timed out; a player who is already on a full board can
 still improve. The server code is the same for a limit and a failure, so do not retry a limit blindly.
 
 ### Read a page of ranks
