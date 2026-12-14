@@ -18,7 +18,7 @@ checked, see [Requesting a title](title-requests.md).
 ## Set up in 10 minutes
 
 You need Git, Go, Python 3 and a C compiler. The tools declare no Python minimum; use a current 3.x. The server module
-needs Go 1.22 or newer. `app/` is a separate module that needs Go 1.26 (see `app/go.mod`), newer than many distro
+needs Go 1.22 or newer; CI tests it with 1.22, the oldest it supports, and releases are built with 1.26. `app/` is a separate module that needs Go 1.26 (see `app/go.mod`), newer than many distro
 packages; Go can download that toolchain, or install it yourself. On Linux, `nix develop` gives a shell with Go, gcc and make; otherwise install them yourself.
 
 ```sh
@@ -87,7 +87,7 @@ python3 tools/features.py --check && python3 tools/badges.py --check && python3 
 python3 -m unittest
 ```
 
-CI runs these too, plus `tools/check_conformance.py`, `govulncheck`, a secret scan and the NAT lab; [CONTRIBUTING.md](../CONTRIBUTING.md#testing) says how to run the conformance wrapper. Also run `sh scripts/check-deploy.sh` when `deploy/` or a flag changed, and the `app/` checks (`gofmt`, `go vet`,
+CI runs these too, plus `tools/check_conformance.py`, `govulncheck`, a secret scan and the NAT lab; [CONTRIBUTING.md](../CONTRIBUTING.md#testing) says how to run the conformance wrapper. Also run `bash scripts/check-deploy.sh` when `deploy/` or a flag changed (`go test` runs it too), and the `app/` checks (`gofmt`, `go vet`,
 `go test -race` inside `app/`) when `app/` changed. `python3 tools/loopback.py` runs the C client and the Go app client
 against temporary loopback servers ([testing.md](testing.md)). The NAT lab needs Docker. Say in the pull request which of
 these you did not run.

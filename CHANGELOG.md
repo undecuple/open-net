@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+- Docs and tests: rules that no longer matched the project are corrected. AGENTS.md and the pull request template say a
+  wire change adds a capability bit or a message type (there is no protocol version number), the used-up dependency waiver
+  is gone, the website rule allows several script files, and `check-deploy.sh` is run with `bash`. `docs/releasing.md`
+  says the bump commit also holds the regenerated Project Facts label and site files. CONTRIBUTING.md's first checks match
+  CI's (`gofmt` fails on unformatted files) and point to the full list. BUILDING.md and the developer guide say CI tests the
+  server with Go 1.22, its oldest supported version. `TestVersionAgreesCatchesEachPlace` no longer logs the errors it
+  expects, which CI showed as four failure notes on every passing run.
 - Docs: the README's DeepWiki badge is drawn like the other badges (shields.io, the palette's label colour and `grey1`)
   instead of loading `deepwiki.com/badge.svg`, which answered 429 (too many requests) and showed as a broken image. The link is unchanged.
 - Docs: the README, `docker/README.md`, the roadmap and the protocol page name 0.16.0 as the newest release and its image

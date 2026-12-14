@@ -34,7 +34,7 @@ go vet ./...
 go test -race ./...
 python3 tools/repo_check.py
 python3 tools/features.py --check && python3 tools/site.py --check && python3 -m unittest
-sh scripts/check-deploy.sh       # when deploy/ or the flags changed
+bash scripts/check-deploy.sh     # when deploy/ or the flags changed (go test runs it too)
 (cd app && test -z "$(gofmt -l .)" && go vet ./... && go test -race ./...)   # when app/ changed
 ```
 
@@ -42,17 +42,18 @@ sh scripts/check-deploy.sh       # when deploy/ or the flags changed
 
 ## Rules
 
-- **Wire format:** a change bumps the protocol version and updates [docs/api.md](docs/api.md) in the same commit.
+- **Wire format:** there is no protocol version number; a change adds a capability bit or a new message type
+  ([docs/protocol.md](docs/protocol.md)) and updates [docs/api.md](docs/api.md) and docs/protocol.md in the same commit.
 - **Dependencies:** the server module has none outside the standard library and keeps it that way (the root `go.mod` has no
   `require` line). `app/` has the ones listed in [app/README.md](app/README.md#dependencies). Adding or bumping one is its own
   change, with a stated reason, pinned in `go.mod` and `go.sum`, its licence (and its new transitive modules' licences) named,
   and `go mod verify` and `govulncheck` clean. A new dependency version must have been published at least 14 days earlier, unless
-  the maintainer has waived that for the named module. Waived: `charm.land/bubbletea/v2` v2.1.1 only (published 2026-10-28), and no other module.
+  the maintainer has waived that for the named module.
 - **Settings:** a new flag also gets a `RE_PSN_` variable, a line in `deploy/re-psn.env.example`, and a row in
   [docs/running.md](docs/running.md). Never log a setting's value, only its name.
 - **Features list:** edit `docs/features.tsv` and `ROADMAP.md`, then run `python3 tools/features.py` to regenerate
   `docs/features.md`. Do not edit the generated file by hand.
-- **Website:** `site/index.html` and `site/data.json` are generated; run `python3 tools/site.py` after changing the features list, `VERSION`, the README settings table or `CHANGELOG.md`, and commit the result. One script file (`site/terminal.js`, no dependencies, tested with `node --test tools/terminal.test.js`) and nothing loaded from another site; no inline script or style, no `innerHTML`.
+- **Website:** `site/index.html` and `site/data.json` are generated; run `python3 tools/site.py` after changing the features list, `VERSION`, the README settings table or `CHANGELOG.md`, and commit the result. Plain script files in `site/`, each with no dependencies and a `node --test` file in `tools/` (CI runs them all), and nothing loaded from another site; no inline script or style, no `innerHTML`.
 - **Docs:** Markdown, one layout, diagrams in Mermaid. Update them in the same change as the behaviour.
 - **Tests:** add them in the same commit. Say in the pull request what you ran and what you did not run.
 - **Never add:** game files or links to them, keys or credentials, saves, private logs, local paths or user names.
