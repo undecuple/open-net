@@ -2112,7 +2112,8 @@ Limits, in one place (values are server defaults):
 | wrong invite codes | 5 per connection or 20 per address in 60 seconds, then the connection is closed |
 
 Member ids and room ids are not user ids (a `u32` per connection) and not request ids. Room ids are `u64`: print
-them with `%llu` and a cast, or `PRIu64`. Both reset when the server restarts.
+them with `%llu` and a cast, or `PRIu64`. Room ids are random (below 2^53) and do not say which room is older; a search
+lists rooms oldest first. Both reset when the server restarts.
 
 ### Pitfalls: rooms
 

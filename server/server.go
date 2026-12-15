@@ -813,6 +813,6 @@ func (s *Server) sortedRooms(commID string) []*room {
 			out = append(out, r)
 		}
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].id < out[j].id })
+	sort.Slice(out, func(i, j int) bool { return roomBefore(out[i], out[j]) })
 	return out
 }

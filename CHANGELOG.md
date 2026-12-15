@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+- Server: room ids are random numbers from 1 to 2^53 - 1 instead of a counter from 1, so a room id no longer tells how
+  many rooms a server has had or which id comes next. That is the first step toward rooms joined only by id (hidden
+  rooms). Searches, the status page and the admin connections list still show rooms oldest first, from a creation counter.
+  No wire format changes: room ids were already `u64`, and the C and Go clients and the app treat them as opaque.
+  `TestRandomRoomIDs` and `TestRoomIDsSortOldestFirst` cover it.
 - Docs: the protocol pages and guides now match the server (part 2). `docs/protocol.md`: the AUTH checks in the order the
   server runs them (bans and a reload's revocations, then the per-account limit in every mode), stream-leg ERROR 1 only
   under 12 bytes and 9 before 10, and member ids that wrap and skip ids in use. The SDK guide, `docs/integrating.md` and

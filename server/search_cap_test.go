@@ -114,7 +114,7 @@ func TestSearchFirstEntryTooBig(t *testing.T) {
 		}
 	}
 	s.mu.Lock()
-	s.rooms[1].external = make([]byte, 0xFFFF) // room 1 is the oldest; no entry with this blob fits a reply
+	s.sortedRooms("NPWR00001_00")[0].external = make([]byte, 0xFFFF) // the oldest room; no entry with this blob fits a reply
 	s.mu.Unlock()
 
 	rt, r := searcher.call(msgSearchRooms, searchBody(0, 100))

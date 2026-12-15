@@ -29,7 +29,8 @@ func tooBig(blobs ...[]byte) bool {
 }
 
 type room struct {
-	id         uint64
+	id         uint64 // random, below 2^53 (newRoomID); not an order
+	seq        uint64 // creation order on this server: lists and status sort by it
 	commID     string
 	max        uint8
 	flags      uint32
@@ -274,13 +275,47 @@ func (s *Server) createRoom(c *client, req uint32, rd *reader) (byte, []byte) {
 		return msgError, errReply(req, errLimitReached)
 	}
 	s.nextRoom++
-	r := &room{id: s.nextRoom, commID: c.commID, max: max, flags: flags,
+	r := &room{id: s.newRoomID(), seq: s.nextRoom, commID: c.commID, max: max, flags: flags,
 		external: ext, internal: in, compatKey: c.compatKey, created: time.Now(), srv: s}
 	s.roomAdded(r)
 	me := s.addMember(r, c, mine)
 	r.owner = me.id
 	s.log.Debug("room created", "room", r.id, "online_id", c.onlineID, "comm_id", c.commID, "max", max)
 	return msgRoomJoined, r.joinedReply(req, me)
+}
+
+// roomBefore orders rooms oldest first. Rooms made outside createRoom (tests) have seq 0 and fall back to their id.
+func roomBefore(a, b *room) bool {
+	if a.seq != b.seq {
+		return a.seq < b.seq
+	}
+	return a.id < b.id
+}
+
+// maxRoomID bounds room ids to 53 bits, so a JSON reader that holds numbers as doubles (the status page, the app's
+// web UI) reads every id exactly.
+const maxRoomID = 1<<53 - 1
+
+// newRoomID returns a random room id in 1..maxRoomID that no open room has. Ids are random so that a room id says
+// nothing about how many rooms there were and cannot be guessed from another one; a room id is still not a secret.
+// The caller holds s.mu.
+func (s *Server) newRoomID() uint64 {
+	var b [8]byte
+	for {
+		if _, err := crand.Read(b[:]); err != nil {
+			// crypto/rand does not fail on supported systems; if it ever does, an id from the creation counter
+			// keeps the server working (ids are then guessable, as before random ids).
+			id := s.nextRoom
+			for s.rooms[id] != nil || id == 0 {
+				id++
+			}
+			return id & maxRoomID
+		}
+		id := binary.BigEndian.Uint64(b[:]) & maxRoomID
+		if id != 0 && s.rooms[id] == nil {
+			return id
+		}
+	}
 }
 
 // ROOM_LIST: req | total u16 | count u16 | entries...

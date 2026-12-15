@@ -382,7 +382,10 @@ protocol to send one.
 
 - A room belongs to its creator's title. Every room request is scoped to the caller's title. Another title's room id
   answers ERROR 2 to JOIN_ROOM and ERROR 5 to the other room requests.
-- Room ids count up from 1 for the life of the process and are not reused. Member ids count up from 1 in the room as a
+- Room ids are random numbers from 1 to 2^53 - 1 (so a JSON reader that holds numbers as doubles reads them exactly).
+  No two open rooms share one; a closed room's id is not set aside, but a repeat is as likely as guessing it. A room id
+  says nothing about how many rooms there were and is not a secret: a search shows it. ROOM_LIST and the status page list
+  a title's rooms oldest first. Earlier versions counted room ids up from 1. Member ids count up from 1 in the room as a
   `u16`. They are never 0 and never shared with a current member: after 65535 joins to one room the counter wraps, and
   an id still in use is skipped, so an id of a member who left can be given out again.
 - A player MAY be in several rooms at once, up to `-max-player-rooms` (default 8). Every reply and push names the room.
