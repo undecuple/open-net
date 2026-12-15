@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+- Docs: four places now match the server. The README says `-db` also takes `file:PATH` (since 0.13.0) and counts 52
+  flags, not 49. `KNOWN_ISSUES.md` no longer calls the admin API read-only (it has had moderation actions since 0.11.0)
+  or lists relay budgets as planned (`-relay-rate` and `-relay-rate-total` since 0.12.0). The features list names
+  capability bits 7 to 9 (relay pass, compatibility keys, notices). Prose only.
 - Server: the default in-memory score store (`-db off` or `memory`) now keeps at most 100000 players across all boards,
   the same total as a score file. Before, only titles, boards per title and players per board were limited, so clients
   could keep adding players on new boards until the server ran out of memory. A new player past the total gets ERROR 6;

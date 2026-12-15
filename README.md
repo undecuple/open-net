@@ -249,7 +249,7 @@ on purpose to be refused, so it is higher than the one player shown.
 Available on `main` today; [docs/features.md](docs/features.md) has every feature with its status, evidence and notes.
 
 - **Rooms:** create, search, join and leave, room and member data, owner handoff, and invite-only rooms with an 8-character code.
-- **Leaderboards:** each player's best score, higher- or lower-is-better, ranked by range or by name; kept in memory for now.
+- **Leaderboards:** each player's best score, higher- or lower-is-better, ranked by range or by name; kept in memory, or across restarts in a file with `-db file:PATH`.
 - **NAT traversal:** address probes and hole punching, an optional relay, and a UDP source address check.
 - **Hosting:** limits, log levels, a status page with an optional token, reverse proxy support, `RE_PSN_*` settings, Docker and
   Podman files, and deployment examples.
@@ -422,7 +422,7 @@ re-psn runs with no settings at all. [docs/running.md](docs/running.md) has the 
 
 ### Settings
 
-Each of the 49 flags can also be set as a `RE_PSN_<FLAG>` variable. A flag on the command line wins, then the variable; a value
+Each of the 52 flags can also be set as a `RE_PSN_<FLAG>` variable. A flag on the command line wins, then the variable; a value
 that does not parse stops the server at start.
 
 <details>
@@ -481,7 +481,7 @@ Variables are upper case, with dashes as underscores. Defaults are those of `./r
 | `-medius-port` | `RE_PSN_MEDIUS_PORT` | `10071` | TCP port of the Medius listener; a value other than the default needs `-medius`; not in v0.5.0 |
 | `-medius-addr` | `RE_PSN_MEDIUS_ADDR` | `127.0.0.1` | Address of the Medius listener: a loopback, private or link-local IP address, or `0.0.0.0` / `::` in a container (which also needs `-medius-allow-wide`); a value other than the default needs `-medius`; not in v0.5.0 |
 | `-medius-allow-wide` | `RE_PSN_MEDIUS_ALLOW_WIDE` | `false` | Confirms that the Medius listener may bind every interface (`-medius-addr 0.0.0.0` or `::`). Checked at start only; refused when this computer has an address that may be reachable from outside, including `100.64.0.0/10`, and it cannot see how a container's port is published (publish it to `127.0.0.1` or a private address only). Needs `-medius` |
-| `-db` | `RE_PSN_DB` | `off` | Score storage: `off` or `memory` |
+| `-db` | `RE_PSN_DB` | `off` | Score storage: `off` or `memory` (in memory only), or `file:PATH` (a JSON file at that absolute path, kept across restarts) |
 | `-db-file` | `RE_PSN_DB_FILE` | none | Read the `-db` setting from this file instead |
 | `-replace` | `RE_PSN_REPLACE` | off | If an earlier re-psn of this user holds the game port, stop it (SIGTERM) and start in its place (Linux only) |
 
@@ -535,8 +535,8 @@ What to set before the server goes behind a proxy or on the internet.
 - **Limits:** room data is capped at 4096 bytes; the `-max-*` settings above also bound rooms, connections and request rates.
   UDP admission uses a bounded per-source-IP packet allowance, shared by players behind one NAT; see
   [UDP guardrails](docs/udp-guardrails.md). UDP drops are counted in `/api/stats` without per-packet refusal logs.
-- **Storage:** `-db` accepts only `off` (the default) and `memory`, which both keep scores in memory; a restart empties every
-  board. Database backends are planned ([docs/features.md](docs/features.md#storage)); a database setting stops the server at start.
+- **Storage:** `-db` takes `off` (the default), `memory` or `file:PATH`. `off` and `memory` keep scores in memory, so a
+  restart empties every board; `file:PATH` keeps them in a file across restarts. Database backends are planned ([docs/features.md](docs/features.md#storage)); a database setting stops the server at start.
 
 </details>
 
