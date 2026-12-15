@@ -1,11 +1,15 @@
 # Container image for the server, built from docker/Dockerfile for linux/amd64 and linux/arm64. A published release (not a
 # draft) pushes it to ghcr.io/<owner>/re-psn; a manual run (workflow_dispatch) builds both platforms and pushes nothing unless
-# its push input is true: the dry run. Permissions: read at the top; write on packages only for the job that pushes.
+# its push input is true: the dry run. Permissions: read at the top; write on packages, id-token and attestations only for
+# the job that pushes.
 # Tags pushed: X.Y.Z for every release; X.Y and latest only for a release that is not a pre-release (every 0.x release is one,
 # so none of them is "latest"). The tag must be v + VERSION (scripts/check-release.sh --tag). The package starts private under
 # a user account: its visibility is a setting on GitHub, changed by hand, and the image's source label links it to this repo.
 # Checks: the amd64 image starts and reports the version before anything is pushed. Not checked: the image on arm64 (built
-# under emulation, not run). Not done: signing; provenance and SBOM attestations are switched off, so the pushed image is plain.
+# under emulation, not run). Provenance: after a push, a build provenance attestation (SLSA v1, signed through GitHub's
+# Sigstore instance) for the pushed image's digest, stored on GitHub and pushed to ghcr.io next to the image; check it with
+# `gh attestation verify oci://ghcr.io/undecuple/re-psn:X.Y.Z --repo undecuple/re-psn`. Not done: signing the image itself,
+# and Buildx's own provenance and SBOM attestations, which stay off so the manifest list holds only the two images.
 # A manual run counts as a pre-release for tagging: it never pushes X.Y or latest.
 name: container
 on:
@@ -33,6 +37,8 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write
+      attestations: write
     env:
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
       PUSH: ${{ github.event_name == 'release' || inputs.push }}
@@ -92,6 +98,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Build both platforms (pushes only when PUSH is true)
+        id: push
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc  # v7.4.0
         with:
           context: .
@@ -107,3 +114,11 @@ jobs:
             org.opencontainers.image.revision=${{ steps.img.outputs.revision }}
             org.opencontainers.image.licenses=MIT
             org.opencontainers.image.description=re-psn matchmaking and leaderboard server for recompiled PS3 titles
+      - name: Provenance attestation for the pushed image
+        if: env.PUSH == 'true'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8  # v4.2.2
+        with:
+          subject-name: ${{ steps.img.outputs.name }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+          create-storage-record: false

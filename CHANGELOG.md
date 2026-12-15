@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+- Releases: every release file listed in `SHA256SUMS`, and every container image pushed to ghcr.io, gets a build provenance
+  attestation (`actions/attest-build-provenance`, signed through GitHub's Sigstore instance), so
+  `gh attestation verify FILE --repo undecuple/re-psn` shows which workflow run and commit built it. The release's draft
+  waits for the attestation job. Buildx's own provenance and SBOM attestations stay off.
 - App: Bubble Tea 2.3.0, Lip Gloss 2.1.1 and `golang.org/x/sys` 0.51.0 (Dependabot). The program now also links
   `github.com/bits-and-blooms/bitset` (BSD-3-Clause), which before was in the module graph for tests only; `NOTICE.md`
   and the app README name it, and the release's `THIRD-PARTY-GO.txt` carries its licence text.

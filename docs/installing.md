@@ -97,6 +97,10 @@ shows the script is the one the release lists, not who made the release: read it
 downloads is checked against the same `SHA256SUMS`. From a clone, `git show vX.Y.Z:scripts/install.sh > install.sh` gives the
 same file.
 
+Releases after 0.17.0 also carry a build provenance attestation for every file in `SHA256SUMS`, made by the release
+workflow. With the [GitHub CLI](https://cli.github.com/), `gh attestation verify install.sh --repo undecuple/re-psn` shows
+that the file was built by this repository's release workflow, and from which commit. It does not replace reading the script.
+
 ## Linux
 
 ```sh
