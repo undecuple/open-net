@@ -6,6 +6,9 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+- App: Bubble Tea 2.3.0, Lip Gloss 2.1.1 and `golang.org/x/sys` 0.51.0 (Dependabot). The program now also links
+  `github.com/bits-and-blooms/bitset` (BSD-3-Clause), which before was in the module graph for tests only; `NOTICE.md`
+  and the app README name it, and the release's `THIRD-PARTY-GO.txt` carries its licence text.
 - Docs: the README, `docker/README.md`, the roadmap and the protocol page name 0.17.0 as the newest release and its image
   `ghcr.io/undecuple/re-psn:0.17.0`; 0.16.0 joins the list of older images that are still available.
 
