@@ -186,8 +186,9 @@ docker pull ghcr.io/undecuple/re-psn:0.17.0
 ```
 
 The first image, `0.2.0`, was pushed by a manual run of the workflow (the release it belongs to was tagged before the workflow existed): both
-platforms, one manifest list. The image is unsigned, and the workflow switches the provenance and SBOM attestations off, so it is a plain
-image. The arm64 image was built under emulation and has not been run. A package under a user account starts private; its visibility is a
+platforms, one manifest list. The image is unsigned. Images pushed after 0.17.0 carry a build provenance attestation for
+their digest, made by the workflow and stored on GitHub and next to the image (`gh attestation verify
+oci://ghcr.io/undecuple/re-psn:X.Y.Z --repo undecuple/re-psn`); Buildx's own provenance and SBOM attestations stay off. The arm64 image was built under emulation and has not been run. A package under a user account starts private; its visibility is a
 setting on GitHub, and the image's source label links it to this repository.
 
 ## A shared test host

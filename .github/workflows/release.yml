@@ -1,7 +1,7 @@
 # Release build for the fork. A pushed tag vMAJOR.MINOR.PATCH builds the server and desktop app archives and the x86_64 AppImage, copies the two
 # install scripts, and creates a DRAFT PRE-RELEASE with the ten assets for the maintainer to publish; this workflow
 # never publishes. A manual run (workflow_dispatch) only builds and keeps the files as a run artifact: the dry run.
-# Permissions: read at the top; write only on the job that creates the draft.
+# Permissions: read at the top; write only on the job that creates the draft, and id-token plus attestations on `attest`.
 # Checks here: on a tag, that the tag is v + VERSION and the version checks pass (scripts/check-release.sh --tag), before
 # anything is built; vet and tests, the tag shape, that dist/ holds exactly the ten assets with install.sh and
 # install.ps1 equal to the tagged scripts (scripts/check-release.sh --assets, run by release-build.sh), SHA256SUMS
@@ -12,6 +12,9 @@
 # The window's Rust crate licences: job `licences` writes THIRD-PARTY-WINDOW.txt (tools/third_party.py) for the app archives.
 # The Go licences: the `build` job writes THIRD-PARTY-GO.txt (tools/third_party_go.py) with the toolchain that builds, from
 # `go list -deps -json` of each program and target in the verified module cache, for every server and app archive.
+# Provenance: job `attest` makes a build provenance attestation (SLSA v1, signed through GitHub's Sigstore instance) for
+# every file in SHA256SUMS, also on a manual run, whose v0.0.0 files are then attested but not published; the draft waits
+# for it. Check a download with `gh attestation verify FILE --repo undecuple/re-psn` (docs/installing.md).
 # Not checked here: that the binaries run on Windows or arm64 (they are cross-built), signing (the exe and the AppImage
 # are unsigned).
 name: release
@@ -206,9 +209,32 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  # The provenance attestation for the files, from their SHA256SUMS lines after checking them, in a job of its own so the
+  # build steps never hold the OIDC token. The draft needs it, so no release is made without one.
+  attest:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    env:
+      TAG: ${{ github.ref_type == 'tag' && github.ref_name || 'v0.0.0' }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: release-${{ env.TAG }}
+          path: dist
+      - name: Verify the checksums
+        run: cd dist && sha256sum -c SHA256SUMS
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8  # v4.2.2
+        with:
+          subject-checksums: dist/SHA256SUMS
+
   draft:
     if: github.ref_type == 'tag'
-    needs: build
+    needs: [build, attest]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
