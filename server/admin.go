@@ -543,10 +543,14 @@ func (a *adminServer) connections(w http.ResponseWriter, r *http.Request) {
 			UserID: id, OnlineID: c.onlineID, Subject: c.sub, Title: c.commID,
 			ConnectedSeconds: int64(max(0, now.Sub(c.connectedAt)/time.Second)),
 		}
+		var oldest *room // the room this connection joined first that is still open
 		for roomID := range c.rooms {
-			if row.RoomID == 0 || roomID < row.RoomID {
-				row.RoomID = roomID
+			if r := s.rooms[roomID]; r != nil && (oldest == nil || roomBefore(r, oldest)) {
+				oldest = r
 			}
+		}
+		if oldest != nil {
+			row.RoomID = oldest.id
 		}
 		s.mu.Unlock()
 		row.Address = addr.Unmap().WithZone("").String()

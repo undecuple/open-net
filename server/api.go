@@ -20,6 +20,7 @@ import (
 
 type roomJSON struct {
 	ID      uint64   `json:"id"`
+	seq     uint64   // creation order, for sorting; not in the JSON
 	Title   string   `json:"title"`
 	Label   string   `json:"label"`
 	Game    string   `json:"game,omitempty"`
@@ -275,7 +276,7 @@ func (s *Server) snapshot() statsJSON {
 			st.Unlisted++
 			continue
 		}
-		rj := roomJSON{ID: r.id, Title: r.commID, Max: r.max,
+		rj := roomJSON{ID: r.id, seq: r.seq, Title: r.commID, Max: r.max,
 			Age: time.Since(r.created).Round(time.Second).String(), Compat: r.compatKey}
 		rj.Label, rj.Game, rj.Serials = titleLabel(r.commID)
 		for _, m := range r.members {
@@ -293,6 +294,9 @@ func (s *Server) snapshot() statsJSON {
 		a, b := st.Rooms[i], st.Rooms[j]
 		if a.Label != b.Label {
 			return gameBefore(a.Game, a.Label, b.Game, b.Label)
+		}
+		if a.seq != b.seq {
+			return a.seq < b.seq // oldest first within a game
 		}
 		return a.ID < b.ID
 	})
