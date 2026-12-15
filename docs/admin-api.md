@@ -123,7 +123,12 @@ is not one JSON object gets `400`; a read token gets `403`, a method other than 
   `/64`, in a table of fixed size. With no `Origin` header and an acceptable `Host`, a recognized token is never delayed
   or counted as a failure. On the connections, bans, unban and notice paths, an unsupported method with the write token gets
   `405`. Other refusals for token scope or method get `403`.
-- Each refusal writes one log line with the socket's remote address and a fixed reason, and nothing the client wrote:
+- Each refusal writes one log line with the socket's remote address and a fixed reason (`token missing or wrong`, or
+  `origin or host refused`), and nothing the client wrote:
+
+  ```
+  time=... level=WARN msg="admin refused" addr=192.0.2.7 reason="token missing or wrong"
+  ```
 
   This is the line to match with [fail2ban](fail2ban.md); the address is never taken from a header. There is one line per
   refused request with no rate limit of its own, so a flood writes a line per request: let fail2ban or the log pipeline

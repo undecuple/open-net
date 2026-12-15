@@ -324,10 +324,12 @@ Order of checks:
 2. The body must be exactly `version`, `pass blob`; `version` must be 1; the pass must verify (format, signature,
    `iss`, `aud`, `sub`, scopes, `iat` and `exp`, revoked file). Otherwise ERROR 10, counted as a refusal.
 3. Under connect mode the pass must carry the `connect` scope, also on a refresh; otherwise ERROR 10.
-4. A refresh (a second AUTH on the same connection) MUST name the same `sub` as the first; otherwise ERROR 10.
-5. On the first AUTH under connect mode: the name check (ERROR 8 on conflict, also counted as a refusal), then the
-   per-account connection limit `-pass-max-conns-per-sub` (ERROR 10), then registration.
-6. OK.
+4. A banned subject or address, or a pass whose account was revoked or whose key was removed by a reload since step 2:
+   ERROR 10.
+5. A refresh (a second AUTH on the same connection) MUST name the same `sub` as the first; otherwise ERROR 10.
+6. On the first AUTH: under connect mode the name check (ERROR 8 on conflict, also counted as a refusal); then, in any
+   mode, the per-account connection limit `-pass-max-conns-per-sub` (ERROR 10); then, under connect mode, registration.
+7. OK.
 
 A refused AUTH changes nothing. Refusals count whichever code answers them (10 or 8). Three in a row close the
 connection and the reply to the third is not guaranteed; a good AUTH resets the count. A refresh
@@ -381,7 +383,8 @@ protocol to send one.
 - A room belongs to its creator's title. Every room request is scoped to the caller's title. Another title's room id
   answers ERROR 2 to JOIN_ROOM and ERROR 5 to the other room requests.
 - Room ids count up from 1 for the life of the process and are not reused. Member ids count up from 1 in the room as a
-  `u16` and are not reused in it; the counter has no overflow check, so after 65535 joins to one room a new id wraps.
+  `u16`. They are never 0 and never shared with a current member: after 65535 joins to one room the counter wraps, and
+  an id still in use is skipped, so an id of a member who left can be given out again.
 - A player MAY be in several rooms at once, up to `-max-player-rooms` (default 8). Every reply and push names the room.
 - The owner is the creator. When the owner leaves or disconnects, the first remaining member in join order becomes
   owner. An empty room closes and frees its code.
@@ -606,9 +609,9 @@ one.
 
 | Code | Leg failure |
 |---|---|
-| 1 | frame too short |
-| 2 | everything else: bad token, not a room mate, unknown or already taken `stream_id`, B did not accept in 10 s. Under connect mode an unsigned connection is not listed, so a leg from it gets 2 |
-| 9 | a well-formed leg on a server without `-relay`; or, with `-relay`, a STREAM_CONNECT that every other check allowed but whose title (the sender's or the target's) is in `-no-peer-titles` or has a `-title-rules` entry with `peer` or `relay` false. A listed title's leg that fails an earlier check gets that check's code, 2 for example |
+| 1 | frame under 12 bytes (too short for `req`, `user_id` and `token`) |
+| 2 | everything else: a frame cut inside its later fields, bad token, not a room mate, unknown or already taken `stream_id`, B did not accept in 10 s. Under connect mode an unsigned connection is not listed, so a leg from it gets 2 |
+| 9 | a leg of at least 12 bytes on a server without `-relay`; or, with `-relay`, a STREAM_CONNECT between room mates with a good token whose title (the sender's or the target's) is in `-no-peer-titles` or has a `-title-rules` entry with `peer` or `relay` false. The title check runs before the pass check, so such a leg gets 9 even if a pass is also missing. A listed title's leg that fails an earlier check gets that check's code, 2 for example |
 | 10 | the pass `-require-pass relay` needs is missing or lapsed, or a pass of either player no longer counts (revoked account, removed key) |
 
 A stream from a player to themselves is not rejected when they share a room with themselves (untested). The idle limit is
@@ -641,7 +644,7 @@ ERROR (0x8F): `req u32` `code u32`.
 
 | Code | Name | Used for |
 |---|---|---|
-| 1 | bad request | a malformed or short body; an unknown request type; a second HELLO; an empty `comm_id`; a SET_COMPAT_KEY key that is empty, over 64 bytes or outside 0x21 to 0x7E, a second different key, or a first key while in a room; CREATE_ROOM `max` 0 or an over-limit blob; SET_ROOM_DATA `which` over 2, or `flags` not 4 bytes; SET_ROOM_ACCESS `mode` over 1; JOIN_BY_CODE with a code that is not 8 valid symbols; RECORD_SCORE comment over 64; GET_RANKING `start` 0 or `count` over 100; GET_RANKING_BY_ID `n` over 100 or with fewer names than `n`; AUTH on a server with no pass settings; a stream leg with a short frame |
+| 1 | bad request | a malformed or short body; an unknown request type; a second HELLO; an empty `comm_id`; a SET_COMPAT_KEY key that is empty, over 64 bytes or outside 0x21 to 0x7E, a second different key, or a first key while in a room; CREATE_ROOM `max` 0 or an over-limit blob; SET_ROOM_DATA `which` over 2, or `flags` not 4 bytes; SET_ROOM_ACCESS `mode` over 1; JOIN_BY_CODE with a code that is not 8 valid symbols; RECORD_SCORE comment over 64; GET_RANKING `start` 0 or `count` over 100; GET_RANKING_BY_ID `n` over 100 or with fewer names than `n`; AUTH on a server with no pass settings; a stream leg under 12 bytes |
 | 2 | not found | JOIN_ROOM for an unknown id, another title's room, or an invite-only room the caller is not in; JOIN_BY_CODE with an unknown code; KICK_MEMBER for a member that is not there or for oneself; any stream failure that is not 1, 9 or 10 |
 | 3 | room full | JOIN_ROOM or JOIN_BY_CODE when members equal `max` |
 | 4 | not owner | SET_ROOM_DATA, KICK_MEMBER, SET_ROOM_ACCESS by a member who is not the owner |
