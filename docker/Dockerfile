@@ -1,13 +1,13 @@
 # Build from the repository root: docker build -f docker/Dockerfile -t re-psn .  (docker/README.md)
 # Both bases are pinned by digest (the multi-arch index). Dependabot's docker ecosystem
 # updates the tag and the digest together; do not edit the digest by hand.
-FROM golang:1.26-alpine3.24@sha256:df23b876380eb556f22bbba2fa57493e8684fc4fcabf06399fbfb65359978d28 AS build
+FROM golang:1.27-alpine3.24@sha256:73ccbb50bd7aee45389a12248d61e76f144a841429551fd6208201b535b09868 AS build
 WORKDIR /src
 COPY go.mod .
 COPY server/ server/
 RUN cd server && CGO_ENABLED=0 go build -o /re-psn .
 
-FROM alpine:3.24@sha256:3f4d6b32e26703c6082839234f43769d5046b3ac7c910033911d1e71d8cd630a
+FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
 # A fixed, unprefixed uid/gid so a compose file can say `user: "10001:10001"`. No home, no shell.
 RUN addgroup -S -g 10001 re-psn && adduser -S -D -H -u 10001 -G re-psn -s /sbin/nologin re-psn \
  && install -d -o 10001 -g 10001 -m 0700 /var/lib/re-psn
