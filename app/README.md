@@ -502,18 +502,18 @@ with `-mod=readonly`, and `govulncheck` runs on the module):
 
 | Module | Version | Why | Licence |
 |---|---|---|---|
-| [charm.land/bubbletea/v2](https://github.com/charmbracelet/bubbletea) | v2.1.1 | the terminal UI's event loop and renderer | MIT |
-| [charm.land/lipgloss/v2](https://github.com/charmbracelet/lipgloss) | v2.0.6 | colours, frames and layout | MIT |
+| [charm.land/bubbletea/v2](https://github.com/charmbracelet/bubbletea) | v2.3.0 | the terminal UI's event loop and renderer | MIT |
+| [charm.land/lipgloss/v2](https://github.com/charmbracelet/lipgloss) | v2.1.1 | colours, frames and layout | MIT |
 | [github.com/charmbracelet/x/term](https://github.com/charmbracelet/x) | v0.2.2 | the "is this a terminal" check (already needed by the two above) | MIT |
 
-The `re-psn-app` archives carry the licence texts of these modules in `THIRD-PARTY-GO.txt`. The program also links the modules those three need: `github.com/charmbracelet/colorprofile`, `ultraviolet`, `x/ansi`, `x/termios`
+The `re-psn-app` archives carry the licence texts of these modules in `THIRD-PARTY-GO.txt`. The program also links the modules those three need: `github.com/bits-and-blooms/bitset` (BSD-3-Clause), `github.com/charmbracelet/colorprofile`, `ultraviolet`, `x/ansi`, `x/termios`
 and `x/windows` (MIT), `github.com/clipperhouse/displaywidth` and `uax29/v2` (MIT), `github.com/lucasb-eyer/go-colorful` (MIT),
 `github.com/mattn/go-runewidth` (MIT), `github.com/muesli/cancelreader` (MIT), `github.com/rivo/uniseg` (MIT),
 `github.com/xo/terminfo` (MIT), and `golang.org/x/sync` and `golang.org/x/sys` (BSD-3-Clause). The framework also uses the
 already pinned `golang.org/x/sys` directly for OS writer locks and Windows atomic replacement. No dependency version
 is added or changed by the framework. The module graph (`go list -m all`)
-also has modules that only their tests or their own dependencies' tests use (`aymanbagabas/go-udiff`, `bits-and-blooms/bitset`,
-`charmbracelet/x/exp/golden`, `clipperhouse/stringish`, `golang.org/x/exp`); they are not built into the program. None needs cgo. Bubbles is not used.
+also has modules that only their tests or their own dependencies' tests use (`aymanbagabas/go-udiff`, `charm.land/cvt`,
+`charmbracelet/x/exp/golden`, `charmbracelet/x/exp/ordered`, `clipperhouse/stringish`, `golang.org/x/exp`); they are not built into the program. None needs cgo. Bubbles is not used.
 
 ## What the client does not do yet
 
