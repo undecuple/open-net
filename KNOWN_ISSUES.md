@@ -22,8 +22,8 @@ the [features list](docs/features.md) gives every feature's status and evidence.
   profiles yet ([app/README.md](app/README.md)).
 - **Reverse-proxy examples** for nginx, HAProxy and Caddy, and the **fail2ban** jail, have not been run against a live
   setup ([running.md](docs/running.md#behind-a-reverse-proxy), [fail2ban.md](docs/fail2ban.md)).
-- **The admin API** is experimental and read-only. It has not been run behind a reverse proxy, on Windows or with a container
-  secret mount ([admin-api.md](docs/admin-api.md)).
+- **The admin API** is experimental. Neither its read-only part nor its moderation actions (kick, ban, unban, notices) have
+  been run behind a reverse proxy, on Windows or with a container secret mount ([admin-api.md](docs/admin-api.md)).
 
 ## Dependency advisories
 
@@ -43,8 +43,9 @@ the [features list](docs/features.md) gives every feature's status and evidence.
   port forward or a shared VPN ([connecting.md](docs/connecting.md)).
 - Peer keys (server side) travel over plain TCP, so they give no confidentiality, and no client uses them yet
   ([features list](docs/features.md)).
-- The UDP guardrails are a first step: a packet-rate limiter that players behind one NAT share. Per-player relay budgets
-  and UDP fuzz coverage are planned ([features list](docs/features.md)).
+- The UDP guardrails are a first step: a packet-rate limiter that players behind one NAT share, and relay byte caps
+  (`-relay-rate`, `-relay-rate-total`). A server-side relay payload limit, blocking of repeated failed tokens and UDP fuzz
+  coverage are planned ([features list](docs/features.md)).
 - The Go client package (`app/`) does not yet cover room data and messages, kicks, invite-only rooms, relay streams or UDP.
 
 Newer than this file: check the [CHANGELOG](CHANGELOG.md) and the [releases page](https://github.com/undecuple/re-psn/releases).

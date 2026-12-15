@@ -953,7 +953,7 @@
    "id": "net-caps",
    "area": "Network",
    "feature": "Capability report",
-   "detail": "`GET_CAPS` (0x04) after HELLO returns `CAPS` (0x94): a bit set of what this server offers this player (rooms, scores, room codes, peer keys, the UDP probe, the relay, LAN discovery) and the server version. The probe and relay bits are per title, so a title in `-no-peer-titles` sees them clear. The C client has the constants and `psnr_caps_parse`.",
+   "detail": "`GET_CAPS` (0x04) after HELLO returns `CAPS` (0x94): a bit set of what this server offers this player (rooms, scores, room codes, peer keys, the UDP probe, the relay, LAN discovery, a relay that needs a pass, compatibility keys, notices) and the server version. The probe and relay bits are per title, so a title in `-no-peer-titles` sees them clear. The C client has the constants and `psnr_caps_parse`.",
    "status": "available",
    "since": "0.6.0",
    "evidence": "server/caps.go, TestCapsDefault, TestCapsRelayDiscoverAndNoPeer, TestCapsNeedsHello, client/psnr.c, client/test_psnr.c",
@@ -1468,7 +1468,7 @@
    "flag": "-db",
    "variable": "RE_PSN_DB",
    "default": "off",
-   "description": "Score storage: off or memory"
+   "description": "Score storage: off or memory (in memory only), or file:PATH (a JSON file at that absolute path, kept across restarts)"
   },
   {
    "flag": "-db-file",
