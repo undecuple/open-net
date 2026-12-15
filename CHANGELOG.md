@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+- CI: Dependabot now also proposes weekly updates for the desktop window's Rust crates (`app/shell/Cargo.lock`), grouped
+  in one pull request like the other ecosystems; before, only security alerts covered them. The README art check now
+  runs on a pinned Python 3.12 (`actions/setup-python`), because Pillow's wheel, and so the PNG bytes the check
+  compares, depends on the Python version and `ubuntu-latest` changes its system Python when it moves to a new image.
 - Server: room ids are random numbers from 1 to 2^53 - 1 instead of a counter from 1, so a room id no longer tells how
   many rooms a server has had or which id comes next. That is the first step toward rooms joined only by id (hidden
   rooms). Searches, the status page and the admin connections list still show rooms oldest first, from a creation counter.
