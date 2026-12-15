@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+- Deploy: the nginx example's status-page and rooms-feed server blocks now write their access log with a format that
+  keeps the path but not the query (`psnr_noquery`), so a status token sent as `?token=` is not written to nginx's log.
+  The example also says to send the token in an `Authorization: Bearer` header where possible. The Caddy, Traefik and
+  HAProxy examples write no access log.
 - CI: Dependabot now also proposes weekly updates for the desktop window's Rust crates (`app/shell/Cargo.lock`), grouped
   in one pull request like the other ecosystems; before, only security alerts covered them. The README art check now
   runs on a pinned Python 3.12 (`actions/setup-python`), because Pillow's wheel, and so the PNG bytes the check
