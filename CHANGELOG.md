@@ -6,6 +6,9 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+- Docs: the README, `docker/README.md`, the roadmap and the protocol page name 0.17.0 as the newest release and its image
+  `ghcr.io/undecuple/re-psn:0.17.0`; 0.16.0 joins the list of older images that are still available.
+
 ## [0.17.0] - 2026-12-15
 
 Summary: Room ids are now random numbers instead of a counter from 1, so an id no longer tells how many rooms a server has had or which comes next, and the default in-memory score store now holds at most 100000 players in all, so a stream of new names can no longer grow it without limit. The docs match the server in more places, and the nginx example keeps a status token out of its access log.
