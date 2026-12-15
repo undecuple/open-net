@@ -174,7 +174,7 @@ go build -o /tmp/re-psn-server ./server
 ```
 
 `-addr` sets TCP and UDP together (default `:36100`); `-tcp-addr` and `-udp-addr` override each. `-http ""` leaves the status
-page off, and `-db off` keeps scores in memory (`-db memory` does the same; no database backend is built). `-relay` and
+page off, and `-db off` keeps scores in memory (`-db memory` does the same; `-db file:PATH` keeps them in a file across restarts). `-relay` and
 `-discover` turn those features on. `-log-level debug` prints room events, which helps while you learn. Any free port works:
 use a random one above 40000 if 36100 is taken, and give every example below that port.
 
@@ -335,6 +335,9 @@ user_id=1 public_ip=127.0.0.1 relay_flag=0
 caps=0x1f version=0.9.0
 0 room(s) in total
 ```
+
+The output above is from 0.9.0. A plain 0.16.0 server reports `caps=0x31f version=0.16.0` (compatibility keys and notices
+are bits 8 and 9); the other lines are the same.
 
 Read it line by line:
 
@@ -524,7 +527,8 @@ What a game does with them:
 
 ### A session helper
 
-The complete file for this chapter is `lifecycle.c`. The fragments below are consecutive parts of it; the includes and
+The complete file for this chapter is `lifecycle.c`, a file you write from the fragments below (it is not in
+`client/examples/guide/`). The fragments below are consecutive parts of it; the includes and
 a `sleep_ms` helper come first. It compiles under `-std=gnu11 -Wall -Wextra -pedantic` (it uses `nanosleep`).
 
 ```c
@@ -809,7 +813,7 @@ The recovery recipe:
    request ids are gone.
 
 Do not blindly retry `CREATE_ROOM`, `JOIN_ROOM`, `SET_ROOM_DATA`, `ROOM_MESSAGE` or `RECORD_SCORE`: check the state first. A
-server restart loses all rooms and scores. A `psnr_send` that returns 0 may mean the connection is dead, or only that the
+server restart loses all rooms, and all scores unless the server keeps them in a file (`-db file:PATH`). A `psnr_send` that returns 0 may mean the connection is dead, or only that the
 request was too long: `psnr_dead_reason` tells you which (chapter 4).
 
 A slow client that exceeds the server's outbound limits (2048 frames or 128 KiB queued, or a 10 second write stall) is
@@ -1333,10 +1337,12 @@ the server answers `CAPS`, a `u32` of bits and a blob with its version text. The
 | `PSNR_CAP_DISCOVER` | 6 | the server answers LAN discovery (`-discover`) |
 | `PSNR_CAP_PASS_RELAY` | 7 | `-relay` plus `-require-pass relay`, and the title is not in `-no-peer-titles` and has no `-title-rules` entry with `peer` or `relay` false: the relay needs a pass; a hint |
 | `PSNR_CAP_COMPAT_KEY` | 8 | always, from 0.13.0: `psnr_set_compat_key` is understood and rooms match only players with the same key ([integrating.md](integrating.md#compatibility-keys)) |
+| `PSNR_CAP_NOTICE` | 9 | always, from 0.14.0: the server sends NOTICE pushes (0xA9) to a client that asks with `PSNR_WANT_NOTICE` |
 
-Bits 9 and up are reserved. A clear bit means "not offered to this player". `GET_CAPS` before HELLO gets `ERROR 7`. Under
+Bits 10 and up are reserved. A clear bit means "not offered to this player". `GET_CAPS` before HELLO gets `ERROR 7`. Under
 `-require-pass connect`, before `AUTH` is accepted `GET_CAPS` shows only bit 7 (or 0) and an empty version. A plain 0.9.0 server
-answered `0x1f` with the version text `0.9.0`; the Python client's `caps()` returns `(31, '0.9.0')` against it. See
+answered `0x1f` with the version text `0.9.0`; the Python client's `caps()` returns `(31, '0.9.0')` against it. A plain
+0.16.0 server answers `0x31f` (bits 0 to 4, 8 and 9) with `0.16.0`. See
 [protocol.md 6.3](protocol.md#63-get_caps-0x04) and [api.md](api.md#session).
 
 ### `psnr_relay_available` is not the relay capability
@@ -1348,7 +1354,7 @@ that does not answer `GET_CAPS`.
 
 ### Writing the client
 
-The file for this chapter is `caps.c`. It asks, remembers, ignores the bits it does not know, and has a fallback for every
+The file for this chapter is `caps.c`, a file you write from this chapter (it is not in `client/examples/guide/`). It asks, remembers, ignores the bits it does not know, and has a fallback for every
 feature:
 
 ```c
@@ -2148,7 +2154,8 @@ reading them, it silently goes stale.
 - A push is a frame of a type from 0xA0 to 0xAF with no request id. In the C client a push has `msg.req == 0`.
 - You do not request pushes. The server sends them for every room you are in.
 - The player who acts gets only the reply, not a push about their own action, with two exceptions: the joiner gets ROUTE
-  pushes about the other members (with `-relay`), and a kicker gets MEMBER_LEFT like every remaining member.
+  pushes about the other members (with `-relay`) and PEER_KEY pushes (when both sides asked for peer keys), and a kicker
+  gets MEMBER_LEFT like every remaining member.
 - The C client queues pushes and replies in arrival order. `psnr_call` takes only the reply it waits for and leaves
   pushes and other replies queued. `psnr_poll` hands them out one by one.
 - Pushes only arrive while you read. A client that does not call `psnr_poll` also stops sending the automatic
@@ -2166,7 +2173,8 @@ reading them, it silently goes stale.
 | 0xA4 | `PSNR_ROOM_MSG` | `room_id u64`, `from u16`, `to u16`, `data blob` | every member except the sender, or only member `to` |
 | 0xA5 | `PSNR_KICKED` | `room_id u64` (8 bytes) | the kicked member only, before the MEMBER_LEFT pushes |
 
-Other push types exist and are not about rooms: STREAM_OFFER 0xA6 and ROUTE 0xA7 (relay) and PEER_KEY 0xA8 (peer keys).
+Other push types exist and are not about rooms: STREAM_OFFER 0xA6 and ROUTE 0xA7 (relay), PEER_KEY 0xA8 (peer keys) and
+NOTICE 0xA9 (server notices).
 A client should treat any type from 0xA0 to 0xAF as a push with no request id, and ignore the ones it does not know.
 Your loop must not choke on them. The push table in [api.md](api.md#rooms) is the reference.
 
@@ -2479,7 +2487,7 @@ title supplies).
   nothing and its comment is thrown away, but you still get the standing rank back. An equal score keeps the old entry
   and its timestamp, so ties go to whoever set the score first.
 - Scores are signed 64-bit integers. The comment is at most 64 bytes, a limit far below the 4096 of rooms.
-- Boards live in server memory. A restart empties them.
+- Boards live in server memory, and a restart empties them, unless the server runs with `-db file:PATH`.
 
 Wire layout: [api.md](api.md#leaderboards), [protocol.md](protocol.md#8-scores).
 
@@ -2667,7 +2675,7 @@ All three go through `psnr_call` (blocking) or `psnr_send` (the reply then comes
 - **A worse score returns the old rank**, and its comment is dropped.
 - **Ties are consecutive ranks**, not shared. The earlier score comes first.
 - **A missing player is rank 0**, not score 0.
-- **ERROR 6 is overloaded** (a limit, or a failed store). Scores and rooms are in memory only.
+- **ERROR 6 is overloaded** (a limit, or a failed store). Rooms are in memory only; scores are too unless the server runs with `-db file:PATH`.
 - **No deletion, no per-title board configuration, no large attached data.** The server has none of these.
 - **Check the type before parsing.** `psnr_ranking_parse` returns 0 for another type, so an ERROR reply looks like a
   damaged one unless you test `m->type` first.
@@ -2719,7 +2727,7 @@ Where there is no equivalent (do not claim these in a bridge):
 - Lobbies, worlds and world lists (the Medius family): not offered.
 - Friends, presence, invites to a friend, join-a-friend and block lists (the sceNpBasic family): not in the server.
 - Reading a room's state without joining, and listing members in a search result. The member list comes only in ROOM_JOINED.
-- Durable rooms or scores across a server restart. Both are in memory.
+- Durable rooms across a server restart: rooms are in memory. Scores survive one only with `-db file:PATH`.
 - Deleting a score, large attached data, per-title board configuration, or an "around me" query (build it from two
   calls, as shown above).
 - PSN authentication and a ban list. A kicked player can rejoin at once.
@@ -3508,7 +3516,7 @@ from the return value:
 
 | Server ERROR on the leg | Cause |
 |---|---|
-| 1 | The first frame was too short. |
+| 1 | The first frame was under 12 bytes. A frame cut inside its later fields gets 2. |
 | 2 | Anything else: bad token, not a roommate, an unknown or already taken stream id, the target did not accept in 10 s, a connection that is not signed in (connect mode), or the target is not found. |
 | 9 | The server runs without `-relay`, or either title is in `-no-peer-titles` or has a `-title-rules` entry with `peer` or `relay` false. |
 | 10 | A pass is needed under `-require-pass relay` and is missing or lapsed (or revoked, or the key was removed). |

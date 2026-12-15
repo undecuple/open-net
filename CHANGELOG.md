@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+- Docs: the protocol pages and guides now match the server (part 2). `docs/protocol.md`: the AUTH checks in the order the
+  server runs them (bans and a reload's revocations, then the per-account limit in every mode), stream-leg ERROR 1 only
+  under 12 bytes and 9 before 10, and member ids that wrap and skip ids in use. The SDK guide, `docs/integrating.md` and
+  `docs/architecture.md` say scores survive a restart with `-db file:PATH`. The SDK guide lists CAPS bit 9 and the NOTICE
+  push, the joiner's PEER_KEY pushes, and what a 0.16.0 server reports beside the 0.9.0 samples, and says `lifecycle.c`
+  and `caps.c` are files the reader writes. `docs/integrating.md` counts four Go loopback scenarios, and
+  `docs/admin-api.md` shows the refusal log line again. Prose only.
 - Docs: four places now match the server. The README says `-db` also takes `file:PATH` (since 0.13.0) and counts 52
   flags, not 49. `KNOWN_ISSUES.md` no longer calls the admin API read-only (it has had moderation actions since 0.11.0)
   or lists relay budgets as planned (`-relay-rate` and `-relay-rate-total` since 0.12.0). The features list names
