@@ -101,7 +101,13 @@ jobs:
         if: runner.os == 'Linux'
         run: node --test tools/terminal.test.js tools/status.test.js tools/status_role.test.js tools/action.test.js tools/discuss.test.js tools/nav.test.js
       # The README art: with the pinned Pillow and the fonts checked against their pinned SHA-256, a fresh render must
-      # equal docs/img/*.png and tools/art/art.json byte for byte (tools/art/make_art.py).
+      # equal docs/img/*.png and tools/art/art.json byte for byte (tools/art/make_art.py). The Python is pinned too:
+      # Pillow's wheel, and so the zlib whose output the check compares, depends on the Python version, and ubuntu-latest
+      # changes its system Python when it moves to a new image.
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        if: runner.os == 'Linux'
+        with:
+          python-version: '3.12'
       - name: art
         if: runner.os == 'Linux'
         run: |
