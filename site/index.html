@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src &#x27;self&#x27;; script-src &#x27;self&#x27;; style-src &#x27;self&#x27;; img-src &#x27;self&#x27; data:; connect-src &#x27;self&#x27;">
 <meta name="color-scheme" content="dark">
-<meta name="description" content="Matchmaking rooms and leaderboards for statically recompiled PS3 games, with NAT traversal and an optional relay. Unofficial; not affiliated with Sony.">
+<meta name="description" content="re-psn, Private Server Network: matchmaking rooms and leaderboards for statically recompiled games (PS3 ports today), with NAT traversal and an optional relay. Unofficial; not affiliated with Sony, Microsoft or Nintendo.">
 <title>re:psn by undecuple</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
@@ -21,7 +21,7 @@
 <nav class="nfo" aria-label="About this page">
 <span class="k">project</span><span>re:psn by undecuple</span>
 <span class="k">version</span><span>0.17.0 (pre-release)</span>
-<span class="k">features</span><span>88, 52 available</span>
+<span class="k">features</span><span>95, 52 available</span>
 <span class="k">repository</span><span><a href="https://github.com/undecuple/re-psn">github.com/undecuple/re-psn</a></span>
 </nav>
 <nav class="quick" aria-label="Sections">
@@ -46,8 +46,8 @@
 <h2>Overview</h2>
 <p>re-psn answers the matchmaking and leaderboard calls of a statically recompiled PS3 game, for a group running its own server: a LAN, a VPN, or friends connecting to one person&#x27;s machine. The server keeps rooms and leaderboards and tells each player where the others are. Game traffic goes directly between players, and through the server only when two players cannot reach each other and the host has turned the relay on.</p>
 <p>It began as a fork of <a href="https://github.com/sp00nznet/psnr">psnr</a> by sp00nz: a Go server and a one-file C client, with no account of its own.</p>
-<p class="status-line">Version 0.17.0 (pre-release). 88 features: 52 available, 3 not yet verified, 17 partial, 8 planned, 7 later, 1 declined.</p>
-<p class="notice">Unofficial; not affiliated with Sony. No game files, keys or firmware are in the repository or needed from it. Play only games you own.</p>
+<p class="status-line">Version 0.17.0 (pre-release). 95 features: 52 available, 3 not yet verified, 17 partial, 11 planned, 11 later, 1 declined.</p>
+<p class="notice">Unofficial; not affiliated with Sony, Microsoft or Nintendo. No game files, keys or firmware are in the repository or needed from it. Play only games you own.</p>
 </section>
 <section id="features">
 <h2>Features</h2>
@@ -61,6 +61,7 @@
 <tr id="f-rooms-codes"><td data-label="Feature"><strong>Invite-only rooms</strong> <code>rooms-codes</code><br>An 8-character code per room (<code>SET_ROOM_ACCESS</code>, <code>JOIN_BY_CODE</code>, <code>GET_ROOM_ACCESS</code>). The room leaves search and the status page, which counts unlisted rooms. A connection that sends too many wrong codes is closed.<br><span class="note">Protocol 0.4: <code>HELLO_ACK</code> flags bit 1 says the server has them. Codes are never logged.</span></td><td data-label="Status"><span class="tag ok">available</span></td><td data-label="Since">0.2.0</td></tr>
 <tr id="f-rooms-compat"><td data-label="Feature"><strong>Compatibility keys</strong> <code>rooms-compat</code><br>A game can send a short key built from its build id and its sorted mod list (<code>SET_COMPAT_KEY</code>, GET_CAPS bit 8). Its rooms then carry the key, search lists only rooms with the same key, and a join into a room with another key is refused with error 11. Players without a key see only rooms without one. The status page and <code>/api/rooms</code> show each room&#x27;s key.<br><span class="note">The C client&#x27;s <code>psnr_set_compat_key</code> sends it. The key is not secret; docs/integrating.md says how to build it.</span></td><td data-label="Status"><span class="tag ok">available</span></td><td data-label="Since">0.13.0</td></tr>
 <tr id="f-rooms-private"><td data-label="Feature"><strong>Private rooms</strong> <code>rooms-private</code><br>Matching2 room passwords, private slots and join by room ID. A relay-only variant that keeps members&#x27; addresses hidden from each other is also wanted.<br><span class="note">The relay-only variant is not designed yet.</span></td><td data-label="Status"><span class="tag plan">planned</span></td><td data-label="Since">not released</td></tr>
+<tr id="f-match-queue"><td data-label="Feature"><strong>Matchmaker queue</strong> <code>match-queue</code><br>Players queue with properties (mode, region, a skill range); the server forms a group and creates its room. Off unless a host turns it on.<br><span class="note">Modelled on Nakama&#x27;s matchmaker. Not started.</span></td><td data-label="Status"><span class="tag plan">planned</span></td><td data-label="Since">not released</td></tr>
 </tbody>
 </table>
 <h3 id="area-leaderboards">Leaderboards</h3>
@@ -68,6 +69,7 @@
 <thead><tr><th>Feature</th><th>Status</th><th>Since</th></tr></thead>
 <tbody>
 <tr id="f-scores-boards"><td data-label="Feature"><strong>Leaderboards</strong> <code>scores-boards</code><br>Modelled on sceNpScore: each player&#x27;s best score is kept, a tie goes to whoever scored first, boards are higher-is-better or lower-is-better, and ranks are read by range or by online ID.<br><span class="note">Upstream work. Kept in memory: a restart empties every board, unless a score file keeps them (store-file).</span></td><td data-label="Status"><span class="tag ok">available</span></td><td data-label="Since">0.1.0</td></tr>
+<tr id="f-lb-scheduled"><td data-label="Feature"><strong>Scheduled leaderboards</strong> <code>lb-scheduled</code><br>Leaderboards that reset on a schedule, and tournaments with start and end times and join rules. Off unless a host turns it on.<br><span class="note">Modelled on Nakama&#x27;s leaderboards and tournaments. Not started.</span></td><td data-label="Status"><span class="tag dim">later</span></td><td data-label="Since">not released</td></tr>
 </tbody>
 </table>
 <h3 id="area-players">Players</h3>
@@ -77,6 +79,7 @@
 <tr id="f-players-names"><td data-label="Feature"><strong>One player per name</strong> <code>players-names</code><br>Names are compared case-insensitively. A HELLO with a name held from another address gets ERROR 8 (name taken); from the same address it is the same player reconnecting, and the old connection is closed.<br><span class="note">No passwords: a name is not authenticated.</span></td><td data-label="Status"><span class="tag ok">available</span></td><td data-label="Since">0.2.0</td></tr>
 <tr id="f-players-friends"><td data-label="Feature"><strong>Friends, presence and invites</strong> <code>players-friends</code><br>Current source has authenticated per-relay friend requests, mutual acceptance, decline/cancel/remove and blocks through the optional client and TLS companion. Game-facing sceNpBasic friends, online/title/room presence, invitations and join-a-friend remain planned.<br><span class="note">Client consent lists work independently of game-protocol names. No public directory, automatic acceptance, live presence or invites. A cached snapshot is not a live online list.</span></td><td data-label="Status"><span class="tag warn">partial</span></td><td data-label="Since">0.7.0</td></tr>
 <tr id="f-players-accounts"><td data-label="Feature"><strong>Portable identities and per-host friend accounts</strong> <code>players-accounts</code><br>App-owned Ed25519 identity with encrypted portable backup, explicit per-host mTLS registration and mutually accepted friend lists.<br><span class="note">Working synthetic key-control/restore and independent-host friendship scenarios; Separate opt-in companion. No provider badge, authenticated gameplay admission, host-to-host sharing, live presence, invites or trophy upload.</span></td><td data-label="Status"><span class="tag warn">partial</span></td><td data-label="Since">0.7.0</td></tr>
+<tr id="f-players-parties"><td data-label="Feature"><strong>Parties</strong> <code>players-parties</code><br>A small group that stays together across rooms and joins the matchmaker queue as one. Off unless a host turns it on.<br><span class="note">Modelled on Nakama&#x27;s parties. Not started.</span></td><td data-label="Status"><span class="tag dim">later</span></td><td data-label="Since">not released</td></tr>
 </tbody>
 </table>
 <h3 id="area-limits">Limits</h3>
@@ -149,6 +152,7 @@
 <tr id="f-store-backup"><td data-label="Feature"><strong>Backup and restore</strong> <code>store-backup</code><br>Documented backup and restore for each database: copy steps for the score file (<code>-db file:PATH</code>); a backup command or a copy procedure for SQLite; a dump command with timer and cron examples for PostgreSQL and MariaDB. How long backups are kept is up to the host.<br><span class="note">Written for the score file only: when a copy is safe while the server runs (each save replaces the file whole by a rename) and how to restore one. Not run as a drill. SQLite, PostgreSQL and MariaDB do not exist yet, so neither do their steps.</span></td><td data-label="Status"><span class="tag warn">partial</span></td><td data-label="Since">0.15.0</td></tr>
 <tr id="f-store-postgres"><td data-label="Feature"><strong>PostgreSQL storage</strong> <code>store-postgres</code><br>A PostgreSQL backend for hosts who bring their own database; the server does not run or manage it.<br><span class="note">After store-sqlite.</span></td><td data-label="Status"><span class="tag dim">later</span></td><td data-label="Since">not released</td></tr>
 <tr id="f-store-mariadb"><td data-label="Feature"><strong>MariaDB storage</strong> <code>store-mariadb</code><br>A MariaDB backend for hosts who bring their own database; the server does not run or manage it.<br><span class="note">After store-sqlite.</span></td><td data-label="Status"><span class="tag dim">later</span></td><td data-label="Since">not released</td></tr>
+<tr id="f-store-objects"><td data-label="Feature"><strong>Per-player storage</strong> <code>store-objects</code><br>Key-value objects per player and game, with read and write permissions (owner only, or readable by others), in two tiers. Anonymous players: a small quota, in memory, dropped after a set time and at a restart. Signed-in players (a sign-in pass): a larger quota, kept across restarts in the server&#x27;s store or, for a host short on disk, on a separate storage service. The host sets both quotas. Off unless a host turns it on.<br><span class="note">Modelled on Nakama&#x27;s storage engine. Not started.</span></td><td data-label="Status"><span class="tag plan">planned</span></td><td data-label="Since">not released</td></tr>
 </tbody>
 </table>
 <h3 id="area-high-availability">High availability</h3>
@@ -254,6 +258,15 @@
 <tr id="f-docs-integration"><td data-label="Feature"><strong>Recomp developer integration</strong> <code>docs-integration</code><br>A source-pinned guide for ps3recomp ports and direct C/C++ adapters: build/startup, callback ownership, message lifetime, failure handling and peer/relay boundaries. A synthetic minimal C example exercises HELLO and room search in the required native-client test.<br><span class="note">Runtime integration was inspected at the linked upstream revision; no actual title was built or run for the guide. Native example/conformance checks are synthetic loopback evidence, not gameplay or NAT certification.</span></td><td data-label="Status"><span class="tag ok">available</span></td><td data-label="Since">0.4.0</td></tr>
 </tbody>
 </table>
+<h3 id="area-platforms">Platforms</h3>
+<table class="stack feat">
+<thead><tr><th>Feature</th><th>Status</th><th>Since</th></tr></thead>
+<tbody>
+<tr id="f-platform-pc"><td data-label="Feature"><strong>Games that are not PS3 ports</strong> <code>platform-pc</code><br>PC ports and mods use the server with any game ID of up to 12 bytes; a guide for them, and the C client&#x27;s PSNR_TITLE accepting any such ID.<br><span class="note">The server already accepts any non-empty 12-byte ID; only the guide and PSNR_TITLE are missing.</span></td><td data-label="Status"><span class="tag plan">planned</span></td><td data-label="Since">not released</td></tr>
+<tr id="f-platform-xbox360"><td data-label="Feature"><strong>Xbox 360 recompilations</strong> <code>platform-xbox360</code><br>An adapter for the online calls of Xbox 360 recompilations, such as XenonRecomp ports. No Xbox Live service, accounts or keys.<br><span class="note">Not started.</span></td><td data-label="Status"><span class="tag dim">later</span></td><td data-label="Since">not released</td></tr>
+<tr id="f-platform-nintendo"><td data-label="Feature"><strong>Nintendo recompilations</strong> <code>platform-nintendo</code><br>An adapter for the netplay or online calls of Nintendo recompilations, such as N64Recomp ports. No Nintendo online service, accounts or keys.<br><span class="note">Not started.</span></td><td data-label="Status"><span class="tag dim">later</span></td><td data-label="Since">not released</td></tr>
+</tbody>
+</table>
 </section>
 <section id="roadmap">
 <h2>Roadmap</h2>
@@ -334,7 +347,7 @@
 <li><a href="#f-app-archives">Desktop app archives</a></li>
 <li><a href="#f-app-framework">Offline trophy framework and recomp SDK</a> <span class="tag warn">partial</span></li>
 </ul></div>
-<div><h3>Next <span class="count">(8)</span></h3>
+<div><h3>Next <span class="count">(11)</span></h3>
 <ul>
 <li><a href="#f-rooms-private">Private rooms</a></li>
 <li><a href="#f-store-sqlite">SQLite storage (opt-in)</a></li>
@@ -344,8 +357,11 @@
 <li><a href="#f-medius-data">Profile-specific data path</a></li>
 <li><a href="#f-app-themes">Colour themes</a></li>
 <li><a href="#f-ci-more">More CI checks</a></li>
+<li><a href="#f-platform-pc">Games that are not PS3 ports</a></li>
+<li><a href="#f-match-queue">Matchmaker queue</a></li>
+<li><a href="#f-store-objects">Per-player storage</a></li>
 </ul></div>
-<div><h3>Later <span class="count">(7)</span></h3>
+<div><h3>Later <span class="count">(11)</span></h3>
 <ul>
 <li><a href="#f-metrics-dashboard">Grafana dashboard and alerts</a></li>
 <li><a href="#f-store-postgres">PostgreSQL storage</a></li>
@@ -354,6 +370,10 @@
 <li><a href="#f-net-upnp">UPnP</a></li>
 <li><a href="#f-medius-multititle">Further title/build profiles</a></li>
 <li><a href="#f-release-signing">Signed releases</a></li>
+<li><a href="#f-platform-xbox360">Xbox 360 recompilations</a></li>
+<li><a href="#f-platform-nintendo">Nintendo recompilations</a></li>
+<li><a href="#f-players-parties">Parties</a></li>
+<li><a href="#f-lb-scheduled">Scheduled leaderboards</a></li>
 </ul></div>
 <div><h3>Not planned <span class="count">(1)</span></h3>
 <ul>
@@ -488,7 +508,7 @@ docker run --rm -p 36100:36100 -p 36100:36100/udp ghcr.io/undecuple/re-psn:0.17.
 </main>
 <footer>
 <p class="discord"><a href="https://discord.gg/W8fMT78Q7k"><img src="discord-badge.svg" width="318" height="50" alt="Join the re-psn Discord"></a> <span>The re-psn Discord server, an unofficial fan community with a forum for players and hosts.</span></p>
-<p>Unofficial; not affiliated with Sony. Developed with AI agent assistance.</p>
+<p>Unofficial; not affiliated with Sony, Microsoft or Nintendo. Developed with AI agent assistance.</p>
 </footer>
 <a class="totop" href="#top"><span aria-hidden="true">&uarr;</span> Top</a>
 </body>
