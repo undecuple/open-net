@@ -115,9 +115,10 @@
     return 'The app starts a game only when you press Play on a saved game with a program. ' + (game ? 'Your game ' + game.name + ' uses this title on this server: press Use on it under Games for the line to give it, start it yourself' : 'Start the game for ' + fields.title + ' yourself with this server in its connection settings') + ', and choose room ' + fields.room + ' in the game\'s online lobby. Copy room ID puts the number on your clipboard.';
   }
   // Play's own checks of what it passes to a game, the same as the app's: a title ID of 4 capital letters, 5 digits, _ and
-  // 2 digits, and a room number from 1 to 4294967295.
+  // 2 digits, and a room number from 1 to 9007199254740991 (2^53-1, the server's range). The room is checked as a
+  // string: 16 digits compare as text with the largest, so no Number rounds it.
   const playTitle = t => typeof t === 'string' && /^[A-Z]{4}[0-9]{5}_[0-9]{2}$/.test(t);
-  const playRoom = r => typeof r === 'string' && /^[1-9][0-9]{0,9}$/.test(r) && Number(r) <= 4294967295;
+  const playRoom = r => typeof r === 'string' && /^[1-9][0-9]{0,15}$/.test(r) && (r.length < 16 || r <= '9007199254740991');
   // The saved games Play can start for a join link: those with the link's title ID and a program.
   function joinPlayGames(fields, games) { return (games || []).filter(g => g && g.title_id === fields.title && typeof g.program === 'string' && g.program !== ''); }
   // Which of choices (joinPlayGames, at least one) the join panel's list shows chosen: the one the person chose there

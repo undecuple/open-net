@@ -300,6 +300,7 @@ void psnr_set_connect_policy(psnr_connect_policy_fn fn, void* user);
 #define PSNR_DEFAULT_PORT 36100 /**< the server port when PSNR_SERVER names none (TCP and UDP) */
 #define PSNR_HOST_MAX     253   /**< longest host PSNR_SERVER can name, in bytes; a buffer of PSNR_HOST_MAX + 1 always fits */
 #define PSNR_TITLE_ID_LEN 12    /**< length of a title ID such as NPWR00860_00, in bytes */
+#define PSNR_ROOM_MAX     9007199254740991ULL /**< largest room number, 2^53-1: the server's room IDs are below 2^53 */
 /** @} */
 
 /**
@@ -331,11 +332,23 @@ int psnr_server_parse(const char* s, char* host, size_t host_size, uint16_t* por
 int psnr_title_parse(const char* s, char title[PSNR_TITLE_ID_LEN + 1]);
 
 /**
- * @brief Reads a PSNR_ROOM value: a room number from 1 to 4294967295 in decimal, without a sign, leading zero or spaces.
+ * @brief Reads a PSNR_ROOM value: a room number from 1 to 9007199254740991 (2^53-1, the server's range) in decimal,
+ * without a sign, leading zero or spaces.
  *
  * @param s    The value, or NULL.
  * @param room Receives the room (on 1 only). Join it with JOIN_ROOM, whose room field is 64 bits.
  * @return 1 set and valid, 0 NULL or empty, -1 invalid (also when room is NULL).
+ */
+int psnr_room_parse64(const char* s, uint64_t* room);
+
+/**
+ * @brief The 32-bit form of psnr_room_parse64, kept for compatibility: a room number from 1 to 4294967295 only.
+ *
+ * The server's room IDs go up to 2^53-1, so a real room can be refused here with -1. Use psnr_room_parse64.
+ *
+ * @param s    The value, or NULL.
+ * @param room Receives the room (on 1 only).
+ * @return 1 set and valid, 0 NULL or empty, -1 invalid or above 4294967295 (also when room is NULL).
  */
 int psnr_room_parse(const char* s, uint32_t* room);
 
@@ -354,10 +367,18 @@ int psnr_env_server(char* host, size_t host_size, uint16_t* port);
 int psnr_env_title(char title[PSNR_TITLE_ID_LEN + 1]);
 
 /**
- * @brief psnr_room_parse(getenv("PSNR_ROOM"), ...): a room to join once connected.
+ * @brief psnr_room_parse64(getenv("PSNR_ROOM"), ...): a room to join once connected, from 1 to 9007199254740991.
  *
  * On 0 or -1, stay in the lobby. The room may have closed since the link was made: a join that fails with
  * PSNR_E_NOT_FOUND is not an error for the player.
+ */
+int psnr_env_room64(uint64_t* room);
+
+/**
+ * @brief psnr_room_parse(getenv("PSNR_ROOM"), ...): the 32-bit form, kept for compatibility.
+ *
+ * Limited to rooms from 1 to 4294967295; the server's room IDs go up to 2^53-1, so a real room gives -1. Use
+ * psnr_env_room64.
  */
 int psnr_env_room(uint32_t* room);
 

@@ -449,7 +449,7 @@ its arguments.
   to 2) reaches it, and on Windows only the standard handles are passed; other Unix systems are not covered by this.
 - Its environment is the app's own with every `PSNR_*` variable removed, plus `PSNR_SERVER=host:port` (the game's saved
   server, or a join link's server once you saved it), `PSNR_TITLE` (the title ID, 4 capital letters, 5 digits, `_` and 2
-  digits) when the game or link has one, and `PSNR_ROOM` (a room number from 1 to 4294967295) only for Play from a join
+  digits) when the game or link has one, and `PSNR_ROOM` (a room number from 1 to 9007199254740991) only for Play from a join
   link's panel. Each value is checked first; a value that fails its check is not sent, nothing starts, and Play says why.
 - The request names the saved game and carries what the page showed (program, a key for the program and its arguments,
   server, title, room). The app refuses it when that no longer matches: after an edit in another tab, or when a newer

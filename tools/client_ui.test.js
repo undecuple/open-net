@@ -1411,15 +1411,16 @@ test('Play sends the saved game by name with what the page shows, and checks wha
   assert.equal(ui.playStarts(game, {server: 'f.example:1', title: 'NPWR00860_00', room: '42'}),
     'Play starts /games/racer with the arguments [--fullscreen] [a b] and gives it PSNR_SERVER=f.example:1, PSNR_TITLE=NPWR00860_00, PSNR_ROOM=42.');
   assert.equal(ui.playStarts({program: '/g'}, {server: 'h:1', title: '', room: ''}), 'Play starts /g and gives it PSNR_SERVER=h:1.');
-  for (const ok of ['1', '42', '4294967295']) assert.ok(ui.playRoom(ok), ok);
-  for (const bad of ['0', '042', '4294967296', '-1', '1 ', '', undefined]) assert.equal(ui.playRoom(bad), false, String(bad));
+  for (const ok of ['1', '42', '4294967295', '4294967296', '3988510895265004', '9007199254740991']) assert.ok(ui.playRoom(ok), ok);
+  for (const bad of ['0', '042', '9007199254740992', '9999999999999999', '18446744073709551615', '-1', '+1', ' 1', '1 ', '', undefined]) assert.equal(ui.playRoom(bad), false, String(bad));
   assert.ok(ui.playTitle('NPWR00860_00'));
   for (const bad of ['SYNTH', 'npwr00860_00', 'NPWR00860_000', '']) assert.equal(ui.playTitle(bad), false, bad);
   const fields = {server: 'f.example:1', title: 'NPWR00860_00', room: '42'};
   assert.deepEqual(ui.joinPlayGames(fields, [game, {...game, name: 'NoProgram', program: ''}, {...game, name: 'Other', title_id: 'NPWR11111_00'}, {...game, name: 'Second'}]).map(g => g.name), ['Racer', 'Second']);
   assert.match(ui.joinPlayProblem(fields, null), /only once you saved it/);
   assert.equal(ui.joinPlayProblem(fields, {name: 'Friend'}), '');
-  assert.match(ui.joinPlayProblem({...fields, room: '4294967296'}, {name: 'Friend'}), /too large/);
+  assert.match(ui.joinPlayProblem({...fields, room: '9007199254740992'}, {name: 'Friend'}), /too large/);
+  assert.equal(ui.joinPlayProblem({...fields, room: '4294967296'}, {name: 'Friend'}), '');
   assert.match(ui.joinPlayProblem({...fields, title: 'SYNTH'}, {name: 'Friend'}), /not in the form/);
 });
 test('the join panel chooses the game last started for the title, keeps a choice already made, and falls back to the first', () => {
