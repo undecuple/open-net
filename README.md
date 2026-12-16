@@ -108,7 +108,7 @@ from released features.
 ## About this project
 
 re-psn began as a fork of [psnr](https://github.com/sp00nznet/psnr) by sp00nz, who wrote the original server, the C client and the
-protocol. [LICENSE](LICENSE) keeps upstream's MIT licence and copyright line, and [NOTICE.md](NOTICE.md) credits the upstream work.
+protocol. Upstream's MIT licence and copyright line stay in [LICENSE-MIT](LICENSE-MIT), and [NOTICE.md](NOTICE.md) credits the upstream work.
 re-psn adds hardened CI and fuzz targets, invite-only rooms, limits, logging, reverse proxy support, a UDP source check, container
 files and release tooling. The [features list](docs/features.md) and [CHANGELOG.md](CHANGELOG.md) have the details. v0.5.0
 added a lobby view with game names, verified player counts and player-reported latency. It also added `-relay-force` for testing
@@ -627,7 +627,7 @@ Command output has a file header, line-number gutter and syntax-style colours. S
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE); upstream's copyright line is kept and a line for re-psn's own changes is added. PlayStation, PS3 and PSN are trademarks of Sony Interactive
+AGPL-3.0-or-later, see [LICENSE](LICENSE), except the C client in [`client/`](client), which stays MIT ([client/LICENSE](client/LICENSE)) so any game or recompiler can build it in. Code from upstream psnr stays under its MIT licence and copyright line too, kept in [LICENSE-MIT](LICENSE-MIT); [NOTICE.md](NOTICE.md) says which is which. PlayStation, PS3 and PSN are trademarks of Sony Interactive
 Entertainment, Xbox and Xbox 360 of Microsoft, and Nintendo of Nintendo, used only to say which games the server is for.
 
 <p align="center"><img src="docs/img/divider.svg" alt="" width="660"></p>

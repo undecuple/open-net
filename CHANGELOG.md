@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+- Licence: re-psn moves from MIT to AGPL-3.0-or-later, except the C client in `client/`, which stays MIT (now with its
+  own `client/LICENSE`) so games and recompilers can keep building it in. Upstream psnr's code and re-psn's changes made
+  before this release stay available under MIT, in `LICENSE-MIT`; `NOTICE.md` has a table of which part is under which
+  licence. Release archives and the AppImage now also hold `LICENSE-MIT`, the installers copy it with the other files, the
+  container image's licence label reads `AGPL-3.0-or-later AND MIT`, and `CITATION.cff` lists both.
 - Docs: re-psn now reads as Private Server Network, for statically recompiled games in general: PS3 ports today, with
   PC ports and mods next and Xbox 360 and Nintendo recompilations later on the roadmap. The README, site and citation say
   so, and that re-psn is not affiliated with Sony, Microsoft or Nintendo. The roadmap and features list add those

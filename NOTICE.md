@@ -1,9 +1,24 @@
 # Third-party components and credits
 
 re-psn began as a fork of [sp00nznet/psnr](https://github.com/sp00nznet/psnr) (MIT), written by sp00nz, and is maintained by [undecuple](https://github.com/undecuple),
-who wrote the changes since the fork. The upstream licence and copyright line are in
-[LICENSE](LICENSE) and stay in re-psn, with a second line for its own changes; the server, the C client and the protocol are upstream's work, and re-psn's changes are listed in
+who wrote the changes since the fork. The server, the C client and the protocol are upstream's work, and re-psn's changes are listed in
 [CHANGELOG.md](CHANGELOG.md).
+
+## Licences
+
+| Part | Licence | Text |
+|---|---|---|
+| The C client: everything in `client/` (`psnr.c`, `psnr.h`, `psnr_app.c`, `psnr_app.h`, their tests and examples) | MIT for the whole folder; the four library sources (`psnr.c`, `psnr.h`, `psnr_app.c`, `psnr_app.h`) also say `SPDX-License-Identifier: MIT` | [client/LICENSE](client/LICENSE) |
+| Everything else (the server, the desktop app and window, tools, scripts, workflows, docs and the website), as changed since 2026-12-15 | AGPL-3.0-or-later | [LICENSE](LICENSE) |
+| Code and text from upstream psnr (sp00nz and its contributors, up to upstream commit `78f4a72`) wherever it remains, and re-psn's changes made before 2026-12-15 | MIT, which still applies to those parts | [LICENSE-MIT](LICENSE-MIT) |
+
+re-psn's changes were MIT until 2026-12-15 and are AGPL-3.0-or-later from then on, apart from `client/`. Earlier releases
+stay under the licence they shipped with. A copy of re-psn that includes upstream code keeps upstream's copyright line and
+MIT notice, which [LICENSE-MIT](LICENSE-MIT) and [client/LICENSE](client/LICENSE) carry. Release archives hold `LICENSE`,
+`LICENSE-MIT` and this file.
+
+Contributors to re-psn since the fork: undecuple, and [Tzeentchnet](https://github.com/Tzeentchnet) (room kick tests and
+Medius scope notes, 2026-11-06, contributed under MIT and still available under MIT in the commits that added them).
 
 Feature page generator adapted from Project Helghast (https://github.com/undecuple/project-helghast, MIT, Copyright (c) 2026 undecuple): tools/features.py.
 Art generator (tools/art/make_art.py) adapted from Project Helghast (https://github.com/undecuple/project-helghast, MIT, Copyright (c) 2026 undecuple): tools/release/installer_art.py, tools/features.py.
@@ -14,7 +29,7 @@ Light colours of the desktop app and the status page from gruvbox-material (http
 |---|---|---|
 | Go standard library | the server (`server/`) uses nothing else | BSD-3-Clause (Go) |
 | [Bubble Tea](https://github.com/charmbracelet/bubbletea) v2.3.0, [Lip Gloss](https://github.com/charmbracelet/lipgloss) v2.1.1, `github.com/charmbracelet/x/term` and the modules they need ([list](app/README.md#dependencies)) | the desktop app's terminal UI, built into `re-psn-app` (`app/`); not in the server | MIT (Charmbracelet, Inc. and the authors of each module); `golang.org/x/sync` and `golang.org/x/sys`: BSD-3-Clause (Go); `github.com/bits-and-blooms/bitset`: BSD-3-Clause (the bitset authors) |
-| `client/psnr.c`, `client/psnr.h`, `client/psnr_app.c`, `client/psnr_app.h` | the C client and its local trophy SDK, four files with no dependencies; `psnr.c` and `psnr.h` were written for upstream psnr | MIT |
+| `client/psnr.c`, `client/psnr.h`, `client/psnr_app.c`, `client/psnr_app.h` | the C client and its local trophy SDK, four files with no dependencies; `psnr.c` and `psnr.h` were written for upstream psnr | MIT ([client/LICENSE](client/LICENSE)); stays MIT under re-psn |
 | [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) | the font in the images in `docs/img/`; fetched by `tools/art/make_art.py`, not committed or shipped | SIL Open Font License 1.1, JetBrains |
 | [Pillow](https://python-pillow.org/) | runs `tools/art/make_art.py`; in CI only, not shipped | MIT-CMU |
 | [govulncheck](https://pkg.go.dev/golang.org/x/vuln/cmd/govulncheck), [gitleaks](https://github.com/gitleaks/gitleaks) | run in CI only; not shipped | BSD-3-Clause, MIT |

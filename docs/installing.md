@@ -121,7 +121,7 @@ file servers. BusyBox wget is refused, since it cannot be limited to HTTPS.
 The binary goes to `~/.local/bin/re-psn` with mode 0755. It is written under a temporary name in the same folder and then
 renamed over the old one, so a running server keeps its file and a failed run leaves nothing half-written.
 
-The archive's `LICENSE`, `NOTICE.md` and `examples/` go to `~/.local/share/re-psn/vX.Y.Z/` (under `XDG_DATA_HOME` if set).
+The archive's `LICENSE`, `LICENSE-MIT`, `NOTICE.md` and `examples/` go to `~/.local/share/re-psn/vX.Y.Z/` (under `XDG_DATA_HOME` if set).
 The examples are the settings file, the systemd unit and the proxy examples. An existing folder for that version is kept as it
 is. When the folder is not on `PATH`, the script prints the line to add to `~/.profile`, for example:
 
@@ -133,7 +133,7 @@ Then `re-psn` starts the server; `re-psn -http 127.0.0.1:36101` also turns on th
 [running.md](running.md) for the flags.
 
 With `--app` the script installs `re-psn-app` (from `re-psn-app-vX.Y.Z-linux-<arch>.tar.gz`) in the same way, with the same
-checks and the same folder, and copies the archive's `LICENSE`, `NOTICE.md` and `README.md` to `~/.local/share/re-psn-app/vX.Y.Z/`.
+checks and the same folder, and copies the archive's `LICENSE`, `LICENSE-MIT`, `NOTICE.md` and `README.md` to `~/.local/share/re-psn-app/vX.Y.Z/`.
 It installs the app *instead of* the server (run it twice for both), and cannot be combined with `--appimage`. If the archive also holds
 `re-psn-window` (v0.8.0 and later do), it is installed beside the app and its host, and the three files are replaced, and restored if a
 replacement fails, together; an older release without it leaves an installed `re-psn-window` alone and the script says so. Start the app
@@ -157,11 +157,11 @@ powershell -ExecutionPolicy Bypass -File install.ps1 -DryRun
 It is written for Windows PowerShell 5.1 and PowerShell 7 (`pwsh -File install.ps1`), but it has been tested on PowerShell 7
 only. It needs no administrator rights, turns on TLS 1.2, and checks the zip with `Get-FileHash` against `SHA256SUMS`. `-Dir` picks another folder. `re-psn.exe` is copied under a
 temporary name and moved over the old one; a running server has to be stopped first, and the script says so. `LICENSE`,
-`NOTICE.md` and `examples\` go to `%LOCALAPPDATA%\re-psn\vX.Y.Z\`. Without `-AddToPath` it changes no PATH and prints the
+`LICENSE-MIT`, `NOTICE.md` and `examples\` go to `%LOCALAPPDATA%\re-psn\vX.Y.Z\`. Without `-AddToPath` it changes no PATH and prints the
 command that would add the folder to the user PATH. `-AddToPath` rewrites the user PATH as plain text, so an entry that used `%VARIABLE%` references loses its expansion.
 
 With `-App` the script installs `re-psn-app.exe` (from `re-psn-app-vX.Y.Z-windows-amd64.zip`) the same way, into the same folder,
-and copies `LICENSE`, `NOTICE.md` and `README.md` to `%LOCALAPPDATA%\re-psn-app\vX.Y.Z\`. It installs the app instead of the server and
+and copies `LICENSE`, `LICENSE-MIT`, `NOTICE.md` and `README.md` to `%LOCALAPPDATA%\re-psn-app\vX.Y.Z\`. It installs the app instead of the server and
 needs v0.7.0 or later. If the zip also holds `re-psn-window.exe` (v0.8.0 and later do), it is installed beside the app and its host and
 the three files are replaced, and restored if a replacement fails, together; an older release without it leaves an installed one alone and the
 script says so. Run `re-psn-app.exe`: it opens in the window when `re-psn-window.exe` is beside it, and in your browser otherwise

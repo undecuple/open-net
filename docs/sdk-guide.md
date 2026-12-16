@@ -191,7 +191,7 @@ declarations, and `-D_POSIX_C_SOURCE=200809L` still fails on `IFF_BROADCAST` and
 has `extern "C"` guards for C++.
 
 **Route 1: vendor the two files.** This is the simplest route. Copy `psnr.c` and `psnr.h` from the **same reviewed commit**
-into your tree, keep the repository's `LICENSE` and the credits in `NOTICE.md`, and compile them with your game:
+into your tree, keep `client/LICENSE` (MIT) and the credits in `NOTICE.md`, and compile them with your game:
 
 ```sh
 mkdir -p vendor

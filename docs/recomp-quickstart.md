@@ -260,6 +260,7 @@ The [NAT lab](../lab/README.md) reproduces routers in Docker for the transport, 
 
 ## Licences and credits
 
-re-psn is under the MIT licence in [LICENSE](../LICENSE), which carries two copyright lines: the original psnr author's
-and re-psn's. Keep both lines with any copy of re-psn's files, including a client copy inside a port, and keep the credits
-in [NOTICE.md](../NOTICE.md). ps3recomp has its own licence and credits in its repository.
+The C client in `client/` is under the MIT licence in [client/LICENSE](../client/LICENSE), which carries two copyright
+lines: the original psnr author's and re-psn's. Keep both lines with a client copy inside a port, and keep the credits in
+[NOTICE.md](../NOTICE.md). The rest of re-psn (the server, the app and the tools) is AGPL-3.0-or-later
+([LICENSE](../LICENSE)); a port that only builds in the client is not affected by that. ps3recomp has its own licence and credits in its repository.

@@ -196,7 +196,7 @@ CREDITS = (
     "[ps3recomp](https://github.com/sp00nznet/ps3recomp) is the recompiler whose NP modules use the client.",
     "The site's colours follow the [undecuple page](https://undecuple.github.io/me/), which credits them to [guts.nvim](https://github.com/vossenwout/guts.nvim) (that repository states no licence). The light colours of the desktop app and the status page are from [gruvbox-material](https://github.com/sainnhe/gruvbox-material) (MIT, Copyright (c) 2020 sainnhe).",
 )
-LICENCE = ("MIT, see [LICENSE](LICENSE); upstream's copyright line is kept and a line for re-psn's own changes is added. PlayStation, PS3 and PSN are "
+LICENCE = ("AGPL-3.0-or-later, see [LICENSE](LICENSE), except the C client in [`client/`](client), which stays MIT ([client/LICENSE](client/LICENSE)) so any game or recompiler can build it in. Code from upstream psnr stays under its MIT licence and copyright line too, kept in [LICENSE-MIT](LICENSE-MIT); [NOTICE.md](NOTICE.md) says which is which. PlayStation, PS3 and PSN are "
            "trademarks of Sony Interactive Entertainment, Xbox and Xbox 360 of Microsoft, and Nintendo of Nintendo, used only to say "
            "which games the server is for.")
 # (path, title, what is in it); each path must exist
@@ -619,8 +619,8 @@ def render_page(data):
     w('<li><a href="https://github.com/sp00nznet/ps3recomp">ps3recomp</a> is the recompiler whose NP modules use the client.</li>\n')
     w('<li>The site\'s colours follow the <a href="https://undecuple.github.io/me/">undecuple page</a>, which credits them to <a href="https://github.com/vossenwout/guts.nvim">guts.nvim</a> (that repository states no licence). The light colours of the desktop app and the status page are from <a href="https://github.com/sainnhe/gruvbox-material">gruvbox-material</a> (MIT, Copyright (c) 2020 sainnhe).</li>\n')
     w('</ul>\n')
-    w(f'<p>MIT, see <a href="{esc(doc_url("LICENSE"))}">LICENSE</a>; upstream\'s copyright line is kept and a line for re-psn\'s own changes is added. PlayStation, PS3 and PSN are '
-      'trademarks of Sony Interactive Entertainment, used only to say what the server stands in for.</p>\n')
+    w(f'<p>AGPL-3.0-or-later, see <a href="{esc(doc_url("LICENSE"))}">LICENSE</a>, except the C client in <code>client/</code>, which stays MIT (<a href="{esc(doc_url("client/LICENSE"))}">client/LICENSE</a>) so any game or recompiler can build it in. Code from upstream psnr stays under its MIT licence and copyright line too, kept in <a href="{esc(doc_url("LICENSE-MIT"))}">LICENSE-MIT</a>; <a href="{esc(doc_url("NOTICE.md"))}">NOTICE.md</a> says which is which. PlayStation, PS3 and PSN are '
+      'trademarks of Sony Interactive Entertainment, Xbox and Xbox 360 of Microsoft, and Nintendo of Nintendo, used only to say which games the server is for.</p>\n')
     w('</section>\n')
 
     w('</main>\n<footer>\n')
