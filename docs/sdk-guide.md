@@ -22,6 +22,11 @@ next".
 list of pitfalls. Read Part I once, in order. Use Parts II and III as recipes: later recipes build on the header
 `psnr_util.h` that chapters 6 to 8 grow part by part, so keep it as you go.
 
+**Short on time?** This is a long guide (19 chapters). For a first working connection read chapter 2 (build and a first
+program), chapter 3 (the connection lifecycle) and chapter 6 (rooms), then run the checklist in chapter 17. Come back to
+the other chapters when your port needs them: pushes (7), leaderboards (8), NAT traversal (11), the relay (12). Unknown
+words are in the [glossary](#18-glossary).
+
 **The three parts.**
 
 - Part I, Foundations: what the pieces are, a first program, the connection lifecycle, blocking and threads, and version

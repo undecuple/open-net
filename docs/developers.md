@@ -46,7 +46,9 @@ is nothing to download for it. The desktop app in `app/` has a few; `go test` fe
 | `deploy/`, `docker/`, `lab/` | Example settings and proxy configs; container files; the NAT lab |
 | `scripts/` | Install, release and deploy-check scripts |
 
-[Architecture](architecture.md) shows how the parts fit. [Protocol](api.md) lists every message.
+[Architecture](architecture.md) shows how the parts fit. [Protocol](api.md) lists every message. To find the file for
+a job, use the [code map](code-map.md): it names the file and function for each area, the main request paths, and
+which test covers what.
 
 ## Add a feature, start to end
 
@@ -69,7 +71,8 @@ difference; CI runs it.
 | `docs/features.tsv` (and `ROADMAP.md` tags) | `python3 tools/features.py` | `docs/features.md` |
 | `docs/features.tsv` | `python3 tools/badges.py` | `docs/img/badges/*.svg`, status badges |
 | features, `VERSION`, the README settings table, `CHANGELOG.md`, `go.mod` | `python3 tools/site.py` | `site/index.html`, `site/action.html`, `site/discuss.html`, `site/data.json`, `site/discord-badge.svg` |
-| palette, transcripts, features | `python3 tools/art/make_art.py` | `docs/img/*.png`, `tools/art/art.json` |
+| `docs/art/palette.json`, `VERSION` | `python3 tools/project_facts.py` | `docs/project-facts.svg`, the README's Project Facts label |
+| `docs/art/palette.json`, `docs/art/transcripts/` | `python3 tools/art/make_art.py` | `docs/img/banner.svg`, `banner.png`, `social.png`, `term-*.png`, `tools/art/art.json` |
 
 Do not edit an output by hand. `site/style.css` and `site/terminal.js` are written by hand. The art script needs Pillow
 and a pinned font that `--fetch-fonts` downloads, so run it only when you change the art inputs; CI checks the rest.
