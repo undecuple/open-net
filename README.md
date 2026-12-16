@@ -4,7 +4,7 @@
 
 # re-psn
 
-**re-psn // Unofficial fan work: your own matchmaking and leaderboard server for statically recompiled PS3 games. One small binary, no account of its own, no cloud service.**
+**re-psn // Private Server Network. Unofficial fan work: your own matchmaking and leaderboard server for statically recompiled games, PS3 ports today, with PC, Xbox 360 and Nintendo ports on the [roadmap](ROADMAP.md). One small binary, no account of its own, no cloud service.**
 
 [![CI](https://img.shields.io/github/actions/workflow/status/undecuple/re-psn/ci.yml?branch=main&label=CI&labelColor=2b2733&style=flat-square)](https://github.com/undecuple/re-psn/actions/workflows/ci.yml) <!-- version -->![version v0.17.0](https://img.shields.io/badge/pre--release-v0.17.0-997e95?labelColor=2b2733&style=flat-square)<!-- /version --> [![licence: MIT](https://img.shields.io/badge/licence-MIT-a7d8b0?labelColor=2b2733&style=flat-square)](LICENSE) [![Discord: join](https://img.shields.io/badge/Discord-join-8288a0?logo=discord&logoColor=e1ffe5&labelColor=2b2733&style=flat-square)](https://discord.gg/W8fMT78Q7k) [![Ask DeepWiki](https://img.shields.io/badge/Ask-DeepWiki-787487?labelColor=2b2733&style=flat-square)](https://deepwiki.com/undecuple/re-psn)
 
@@ -14,7 +14,8 @@
 
 > [!IMPORTANT]
 > **Bring your own game.** This repository has no game code, assets, keys, firmware or BIOS, and you need none from it. Play
-> only games you own. re-psn is not affiliated with or endorsed by Sony Interactive Entertainment.
+> only games you own. re-psn is not affiliated with or endorsed by Sony Interactive Entertainment, Microsoft or Nintendo. In
+> re-psn, PSN stands for Private Server Network; it is not PlayStation Network.
 
 > [!NOTE]
 > **re-psn is not RePSN.** RePSN (repsn.org) is a separate project with its own accounts, emulator build and servers.
@@ -627,7 +628,7 @@ Command output has a file header, line-number gutter and syntax-style colours. S
 ## Licence
 
 MIT, see [LICENSE](LICENSE); upstream's copyright line is kept and a line for re-psn's own changes is added. PlayStation, PS3 and PSN are trademarks of Sony Interactive
-Entertainment, used only to say what the server stands in for.
+Entertainment, Xbox and Xbox 360 of Microsoft, and Nintendo of Nintendo, used only to say which games the server is for.
 
 <p align="center"><img src="docs/img/divider.svg" alt="" width="660"></p>
 

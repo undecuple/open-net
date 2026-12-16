@@ -10,10 +10,10 @@ What re-psn does today and what is planned, one row per feature. Each status res
 | not yet verified | merged, but nothing in the repository checks it | 3 |
 | partial | merged in part, or with known gaps | 17 |
 | in progress | an open pull request or branch | 0 |
-| planned | wanted and intended, not started | 8 |
-| later | after the planned items, or after a decision | 7 |
+| planned | wanted and intended, not started | 11 |
+| later | after the planned items, or after a decision | 11 |
 | declined | will not be done | 1 |
-| all | | 88 |
+| all | | 95 |
 
 ## Rooms and matchmaking
 
@@ -24,12 +24,14 @@ What re-psn does today and what is planned, one row per feature. Each status res
 | `rooms-codes` | **Invite-only rooms**: An 8-character code per room (`SET_ROOM_ACCESS`, `JOIN_BY_CODE`, `GET_ROOM_ACCESS`). The room leaves search and the status page, which counts unlisted rooms. A connection that sends too many wrong codes is closed. | available | 0.2.0 | [`server/codes_test.go`](../server/codes_test.go), [`TestInviteOnlyRoom`](../server/codes_test.go), [`TestCodeGuessesCloseTheConnection`](../server/codes_test.go), [`TestCodeStaysOutOfLogAndStatus`](../server/codes_test.go), [#7](https://github.com/undecuple/re-psn/pull/7) | Protocol 0.4: `HELLO_ACK` flags bit 1 says the server has them. Codes are never logged. |
 | `rooms-compat` | **Compatibility keys**: A game can send a short key built from its build id and its sorted mod list (`SET_COMPAT_KEY`, GET_CAPS bit 8). Its rooms then carry the key, search lists only rooms with the same key, and a join into a room with another key is refused with error 11. Players without a key see only rooms without one. The status page and `/api/rooms` show each room's key. | available | 0.13.0 | [`server/compat_test.go`](../server/compat_test.go), [`TestCompatKeySearchAndJoin`](../server/compat_test.go), [`TestCompatKeyJoinByCode`](../server/compat_test.go), [`TestCompatKeyBounds`](../server/compat_test.go), [`TestCClient`](../server/client_test.go) | The C client's `psnr_set_compat_key` sends it. The key is not secret; docs/integrating.md says how to build it. |
 | `rooms-private` | **Private rooms**: Matching2 room passwords, private slots and join by room ID. A relay-only variant that keeps members' addresses hidden from each other is also wanted. | planned |  | [`ROADMAP.md`](../ROADMAP.md) | The relay-only variant is not designed yet. |
+| `match-queue` | **Matchmaker queue**: Players queue with properties (mode, region, a skill range); the server forms a group and creates its room. Off unless a host turns it on. | planned |  | [`ROADMAP.md`](../ROADMAP.md) | Modelled on Nakama's matchmaker. Not started. |
 
 ## Leaderboards
 
 | ID | Feature | Status | Since | Evidence | Note |
 |---|---|---|---|---|---|
 | `scores-boards` | **Leaderboards**: Modelled on sceNpScore: each player's best score is kept, a tie goes to whoever scored first, boards are higher-is-better or lower-is-better, and ranks are read by range or by online ID. | available | 0.1.0 | [`server/scores.go`](../server/scores.go), [`TestScores`](../server/server_test.go) | Upstream work. Kept in memory: a restart empties every board, unless a score file keeps them (store-file). |
+| `lb-scheduled` | **Scheduled leaderboards**: Leaderboards that reset on a schedule, and tournaments with start and end times and join rules. Off unless a host turns it on. | later |  |  | Modelled on Nakama's leaderboards and tournaments. Not started. |
 
 ## Players
 
@@ -38,6 +40,7 @@ What re-psn does today and what is planned, one row per feature. Each status res
 | `players-names` | **One player per name**: Names are compared case-insensitively. A HELLO with a name held from another address gets ERROR 8 (name taken); from the same address it is the same player reconnecting, and the old connection is closed. | available | 0.2.0 | [`TestNameTakenFromAnotherAddress`](../server/server_test.go), [`TestSameAddressReconnectTakesOver`](../server/server_test.go) | No passwords: a name is not authenticated. |
 | `players-friends` | **Friends, presence and invites**: Current source has authenticated per-relay friend requests, mutual acceptance, decline/cancel/remove and blocks through the optional client and TLS companion. Game-facing sceNpBasic friends, online/title/room presence, invitations and join-a-friend remain planned. | partial | 0.7.0 | [`app/framework/social.go`](../app/framework/social.go), [`app/internal/webui`](../app/internal/webui), [`docs/client-ui.md`](client-ui.md), [`docs/app-framework.md`](app-framework.md) | Client consent lists work independently of game-protocol names. No public directory, automatic acceptance, live presence or invites. A cached snapshot is not a live online list. |
 | `players-accounts` | **Portable identities and per-host friend accounts**: App-owned Ed25519 identity with encrypted portable backup, explicit per-host mTLS registration and mutually accepted friend lists. | partial | 0.7.0 | [`app/framework`](../app/framework), [`app/integration/framework_test.go`](../app/integration/framework_test.go), [`docs/app-framework.md`](app-framework.md) | Working synthetic key-control/restore and independent-host friendship scenarios; Separate opt-in companion. No provider badge, authenticated gameplay admission, host-to-host sharing, live presence, invites or trophy upload. |
+| `players-parties` | **Parties**: A small group that stays together across rooms and joins the matchmaker queue as one. Off unless a host turns it on. | later |  |  | Modelled on Nakama's parties. Not started. |
 
 ## Limits
 
@@ -102,6 +105,7 @@ What re-psn does today and what is planned, one row per feature. Each status res
 | `store-backup` | **Backup and restore**: Documented backup and restore for each database: copy steps for the score file (`-db file:PATH`); a backup command or a copy procedure for SQLite; a dump command with timer and cron examples for PostgreSQL and MariaDB. How long backups are kept is up to the host. | partial | 0.15.0 | [`docs/running.md`](running.md), [`server/store/file.go`](../server/store/file.go), [`TestFileAtomicSave`](../server/store/file_test.go) | Written for the score file only: when a copy is safe while the server runs (each save replaces the file whole by a rename) and how to restore one. Not run as a drill. SQLite, PostgreSQL and MariaDB do not exist yet, so neither do their steps. |
 | `store-postgres` | **PostgreSQL storage**: A PostgreSQL backend for hosts who bring their own database; the server does not run or manage it. | later |  |  | After store-sqlite. |
 | `store-mariadb` | **MariaDB storage**: A MariaDB backend for hosts who bring their own database; the server does not run or manage it. | later |  |  | After store-sqlite. |
+| `store-objects` | **Per-player storage**: Key-value objects per player and game, with read and write permissions (owner only, or readable by others), in two tiers. Anonymous players: a small quota, in memory, dropped after a set time and at a restart. Signed-in players (a sign-in pass): a larger quota, kept across restarts in the server's store or, for a host short on disk, on a separate storage service. The host sets both quotas. Off unless a host turns it on. | planned |  | [`ROADMAP.md`](../ROADMAP.md) | Modelled on Nakama's storage engine. Not started. |
 
 ## High availability
 
@@ -197,5 +201,13 @@ What re-psn does today and what is planned, one row per feature. Each status res
 | `docs-website` | **Project website**: A static page generated by `tools/site.py` from the features list, version, settings table and changelog. A dependency-free terminal-style interface adds commands, autocomplete/history, numbered framed output and phone tabs; a plain view and script-free fallback remain. The project site uses one dark theme, local monospace fonts and the README palette, with no external assets except the discussion embed, which loads only when the reader asks for it. GitHub Pages deploys site/. | partial | 0.3.0 | [`tools/site.py`](../tools/site.py), [`tools/test_site.py`](../tools/test_site.py), [`site/index.html`](../site/index.html), [`site/style.css`](../site/style.css), [`.github/workflows/pages.yml`](../.github/workflows/pages.yml), [`tools/terminal.test.js`](../tools/terminal.test.js), [`tools/site_browser_check.mjs`](../tools/site_browser_check.mjs), [`docs/website.md`](website.md) | Published at https://undecuple.github.io/re-psn/ while PAGES_ENABLED is true. The website is read-only, separate from the optional local client and server status page. Unit/optional headless checks cover command typing, autocomplete/history, selection without gutter numbers, narrow layouts and static fallbacks. A physical keyboard/screen reader/phone and self-hosted font remain unverified or unfinished. |
 | `repo-check` | **Repository layout check**: An offline CI check of tracked root filenames and top-level directories, local Markdown links and heading/explicit anchors, and static repository input paths in workflows and Dependabot. | available | 0.4.0 | [`tools/repo_check.py`](../tools/repo_check.py), [`tools/test_repo_check.py`](../tools/test_repo_check.py), [`tools/repo_layout.json`](../tools/repo_layout.json), [`.github/workflows/ci.yml`](../.github/workflows/ci.yml), [`CONTRIBUTING.md`](../CONTRIBUTING.md) | Python standard library and Git only. Does not fetch external links, evaluate arbitrary shell/YAML expressions or validate generated artifact paths. |
 | `docs-integration` | **Recomp developer integration**: A source-pinned guide for ps3recomp ports and direct C/C++ adapters: build/startup, callback ownership, message lifetime, failure handling and peer/relay boundaries. A synthetic minimal C example exercises HELLO and room search in the required native-client test. | available | 0.4.0 | [`docs/integrating.md`](integrating.md), [`client/examples/minimal.c`](../client/examples/minimal.c), [`TestCClient`](../server/client_test.go) | Runtime integration was inspected at the linked upstream revision; no actual title was built or run for the guide. Native example/conformance checks are synthetic loopback evidence, not gameplay or NAT certification. |
+
+## Platforms
+
+| ID | Feature | Status | Since | Evidence | Note |
+|---|---|---|---|---|---|
+| `platform-pc` | **Games that are not PS3 ports**: PC ports and mods use the server with any game ID of up to 12 bytes; a guide for them, and the C client's PSNR_TITLE accepting any such ID. | planned |  | [`ROADMAP.md`](../ROADMAP.md) | The server already accepts any non-empty 12-byte ID; only the guide and PSNR_TITLE are missing. |
+| `platform-xbox360` | **Xbox 360 recompilations**: An adapter for the online calls of Xbox 360 recompilations, such as XenonRecomp ports. No Xbox Live service, accounts or keys. | later |  |  | Not started. |
+| `platform-nintendo` | **Nintendo recompilations**: An adapter for the netplay or online calls of Nintendo recompilations, such as N64Recomp ports. No Nintendo online service, accounts or keys. | later |  |  | Not started. |
 
 The order of the planned work is in [ROADMAP.md](../ROADMAP.md).

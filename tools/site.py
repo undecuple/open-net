@@ -55,7 +55,7 @@ GISCUS = {
 }
 # The Discord server's invite (the same one the README gives) and the badge that links to it on the home page.
 DISCORD_URL = "https://discord.gg/W8fMT78Q7k"
-UNOFFICIAL = "Unofficial; not affiliated with Sony."
+UNOFFICIAL = "Unofficial; not affiliated with Sony, Microsoft or Nintendo."
 AI_LINE = "Developed with AI agent assistance."
 
 # status -> colour class (see the .tag rules in site/style.css)
@@ -197,7 +197,8 @@ CREDITS = (
     "The site's colours follow the [undecuple page](https://undecuple.github.io/me/), which credits them to [guts.nvim](https://github.com/vossenwout/guts.nvim) (that repository states no licence). The light colours of the desktop app and the status page are from [gruvbox-material](https://github.com/sainnhe/gruvbox-material) (MIT, Copyright (c) 2020 sainnhe).",
 )
 LICENCE = ("MIT, see [LICENSE](LICENSE); upstream's copyright line is kept and a line for re-psn's own changes is added. PlayStation, PS3 and PSN are "
-           "trademarks of Sony Interactive Entertainment, used only to say what the server stands in for.")
+           "trademarks of Sony Interactive Entertainment, Xbox and Xbox 360 of Microsoft, and Nintendo of Nintendo, used only to say "
+           "which games the server is for.")
 # (path, title, what is in it); each path must exist
 DOCS = (
     ("docs/website.md", "Website controls", "Numbered terminal output, keyboard controls and contributor checks"),
@@ -538,7 +539,7 @@ def render_page(data):
     w('<meta name="viewport" content="width=device-width, initial-scale=1">\n')
     w(f'<meta http-equiv="Content-Security-Policy" content="{esc(CSP)}">\n')
     w('<meta name="color-scheme" content="dark">\n')
-    w(f'<meta name="description" content="Matchmaking rooms and leaderboards for statically recompiled PS3 games, with NAT traversal and an optional relay. {esc(UNOFFICIAL)}">\n')
+    w(f'<meta name="description" content="re-psn, Private Server Network: matchmaking rooms and leaderboards for statically recompiled games (PS3 ports today), with NAT traversal and an optional relay. {esc(UNOFFICIAL)}">\n')
     w(f'<title>{esc(TITLE)}</title>\n')
     w('<link rel="icon" href="favicon.svg" type="image/svg+xml">\n<link rel="stylesheet" href="style.css">\n<script src="terminal.js" defer></script>\n</head>\n<body id="top">\n')
     w('<a class="skip" href="#overview">Skip to the content</a>\n')

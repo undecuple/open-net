@@ -10,16 +10,23 @@ What re-psn has, what is being worked on, and what comes next. Each item starts 
 > scope below is specific to re-psn. Upstream's own roadmap, including ps3recomp work, is in
 > [psnr's ROADMAP.md](https://github.com/sp00nznet/psnr/blob/main/ROADMAP.md).
 
+re-psn, the Private Server Network, began with statically recompiled PS3 games and aims to serve any recompiled
+game: PC ports and mods first, then Xbox 360 and Nintendo recompilations. The server is not tied to a platform: a game
+names itself with any ID of up to 12 bytes, and each platform gets its own adapter, as ps3recomp's NP modules are for
+PS3. Features modelled on [Nakama](https://heroiclabs.com/nakama/) (a matchmaker queue, parties, scheduled
+leaderboards, per-player storage) are added one by one, each off unless a host turns it on.
+
 re-psn is for a group of players running their own server: a LAN, a tailnet, or
 friends connecting to one person's machine. The goal is for that group to have
 everything a title's online mode needs: matchmaking, friends, invites,
 leaderboards, per-player storage.
 
-It is **not** a public PSN replacement:
+It is **not** a public replacement for PSN, Xbox Live or Nintendo's online services:
 - no central server that every player depends on, and no built-in server directory (a server is listed anywhere only if its host opts in; the project's own public server is one server among any others);
 - the game protocol keeps an unauthenticated name; optional desktop identities and per-host friend accounts
   are separate, explicitly registered services, without a public directory;
-- no live Sony infrastructure, impersonation of Sony's servers, real PSN authentication or real PSN tickets;
+- no live Sony, Microsoft or Nintendo infrastructure, impersonation of their servers, or real PSN, Xbox Live or Nintendo
+  authentication or tickets;
 - no DNAS, DRM, commerce, publisher services, or reliance on real keys, credentials or other secrets.
 
 The existing path uses ps3recomp's NP modules and psnr's own protocol. In addition, explicitly opt-in,
@@ -167,9 +174,19 @@ Nothing is in progress right now; no feature is tagged in-progress.
 
 In about this order.
 
+### Platforms
+- [platform-pc] Games that are not PS3 ports (PC ports and mods): a guide to using re-psn with any game ID, and the C
+  client's `PSNR_TITLE` accepting any ID of up to 12 bytes.
+
 ### Storage, off unless a host turns it on
 - [store-sqlite] SQLite storage for data that one JSON file does not suit, such as player records once accounts exist.
   Leaderboards already survive a restart with the score file (`-db file:PATH`, v0.13.0).
+- [store-objects] Per-player storage, off unless a host turns it on: key-value objects per player and game, with read and
+  write permissions (owner only, or readable by others), in two tiers. Anonymous players (the game's unauthenticated name)
+  get a small quota, kept in memory and dropped after a set time and at a restart. Signed-in players (a sign-in pass,
+  see players-accounts) get a larger quota, kept across restarts, either in the server's own store (store-sqlite) or, for
+  a host short on disk, on a separate storage service instead of the game and relay server. The host sets both quotas.
+  Modelled on Nakama's storage engine.
 - Backup and restore steps for each database that comes after the score file (store-backup).
 
 ### Running a server
@@ -190,12 +207,22 @@ In about this order.
 
 ### Players and rooms
 - [rooms-private] Room passwords, private slots and join by room ID.
+- [match-queue] A matchmaker queue, off unless a host turns it on: players queue with properties (mode, region, a skill
+  range), and the server forms a group and creates its room. Modelled on Nakama's matchmaker.
 - Game-facing friend integration, live presence, invitations and join-a-friend beyond the current opt-in consent lists.
 - The rest of the connection check (net-checks): NAT type, whether another player can be reached, loss and whether each
   peer is up.
 
 ## Later
 
+- [platform-xbox360] Xbox 360 recompilations (such as XenonRecomp ports): an adapter for their online calls, like the
+  ps3recomp bridge. No Xbox Live service, accounts or keys.
+- [platform-nintendo] Nintendo recompilations (such as N64Recomp ports): an adapter for their netplay or online calls.
+  No Nintendo online service, accounts or keys.
+- [players-parties] Parties: a small group that stays together across rooms and joins the matchmaker queue as one, off unless a
+  host turns it on.
+- [lb-scheduled] Scheduled leaderboards: boards that reset on a schedule, and tournaments with start and end times and
+  join rules, off unless a host turns it on.
 - [store-postgres] PostgreSQL storage for hosts who bring their own database.
 - [store-mariadb] MariaDB storage for hosts who bring their own database.
 - [ha-multi] Several servers behind one address, kept on the back burner until one server is not enough.
@@ -207,7 +234,9 @@ In about this order.
 ## Not planned
 
 - [ha-handover] Live room handover: rooms that survive the loss of a server.
-- **A public PSN service or directory**, or access to live Sony infrastructure.
+- **A public PSN, Xbox Live or Nintendo service or directory**, or access to live Sony, Microsoft or Nintendo
+  infrastructure.
+- **Wallets, virtual currency or purchases** (Nakama's economy features): commerce stays out of scope.
 - **Real PSN authentication and tickets**, including issuing, verifying or accepting real tickets. TicketLogin is in
   scope only for the explicitly unauthenticated synthetic local envelope described above.
 - **SVO in re-psn.** A synthetic companion, if needed, is a separate decision and must not proxy live services.

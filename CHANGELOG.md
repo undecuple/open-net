@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+- Docs: re-psn now reads as Private Server Network, for statically recompiled games in general: PS3 ports today, with
+  PC ports and mods next and Xbox 360 and Nintendo recompilations later on the roadmap. The README, site and citation say
+  so, and that re-psn is not affiliated with Sony, Microsoft or Nintendo. The roadmap and features list add those
+  platforms and four features modelled on Nakama, each off unless a host turns it on: a matchmaker queue, per-player
+  storage (small and temporary for anonymous players; larger and kept for signed-in players, optionally on a separate
+  storage service), parties and scheduled leaderboards. Wallets and purchases stay out of scope.
 - Releases: every release file listed in `SHA256SUMS`, and every container image pushed to ghcr.io, gets a build provenance
   attestation (`actions/attest-build-provenance`, signed through GitHub's Sigstore instance), so
   `gh attestation verify FILE --repo undecuple/re-psn` shows which workflow run and commit built it. The release's draft
