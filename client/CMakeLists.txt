@@ -18,8 +18,17 @@ set_target_properties(psnr PROPERTIES C_STANDARD 11 C_EXTENSIONS ON)
 target_include_directories(psnr PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
   $<INSTALL_INTERFACE:include>)
+
+# Build-tree only. Compile the networking client with the consumer's flags.
+add_library(psnr_sources INTERFACE)
+add_library(psnr::sources ALIAS psnr_sources)
+target_sources(psnr_sources INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/psnr.c")
+target_include_directories(psnr_sources INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}")
+target_compile_features(psnr_sources INTERFACE c_std_11)
+
 if(WIN32)
   target_link_libraries(psnr PUBLIC ws2_32)
+  target_link_libraries(psnr_sources INTERFACE ws2_32)
 endif()
 
 install(TARGETS psnr EXPORT psnrTargets ARCHIVE DESTINATION lib)

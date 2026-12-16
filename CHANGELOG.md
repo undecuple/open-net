@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+- Client: a build-tree CMake target `psnr::sources` that compiles `psnr.c` with the port's own flags, and a
+  FetchContent example (`client/examples/fetchcontent/`, CMake 3.28 or newer); the installed `psnr::psnr` library is unchanged.
 - Docs: the documentation index starts with a "Where to start" table (what you want to do, what to read first, what
   next) and splits its developer list into adding online play to a port and changing re-psn itself; the SDK guide has a
   short path for a first connection; the developer guide's generated-files table names the project facts label and the
