@@ -501,25 +501,27 @@ environment and these three set (see [app/README.md](../app/README.md)):
 |---|---|---|
 | `PSNR_SERVER` | always | `host:port`: a host name (the app writes it in lower case) or a dotted IPv4 address, a port from 1 to 65535 |
 | `PSNR_TITLE` | when the game or the join link has a title ID | 4 capital letters, 5 digits, `_` and 2 digits, such as `NPWR00860_00` |
-| `PSNR_ROOM` | only for Play from a join link that names a room | a room number from 1 to 4294967295, decimal, no sign or leading zero |
+| `PSNR_ROOM` | only for Play from a join link that names a room | a room number from 1 to 9007199254740991 (2^53-1), decimal, no sign or leading zero |
 
 The client still reads no variable by itself. A game that wants them calls the helpers once, at startup:
 
 ```c
 char host[PSNR_HOST_MAX + 1], title[PSNR_TITLE_ID_LEN + 1];
 uint16_t port;
-uint32_t room;
+uint64_t room;   /* psnr_env_room64: the server's room IDs go up to 2^53-1 */
 int r = psnr_env_server(host, sizeof host, &port);   /* 1 set and valid, 0 unset or empty, -1 invalid */
 ```
 
-`psnr_env_server`, `psnr_env_title` and `psnr_env_room` read `PSNR_SERVER`, `PSNR_TITLE` and `PSNR_ROOM`. Each returns 1
+`psnr_env_server`, `psnr_env_title` and `psnr_env_room64` read `PSNR_SERVER`, `PSNR_TITLE` and `PSNR_ROOM` (the room into a
+`uint64_t`, from 1 to 9007199254740991). `psnr_env_room` and `psnr_room_parse` are the older 32-bit forms, kept for
+compatibility: they refuse a room above 4294967295, and the server's room IDs go up to 2^53-1, so use the 64-bit pair. Each returns 1
 when the variable is set and valid, 0 when it is unset or empty, and -1 when it is set but invalid, and writes its outputs
 only on 1. They accept the forms the app writes and refuse anything else instead of guessing: no spaces, signs or leading
 zeros, no trailing dots, and no IPv6 address, which the client cannot connect to. Players also type `PSNR_SERVER` by hand
 ([Connecting players](connecting.md), the app's line to give the game), so two allowances go beyond what the app writes:
 a host name in any letter case, which `psnr_env_server` writes out in lower case (`Play.Example.ORG` gives
 `play.example.org`; a label such as `0X1F` that reads as a number is still refused), and no port, which gives
-`PSNR_DEFAULT_PORT` (36100). `psnr_server_parse`, `psnr_title_parse` and `psnr_room_parse` apply the same rules to a string you pass, for
+`PSNR_DEFAULT_PORT` (36100). `psnr_server_parse`, `psnr_title_parse` and `psnr_room_parse64` apply the same rules to a string you pass, for
 tests or another source of settings.
 
 What a game does with them:
@@ -956,8 +958,8 @@ ConnectionError: connection lost: [Errno 32] Broken pipe
 | `psnr_connect_timeout(..., timeout_ms)` | client | `NULL`; `timeout_ms <= 0` is an immediate `NULL` | yes: DNS unbounded, rest bounded |
 | `psnr_connect_error()` | 0, an `ERROR` code, or `PSNR_E_POLICY` | none | no |
 | `psnr_set_connect_policy(fn, user)` | nothing | none | no |
-| `psnr_env_server(host, size, &port)`, `psnr_env_title(title)`, `psnr_env_room(&room)` | 1 set and valid, 0 unset or empty | -1 set but invalid | no |
-| `psnr_server_parse(s, host, size, &port)`, `psnr_title_parse(s, title)`, `psnr_room_parse(s, &room)` | the same, for a string | -1 | no |
+| `psnr_env_server(host, size, &port)`, `psnr_env_title(title)`, `psnr_env_room64(&room)` | 1 set and valid, 0 unset or empty | -1 set but invalid | no |
+| `psnr_server_parse(s, host, size, &port)`, `psnr_title_parse(s, title)`, `psnr_room_parse64(s, &room)` | the same, for a string | -1 | no |
 | `psnr_heartbeat(c)` | request id | 0 on a failed write | may wait up to 5 s on a stalled write |
 | `psnr_report_rtt(c, on)` | nothing | none | no |
 | `psnr_rtt_ms(c)` | ms, or -1 with no sample from the last 60 s | none | no |

@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+- Fix: a room ID above 4294967295 was refused by the C client's `PSNR_ROOM` helpers, by the desktop app's Play and by the
+  web UI's Play check, though the server's room IDs go up to 2^53-1 (one real room was 3988510895265004). Play now gives
+  a game any room from 1 to 9007199254740991.
+- Client: `psnr_room_parse64` and `psnr_env_room64` read `PSNR_ROOM` into a `uint64_t`, from 1 to 9007199254740991.
+  `psnr_room_parse` and `psnr_env_room` are unchanged, limited to 4294967295 and kept for compatibility; new code should
+  use the 64-bit pair. The guide's `adapter.c` example now uses it.
 - Client: a build-tree CMake target `psnr::sources` that compiles `psnr.c` with the port's own flags, and a
   FetchContent example (`client/examples/fetchcontent/`, CMake 3.28 or newer); the installed `psnr::psnr` library is unchanged.
 - Docs: the documentation index starts with a "Where to start" table (what you want to do, what to read first, what

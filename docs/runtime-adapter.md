@@ -137,8 +137,9 @@ Who owns what:
 - **Server.** Read `PSNR_SERVER` as `host[:port]`, with port 36100 when none is given. That is the form
   [Connecting players](connecting.md) and the desktop app's line for a game use. The client connects over IPv4 only, so
   refuse a bracketed IPv6 address. When `PSNR_SERVER` is not set, stay offline. `psnr_env_server` in `psnr.h` does this.
-- **Started by the desktop app.** Play also sets `PSNR_TITLE` (the title ID, when known) and `PSNR_ROOM` (a room number,
-  only from a join link). Read them with `psnr_env_title` and `psnr_env_room`: connect with the title, join the room after
+- **Started by the desktop app.** Play also sets `PSNR_TITLE` (the title ID, when known) and `PSNR_ROOM` (a room number
+  from 1 to 9007199254740991, only from a join link). Read them with `psnr_env_title` and `psnr_env_room64` (a
+  `uint64_t`; `psnr_env_room` stops at 4294967295 and refuses real rooms): connect with the title, join the room after
   the setup below, and stay in the lobby quietly when the room is unset, invalid or gone. `adapter.c` does this; the
   [SDK guide](sdk-guide.md#started-by-the-desktop-app) has the rules.
 - **Name.** The desktop app's line also sets `PS3_NET_ONLINE=1` and `PS3_NP_ONLINE_ID=name`. Those are the names
