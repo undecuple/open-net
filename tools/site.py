@@ -179,7 +179,8 @@ ROADMAP = (
 )
 # Paragraphs written once and used by the page and by the terminal interface (through data.json). Inline `code` and [text](link).
 ABOUT = (
-    "re-psn answers the matchmaking and leaderboard calls of a statically recompiled PS3 game, for a group running its own "
+    "re-psn answers the matchmaking and leaderboard calls of a statically recompiled game (PS3 ports today; PC, Xbox 360 "
+    "and Nintendo ports are on the roadmap), for a group running its own "
     "server: a LAN, a VPN, or friends connecting to one person's machine. The server keeps rooms and leaderboards and tells "
     "each player where the others are. Game traffic goes directly between players, and through the server only when two "
     "players cannot reach each other and the host has turned the relay on.",

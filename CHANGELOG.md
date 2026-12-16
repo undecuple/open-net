@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+- Site: the About paragraph says re-psn is for statically recompiled games, PS3 ports today, with PC, Xbox 360 and
+  Nintendo ports on the roadmap, as the README does.
 - Docs: a simpler README banner and social preview that say "Private Server Network" and show networking instead of one
   console: a server above a room of three players, two linked directly and the third through the relay. The banner is
   now an animated SVG (`docs/img/banner.svg`, about 20 KB): a few packets move slowly along the links and the cursor
