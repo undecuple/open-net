@@ -254,6 +254,9 @@ Pass `-DCMAKE_PREFIX_PATH=/tmp/psnr-cmake-prefix` when you configure your projec
 `find_package(psnr 1.2 ...)` with a version is not supported. Routes 2 to 4 were not run while writing this guide (the
 development shell has no CMake); route 1 and the `make` route were.
 
+For a CMake build that compiles just `psnr.c` with your own flags, see the
+[FetchContent example](sdk.md#compile-the-client-with-fetchcontent).
+
 ### The first program
 
 The program below does what every integration does first, in the order it does it: connect (with a time limit), read what

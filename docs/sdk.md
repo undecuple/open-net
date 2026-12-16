@@ -66,6 +66,37 @@ Pass `-DCMAKE_PREFIX_PATH=/tmp/psnr-cmake-prefix` when configuring your project.
 `find_package(psnr 1.2 ...)` with a version is not supported; ask for `psnr` without one. The target keeps compiler extensions
 on (gnu11) and links `ws2_32` on Windows; the Windows part is not tested here.
 
+### Compile the client with FetchContent
+
+Use the build-tree target `psnr::sources` to compile just `psnr.c` with your own target's flags. It supplies the
+include directory, a C11 requirement and Winsock on Windows. Link it privately to one target. Mixing it with
+another copy of `psnr.c` or `psnr::psnr` can duplicate the client. For the trophy SDK or an installed package,
+use the static library above.
+
+A ps3recomp port already compiles its own copy of `psnr.c`; do not add `psnr::sources` there.
+Winsock linking through `psnr::sources` has not been tested with MSVC on Windows.
+
+The [FetchContent example](../client/examples/fetchcontent/CMakeLists.txt) needs CMake 3.28 or newer so it can
+exclude the static library from the default build and install. Try it offline from the repository root with the
+server running as above:
+
+```sh
+cmake -S client/examples/fetchcontent -B build/example -DFETCHCONTENT_SOURCE_DIR_RE_PSN="$PWD"
+cmake --build build/example
+./build/example/psnr_minimal 127.0.0.1 36100 demo_one
+```
+
+Expect `HELLO` followed by `ROOM_LIST`. To fetch with Git instead, use a fresh build directory and replace the
+source override with `-DRE_PSN_REVISION=<full-commit-sha>` for a reviewed commit that provides `psnr::sources`.
+
+For your own port, copy the example through `FetchContent_MakeAvailable(re_psn)`, enable C in your project
+(`LANGUAGES C CXX` for a C++ port), then use your existing executable target:
+
+```cmake
+set_target_properties(mygame PROPERTIES C_EXTENSIONS ON)
+target_link_libraries(mygame PRIVATE psnr::sources)
+```
+
 ### Windows
 
 From a Developer Command Prompt (Visual Studio C++ tools), MSVC builds the client and the minimal example directly:
