@@ -47,13 +47,16 @@ func CheckTitle(s string) error {
 	return nil
 }
 
-// CheckRoom checks a room ID for a game: a decimal number from 1 to 4294967295 without a sign or leading zero.
+// maxRoom is the largest room ID: the server's room IDs are below 2^53, and 2^53-1 is exact in JavaScript.
+const maxRoom = 9007199254740991
+
+// CheckRoom checks a room ID for a game: a decimal number from 1 to 9007199254740991 (2^53-1) without a sign or leading zero.
 func CheckRoom(s string) error {
 	if s == "" || s[0] == '0' || strings.Trim(s, "0123456789") != "" {
-		return fmt.Errorf("the room %q is not a room number from 1 to 4294967295, so it is not given to the game", s)
+		return fmt.Errorf("the room %q is not a room number from 1 to 9007199254740991, so it is not given to the game", s)
 	}
-	if _, err := strconv.ParseUint(s, 10, 32); err != nil {
-		return fmt.Errorf("the room %q is not a room number from 1 to 4294967295, so it is not given to the game", s)
+	if n, err := strconv.ParseUint(s, 10, 64); err != nil || n > maxRoom {
+		return fmt.Errorf("the room %q is not a room number from 1 to 9007199254740991, so it is not given to the game", s)
 	}
 	return nil
 }

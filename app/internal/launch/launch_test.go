@@ -54,7 +54,8 @@ func TestEnvRefusesBadValues(t *testing.T) {
 		"title with =":      func(v *Values) { v.Title = "NPWR=0860_00" },
 		"room 0":            func(v *Values) { v.Room = "0" },
 		"room leading zero": func(v *Values) { v.Room = "042" },
-		"room too big":      func(v *Values) { v.Room = "4294967296" },
+		"room too big":      func(v *Values) { v.Room = "9007199254740992" },
+		"room 64 bits":      func(v *Values) { v.Room = "18446744073709551615" },
 		"room signed":       func(v *Values) { v.Room = "-1" },
 		"room with text":    func(v *Values) { v.Room = "42 x" },
 	} {
@@ -64,8 +65,10 @@ func TestEnvRefusesBadValues(t *testing.T) {
 			t.Errorf("%s: accepted %q", name, env)
 		}
 	}
-	if _, err := Env(nil, Values{Server: "192.0.2.1:1", Room: "4294967295"}); err != nil {
-		t.Errorf("the largest room was refused: %v", err)
+	for _, room := range []string{"4294967295", "4294967296", "3988510895265004", "9007199254740991"} {
+		if _, err := Env(nil, Values{Server: "192.0.2.1:1", Room: room}); err != nil {
+			t.Errorf("room %s was refused: %v", room, err)
+		}
 	}
 }
 
