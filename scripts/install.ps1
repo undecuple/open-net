@@ -363,7 +363,7 @@ function Install-RePsn([string]$Version, [string]$Dir, [bool]$AddToPath, [bool]$
         } else {
             $stage = Join-Path $tmp 'share'
             New-Item -ItemType Directory -Path $stage | Out-Null
-            $files = if ($App) { 'LICENSE', 'NOTICE.md', 'README.md' } else { 'LICENSE', 'NOTICE.md', 'examples' }
+            $files = if ($App) { 'LICENSE', 'LICENSE-MIT', 'NOTICE.md', 'README.md' } else { 'LICENSE', 'LICENSE-MIT', 'NOTICE.md', 'examples' }
             foreach ($f in $files) {
                 $p = Join-Path $extras $f
                 if (Test-Path -LiteralPath $p) { Copy-Item -LiteralPath $p -Destination $stage -Recurse }

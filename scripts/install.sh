@@ -339,7 +339,7 @@ fi
 shared=''
 if [ -n "$extras" ] && [ -n "$data" ]; then
   shared="$data/$pkg/$version"
-  if [ "$app" = 1 ]; then extra_files="LICENSE NOTICE.md README.md"; else extra_files="LICENSE NOTICE.md examples"; fi
+  if [ "$app" = 1 ]; then extra_files="LICENSE LICENSE-MIT NOTICE.md README.md"; else extra_files="LICENSE LICENSE-MIT NOTICE.md examples"; fi
   if [ -e "$shared" ]; then
     say "Kept $shared as it was (the files for $version are already there)"
   else

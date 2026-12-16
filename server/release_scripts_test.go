@@ -841,6 +841,7 @@ func TestReleaseBuildLicenceFile(t *testing.T) {
 		"scripts/check-deploy.sh":  "#!/bin/sh\nexit 0\n",
 		"scripts/check-release.sh": "#!/bin/sh\nexit 0\n",
 		"LICENSE":                  "licence\n",
+		"LICENSE-MIT":              "mit licence\n",
 		"NOTICE.md":                "notice\n",
 		"deploy/example.txt":       "x\n",
 		"app/README.md":            "app\n",
@@ -897,6 +898,20 @@ func TestReleaseBuildLicenceFile(t *testing.T) {
 		}
 		if err != nil || out != "licence texts\n" {
 			t.Fatalf("%s: want THIRD-PARTY-WINDOW.txt with the licence text, got %v %q", c.archive, err, out)
+		}
+	}
+	// Every archive also holds LICENSE-MIT, the MIT text that covers the C client and upstream psnr's code.
+	for _, a := range []string{"re-psn-v0.3.1-windows-amd64", "re-psn-v0.3.1-linux-amd64", "re-psn-v0.3.1-linux-arm64",
+		"re-psn-app-v0.3.1-windows-amd64", "re-psn-app-v0.3.1-linux-amd64", "re-psn-app-v0.3.1-linux-arm64"} {
+		var out string
+		var err error
+		if strings.HasPrefix(a, "re-psn-v0.3.1-windows") || strings.HasPrefix(a, "re-psn-app-v0.3.1-windows") {
+			out, _, err = run(t, dist, "unzip", "-p", a+".zip", a+"/LICENSE-MIT")
+		} else {
+			out, _, err = run(t, dist, "tar", "-xzOf", a+".tar.gz", a+"/LICENSE-MIT")
+		}
+		if err != nil || out != "mit licence\n" {
+			t.Fatalf("%s: want LICENSE-MIT in the archive, got %v %q", a, err, out)
 		}
 	}
 }

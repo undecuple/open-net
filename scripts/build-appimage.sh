@@ -86,7 +86,7 @@ build() {
   mkdir -p "$app/usr/bin" "$app/usr/share/re-psn" "$app/usr/share/doc/re-psn"
   cp "$src/re-psn" "$app/usr/bin/re-psn"
   cp -R "$src/examples" "$app/usr/share/re-psn/examples"
-  cp "$src/LICENSE" "$src/NOTICE.md" "$src/THIRD-PARTY-GO.txt" "$app/usr/share/doc/re-psn/"
+  cp "$src/LICENSE" "$src/LICENSE-MIT" "$src/NOTICE.md" "$src/THIRD-PARTY-GO.txt" "$app/usr/share/doc/re-psn/"
   cp "$root/scripts/appimage/AppRun" "$root/scripts/appimage/re-psn.desktop" "$root/scripts/appimage/re-psn.svg" "$app/"
   cp "$root/scripts/appimage/re-psn.svg" "$app/.DirIcon"
   find "$app" -type d -exec chmod 755 {} +

@@ -61,7 +61,7 @@ LABEL = {
         ]),
         ("Other information", [
             ("bullet", "version {version}; Linux amd64 and arm64, Windows amd64"),
-            ("bullet", "licence MIT; unofficial, not affiliated with Sony"),
+            ("bullet", "licence AGPL-3.0+, client MIT; unofficial"),
             ("bullet", "the Windows build is cross-built and has not been run by us; CI runs the server's tests on Windows"),
         ]),
         ("Inactive ingredients", [

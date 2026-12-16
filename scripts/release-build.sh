@@ -67,7 +67,7 @@ for target in windows/amd64 linux/amd64 linux/arm64; do
   d="$stage/$name"; mkdir -p "$d"
   (cd "$root" && CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" \
     go build -trimpath -ldflags "-s -w -X main.version=$version" -o "$d/$exe" ./server)
-  cp "$root/LICENSE" "$root/NOTICE.md" "$d/"
+  cp "$root/LICENSE" "$root/LICENSE-MIT" "$root/NOTICE.md" "$d/"
   cp "$golicence" "$d/THIRD-PARTY-GO.txt"
   cp -r "$root/deploy" "$d/examples"
   if [ "$os" = windows ]; then
@@ -96,7 +96,7 @@ for target in windows/amd64 linux/amd64 linux/arm64; do
   # Copy the already-built server bytes. Its distinct installed name keeps an
   # app update from replacing the user's independent standalone server.
   cp "$stage/re-psn-$tag-$os-$arch/$server_exe" "$d/$host_exe"
-  cp "$root/LICENSE" "$root/NOTICE.md" "$d/"
+  cp "$root/LICENSE" "$root/LICENSE-MIT" "$root/NOTICE.md" "$d/"
   cp "$golicence" "$d/THIRD-PARTY-GO.txt"
   cp "$root/app/README.md" "$d/README.md"
   if [ -n "$shells" ]; then

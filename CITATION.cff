@@ -7,7 +7,9 @@ authors:
   - name: "undecuple"
 repository-code: "https://github.com/undecuple/re-psn"
 url: "https://undecuple.github.io/re-psn/"
-license: MIT
+license:
+  - AGPL-3.0-or-later
+  - MIT
 keywords:
   - matchmaking
   - leaderboards

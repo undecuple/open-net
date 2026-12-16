@@ -112,7 +112,7 @@ jobs:
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.version=${{ steps.img.outputs.version }}
             org.opencontainers.image.revision=${{ steps.img.outputs.revision }}
-            org.opencontainers.image.licenses=MIT
+            org.opencontainers.image.licenses=AGPL-3.0-or-later AND MIT
             org.opencontainers.image.description=re-psn matchmaking and leaderboard server for recompiled PS3 titles
       - name: Provenance attestation for the pushed image
         if: env.PUSH == 'true'

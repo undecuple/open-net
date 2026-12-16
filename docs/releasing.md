@@ -144,7 +144,7 @@ archive. It is a command-line server: double-clicking it does nothing useful. `.
 like `re-psn -h`, and any other arguments go to the server the same way.
 
 - **Contents:** the same `re-psn` binary as `re-psn-vX.Y.Z-linux-amd64.tar.gz`, byte for byte, the examples (`deploy/`,
-  in `usr/share/re-psn/examples`), `LICENSE` and `NOTICE.md`, and from [`scripts/appimage/`](../scripts/appimage) an
+  in `usr/share/re-psn/examples`), `LICENSE`, `LICENSE-MIT` and `NOTICE.md`, and from [`scripts/appimage/`](../scripts/appimage) an
   `AppRun` that runs the binary with the arguments given, a `.desktop` file and an icon (a small SVG in the colours of
   [`docs/art/palette.json`](art/palette.json); the art in `docs/img/` has no square image). `--appimage-extract` unpacks
   it into `squashfs-root/`, which is how to get at the examples.
