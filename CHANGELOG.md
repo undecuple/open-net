@@ -6,6 +6,9 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+- Docs: `AGENTS.md` gains a quick index (where to start for each common change), a generated-files table, search
+  conventions and the licence rule; `docs/code-map.md` is brought up to 0.17.0 (file store, relay caps, notices, tags,
+  `/metrics`, the app's games, Play, history, doctor and partner feeds, art and docs scripts).
 - Site: the About paragraph says re-psn is for statically recompiled games, PS3 ports today, with PC, Xbox 360 and
   Nintendo ports on the roadmap, as the README does.
 - Docs: a simpler README banner and social preview that say "Private Server Network" and show networking instead of one
