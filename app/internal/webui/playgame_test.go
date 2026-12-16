@@ -319,9 +319,9 @@ func TestGamePlayFromALinkMatchesTheCurrentPreselection(t *testing.T) {
 		t.Fatalf("a superseded link: %s", b)
 	}
 	pressPlay(t, f, linkPlay("friend.example.org:36101", "43"), 200)
-	// A room the game cannot be given (above 4294967295) is refused with the reason.
-	offer("re-psn://join?server=friend.example.org:36101&title=NPWR00860_00&room=4294967296")
-	if b := callUI(t, f, f.token, "/api/games/play", linkPlay("friend.example.org:36101", "4294967296"), 400); !strings.Contains(string(b), "room") {
+	// A room the game cannot be given (above 9007199254740991) is refused with the reason.
+	offer("re-psn://join?server=friend.example.org:36101&title=NPWR00860_00&room=9007199254740992")
+	if b := callUI(t, f, f.token, "/api/games/play", linkPlay("friend.example.org:36101", "9007199254740992"), 400); !strings.Contains(string(b), "room") {
 		t.Fatalf("a large room: %s", b)
 	}
 	// A link for another title cannot start this game.
