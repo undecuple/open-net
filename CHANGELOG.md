@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+- Docs: a simpler README banner and social preview that say "Private Server Network" and show networking instead of one
+  console: a server above a room of three players, two linked directly and the third through the relay. The banner is
+  now an animated SVG (`docs/img/banner.svg`, about 20 KB): a few packets move slowly along the links and the cursor
+  blinks, and with reduced motion turned on it shows still packets and no blink. `docs/img/banner.png` is the same
+  image, still. The banner's status strip and palette strip are gone, so the art no longer reads `docs/features.tsv`;
+  the features list keeps the status words. The social preview is still and is uploaded by hand.
 - Licence: re-psn moves from MIT to AGPL-3.0-or-later, except the C client in `client/`, which stays MIT (now with its
   own `client/LICENSE`) so games and recompilers can keep building it in. Upstream psnr's code and re-psn's changes made
   before this release stay available under MIT, in `LICENSE-MIT`; `NOTICE.md` has a table of which part is under which
