@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+- Docs: the documentation index starts with a "Where to start" table (what you want to do, what to read first, what
+  next) and splits its developer list into adding online play to a port and changing re-psn itself; the SDK guide has a
+  short path for a first connection; the developer guide's generated-files table names the project facts label and the
+  banner's real inputs and outputs.
 - Docs: `AGENTS.md` gains a quick index (where to start for each common change), a generated-files table, search
   conventions and the licence rule; `docs/code-map.md` is brought up to 0.17.0 (file store, relay caps, notices, tags,
   `/metrics`, the app's games, Play, history, doctor and partner feeds, art and docs scripts).

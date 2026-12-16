@@ -4,6 +4,21 @@ An index of the pages in this folder and the READMEs in the other folders, group
 no account of its own. Players and operators choose which servers to use; the project runs one public server,
 [re:psn official](https://re-psn.undecuple.com/). The [project README](../README.md) has the overview.
 
+## Where to start
+
+| You want to | Read first | Then |
+|---|---|---|
+| Play on a server | [Desktop app](../app/README.md) | [Connecting players](connecting.md) if you cannot connect |
+| Run a server for friends | [Running the server](running.md) | [Connecting players](connecting.md) |
+| Run a server open to the internet | [Running a server that the internet can reach](public-server.md) | [Operating a public server](operating.md) |
+| Add online play to a ps3recomp port | [Add re-psn to a ps3recomp port](recomp-quickstart.md) (one page) | [Integrating](integrating.md#acceptance-checks-before-claiming-a-title-works) for the checks before you call it working |
+| Add online play to another port | [Integrating](integrating.md) (choose a path), then [Write your own runtime adapter](runtime-adapter.md) | The [SDK guide](sdk-guide.md) as a reference, chapter by chapter |
+| Write a client in another language | [Protocol guide](api.md) | [Protocol specification](protocol.md) |
+| Change re-psn itself | [Developer guide](developers.md) (set up in 10 minutes) | [Code map](code-map.md) to find the code |
+
+Words such as title, online ID, room, push, PROBE, PUNCH, relay and pass are explained in the
+[SDK guide's glossary](sdk-guide.md#18-glossary).
+
 ## Play and connect
 
 - [Connecting players](connecting.md): the ways players can reach a server (one LAN, port forward, public address, VPN, reverse proxy).
@@ -25,10 +40,9 @@ no account of its own. Players and operators choose which servers to use; the pr
 - [fail2ban for the status page](fail2ban.md): an optional example that blocks sources of refused status-page tokens.
 - [Running re-psn beside a title's own server](side-service.md): using re-psn as a side service for the platform layer.
 
-## Develop
+## Add online play to a port
 
 - [Add re-psn to a ps3recomp port](recomp-quickstart.md): the one-page start for a ps3recomp port: launcher settings, the title's ID, two local instances, what the bridge maps and its limits.
-- [Developer guide](developers.md): set up a checkout, add a feature, regenerate files and send a pull request.
 - [Requesting a title](title-requests.md): what compatibility means here and what to send to ask for a game to be checked.
 - [Integrating re-psn into a recompiled game](integrating.md): choose an integration path for your port.
 - [Write your own runtime adapter](runtime-adapter.md): for a port without ps3recomp's NP modules: the worker thread, queues, connecting, mapping, errors, peer transport and shutdown, with a tested example.
@@ -36,12 +50,17 @@ no account of its own. Players and operators choose which servers to use; the pr
 - [SDK guide (C client)](sdk-guide.md): a detailed, code-first guide to the C client, the Python client and the local trophy SDK: connection, rooms, pushes, scores, NAT traversal, the relay, testing and a checklist.
 - [Protocol guide](api.md): how game clients talk to the server over TCP, message by message, with advice.
 - [Protocol specification](protocol.md): the reference for writing a second client or server: byte layouts, state machine, error codes, limits.
-- [Architecture](architecture.md): the server, the C client, the relay and how the parts fit.
-- [Code map](code-map.md): where things live: the layers and modules of the server, clients, app, site and CI, the main flows, entry points and which test runs where.
 - [App framework API](app-framework-api.md): the Go package for an app-owned trophy store, identities and friends.
 - [Desktop profiles, trophies and authenticated friends](app-framework.md): how the desktop app uses that framework.
 - [Admin API](admin-api.md): an experimental second HTTP listener that reads the server's state, with optional kick and ban actions behind a separate write token.
 - [Medius scope and candidate profile](medius-scope.md): a scope and evidence record, not an implementation.
+
+## Change re-psn itself
+
+- [Developer guide](developers.md): set up a checkout, add a feature, regenerate files and send a pull request.
+- [Architecture](architecture.md): the server, the C client, the relay and how the parts fit.
+- [Code map](code-map.md): where things live: the layers and modules of the server, clients, app, site and CI, the main flows, entry points and which test runs where.
+- [AGENTS.md](../AGENTS.md): the short version of the contributor rules and commands, with an index of where to start for each kind of change.
 
 ## Operate
 
