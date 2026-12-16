@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""README art: the banner and terminal images in docs/img/, drawn in one palette.
+"""README art: the banner, the social preview and the terminal images in docs/img/, drawn in one palette.
 
     python3 tools/art/make_art.py --fetch-fonts   # download the pinned font release into work/art/fonts/ (network;
                                                   # refuses any file whose SHA-256 differs from the pin below)
-    python3 tools/art/make_art.py                 # render docs/img/*.png and write tools/art/art.json
+    python3 tools/art/make_art.py                 # render docs/img/ and write tools/art/art.json
     python3 tools/art/make_art.py --check         # render again in memory; exit 1 when any byte differs
 
 Inputs: the palette in docs/art/palette.json (gruvbox-material, dark, medium background; the light mode is kept there
@@ -11,16 +11,18 @@ for the apps and the site, the images use dark), the transcripts in docs/art/tra
 tools/art/capture.sh; this script only draws them and never adds output), and JetBrains Mono (SIL OFL 1.1), fetched
 from the tagged release of the official repository and pinned by SHA-256. The fonts are not committed, only the images.
 
-The banner's status strip shows, for each component of tools/badges.py, the status word that module derives from
-docs/features.tsv (weakest row wins), so the image cannot say more than the list; both are inputs below.
+The banner and the social preview show the name, "Private Server Network", a short tagline and a small network: a
+server, a room of three players, a direct link between two of them and a relay path for the third. Nothing in them is
+specific to one console, and neither reads docs/features.tsv.
 
-Outputs: docs/img/banner.png (1280x320: the name with a cursor that blinks like a terminal's, a one-line description, a status
-strip and the palette; an opaque panel with rounded, transparent corners, so it reads on light and dark pages; an animated PNG
-of two frames, cursor on and off, whose first frame is the still image where animation is not shown), docs/img/social.png and one docs/img/term-*.png per
-transcript. social.png (1280x640, larger type, fewer words, everything inside SOCIAL_SAFE because sites crop the edges)
-is for the repository's social preview. It is uploaded by hand in the repository settings (Settings, General, Social
-preview) and is not used by any page.
-Every image is palette-quantised and keeps its text and marks at least MARGIN px from the edge.
+Outputs: docs/img/banner.svg (1280x320, the README banner): an SVG holding one palette PNG (the text, the network and the
+panel, so the type is the pinned font everywhere) under a few animated packets that move slowly along the links and a
+cursor that blinks. The motion is SMIL and CSS inside the SVG; under prefers-reduced-motion the moving packets and the
+blink are hidden and still packets are shown instead. docs/img/banner.png is the same image, still, for places that
+do not show SVG. docs/img/social.png (1280x640, larger type, everything inside SOCIAL_SAFE because sites crop the edges)
+is for the repository's social preview, a still image: it is uploaded by hand in the repository settings (Settings,
+General, Social preview) and is not used by any page. One docs/img/term-*.png per transcript.
+Every PNG is palette-quantised and every image keeps its text and marks at least MARGIN px from the edge.
 tools/art/art.json lists the fonts (source and SHA-256), the inputs, the outputs, and the Pillow, FreeType and zlib
 versions. Deterministic: the same script, inputs, fonts and Pillow give the same bytes, which --check relies on. The
 Pillow and FreeType versions must equal the manifest's; zlib may be any of ZLIB_ACCEPTED (1.3.1 provisionally, see there).
@@ -39,13 +41,10 @@ import urllib.request
 import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "tools"))
-import badges  # noqa: E402  (the status words and colours of the README badges; the banner's strip reads them)
 PALETTE = "docs/art/palette.json"
 TRANSCRIPTS = "docs/art/transcripts"
 OUT = "docs/img"
 MANIFEST = "tools/art/art.json"
-STRIP_INPUTS = (badges.DATA, "tools/badges.py")   # the banner's status strip is drawn from these, so --check pins them
 # zlib versions --check accepts. The committed PNGs were made with 1.3; ubuntu-latest now maps to images whose system
 # zlib is 1.3 or 1.3.1. 1.3.1 is listed provisionally: no run on it has shown the images come out byte for byte the same
 # yet. The first CI run on it does (--check compares every byte); if that run fails on a PNG difference, 1.3.1 comes out
@@ -74,11 +73,9 @@ SOCIAL = (1280, 640)
 SOCIAL_SAFE = (96, 64)   # social.png keeps its content this far from the left/right and top/bottom edges
 SS = 2               # the banner is drawn at twice the size and scaled down once
 NAME = ("re-", "psn")
-TAGLINE = "Matchmaking rooms and leaderboards for recompiled PS3 games"
-TRAITS = ("self-hosted", "NAT traversal", "optional relay", "Go server", "C client", "desktop app")
+SUBTITLE = "Private Server Network"
+TAGLINE = "rooms · matchmaking · leaderboards · relay"
 REPO = "github.com/undecuple/re-psn"
-SOCIAL_TAGLINE = ("Matchmaking rooms and leaderboards", "for recompiled PS3 games")   # TAGLINE on two lines
-SOCIAL_TRAITS = ("self-hosted", "NAT traversal", "optional relay")
 
 # transcript -> (image, title bar). The order is the order of the session.
 TERMS = {
@@ -216,155 +213,207 @@ def png_bytes(img):
     return buf.getvalue()
 
 
-# The banner's cursor blinks like a terminal's: on for BLINK_MS, off for BLINK_MS, forever (BLINK_PLAYS 0). The file is an
-# animated PNG, which GitHub shows moving and every other viewer shows as its first frame (the cursor on).
-BLINK_MS = 530
-BLINK_PLAYS = 0
+# ------------------------------------------------------------------------------------------------- the network
+# The network drawn in the banner and the social preview, in banner pixels (the social preview moves it, see place()):
+# a server above a room of three players, the server's links to players 1 and 2, a direct link between them, and a
+# relay path from player 3 (who cannot reach the others directly) through the server to player 2.
+NET_SERVER = (988, 72)
+NET_SERVER_HALF = 22
+NET_PLAYERS = ((830, 214), (988, 232), (1146, 214))
+NET_PLAYER_R = 14
+NET_ROOM = (764, 140, 1212, 276)
+SIGNAL = ((NET_SERVER, 0), (NET_SERVER, 1))                       # server -> player index
+DIRECT = ((0, 1),)                                                 # player -> player
+RELAY = (2, 1)                                                     # player 3 to player 2 through the server
+# Packets: (path name, colour key, seconds for one loop, share of the loop spent moving, start offset in seconds).
+PACKETS = (("direct-0-1", "green", 7, 0.30, 0.0), ("direct-1-0", "green", 7, 0.30, 3.5),
+           ("relay", "fg1", 9, 0.50, 1.5), ("signal-0", "grey1", 11, 0.25, 6.0))
+PACKET_R = 4
+BLINK_S = 1.06       # the cursor's blink: on half the time, off half the time
 
 
-def cursor_off(img):
-    """The blink's second frame: img with the cursor painted over in the colour of the panel beside it (a palette index of
-    img, so both frames share one palette)."""
-    from PIL import ImageDraw
-    x0, y0, x1, y1 = img.cursor_box
-    bg = img.getpixel((int(x1) + 14, int((y0 + y1) / 2)))
-    off = img.copy()
-    ImageDraw.Draw(off).rectangle((int(x0) - 3, int(y0) - 3, int(x1) + 3, int(y1) + 3), fill=bg)
-    return off
+def place(pt, origin=(0, 0)):
+    return (pt[0] + origin[0], pt[1] + origin[1])
 
 
-def apng_bytes(frames, duration_ms, plays):
-    buf = io.BytesIO()
-    frames[0].save(buf, format="PNG", save_all=True, append_images=frames[1:], duration=duration_ms, loop=plays,
-                   default_image=False)
-    return buf.getvalue()
+def edge(a, b, ra, rb):
+    """The segment from a to b, shortened by ra at a and rb at b (so a packet starts and ends at a node's edge)."""
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    n = (dx * dx + dy * dy) ** 0.5
+    return ((a[0] + dx * ra / n, a[1] + dy * ra / n), (b[0] - dx * rb / n, b[1] - dy * rb / n))
 
 
-def hex_rgb(h):
-    return tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
-
-
-def strip_cells(root=ROOT):
-    """[(label, status word, status key)] for the banner's status strip: tools/badges.py's components, each with the
-    weakest status of its rows in docs/features.tsv. The word is the badge's word, never a stronger one."""
-    statuses = badges.read_statuses(pathlib.Path(root))
-    out = []
-    for _name, label, ids in badges.COMPONENTS:
-        key = badges.weakest(ids, statuses)
-        out.append((label, badges.STATUS_STYLE[key][0], key))
+def net_paths(origin=(0, 0)):
+    """{name: [points]} for every link a packet can travel, in output pixels."""
+    s = place(NET_SERVER, origin)
+    pl = [place(p, origin) for p in NET_PLAYERS]
+    sr, pr = NET_SERVER_HALF + 4, NET_PLAYER_R + 4
+    out = {}
+    for i, j in DIRECT:
+        out[f"direct-{i}-{j}"] = list(edge(pl[i], pl[j], pr, pr))
+        out[f"direct-{j}-{i}"] = list(edge(pl[j], pl[i], pr, pr))
+    for _s, i in SIGNAL:
+        out[f"signal-{i}"] = list(edge(s, pl[i], sr, pr))
+    a, b = RELAY
+    out["relay"] = [edge(pl[a], s, pr, sr)[0], s, edge(s, pl[b], sr, pr)[1]]
     return out
 
 
-def banner(fonts, pal, cells):
-    """The README banner: the name with a cursor, the description, the traits, the repository, a status strip (one
-    two-band cell per component: its label, then its status word in the badge colour) and a palette strip. The result
-    has a cursor_box attribute, the cursor's rectangle in output pixels, which the blink's "off" frame paints over."""
+def dashed(ink, a, b, fill, width, dash, gap):
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    n = (dx * dx + dy * dy) ** 0.5
+    t = 0.0
+    while t < n:
+        e = min(n, t + dash)
+        ink.line(((a[0] + dx * t / n, a[1] + dy * t / n), (a[0] + dx * e / n, a[1] + dy * e / n)), fill, width)
+        t = e + gap
+
+
+def network(ink, fonts, pal, k, origin=(0, 0), still_packets=False):
+    """Draws the network at scale k (the supersampling factor) with its labels; still_packets adds each packet halfway
+    along its path, for the still images."""
+    def P(pt):
+        return (pt[0] * k, pt[1] * k)
+    s = P(place(NET_SERVER, origin))
+    pl = [P(place(p, origin)) for p in NET_PLAYERS]
+    x0, y0, x1, y1 = NET_ROOM
+    r0, r1 = P(place((x0, y0), origin)), P(place((x1, y1), origin))
+    # the room: a dashed outline and its name
+    for a, b in ((r0, (r1[0], r0[1])), ((r1[0], r0[1]), r1), (r1, (r0[0], r1[1])), ((r0[0], r1[1]), r0)):
+        dashed(ink, a, b, pal["grey0"], 2 * k, 8 * k, 6 * k)
+    fl = fonts.get("regular", 14 * k)
+    ink.text((r0[0] + 12 * k, r0[1] + 10 * k - cap_top(fl)), "room", fl, pal["grey1"])
+    # links: signalling (thin, dim), direct (accent), the relay leg from player 3 to the server (dashed)
+    for _s, i in SIGNAL:
+        ink.line((s, pl[i]), pal["bg5"], 2 * k)
+    for i, j in DIRECT:
+        ink.line((pl[i], pl[j]), pal["green"], 2 * k)
+    dashed(ink, pl[RELAY[0]], s, pal["grey1"], 2 * k, 6 * k, 6 * k)
+    # nodes: the server as a rounded square, players as rings
+    h = NET_SERVER_HALF * k
+    ink.rect((s[0] - h, s[1] - h, s[0] + h, s[1] + h), pal["bg3"], radius=8 * k)
+    ink.rect((s[0] - h + 3 * k, s[1] - h + 3 * k, s[0] + h - 3 * k, s[1] + h - 3 * k), pal["bg1"], radius=6 * k)
+    for dy in (-8, 0, 8):
+        ink.rect((s[0] - 10 * k, s[1] + (dy - 1.5) * k, s[0] + 10 * k, s[1] + (dy + 1.5) * k), pal["grey2"], radius=1 * k)
+    pr = NET_PLAYER_R * k
+    for p in pl:
+        ink.ellipse((p[0] - pr, p[1] - pr, p[0] + pr, p[1] + pr), fill=pal["bg1"], outline=pal["green"], width=int(2 * k))
+        ink.ellipse((p[0] - 4 * k, p[1] - 4 * k, p[0] + 4 * k, p[1] + 4 * k), fill=pal["green"])
+    ink.text((s[0] + h + 12 * k, s[1] - (fl.getbbox("H")[3] - fl.getbbox("H")[1]) / 2 - cap_top(fl)), "server", fl,
+             pal["grey1"])
+    p3 = NET_PLAYERS[RELAY[0]]
+    rl = P(place(((NET_SERVER[0] + p3[0]) / 2 + 22, (NET_SERVER[1] + p3[1]) / 2 - 44), origin))
+    ink.text((rl[0], rl[1] - cap_top(fl)), "relay", fl, pal["grey1"])
+    if still_packets:
+        paths = net_paths(origin)
+        for name, colour, *_ in PACKETS:
+            pts = paths[name]
+            a, b = (pts[0], pts[1]) if len(pts) == 2 else (pts[1], pts[2])
+            c = P(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2))
+            ink.ellipse((c[0] - PACKET_R * k, c[1] - PACKET_R * k, c[0] + PACKET_R * k, c[1] + PACKET_R * k), fill=pal[colour])
+
+
+def wordmark(ink, fonts, pal, m, y, cap, max_w, sub_cap, tag_cap, gap):
+    """The name with a block cursor, then SUBTITLE and TAGLINE below it. -> (cursor box, y after the tagline)."""
+    name = "".join(NAME)
+    f = fit(fonts, "bold", name + "_", max_w, cap)
+    x = m
+    top = cap_top(f)
+    ink.text((x, y - top), NAME[0], f, pal["grey2"])
+    x += f.getlength(NAME[0])
+    ink.text((x, y - top), NAME[1], f, pal["fg1"])
+    x += f.getlength(NAME[1]) + cap * 0.18
+    capb = f.getbbox("H")
+    cur = (x, y, x + f.getlength("_") * 0.8, y + capb[3] - capb[1])
+    ink.rect(cur, pal["green"])
+    y += capb[3] - capb[1] + gap
+    fs = fit(fonts, "regular", SUBTITLE, max_w, sub_cap)
+    ink.text((m, y - cap_top(fs)), SUBTITLE, fs, pal["fg0"])
+    y += sub_cap + gap * 0.9
+    ft = fit(fonts, "regular", TAGLINE, max_w, tag_cap)
+    ink.text((m, y - cap_top(ft)), TAGLINE, ft, pal["grey2"])
+    return cur, y + tag_cap
+
+
+def banner_image(fonts, pal, still_packets):
+    """The banner as a palette image: the wordmark left, the network right, the repository bottom left. The result has
+    a cursor_box attribute (output pixels), which the SVG's blink covers."""
     from PIL import Image, ImageDraw
     w, h = BANNER
     W, H = w * SS, h * SS
     img = panel((W, H), pal, 18 * SS)
     ink = Ink(ImageDraw.Draw(img), SS)
     m = 64 * SS
-    # the name: "re-" muted, "psn" bright, then a block cursor in the accent green
-    name = "".join(NAME)
-    f = fit(fonts, "bold", name + "_", W - 2 * m, 56 * SS)
-    x, y = m, 44 * SS
-    top = cap_top(f)
-    ink.text((x, y - top), NAME[0], f, pal["grey2"])
-    x += f.getlength(NAME[0])
-    ink.text((x, y - top), NAME[1], f, pal["fg1"])
-    x += f.getlength(NAME[1]) + 10 * SS
-    capb = f.getbbox("H")
-    cur = (x, y, x + f.getlength("_") * 0.8, y + capb[3] - capb[1])
-    ink.rect(cur, pal["green"])
-    y += capb[3] - capb[1] + 28 * SS
-    # the description
-    ft = fit(fonts, "regular", TAGLINE, W - 2 * m, 22 * SS)
-    ink.text((m, y - cap_top(ft)), TAGLINE, ft, pal["fg0"])
-    y += 22 * SS + 24 * SS
-    # the traits, joined by accent dots
-    fs = fonts.get("regular", 18 * SS)
-    x = m
-    for i, t in enumerate(TRAITS):
-        if i:
-            ink.text((x, y - cap_top(fs)), "  ·  ", fs, pal["aqua"])
-            x += fs.getlength("  ·  ")
-        ink.text((x, y - cap_top(fs)), t, fs, pal["grey2"])
-        x += fs.getlength(t)
-    # the status strip: label band over status band, one cell per component
-    y += 30 * SS
-    n, gap = len(cells), 8 * SS
-    cw = (W - 2 * m - (n - 1) * gap) // n
-    bh = 25 * SS
-    fl, fv = fonts.get("regular", 14 * SS), fonts.get("bold", 15 * SS)
-    for i, (label, word, key) in enumerate(cells):
-        x0 = m + i * (cw + gap)
-        ink.rect((x0, y, x0 + cw, y + bh), pal["bg3"], radius=4 * SS)
-        ink.rect((x0, y + bh, x0 + cw, y + 2 * bh), hex_rgb(badges.STATUS_STYLE[key][1]), radius=4 * SS)
-        ink.rect((x0, y + bh - 4 * SS, x0 + cw, y + bh + 1), pal["bg3"])        # square the inner edge of the top band
-        ink.rect((x0, y + bh, x0 + cw, y + bh + 4 * SS), hex_rgb(badges.STATUS_STYLE[key][1]))
-        for text, font, fg, y0 in ((label, fl, pal["fg1"], y), (word, fv, hex_rgb(badges.STATUS_STYLE[key][2]), y + bh)):
-            cb = font.getbbox("H")
-            ink.text((x0 + (cw - font.getlength(text)) / 2, y0 + (bh - (cb[3] - cb[1])) / 2 - cb[1]), text, font, fg)
-    # the repository, bottom right, and the palette strip, bottom left
-    fr = fonts.get("regular", 16 * SS)
-    by = H - MARGIN * SS - 14 * SS
-    capr = fr.getbbox("H")
-    ink.text((W - m - fr.getlength(REPO), by + 4 * SS - (capr[3] - capr[1]) // 2 - capr[1]), REPO, fr, pal["grey1"])
-    accents = ("red", "orange", "yellow", "green", "aqua", "blue", "purple")
-    sw, gap = 40 * SS, 8 * SS
-    for i, k in enumerate(accents):
-        x0 = m + i * (sw + gap)
-        ink.rect((x0, by, x0 + sw, by + 8 * SS), pal[k], radius=4 * SS)
-    out = img.resize((w, h), Image.Resampling.LANCZOS)
-    res = quantise(out, BANNER_COLOURS)
-    res.cursor_box = tuple(v / SS for v in cur)
-    return res, ink.box
+    cur, _y = wordmark(ink, fonts, pal, m, 48 * SS, 60 * SS, 560 * SS, 26 * SS, 17 * SS, 34 * SS)
+    fr = fonts.get("regular", 15 * SS)
+    ink.text((m, H - MARGIN * SS - 16 * SS - cap_top(fr)), REPO, fr, pal["grey1"])
+    network(ink, fonts, pal, SS, still_packets=still_packets)
+    out = quantise(img.resize((w, h), Image.Resampling.LANCZOS), BANNER_COLOURS)
+    out.cursor_box = tuple(v / SS for v in cur)
+    return out, ink.box
 
 
 def social(fonts, pal):
-    """The social preview: a large name with a cursor, the description on two lines, three traits, the palette and repo."""
+    """The social preview, still: a large wordmark left, the network right with its packets halfway, the repository."""
     from PIL import Image, ImageDraw
     w, h = SOCIAL
     W, H = w * SS, h * SS
     img = panel((W, H), pal, 18 * SS)
     ink = Ink(ImageDraw.Draw(img), SS)
     m = SOCIAL_SAFE[0] * SS
-    name = "".join(NAME)
-    f = fit(fonts, "bold", name + "_", W - 2 * m, 132 * SS)
-    x, y = m, 100 * SS
-    top = cap_top(f)
-    ink.text((x, y - top), NAME[0], f, pal["grey2"])
-    x += f.getlength(NAME[0])
-    ink.text((x, y - top), NAME[1], f, pal["fg1"])
-    x += f.getlength(NAME[1]) + 16 * SS
-    capb = f.getbbox("H")
-    ink.rect((x, y, x + f.getlength("_") * 0.8, y + capb[3] - capb[1]), pal["green"])
-    y += capb[3] - capb[1] + 62 * SS
-    ft = fonts.get("regular", 50 * SS)
-    for line in SOCIAL_TAGLINE:
-        ink.text((m, y - cap_top(ft)), line, ft, pal["fg0"])
-        y += 70 * SS
-    y += 4 * SS
-    fs = fonts.get("regular", 28 * SS)
-    x = m
-    for i, t in enumerate(SOCIAL_TRAITS):
-        if i:
-            ink.text((x, y - cap_top(fs)), "  ·  ", fs, pal["aqua"])
-            x += fs.getlength("  ·  ")
-        ink.text((x, y - cap_top(fs)), t, fs, pal["grey2"])
-        x += fs.getlength(t)
-    fr = fonts.get("regular", 22 * SS)
-    by = H - SOCIAL_SAFE[1] * SS - 24 * SS
-    capr = fr.getbbox("H")
-    ink.text((W - m - fr.getlength(REPO), by + 4 * SS - (capr[3] - capr[1]) // 2 - capr[1]), REPO, fr, pal["grey1"])
-    accents = ("red", "orange", "yellow", "green", "aqua", "blue", "purple")
-    sw, gap = 36 * SS, 8 * SS
-    for i, k in enumerate(accents):
-        x0 = m + i * (sw + gap)
-        ink.rect((x0, by, x0 + sw, by + 8 * SS), pal[k], radius=4 * SS)
-    out = img.resize((w, h), Image.Resampling.LANCZOS)
-    return quantise(out, BANNER_COLOURS), ink.box
+    wordmark(ink, fonts, pal, m, 150 * SS, 96 * SS, 560 * SS, 34 * SS, 21 * SS, 52 * SS)
+    fr = fonts.get("regular", 20 * SS)
+    ink.text((m, H - SOCIAL_SAFE[1] * SS - 24 * SS - cap_top(fr)), REPO, fr, pal["grey1"])
+    network(ink, fonts, pal, SS, origin=SOCIAL_NET_ORIGIN, still_packets=True)
+    return quantise(img.resize((w, h), Image.Resampling.LANCZOS), BANNER_COLOURS), ink.box
+
+
+SOCIAL_NET_ORIGIN = (-60, 168)    # the banner's network, moved down into the social preview's right half
+
+
+def fmt(v, places=1):
+    s = f"{v:.{places}f}".rstrip("0").rstrip(".")
+    return "0" if s in ("-0", "") else s
+
+
+def svg_banner(png, pal, cursor_box):
+    """The animated banner: the still PNG (no packets) as the base, then the moving packets (SMIL) and the cursor's
+    blink (CSS). Under prefers-reduced-motion the moving parts are hidden and still packets are shown."""
+    import base64
+    w, h = BANNER
+    hexc = {k: "#%02x%02x%02x" % v for k, v in pal.items()}
+    paths = net_paths()
+    live, still = [], []
+    for name, colour, dur, share, begin in PACKETS:
+        pts = paths[name]
+        d = "M" + " L".join(f"{fmt(x)} {fmt(y)}" for x, y in pts)
+        times = ";".join(fmt(v, 3) for v in (0, share * 0.1, share * 0.9, share, 1))
+        timing = f'dur="{dur}s" begin="{fmt(-begin, 3)}s" repeatCount="indefinite"'
+        live.append(
+            f'<circle r="{PACKET_R}" fill="{hexc[colour]}" opacity="0">'
+            f'<animateMotion path="{d}" {timing} calcMode="linear" keyPoints="0;1;1" keyTimes="0;{fmt(share, 3)};1"/>'
+            f'<animate attributeName="opacity" values="0;1;1;0;0" keyTimes="{times}" {timing}/></circle>')
+        a, b = (pts[0], pts[1]) if len(pts) == 2 else (pts[1], pts[2])
+        dot = f'<circle cx="{fmt((a[0] + b[0]) / 2)}" cy="{fmt((a[1] + b[1]) / 2)}" r="{PACKET_R}" fill="{hexc[colour]}"/>'
+        if dot not in still:
+            still.append(dot)
+    x0, y0, x1, y1 = cursor_box
+    data = base64.b64encode(png).decode("ascii")
+    return "\n".join([
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" role="img" '
+        f'aria-label="re-psn, Private Server Network: {TAGLINE}">',
+        "<style>",
+        ".still{display:none}",
+        f".blink{{animation:blink {BLINK_S}s steps(1,end) infinite}}",
+        "@keyframes blink{0%{opacity:0}50%{opacity:1}}",
+        "@media (prefers-reduced-motion: reduce){.live{display:none}.still{display:inline}.blink{animation:none;opacity:0}}",
+        "</style>",
+        f'<image width="{w}" height="{h}" href="data:image/png;base64,{data}"/>',
+        f'<rect class="blink" x="{fmt(x0 - 2)}" y="{fmt(y0 - 2)}" width="{fmt(x1 - x0 + 4)}" height="{fmt(y1 - y0 + 4)}" '
+        f'fill="{hexc["bg0"]}"/>',
+        '<g class="live">', *live, "</g>",
+        '<g class="still">', *still, "</g>",
+        "</svg>", ""]).encode("utf-8")
 
 
 def spans(line, pal):
@@ -441,10 +490,11 @@ def render(fonts, root=ROOT):
     """-> ({image name: PNG bytes}, problems). Nothing is written."""
     pal = load_palette(root)
     files, probs = {}, []
-    cells = strip_cells(root)
-    img, box = banner(fonts, pal, cells)
-    off = cursor_off(img)
-    files["banner.png"] = apng_bytes([img, off], BLINK_MS, BLINK_PLAYS)
+    base, box = banner_image(fonts, pal, still_packets=False)
+    files["banner.svg"] = svg_banner(png_bytes(base), pal, base.cursor_box)
+    probs += margin_problems("banner.svg", base.size, box)
+    img, box = banner_image(fonts, pal, still_packets=True)
+    files["banner.png"] = png_bytes(img)
     probs += margin_problems("banner.png", img.size, box)
     img, box = social(fonts, pal)
     files["social.png"] = png_bytes(img)
@@ -472,11 +522,14 @@ def zlib_version():
 
 def manifest(files, root=ROOT):
     from PIL import Image
-    inputs = [PALETTE, *STRIP_INPUTS] + [f"{TRANSCRIPTS}/{n}" for n in TERMS]
+    inputs = [PALETTE] + [f"{TRANSCRIPTS}/{n}" for n in TERMS]
     outs = {}
     for name, data in sorted(files.items()):
-        with Image.open(io.BytesIO(data)) as im:
-            size = list(im.size)
+        if name.endswith(".svg"):
+            size = list(BANNER)
+        else:
+            with Image.open(io.BytesIO(data)) as im:
+                size = list(im.size)
         outs[f"{OUT}/{name}"] = {"size": size, "bytes": len(data), "sha256": sha256(data)}
     m = {
         "format": 1,
@@ -545,7 +598,7 @@ def main(argv=None):
         for p in probs:
             print("make_art: " + p, file=sys.stderr)
         if not probs:
-            print(f"make_art: OK: {len(TERMS) + 2} images and {MANIFEST} match a fresh render")
+            print(f"make_art: OK: {len(TERMS) + 3} images and {MANIFEST} match a fresh render")
         return 1 if probs else 0
     files, probs = render(fonts)
     if probs:

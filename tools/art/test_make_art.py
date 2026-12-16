@@ -72,23 +72,17 @@ class RenderTest(unittest.TestCase):
         from PIL import Image, ImageChops
         f = fonts()
         files, probs = make_art.render(f)
-        self.assertEqual(set(files), {"banner.png", "social.png"} | {img for img, _ in make_art.TERMS.values()})
+        self.assertEqual(set(files), {"banner.svg", "banner.png", "social.png"} | {img for img, _ in make_art.TERMS.values()})
         if not f.stand_in:
             self.assertEqual(probs, [])
         for name, data in files.items():
+            if name.endswith(".svg"):
+                continue
             with Image.open(io.BytesIO(data)) as im:
                 self.assertEqual(im.mode, "P", name)
         with Image.open(io.BytesIO(files["banner.png"])) as im:
             self.assertEqual(im.size, make_art.BANNER)
-            # the cursor blinks: two frames of equal length, looping forever, the cursor on in the first
-            self.assertEqual((im.n_frames, im.info.get("loop"), im.info.get("duration")), (2, 0, make_art.BLINK_MS))
-            on = im.convert("RGB")
-            im.seek(1)
-            off = im.convert("RGB")
-            self.assertEqual(on.size, off.size)
-            diff = ImageChops.difference(on, off).getbbox()
-            self.assertIsNotNone(diff)
-            self.assertLess((diff[2] - diff[0]) * (diff[3] - diff[1]), 60 * 80 * 4)   # only the cursor differs
+            self.assertEqual(getattr(im, "n_frames", 1), 1)     # the PNG banner is the still one
         self.assertLess(len(files["social.png"]), 1_000_000)
         with Image.open(io.BytesIO(files["social.png"])) as im:
             self.assertEqual(im.size, (1280, 640))
@@ -109,82 +103,42 @@ class RenderTest(unittest.TestCase):
 
 
 @unittest.skipUnless(HAVE_PIL, "Pillow is not installed")
-class StripTest(unittest.TestCase):
-    """The banner's status strip says what tools/badges.py says for docs/features.tsv, and no more."""
+class BannerSvgTest(unittest.TestCase):
+    """The animated banner: one embedded PNG, slow packets on the links, and no motion under prefers-reduced-motion."""
 
-    def copy_root(self, d):
-        d = pathlib.Path(d)
-        for rel in [make_art.PALETTE, *make_art.STRIP_INPUTS] + [f"{make_art.TRANSCRIPTS}/{n}" for n in make_art.TERMS]:
-            (d / rel).parent.mkdir(parents=True, exist_ok=True)
-            (d / rel).write_bytes((make_art.ROOT / rel).read_bytes())
-        return d
+    def setUp(self):
+        files, _ = make_art.render(fonts())
+        self.svg = files["banner.svg"].decode("utf-8")
+        self.files = files
 
-    def test_words_equal_the_badges(self):
-        cells = make_art.strip_cells()
-        self.assertEqual([c[0] for c in cells], [label for _n, label, _i in make_art.badges.COMPONENTS])
-        st = make_art.badges.read_statuses(make_art.ROOT)
-        for (label, word, key), (_n, _l, ids) in zip(cells, make_art.badges.COMPONENTS):
-            self.assertEqual(key, make_art.badges.weakest(ids, st))
-            self.assertEqual(word, make_art.badges.STATUS_STYLE[key][0])
-        self.assertEqual(len(cells), 7)
+    def test_well_formed_and_small(self):
+        import xml.dom.minidom
+        doc = xml.dom.minidom.parseString(self.svg)
+        root = doc.documentElement
+        self.assertEqual((root.getAttribute("width"), root.getAttribute("height")), tuple(str(v) for v in make_art.BANNER))
+        self.assertEqual(len(doc.getElementsByTagName("image")), 1)
+        self.assertLess(len(self.files["banner.svg"]), 40_000)
 
-    def test_strip_text_is_drawn(self):
-        # every label and word of the strip is drawn, by the banner's own call
-        from PIL import ImageDraw
-        drawn = []
-        orig = make_art.Ink.text
+    def test_embeds_the_still_base(self):
+        import base64
+        import re
+        data = base64.b64decode(re.search(r'href="data:image/png;base64,([^"]+)"', self.svg).group(1))
+        from PIL import Image
+        with Image.open(io.BytesIO(data)) as im:
+            self.assertEqual(im.size, make_art.BANNER)
+            self.assertEqual(im.mode, "P")
+        self.assertNotIn("http", self.svg.replace("http://www.w3.org/2000/svg", ""))   # nothing fetched
 
-        def spy(self, xy, s, font, fill):
-            drawn.append(s)
-            return orig(self, xy, s, font, fill)
-        make_art.Ink.text = spy
-        try:
-            cells = make_art.strip_cells()
-            make_art.banner(fonts(), make_art.load_palette(make_art.ROOT), cells)
-        finally:
-            make_art.Ink.text = orig
-        for label, word, _k in cells:
-            self.assertIn(label, drawn)
-            self.assertIn(word, drawn)
+    def test_motion_is_slow_and_stops_for_reduced_motion(self):
+        self.assertIn("@media (prefers-reduced-motion: reduce){.live{display:none}.still{display:inline}", self.svg)
+        self.assertEqual(self.svg.count("<animateMotion"), len(make_art.PACKETS))
+        for _name, _colour, dur, share, _begin in make_art.PACKETS:
+            self.assertGreaterEqual(dur * share, 2)     # every packet takes at least two seconds to cross its link
 
-    def test_changed_status_changes_the_render(self):
-        import tempfile
-        f = fonts()
-        base, _ = make_art.render(f)
-        with tempfile.TemporaryDirectory() as t:
-            d = self.copy_root(t)
-            tsv = d / make_art.badges.DATA
-            lines = tsv.read_text(encoding="utf-8").split("\n")
-            ids = make_art.badges.COMPONENTS[1][2]          # Relay: net-relay
-            out = []
-            for l in lines:
-                c = l.split("\t")
-                if len(c) > 4 and c[0] == ids[0]:
-                    c[4] = "planned" if c[4] != "planned" else "available"
-                    l = "\t".join(c)
-                out.append(l)
-            tsv.write_text("\n".join(out), encoding="utf-8")
-            self.assertNotEqual(make_art.strip_cells(d), make_art.strip_cells())
-            changed, _ = make_art.render(f, d)
-        self.assertNotEqual(changed["banner.png"], base["banner.png"])
-        self.assertEqual(changed["social.png"], base["social.png"])
-
-    def test_every_status_fits_inside_its_cell_and_the_margins(self):
-        from PIL import Image, ImageDraw
-        f = fonts()
-        pal = make_art.load_palette(make_art.ROOT)
-        for key in make_art.badges.WEAK_FIRST:
-            word = make_art.badges.STATUS_STYLE[key][0]
-            cells = [(label, word, key) for _n, label, _i in make_art.badges.COMPONENTS]
-            _img, box = make_art.banner(f, pal, cells)
-            self.assertEqual(make_art.margin_problems("banner.png", make_art.BANNER, box), [] if not f.stand_in else
-                             make_art.margin_problems("banner.png", make_art.BANNER, box), key)
-            if f.stand_in:
-                continue
-            cw = (make_art.BANNER[0] * make_art.SS - 2 * 64 * make_art.SS - 6 * 8 * make_art.SS) // 7
-            for font in (f.get("regular", 14 * make_art.SS), f.get("bold", 15 * make_art.SS)):
-                for text in [word] + [c[0] for c in cells]:
-                    self.assertLessEqual(font.getlength(text) + 8 * make_art.SS, cw, text)
+    def test_no_console_words(self):
+        for word in ("PS3", "PlayStation", "Sony", "Xbox", "Nintendo"):
+            self.assertNotIn(word, self.svg)
+            self.assertNotIn(word, make_art.SUBTITLE + make_art.TAGLINE)
 
 
 @unittest.skipUnless(HAVE_PIL, "needs Pillow")

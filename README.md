@@ -1,6 +1,6 @@
 <div align="center">
 
-![re-psn: matchmaking rooms and leaderboards for recompiled PS3 games; self-hosted, with NAT traversal, an optional relay and a desktop app](docs/img/banner.png)
+![re-psn, Private Server Network: rooms, matchmaking, leaderboards and a relay; a server above a room of three players, two linked directly and the third through the relay](docs/img/banner.svg)
 
 # re-psn
 
@@ -21,7 +21,7 @@
 > **re-psn is not RePSN.** RePSN (repsn.org) is a separate project with its own accounts, emulator build and servers.
 > re-psn is not part of it or affiliated with it, and does not use its servers. For help with RePSN, ask that project.
 
-<p align="center"><sub>The strip in the banner shows each part's status word from the <a href="docs/features.md">features list</a>: available means merged, with a test or a recorded run. No shipped game is claimed to work. Sign-in passes have no login service yet, so nothing can mint a pass outside tests.</sub></p>
+<p align="center"><sub>Each part's status is in the <a href="docs/features.md">features list</a>: available means merged, with a test or a recorded run. No shipped game is claimed to work. Sign-in passes have no login service yet, so nothing can mint a pass outside tests.</sub></p>
 
 <p align="center">
   <img src="docs/project-facts.svg" alt="Project Facts: what re-psn does, its limits and how to use it" width="624">

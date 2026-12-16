@@ -773,7 +773,7 @@
    "id": "docs-art",
    "area": "Documentation",
    "feature": "Art generator",
-   "detail": "`tools/art/make_art.py` draws the README banner, a social preview image and terminal images in the project palette (`docs/art/palette.json`), with JetBrains Mono fetched from its tagged release and pinned by SHA-256. Terminal images are drawn only from transcripts of real runs (`docs/art/transcripts/`, recorded by `tools/art/capture.sh`). CI renders again and fails when a byte differs.",
+   "detail": "`tools/art/make_art.py` draws the README banner (an animated SVG: packets moving slowly through a small network of a server, a room and a relay, still under reduced motion; with a still PNG copy), a social preview image and terminal images in the project palette (`docs/art/palette.json`), with JetBrains Mono fetched from its tagged release and pinned by SHA-256. Terminal images are drawn only from transcripts of real runs (`docs/art/transcripts/`, recorded by `tools/art/capture.sh`). CI renders again and fails when a byte differs.",
    "status": "available",
    "since": "0.2.0",
    "evidence": "tools/art/make_art.py, tools/art/test_make_art.py, tools/art/art.json, tools/art/capture.sh, docs/art/palette.json, docs/img/banner.png, docs/img/social.png, .github/workflows/ci.yml",
