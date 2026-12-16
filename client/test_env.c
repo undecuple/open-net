@@ -1,7 +1,7 @@
 /*
  * test_env - the helpers that read what the desktop app gives a game on Play: psnr_server_parse, psnr_title_parse and
- * psnr_room_parse on valid, edge and invalid values, and psnr_env_server, psnr_env_title and psnr_env_room on set, empty
- * and unset variables. It needs no server; the server's Go test (TestCClientEnv) builds and runs it:
+ * psnr_room_parse and psnr_room_parse64 on valid, edge and invalid values, and psnr_env_server, psnr_env_title,
+ * psnr_env_room and psnr_env_room64 on set, empty and unset variables. It needs no server; the server's Go test (TestCClientEnv) builds and runs it:
  *
  *   test_env
  */
@@ -232,6 +232,78 @@ static void room_tests(void)
     assert(psnr_room_parse("1", NULL) == -1);
 }
 
+static int room64(const char* s, uint64_t want)
+{
+    uint64_t r = 7;
+    int got = psnr_room_parse64(s, &r);
+    if (got == 1) assert(r == want);
+    else assert(r == 7);
+    return got;
+}
+
+static void room64_tests(void)
+{
+    assert(room64(NULL, 0) == 0);
+    assert(room64("", 0) == 0);
+    assert(room64("1", 1) == 1);
+    assert(room64("42", 42) == 1);
+    assert(room64("4294967295", 4294967295u) == 1);
+    assert(room64("4294967296", 4294967296u) == 1);
+    assert(room64("3988510895265004", 3988510895265004u) == 1);
+    assert(room64("9007199254740991", 9007199254740991u) == 1);
+    assert(room64("9007199254740992", 0) == -1);
+    assert(room64("9999999999999999", 0) == -1);
+    assert(room64("18446744073709551615", 0) == -1);
+    assert(room64("18446744073709551616", 0) == -1);
+    assert(room64("99999999999999999999999999", 0) == -1);
+    assert(room64("0", 0) == -1);
+    assert(room64("00", 0) == -1);
+    assert(room64("042", 0) == -1);
+    assert(room64("-1", 0) == -1);
+    assert(room64("+1", 0) == -1);
+    assert(room64(" 1", 0) == -1);
+    assert(room64("1 ", 0) == -1);
+    assert(room64("1\n", 0) == -1);
+    assert(room64("0x10", 0) == -1);
+    assert(room64("1e3", 0) == -1);
+    assert(room64("1.0", 0) == -1);
+    assert(psnr_room_parse64("1", NULL) == -1);
+}
+
+static void env64_tests(void)
+{
+    uint64_t r = 0;
+
+    put_env("PSNR_ROOM", NULL);
+    assert(psnr_env_room64(&r) == 0);
+
+    put_env("PSNR_ROOM", "3988510895265004");
+    assert(psnr_env_room64(&r) == 1 && r == 3988510895265004u);
+    put_env("PSNR_ROOM", "9007199254740991");
+    assert(psnr_env_room64(&r) == 1 && r == 9007199254740991u);
+
+    put_env("PSNR_ROOM", "9007199254740992");
+    r = 9;
+    assert(psnr_env_room64(&r) == -1 && r == 9);
+    put_env("PSNR_ROOM", "0");
+    assert(psnr_env_room64(&r) == -1 && r == 9);
+
+    /* the 32-bit pair keeps its range */
+    put_env("PSNR_ROOM", "4294967296");
+    {
+        uint32_t r32 = 9;
+        assert(psnr_env_room(&r32) == -1 && r32 == 9);
+    }
+    assert(psnr_env_room64(&r) == 1 && r == 4294967296u);
+
+#ifndef _WIN32   /* Windows has no empty variables: setting one to "" removes it */
+    put_env("PSNR_ROOM", "");
+    assert(psnr_env_room64(&r) == 0);
+#endif
+    put_env("PSNR_ROOM", NULL);
+    assert(psnr_env_room64(&r) == 0);
+}
+
 static void env_tests(void)
 {
     char host[PSNR_HOST_MAX + 1], t[PSNR_TITLE_ID_LEN + 1];
@@ -278,7 +350,9 @@ int main(void)
     server_tests();
     title_tests();
     room_tests();
+    room64_tests();
     env_tests();
+    env64_tests();
     printf("environment helpers passed\n");
     return 0;
 }

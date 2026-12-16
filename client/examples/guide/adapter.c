@@ -14,7 +14,7 @@
  * Run:   PSNR_SERVER=127.0.0.1:36100 ./adapter
  * It reads what the desktop app's Play sets: PSNR_SERVER (required to go online), PSNR_TITLE (the title ID to connect
  * with, instead of COMM_ID) and PSNR_ROOM (a room to join once connected), with psnr_env_server, psnr_env_title and
- * psnr_env_room. */
+ * psnr_env_room64. */
 #include "psnr.h"
 
 #include <arpa/inet.h>
@@ -560,7 +560,7 @@ int main(void)
     char host[PSNR_HOST_MAX + 1];
     char title[PSNR_TITLE_ID_LEN + 1];
     uint16_t port = 0;
-    uint32_t env_room = 0;
+    uint64_t env_room = 0;
     runtime a, b, b2, bad, slow;
     seen sa, sb, sb2, sbad, sslow;
     struct sockaddr_in la;
@@ -590,13 +590,13 @@ int main(void)
 
     /* PSNR_ROOM: join that room once connected. A room that closed since the link was made, or a value that is not a
      * room number, leaves the player in the lobby without an error. */
-    r = psnr_env_room(&env_room);
+    r = psnr_env_room64(&env_room);
     if (r < 0) printf("PSNR_ROOM is not a room number: staying in the lobby\n");
     if (r == 1) {
         r = call_and_wait(&a, OP_JOIN, env_room, NULL, 0, &e);
-        if (r != GAME_OK) printf("PSNR_ROOM %" PRIu32 ": game error %d, staying in the lobby\n", env_room, r);
+        if (r != GAME_OK) printf("PSNR_ROOM %" PRIu64 ": game error %d, staying in the lobby\n", env_room, r);
         else {
-            printf("joined room %" PRIu32 " from PSNR_ROOM as member %u\n", env_room, e.member);
+            printf("joined room %" PRIu64 " from PSNR_ROOM as member %u\n", env_room, e.member);
             /* A game stays. This self-test leaves again, so the checks below see only the room they make. */
             CHECK(call_and_wait(&a, OP_LEAVE, env_room, NULL, 0, &e) == GAME_OK, "leave the PSNR_ROOM room");
         }

@@ -1206,6 +1206,15 @@ int psnr_room_parse(const char* s, uint32_t* room)
     return 1;
 }
 
+int psnr_room_parse64(const char* s, uint64_t* room)
+{
+    uint64_t v;
+    if (!s || !*s) return 0;
+    if (!env_number(s, strlen(s), PSNR_ROOM_MAX, &v) || !room) return -1;
+    *room = v;
+    return 1;
+}
+
 /* getenv is deprecated in MSVC's CRT in favour of _dupenv_s; the value is copied out at once. */
 static const char* env_get(const char* name)
 {
@@ -1228,4 +1237,9 @@ int psnr_env_title(char title[PSNR_TITLE_ID_LEN + 1])
 int psnr_env_room(uint32_t* room)
 {
     return psnr_room_parse(env_get("PSNR_ROOM"), room);
+}
+
+int psnr_env_room64(uint64_t* room)
+{
+    return psnr_room_parse64(env_get("PSNR_ROOM"), room);
 }
