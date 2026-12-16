@@ -1,10 +1,10 @@
 # Code map
 
-A maintainer's map of where things live in this repository (unofficial fan work), read at version 0.9.0. It says which
+A maintainer's map of where things live in this repository (unofficial fan work), read at version 0.17.0. It says which
 file or symbol owns which job, how a request moves through the server, and which command or CI job runs which test.
 It is a pointer, not a description of behaviour: for the parts and the design reasons see [architecture.md](architecture.md),
 for the wire format see [protocol.md](protocol.md), and for the contributor workflow see [developers.md](developers.md).
-Line numbers are for the 0.9.0 sources and drift; the symbol names are the stable handle.
+Line numbers are for the 0.17.0 sources and drift; the symbol names are the stable handle.
 
 ## Contents
 
@@ -60,23 +60,24 @@ flowchart LR
 ## Server (`server/`)
 
 One Go `package main` plus the `server/store` subpackage (`go.mod:1`, `server/scores.go` imports the store). All state
-sits behind one mutex (`Server.mu`, `server/server.go:80`); the score store has its own lock.
+sits behind one mutex (`Server.mu`, `server/server.go:90`); the score store has its own lock.
 
 | Area | Files and symbols |
 | --- | --- |
-| Entry and flags | `server/main.go` `main` (:25); flag defaults from the environment in `server/config.go` (`envStr`, `envInt`, `envBool`, `lookupSetting`); `var version` at `server/main.go:23` |
+| Entry and flags | `server/main.go` `main` (:27); flag defaults from the environment in `server/config.go` (`envStr`, `envInt`, `envBool`, `lookupSetting`); `var version` at `server/main.go:25` |
 | Core and TCP | `server/server.go`: `Server`, `NewServer`, `Serve` (accept loop), `admit`, `run` (per-connection loop), `handle` (dispatch), `hello`, `register` |
 | Wire framing | `server/proto.go`: message constants, `readPacket`, `writePacket`, `reader`/`writer`. Feature messages live beside their code (`server/caps.go`, `server/peerkey.go`, `server/pass.go`, `server/relay.go`) |
 | Rooms | `server/rooms.go`: `createRoom`, `searchRooms`, `joinRoom`, `leaveRoom`, `setRoomData`, `roomMessage`, `kick`, `setRoomAccess`, `joinByCode`; compatibility keys in `server/compat.go` `setCompatKey` |
-| Scores | `server/scores.go`: `scoreRequest`, `recordScore`, `getRanking`, `getRankingByID`; backend in `server/store/store.go` (interface, `Open`), `server/store/memory.go` (the only backend; a planned prefix such as `postgresql://` returns `NotBuiltError`, any other setting `ErrUnknown`) |
-| Relay | `server/relay.go`: `relayStream`, `routePush`, `streamLeg`, `awaitAccept`, `splice`, `relayUDP` |
+| Scores | `server/scores.go`: `scoreRequest`, `recordScore`, `getRanking`, `getRankingByID`; backends in `server/store/store.go` (interface, `Open`: `off` or `memory`, or `file:PATH`; a planned prefix such as `postgresql://` returns `NotBuiltError`, any other setting `ErrUnknown`), `server/store/memory.go`, `server/store/file.go` (memory with the boards kept in a JSON file) |
+| Relay | `server/relay.go`: `relayStream`, `routePush`, `streamLeg`, `awaitAccept`, `splice`, `relayUDP`; bandwidth caps (`-relay-rate`, `-relay-rate-total`) in `server/relay_rate.go` (`byteBucket`, `setRelayRates`, `relayWait`, `relayAllowDatagram`) |
 | UDP | `server/udp.go` `serveUDP` (probe, discovery, relay); `server/udp_guard.go` `udpLimiter`; `server/discover.go` `discoverUDP` |
 | Sign-in pass | `server/pass.go`: `checkPass`, `handleAuth`, `loadPassKeys`, `reloadPass`, `passAllows` |
 | Caps, peer keys | `server/caps.go` `capsFor`, `getCaps`; `server/peerkey.go` `peerAuth`, `peerKeyPush` |
 | Output queue | `server/output.go`: `clientOutput`, `send`, `writeOutput` (bounded, non-blocking) |
+| Operator notice | `server/notice.go`: `sendNotice`, `broadcastNotice`, `current` (the NOTICE text sent to clients that asked for it) |
 | Proxy, logging | `server/proxy.go` (PROXY v1/v2, `-trusted-proxies`); `server/logging.go` (`log/slog`) |
 | Lifecycle | `server/lifecycle.go` (`Shutdown`, `ready`); `server/replace.go` (pid file, `listenGame`, `-replace`); `server/proc_linux.go`, `server/proc_other.go`, `server/sys_unix.go`, `server/sys_windows.go` |
-| Status HTTP (`-http`) | `server/api.go` (`HTTP()`, `/healthz`, `/api/stats`, `authorized`); `server/status.go` embeds `status.html`, `status.css`, `status.js` and builds the CSP; `server/titles.go` + `server/titles.tsv` |
+| Status HTTP (`-http`) | `server/api.go` (`HTTP()`, `/healthz`, `/api/stats`, `authorized`); `server/status.go` embeds `status.html`, `status.css`, `status.js` and builds the CSP; `server/titles.go` + `server/titles.tsv`; display tags after member names in `server/tags.go` (`memberTag`); `/metrics` (opt-in, Prometheus text) in `server/metrics.go` (`metricsText`, `serveMetrics`) |
 | Admin HTTP (`-admin`, experimental) | `server/admin.go`: `newAdminServer`, `handler`, `GET /admin/v1/state` (read token), `GET /admin/v1/connections` and `GET /admin/v1/bans` (write token); `server/moderation.go`: `moderate` for `POST /admin/v1/kick`, `/admin/v1/ban` and `/admin/v1/unban` (write token), `loadModerationBans` and `saveModerationBans` for the ban file |
 | Title rules (`-title-rules`) | `server/title_rules.go`: `loadTitleRules`, `parseTitleRules`, `reloadTitleRules`, `peerRelayOff`, `relayOffPair`, `limitsFor`; `server/title_peer.go` (`-no-peer-titles`) |
 | Medius (`-medius`) | `server/medius.go`: a listener that accepts and closes every connection; no Medius protocol is implemented |
@@ -88,7 +89,7 @@ sits behind one mutex (`Server.mu`, `server/server.go:80`); the score store has 
 | Protocol client (C, no threads) | `client/psnr.c`, `client/psnr.h`. Groups: connect and poll (`psnr_connect`, `psnr_send`, `psnr_poll`, `psnr_call`), decoders for rooms and scores, relay (`psnr_stream_connect`, `psnr_stream_accept`, `psnr_relay_wrap`), discovery (`psnr_discover`), sign-in (`psnr_auth`) |
 | Trophy SDK (C) | `client/psnr_app.c`, `client/psnr_app.h`: `psnr_app_load_grant`, `psnr_app_unlock`, `psnr_app_status`. Independent of `psnr.c` |
 | Python client | `client/python/psnr_client.py` (`Client`); stdlib only; no relay, UDP probe, pass or peer-key support (docstring, :3-4) |
-| Examples | `client/examples/minimal.c`, `client/examples/app_trophy.c`, `client/examples/app_trophies.json`, `client/examples/guide/` (the SDK guide's whole programs, checked against it by `server/client_guide_test.go`, and `adapter.c`, the threaded example of [Write your own runtime adapter](runtime-adapter.md), which the same test builds and runs) |
+| Examples | `client/examples/minimal.c`, `client/examples/app_trophy.c`, `client/examples/app_trophies.json`, `client/examples/guide/` (`first.c`, `lobby.c`, `join_async.c`, `follow.c`, `scores.c`, `unit_test.c` and the shared `psnr_util.h`: the SDK guide's whole programs, checked against it by `server/client_guide_test.go`, and `adapter.c`, the threaded example of [Write your own runtime adapter](runtime-adapter.md), which the same test builds and runs) |
 | Library build | `client/Makefile`, `client/CMakeLists.txt` (both build the static `libpsnr` from `psnr.c` and `psnr_app.c`; neither defines tests) |
 
 ## Desktop app (`app/`)
@@ -99,15 +100,18 @@ sits behind one mutex (`Server.mu`, `server/server.go:80`); the score store has 
 | --- | --- |
 | CLI | `app/cmd/re-psn-app/main.go` `run` (dispatch: ui, tui, host, check, profile commands); `ui.go` `runUI`, `runHost`; `window.go` `delegateToWindow`; `framework.go` `runFramework` |
 | Local web controller | `app/internal/webui/server.go` (`Server`, `handle`, `setupDone`, embedded `assets/`: `index.html`, `app.js` with `setupSteps`, `ageWords`, `roomsNote`, `failureHints`, `copyText`, `inviteKind`, `inviteLoopbackOnly`, `inviteWanted` and `renderSetup`, `app.css`), `actions.go`, `serverlist.go`, `invite.go` (`buildInvite`, the injectable `addrLister`), `host_status.go` (`buildHostStatus`, the injectable `statsReader` that wraps `tui.FetchHTTPStats`; `POST /api/host/status`; `statusUptime`, `statusRows` and `statusKey` in `app.js`), `lan.go` (`buildLAN`, `lanPort`, the injectable `discoverer` that wraps `client.Discover`; `POST /api/lan/find`; `State.lan`; `lanPortFrom`, `lanRows` and `lanNote` in `app.js`) |
-| Terminal UI and shared services | `app/internal/tui/` (`ProfileSession` in `profile.go`; `Fetcher`, `Protocol`, `NativeStatus` in `status.go` and `http_status.go`) |
-| Game-protocol client | `app/internal/client/` (`Dial`, `Hello`, `SearchRooms`, `Ranking`, LAN discovery) |
-| Owned server child | `app/internal/host/host.go` (`Manager.Start` runs the sibling `re-psn-host` with fixed hardening flags) |
-| Single instance | `app/internal/appinstance/instance.go` (`Acquire`, `Reopen`, `ReopenWith`) |
+| Web UI features | `app/internal/webui/`: `doctor.go` (the connection doctor, `/api/doctor`), `gamelist.go` (`GameRow`, the saved games list), `partners.go` (public room feeds of watched saved servers), `colours.go` (`ColourSet`, `/api/colours`); every `/api/*` action is registered in `actions.go` |
+| Terminal UI and shared services | `app/internal/tui/` (`ProfileSession` in `profile.go`; `Fetcher`, `Protocol`, `NativeStatus` in `status.go` and `http_status.go`; `ServerStats` in `server_stats.go`; `FetchPartnerRooms` in `partner_status.go`; `CompatShort` in `http_view.go`; `server_view.go`, `field.go`, `text.go` (`clean` for server text), `theme.go` (palette)) |
+| Game-protocol client | `app/internal/client/`: `wire.go` (framing, field codecs), `messages.go` (typed messages, `HelloAck` flags), `requests.go` (one method per request: `Hello`, `Caps`, `Auth`, `SearchRooms`, `Ranking`, ...), `rtt.go` (`RTT`, `ReportRTT`), LAN discovery |
+| Owned server child | `app/internal/host/host.go` (`Manager.Start` runs the sibling `re-psn-host` with fixed hardening flags; `process_*.go` per platform) |
+| Single instance | `app/internal/appinstance/instance.go` (`Acquire`, `Reopen`, `ReopenWith`; `lock_unix.go`, `lock_windows.go`) |
 | Add-server and join links | `app/internal/addlink/addlink.go` (`Parse`, `Check`, `Action`) and `join.go` (`ParseJoin`, `CheckJoin`); `open-url` in `app/cmd/re-psn-app/main.go`; `--add-link` and `--join-link` in `ui.go`; `OfferAdd`, `OfferJoin` and the `/api/open` offer in `app/internal/webui/server.go`; `addOfferFields`, `applyAddOffer`, `joinOfferFields` and `applyJoinOffer` in `app.js` |
-| Settings, server list | `app/internal/config/` (`re-psn.ini`), `app/internal/servers/` (`servers.json`), `app/internal/games/` (`games.json`, `games-last.json`) |
-| Browser fallback | `app/internal/desktop/browser.go` (`OpenBrowser`) |
-| Framework | `app/framework/`: `store.go` (profiles, trophies), `broker.go` (loopback `RPT1` broker), `archive.go` (encrypted export), `social_client.go` and `social.go` (HTTPS mutual-TLS friends) |
-| Native window | `app/shell/` (Rust, Tauri 2; `src/main.rs`); shipped as `re-psn-window` per `scripts/release-build.sh`, with `THIRD-PARTY-WINDOW.txt` written by `tools/third_party.py` (tested by `tools/test_third_party.py`); the Go programs' licence texts, `THIRD-PARTY-GO.txt`, come from `tools/third_party_go.py` (tested by `tools/test_third_party_go.py`) |
+| Settings, server list | `app/internal/config/` (`re-psn.ini`; custom colours in `colours.go`), `app/internal/servers/servers.go` (`servers.json`: `Key`, `Normalize`, `Validate`, `List.Add`), `app/internal/games/games.go` (`games.json`: the player's games, `StampOf`, `ConfirmedFor`, `LaunchKey`) and `lastused.go` (`games-last.json`); file identity and owner checks in `identity_*.go`, `owner_unix.go` |
+| Play | `app/internal/launch/launch.go` (`CheckServer`, `CheckTitle`, `CheckRoom`, `Env`: starts a saved game's program with checked `PSNR_*` values, no shell); `detach_*.go`, `inherit_*.go` |
+| Check history | `app/internal/history/history.go` (`Store.Add`, `Samples`, `Forget`: the last Check results per saved server) |
+| Browser fallback | `app/internal/desktop/browser.go` (`OpenBrowser`); `terminal.go` (`Launch`: opens the terminal UI when a Linux desktop starts the app without a terminal) |
+| Framework | `app/framework/`: `store.go` (profiles, trophies), `broker.go` (loopback `RPT1` broker), `archive.go` (encrypted export), `social_client.go` and `social.go` (HTTPS mutual-TLS friends), `types.go` (package doc, shared types), `io.go` (strict JSON decoding) with `io_unix.go`/`io_windows.go` |
+| Native window | `app/shell/` (Rust, Tauri 2; `src/main.rs`, `build.rs`); shipped as `re-psn-window` per `scripts/release-build.sh`, with `THIRD-PARTY-WINDOW.txt` written by `tools/third_party.py` (tested by `tools/test_third_party.py`); the Go programs' licence texts, `THIRD-PARTY-GO.txt`, come from `tools/third_party_go.py` (tested by `tools/test_third_party_go.py`) |
 | Packaging | `app/share/applications/re-psn.desktop` |
 | Integration test | `app/integration/framework_test.go` |
 
@@ -115,14 +119,19 @@ sits behind one mutex (`Server.mu`, `server/server.go:80`); the score store has 
 
 - `tools/*.py` generators write checked-in outputs, and each takes `--check` to compare bytes: `tools/site.py` (the
   five `site/` files), `tools/features.py` (`docs/features.md` from `docs/features.tsv`), `tools/badges.py`
-  (`docs/img/badges/`), `tools/project_facts.py` (`docs/project-facts.svg`), `tools/art/make_art.py` (`docs/img/*.png`
-  and `tools/art/art.json`).
+  (`docs/img/badges/`), `tools/project_facts.py` (`docs/project-facts.svg`), `tools/art/make_art.py` (`docs/img/banner.svg`,
+  `banner.png`, `social.png`, `term-*.png` and `tools/art/art.json`). `tools/site_action.py` holds the script of
+  `site/action.html` for `tools/site.py`.
+- `tools/art/`: `capture.sh` records the transcripts in `docs/art/transcripts/` from a loopback run; `capture-app.sh`,
+  `capture-status.sh` (with `capture-app.mjs`, `capture-status.mjs`, `pin.mjs`, `status-frame.js`, `browser-env.sh`)
+  take the app and status page screenshots.
 - `site/` holds the hand-written front end (`terminal.js`, `action.js`, `discuss.js`, `nav.js`, `style.css`,
   `favicon.svg`); the pages and `site/data.json` are generated.
 - Checkers: `tools/repo_check.py` (tracked layout, links; policy in `tools/repo_layout.json`),
   `tools/check_conformance.py` (requires named Go tests to pass), `tools/loopback.py`, `tools/check_fail2ban.py`.
 - `scripts/`: `bump-version.sh`, `check-release.sh`, `release-build.sh`, `release-notes.sh`, `build-appimage.sh`,
-  `check-deploy.sh`, `install.sh`/`install.ps1` with their tests, `test-shell-window.sh`.
+  `check-deploy.sh`, `install.sh`/`install.ps1` with their tests, `test-shell-window.sh`, `build-docs.sh` (the C API
+  reference with `docs/Doxyfile` into a given folder; tested by `tools/test_build_docs.py`), `appimage/`.
 - `setup.sh` and `Setup.cmd` build the server and write a launcher; `flake.nix` defines only a dev shell.
 
 ## CI and deploy
@@ -136,7 +145,7 @@ sits behind one mutex (`Server.mu`, `server/server.go:80`); the score store has 
 | Pages | `.github/workflows/pages.yml`: a build job that uploads `site/` and a separate deploy job (only when the repository variable `PAGES_ENABLED` is `true`) |
 | Container | `docker/Dockerfile` (two-stage, non-root uid 10001); compose variants in `docker/` |
 | Examples | `deploy/` (env file, systemd unit, proxy configs, fail2ban); nothing there runs by itself |
-| NAT lab | `lab/run.sh`, `lab/docker-compose.yml`, `lab/router.sh`, `lab/natcheck.c` |
+| NAT lab | `lab/run.sh`, `lab/docker-compose.yml`, `lab/router.sh`, `lab/player.sh` (routes a player through its router, then runs natcheck), `lab/natcheck.c` |
 
 ## Entry points
 
@@ -145,7 +154,7 @@ sits behind one mutex (`Server.mu`, `server/server.go:80`); the score store has 
 | Server binary | `server/main.go` `main` |
 | TCP, UDP, status, admin, Medius loops | `Server.Serve` (`server/server.go`), `Server.ServeUDP` (`server/udp.go`), `Server.HTTP` (`server/api.go`), `adminServer.Serve` (`server/admin.go`), `mediusListener.Serve` (`server/medius.go`) |
 | Reload on SIGHUP | `Server.reloadPass` (`server/pass.go`), `adminServer.reload` (`server/admin.go`), `Server.reloadTitleRules` (`server/title_rules.go`), wired in `server/main.go` |
-| App binary | `app/cmd/re-psn-app/main.go` `main`; subcommands `ui` (default), `tui`, `host serve`, `check`, profile commands |
+| App binary | `app/cmd/re-psn-app/main.go` `main`; subcommands `ui` (default), `tui`, `host serve`, `check`, `open-url`, `version`, `help`, and `profile`, `trophies`, `friends`, `account-relay` |
 | Native window | `app/shell/src/main.rs` `main` |
 | C API | `client/psnr.h`, `client/psnr_app.h` |
 | Python client | `client/python/psnr_client.py` `Client` and its `__main__` block |
@@ -286,7 +295,7 @@ Commands run from the repository root. [BUILDING.md](../BUILDING.md) and [testin
 | C client on MSVC | compile and link of `psnr.c`, `minimal.c`, `psnr_app.c`, `app_trophy.c`; not run | `ci.yml` job `test`, Windows |
 | Python client | `python3 -m unittest discover -s client/python -v`; skips without `PSNR_SERVER` or Go | `ci.yml` job `test` |
 | Fuzz | `FuzzReadPacket`, `FuzzHandle` in `server/fuzz_test.go`, `FuzzAdminAuth` in `server/admin_test.go`, `FuzzReadProxyHeader` in `server/proxy_test.go` | `go test -fuzz` by hand |
-| Store backends | `server/store/store_test.go` runs `storetest.Run` against `NewMemory` | part of `go test ./...` |
+| Store backends | `server/store/store_test.go` runs `storetest.Run` (`server/store/storetest/storetest.go`) against the memory and file backends; `file_test.go`, `file_unix_test.go` and `memory_limit_test.go` test each backend's own behaviour | part of `go test ./...` |
 | Pass vectors | `TestPassVectors`, `TestPassVectorsFileIsCurrent` (rewrite with `PASS_VECTORS_UPDATE=1`) | part of `go test ./...` |
 | Repo layout and links | `python3 tools/repo_check.py` | `ci.yml` job `test` |
 | Generated files current | `tools/features.py --check`, `tools/badges.py --check`, `tools/site.py --check` | `ci.yml` job `test` |
@@ -309,7 +318,7 @@ Commands run from the repository root. [BUILDING.md](../BUILDING.md) and [testin
 | Container image | amd64 smoke test (version in log, uid 10001), then push | `container.yml` |
 | fail2ban filter | `python3 tools/check_fail2ban.py --out FRESHDIR` (needs `fail2ban-regex` and `fail2ban-client`) | by hand; not seen in the CI file |
 | Native client and app loopback | `python3 tools/loopback.py` | by hand; see [testing.md](testing.md) |
-| Browser acceptance | `tools/site_browser_check.mjs`, `status_browser_check.mjs`, `client_browser_check.mjs` | by hand; not seen in the CI file |
+| Browser acceptance | `tools/site_browser_check.mjs` (with `site_browser_cdp.mjs`), `status_browser_check.mjs`, `client_browser_check.mjs` | by hand; not seen in the CI file |
 
 Local library builds: `make` in `client/` (`libpsnr.a`, `psnr.pc`) or the CMake project in `client/CMakeLists.txt`;
 server builds with `go build` in `server/` (see `setup.sh`, `Setup.cmd`); `nix develop` gives a toolchain shell.
@@ -325,7 +334,7 @@ server builds with `go build` in `server/` (see `setup.sh`, `Setup.cmd`); `nix d
 - C client test bodies, the discovery wire format in `client/psnr.c`, and where `psnr_discover_to` is declared.
 - App terminal screens (`app/internal/tui/model.go`, `view.go`), the web UI assets, `framework/social.go` rules, the
   `account-relay` command handler, and the `/api/state` field list.
-- The version difference between `app/shell` (0.7.0 in its Cargo and Tauri files) and the app default (0.9.0) was seen
+- The version difference between `app/shell` (0.7.0 in its Cargo and Tauri files) and the app default (0.17.0) was seen
   but not checked as intended or not.
 - Contents of `scripts/` beyond header comments, `docs/website.md`, and the `docker/` and `lab/` README files.
 - `.github/workflows` jobs outside the ranges read, and whether CI runs `tools/loopback.py`, `tools/check_fail2ban.py`
