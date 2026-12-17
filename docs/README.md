@@ -45,6 +45,12 @@ Words such as title, online ID, room, push, PROBE, PUNCH, relay and pass are exp
 
 ## Add online play to a port
 
+Start guides, one page per toolkit: what open-net gives it today, five steps to two players in a room, and where to ask.
+
+- [Start guide: ps3recomp ports](guides/ps3recomp.md): the NP bridge already in ps3recomp, `open-net dev` and two instances.
+
+The pages for every kind of port:
+
 - [Add open-net to a ps3recomp port](recomp-quickstart.md): the one-page start for a ps3recomp port: launcher settings, the title's ID, two local instances, what the bridge maps and its limits.
 - [The development server](dev-server.md): `open-net dev`, a one-command local server with no settings or token for testing a game twice on one PC, and the reserved `DEVL` development titles.
 - [A server for your CI](ci-action.md): a GitHub Action that starts a pinned, checksum-checked open-net release on loopback for a port's CI job (Linux runners), with a complete example workflow.
