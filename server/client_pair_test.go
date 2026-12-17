@@ -18,6 +18,23 @@ import (
 // there. While an invite-only room is open a third client's SEARCH_ROOMS does not list it (the public room is the control:
 // it is listed), its numeric ID does not open it and a wrong code gives the room-not-found error. It also runs the
 // psnr_pair_parse_room checks (case, O/0, I/L, length, digits).
+// TestCClientPairCore runs client/test_pair_core.c: the pair kit's elapsed-time helper with no network. A time stamped
+// after the caller read the clock counts as no time passed, never as a wrapped huge value.
+func TestCClientPairCore(t *testing.T) {
+	cc := nativeCC(t, "client/test_pair_core.c")
+	exe := filepath.Join(t.TempDir(), "test_pair_core")
+	args := []string{"-std=gnu11", "-Wall", "-Wextra", "../client/psnr.c", "../client/test_pair_core.c", "-o", exe}
+	if out, err := exec.Command(cc, args...).CombinedOutput(); err != nil {
+		t.Fatalf("build native pair core test: %v\n%s", err, out)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, exe).CombinedOutput()
+	if err != nil || !strings.Contains(string(out), "native pair core passed") {
+		t.Fatalf("native pair core: %v (context %v)\n%s", err, ctx.Err(), out)
+	}
+}
+
 func TestCClientPair(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the native pair fixture uses POSIX threads")
