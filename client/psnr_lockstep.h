@@ -1,0 +1,266 @@
+/* SPDX-License-Identifier: MIT (see LICENSE) */
+/**
+ * @file psnr_lockstep.h
+ * @brief psnr_lockstep.h - the lockstep kit: delay-based input exchange for a deterministic two-player game (docs/lockstep-kit.md).
+ *
+ * It sits on top of the pair kit (psnr_pair.h) and does what every deterministic netplay port writes again: each frame's input
+ * is sent with a fixed input delay, lost inputs are resent, the game waits (with a timeout) when the other player is late, and
+ * a state hash is compared now and then so the first frame where the two copies differ is reported.
+ *
+ * The kit is shaped like GGPO (save_state, load_state, advance_frame, input prediction) so that rollback can be switched on later
+ * (PSNR_LOCKSTEP_ROLLBACK) without changing a port's integration. Today only PSNR_LOCKSTEP_DELAY runs.
+ *
+ * A frame, in the order the game calls things:
+ *   psnr_lockstep_add_local_input   this player's input, scheduled for frame + delay;
+ *   psnr_lockstep_frame_inputs      both players' inputs for this frame, or PSNR_LS_WAITING;
+ *   (the game simulates the frame)
+ *   psnr_lockstep_end_frame         the frame is done; the state hash goes in on hash frames.
+ *
+ * Driven by the caller, like the pair kit: no threads, nothing happens between calls. The kit reads the pair's socket itself
+ * (inside psnr_lockstep_frame_inputs), so once a lockstep runs on a pair the game must not call psnr_pair_recv or psnr_pair_send
+ * on it. The kit never looks at the game's clock: frames advance only through psnr_lockstep_end_frame. (It does read the
+ * monotonic system clock for its own timers: resends and wait timeouts. Nothing the game simulates depends on it.)
+ *
+ * Not thread-safe: one thread per psnr_lockstep (and its pair) at a time. Callbacks run on the caller's thread, inside the call
+ * that caused them.
+ *
+ * Wire. Every datagram is an ordinary pair game datagram (psnr_pair.h): the pair kit's tag byte, then this kit's one type byte.
+ *   INPUT (type 1), big endian, 12 bytes of header:
+ *     u8 type, u8 frames (0..32), u8 hashes (0..2), u8 input_size, u32 first_frame, u32 ack,
+ *     then frames * input_size bytes (the sender's inputs for first_frame, first_frame + 1, ...),
+ *     then hashes * (u32 frame, u64 hash).
+ *   BYE (type 2): the single type byte; the sender is leaving.
+ * Every INPUT carries all of the sender's inputs the receiver has not acknowledged (oldest first, as many as fit in about
+ * 1100 bytes, at most 32) and the sender's ack: every frame of the receiver's player below it has arrived. A lost datagram is
+ * therefore covered by the next one. The overhead of one frame's input is 12 + input_size bytes (plus 12 per hash, plus the pair
+ * kit's 1 byte direct or 18 relayed): with a 4-byte input and 2 frames in flight, 20 bytes.
+ */
+#ifndef PSNR_LOCKSTEP_H
+#define PSNR_LOCKSTEP_H
+
+#include "psnr_pair.h"
+
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/**
+ * @defgroup psnr_lockstep Lockstep kit
+ * @brief Delay-based lockstep input exchange with desync detection, rollback-ready.
+ * @{
+ */
+
+/** @brief Largest input of one player for one frame, in bytes (psnr_lockstep_config::input_size). */
+#define PSNR_LS_MAX_INPUT 64
+/** @brief Largest input delay in frames. */
+#define PSNR_LS_MAX_DELAY 8
+/** @brief Most frames of input one datagram carries (fewer when input_size is large, to stay near 1100 bytes). */
+#define PSNR_LS_MAX_FRAMES 32
+
+/** @brief Return codes. 0 and PSNR_LS_WAITING are not errors; errors are negative. */
+enum {
+    PSNR_LS_OK = 0,               /**< done */
+    PSNR_LS_WAITING = 1,          /**< psnr_lockstep_frame_inputs: the peer's input for this frame has not arrived yet */
+    PSNR_LS_E_ARG = -1,           /**< a NULL pointer, a bad input_size or delay, an unknown mode */
+    PSNR_LS_E_UNSUPPORTED = -2,   /**< PSNR_LOCKSTEP_ROLLBACK is declared but not implemented yet */
+    PSNR_LS_E_PAIR = -3,          /**< the pair is not READY (or failed while the lockstep started) */
+    PSNR_LS_E_PEER_GONE = -4,     /**< the peer left, timed out or the pair failed, and the frame's input never arrived */
+    PSNR_LS_E_ORDER = -5,         /**< called out of order: input added twice for a frame, or frame_inputs before add_local_input */
+    PSNR_LS_E_FULL = -6,          /**< too many unacknowledged inputs (the peer has not answered for a long time) */
+    PSNR_LS_E_MEMORY = -7         /**< out of memory */
+};
+
+/** @brief psnr_lockstep_config::mode. */
+enum {
+    PSNR_LOCKSTEP_DELAY = 0,     /**< delay-based lockstep: wait for the peer's input of every frame (the default) */
+    PSNR_LOCKSTEP_ROLLBACK = 1   /**< declared; psnr_lockstep_open returns PSNR_LS_E_UNSUPPORTED for it for now */
+};
+
+/** @brief psnr_lockstep_event::type. */
+enum {
+    PSNR_LS_EVENT_WAITING = 1,       /**< the current frame has waited more than 250 ms for the peer (once per wait) */
+    PSNR_LS_EVENT_RESUMED = 2,       /**< the wait that raised WAITING is over: the input arrived */
+    PSNR_LS_EVENT_DESYNC = 3,        /**< the two state hashes of a frame differ (once; frame and both hashes are set) */
+    PSNR_LS_EVENT_PEER_TIMEOUT = 4,  /**< the peer sent nothing needed for wait_timeout_ms; the lockstep is over */
+    PSNR_LS_EVENT_PEER_LEFT = 5      /**< the peer said goodbye, or the pair failed (pair_error says why); the lockstep is over */
+};
+
+/** @brief What on_event receives. Only the fields named for the type are set; the rest are 0. */
+typedef struct psnr_lockstep_event {
+    int      type;          /**< PSNR_LS_EVENT_* */
+    uint32_t frame;         /**< DESYNC: the first frame whose hashes differ; WAITING, RESUMED, PEER_TIMEOUT: the frame being waited for */
+    uint64_t local_hash;    /**< DESYNC: this side's hash of that frame */
+    uint64_t remote_hash;   /**< DESYNC: the peer's hash of that frame */
+    int      waited_ms;     /**< WAITING, RESUMED, PEER_TIMEOUT: how long the frame has waited */
+    int      pair_error;    /**< PEER_LEFT: psnr_pair_error of the pair (PSNR_PAIR_E_NONE for a goodbye) */
+} psnr_lockstep_event;
+
+/**
+ * @brief The game's hooks. All of them are optional in delay mode except that on_event is the way to learn of events.
+ *
+ * Rollback mode (not implemented yet) will call, in this order of preference: save_state after each confirmed frame (and
+ * as often as the rollback window needs), load_state to go back to the last frame both inputs were known for, advance_frame to
+ * re-simulate frames with the corrected inputs, free_state when a snapshot leaves the window. In rollback mode the kit predicts
+ * the peer's missing input by repeating its last known input and advance_frame says so through `predicted`. A port that
+ * fills these in now can switch the mode later with no other change.
+ */
+typedef struct psnr_lockstep_callbacks {
+    void* user;   /**< passed back as the first argument of every callback */
+    /** Rollback: snapshot the whole game state after `frame`; return it (the kit owns it until free_state) and set *size; NULL on failure. */
+    void* (*save_state)(void* user, uint32_t frame, size_t* size);
+    /** Rollback: restore a snapshot made by save_state for `frame`. Return 0 on success. */
+    int (*load_state)(void* user, uint32_t frame, const void* state, size_t size);
+    /** Rollback: release a snapshot save_state returned. */
+    void (*free_state)(void* user, void* state);
+    /** Rollback: simulate `frame` with these inputs (player 1 is the host); predicted is nonzero if the peer's input is a guess. */
+    void (*advance_frame)(void* user, uint32_t frame, const void* p1, const void* p2, int predicted);
+    /** Events (see psnr_lockstep_event); may be NULL. */
+    void (*on_event)(void* user, const psnr_lockstep_event* ev);
+} psnr_lockstep_callbacks;
+
+/** @brief What psnr_lockstep_start needs. Call psnr_lockstep_config_init, then set input_size; or zero it and set input_size. */
+typedef struct psnr_lockstep_config {
+    int input_size;       /**< bytes of one player's input for one frame, 1 to PSNR_LS_MAX_INPUT; both players must use the same */
+    int delay;            /**< input delay in frames, 1 to PSNR_LS_MAX_DELAY; 0 = from the round trip: 1 under 40 ms, 2 under 80, 3 under 130, else 4 */
+    int hash_every;       /**< a state hash every this many frames (frames that are multiples of it, never frame 0); 0 = 30 */
+    int wait_timeout_ms;  /**< give up on a peer that is late this long: PEER_TIMEOUT; 0 = 10000 */
+    int mode;             /**< PSNR_LOCKSTEP_DELAY or PSNR_LOCKSTEP_ROLLBACK */
+} psnr_lockstep_config;
+
+/** @brief What psnr_lockstep_status fills in, for a status line. */
+typedef struct psnr_lockstep_status_t {
+    uint32_t frame;            /**< the current frame (the next one end_frame completes) */
+    int      delay;            /**< this side's input delay in frames */
+    int      rtt_ms;           /**< round trip to the peer from the pair kit, -1 until measured */
+    int      path;             /**< PSNR_PAIR_PATH_DIRECT or PSNR_PAIR_PATH_RELAY */
+    int      waiting_ms;       /**< how long the current frame has waited for the peer's input, 0 if it is not waiting */
+    uint32_t desync_frame;     /**< the first frame whose state hashes differed, 0 for none */
+    int      peer_gone;        /**< nonzero once the peer left or timed out, or the pair failed */
+    uint32_t hashes_compared;  /**< state hashes compared so far (all equal unless desync_frame is set) */
+} psnr_lockstep_status_t;
+
+/** @brief A lockstep session (opaque); made by psnr_lockstep_start, freed by psnr_lockstep_close. */
+typedef struct psnr_lockstep psnr_lockstep;
+
+/**
+ * @brief Fills cfg with the defaults: input_size 0 (you set it), delay 0 (automatic), hash_every 30, wait_timeout_ms 10000, delay mode.
+ *
+ * @param cfg The config; NULL does nothing.
+ */
+void psnr_lockstep_config_init(psnr_lockstep_config* cfg);
+
+/**
+ * @brief The automatic input delay for a round trip: 1 frame under 40 ms, 2 under 80, 3 under 130, else 4; 2 if rtt_ms is negative (unknown).
+ *
+ * @param rtt_ms The round trip in milliseconds.
+ * @return A delay from 1 to 4.
+ */
+int psnr_lockstep_delay_for_rtt(int rtt_ms);
+
+/**
+ * @brief Starts a lockstep on a READY pair and reports why it could not. psnr_lockstep_start is the same without the reason.
+ *
+ * With delay 0 it first waits up to 1.5 seconds for the pair's first round-trip measurement (and reads the peer's early
+ * datagrams meanwhile); give a delay to start without waiting. The first INPUT (the neutral inputs of frames below the delay) is sent here.
+ *
+ * @param pair The pair; it must be READY and must not be used for game datagrams by anything else. It is not closed by psnr_lockstep_close.
+ * @param cfg  The config; copied.
+ * @param cb   The callbacks; copied; NULL means none.
+ * @param out  Receives the lockstep on success, NULL otherwise.
+ * @return 0 (PSNR_LS_OK) or PSNR_LS_E_ARG, PSNR_LS_E_UNSUPPORTED (rollback mode), PSNR_LS_E_PAIR, PSNR_LS_E_MEMORY.
+ */
+int psnr_lockstep_open(psnr_pair* pair, const psnr_lockstep_config* cfg, const psnr_lockstep_callbacks* cb, psnr_lockstep** out);
+
+/** @brief psnr_lockstep_open without the reason: the lockstep, or NULL for any failure (including PSNR_LOCKSTEP_ROLLBACK, which is not supported yet). */
+psnr_lockstep* psnr_lockstep_start(psnr_pair* pair, const psnr_lockstep_config* cfg, const psnr_lockstep_callbacks* cb);
+
+/**
+ * @brief Submits this player's input for frame (current frame + delay) and sends it, with everything the peer has not acknowledged yet.
+ *
+ * Call it once per frame, before psnr_lockstep_frame_inputs. A second call in the same frame changes nothing and returns PSNR_LS_E_ORDER.
+ *
+ * @param ls    The lockstep.
+ * @param input input_size bytes.
+ * @return PSNR_LS_OK, PSNR_LS_E_ARG, PSNR_LS_E_ORDER or PSNR_LS_E_FULL.
+ */
+int psnr_lockstep_add_local_input(psnr_lockstep* ls, const void* input);
+
+/**
+ * @brief The inputs of the current frame: player 1 is the host, player 2 the guest. Reads the socket while it waits.
+ *
+ * Both outputs are input_size bytes; they are written only when PSNR_LS_OK is returned. Frames below the delay have all-zero
+ * (neutral) inputs for both players. It never blocks longer than timeout_ms, and never longer than the wait timeout in total
+ * for one frame. Call it again with the same frame after PSNR_LS_WAITING. Inputs that already arrived are returned even if the
+ * peer has left since.
+ *
+ * @param ls         The lockstep.
+ * @param out_p1     Receives the host's input.
+ * @param out_p2     Receives the guest's input.
+ * @param timeout_ms The longest to wait for the peer, in milliseconds; 0 or less only polls.
+ * @return PSNR_LS_OK, PSNR_LS_WAITING (not here yet; the time ran out), PSNR_LS_E_PEER_GONE (will not come), PSNR_LS_E_ORDER or PSNR_LS_E_ARG.
+ */
+int psnr_lockstep_frame_inputs(psnr_lockstep* ls, void* out_p1, void* out_p2, int timeout_ms);
+
+/**
+ * @brief Reads the socket for up to timeout_ms and resends what the peer lacks, without touching any frame.
+ *
+ * Call it while the game is not stepping frames but the session goes on (a pause screen, a loading hitch, the moments after
+ * the last frame, so that the peer receives the final inputs): the peer's resends are answered and the peer's own late
+ * input is stored for the next psnr_lockstep_frame_inputs.
+ *
+ * @param ls         The lockstep.
+ * @param timeout_ms The longest to wait for a datagram, in milliseconds; 0 or less only polls.
+ * @return PSNR_LS_OK, PSNR_LS_E_PEER_GONE once the peer left, timed out or the pair failed, or PSNR_LS_E_ARG.
+ */
+int psnr_lockstep_service(psnr_lockstep* ls, int timeout_ms);
+
+/**
+ * @brief Whether the current frame is a hash frame: the one whose state hash psnr_lockstep_end_frame will compare.
+ *
+ * @param ls The lockstep.
+ * @return Nonzero if end_frame wants the game's state hash for the current frame.
+ */
+int psnr_lockstep_wants_hash(const psnr_lockstep* ls);
+
+/**
+ * @brief Finishes the current frame and advances to the next one. Call it after the game simulated the frame.
+ *
+ * Ignored (nothing advances) if psnr_lockstep_frame_inputs has not returned PSNR_LS_OK for this frame.
+ *
+ * @param ls         The lockstep.
+ * @param state_hash A hash of the game state after the frame. Used when psnr_lockstep_wants_hash is true; pass 0 on other frames.
+ */
+void psnr_lockstep_end_frame(psnr_lockstep* ls, uint64_t state_hash);
+
+/** @brief The current frame, 0 for the first. Frames count up to 2^32 - 1 (more than two years at 60 Hz); 0 for a NULL lockstep. */
+uint32_t psnr_lockstep_frame(const psnr_lockstep* ls);
+
+/** @brief This side's input delay in frames; 0 for a NULL lockstep. */
+int psnr_lockstep_delay(const psnr_lockstep* ls);
+
+/**
+ * @brief Fills out with the numbers a status line shows.
+ *
+ * @param ls  The lockstep.
+ * @param out Receives the status.
+ * @return PSNR_LS_OK, or PSNR_LS_E_ARG if either is NULL.
+ */
+int psnr_lockstep_status(const psnr_lockstep* ls, psnr_lockstep_status_t* out);
+
+/**
+ * @brief Tells the peer goodbye (a few BYE datagrams, no waiting), and frees the lockstep. The pair stays open.
+ *
+ * @param ls The lockstep; NULL does nothing.
+ */
+void psnr_lockstep_close(psnr_lockstep* ls);
+
+/** @} */
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* PSNR_LOCKSTEP_H */
