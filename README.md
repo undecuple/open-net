@@ -241,7 +241,8 @@ Routers and the relay are tested in Docker by the
 ![Terminal-style server status in dark mode: alice's room and her leaderboard score of 100, shown together in Overview](docs/status.png)
 
 "connections total" counts every connection since the server started, including the ones the C client's test suite makes
-on purpose to be refused, so it is higher than the one player shown.
+on purpose to be refused, so it is higher than the one player shown. The room ID, alice's tag, the uptime, the round trips
+and the times are fixed example values (tools/art/pin.mjs), so the screenshot comes out the same on every capture.
 
 <p align="center"><img src="docs/img/divider.svg" alt="" width="660"></p>
 

@@ -2,8 +2,9 @@
 // pinPage(c) pins the window's time zone, language and colour scheme, freezes the page clock at FIXED_NOW, and passes the
 // page's own same-origin /api/ JSON answers through fixed() before the page reads them: every time stamp (a field ending
 // in _at, except expires_at) becomes two minutes before FIXED_NOW, every measured round trip 18 ms, every room age two
-// minutes, uptime 1h30m0s, and any public account ID (rp1-...) one example ID. The answer is re-encoded with JSON.parse,
-// so an integer above 2^53 would lose precision; the synthetic data used here has none.
+// minutes, uptime 1h30m0s, any public account ID (rp1-...) one example ID, every room's id (random on the server) one
+// example room ID, and every display tag of a player who has not signed in (also random) one example tag. The answer is
+// re-encoded with JSON.parse, so an integer above 2^53 would lose precision; room IDs are pinned before the page sees them.
 export const FIXED_NOW = Date.UTC(2026, 11, 1, 12, 0, 0);
 
 const source = `(() => {
@@ -15,6 +16,8 @@ const source = `(() => {
   const fixed = (v, k) => {
     if (Array.isArray(v) && k === 'last') return v.map(r => Array.isArray(r) && r.length === 2 ? [r[0], 18] : fixed(r));
     if (Array.isArray(v) && k === 'rtt_ms') return v.map(x => typeof x === 'number' ? 18 : x);
+    if (Array.isArray(v) && k === 'tags') return v.map(x => typeof x === 'string' && x ? 'abcd' : x);
+    if (Array.isArray(v) && k === 'rooms') return v.map(r => r && typeof r === 'object' && typeof r.id === 'number' ? fixed({...r, id: 1234567890123456}) : fixed(r));
     if (Array.isArray(v)) return v.map(x => fixed(x));
     if (v && typeof v === 'object') { const o = {}; for (const [key, x] of Object.entries(v)) o[key] = fixed(x, key); return o; }
     if (typeof v === 'number' && k && k.endsWith('_at') && k !== 'expires_at' && v > 0) return v > 1e12 ? NOW - 120000 : Math.floor(NOW / 1000) - 120;
