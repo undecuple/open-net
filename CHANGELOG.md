@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+- Client: the pair kit, `client/psnr_pair.h` and `psnr_pair.c` (MIT, POSIX and Windows), for a two-player session in a few
+  calls. A host creates a room and shows its code, a guest joins by it, both punch UDP directly and fall back to the relay
+  after `fallback_ms` (6 s; or relay only, or direct only), a hello on the pair channel carrying a 32-byte compat key refuses
+  a peer with a different build (`PSNR_PAIR_E_INCOMPATIBLE`), and `psnr_pair_send` and `psnr_pair_recv` move whole datagrams
+  on either path (1 byte of overhead direct, 18 relayed) with the kit's own round trip in `psnr_pair_rtt_ms`.
+  `psnr_pair_config_from_env` reads `PSNR_SERVER`, `PSNR_TITLE`, `PSNR_ROOM` and a new `PSNR_PAIR_RELAY=only|direct|fallback`.
+  See `docs/pair-kit.md` and the `client/examples/pair/pair_chat.c` example; `client/test_pair.c` runs the three modes, a key
+  mismatch and a missing room against a real server from `go test`. The CMake `psnr` library, the `psnr::sources` target and
+  `client/Makefile` include it, and the header is installed.
 - Server: relay monitoring. The relay counts the bytes it carries per room (streams and datagrams, both directions; a
   packet counts for the room both players are in, else outside rooms) and a once-a-second sampler keeps 10 s and 60 s
   rates for the total and per room, with no lock taken per packet and a room's count ended when the room closes.
