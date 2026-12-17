@@ -61,7 +61,7 @@
     return {server: add.server, name: add.name.trim() || host.slice(0, 64)};
   }
   function addOfferNote(fields) { return 'A link filled in ' + fields.server + ' below. Nothing was saved, and the link\'s server was not contacted. Check the address, then press Add server to save it, or Cancel.'; }
-  const LINK_REFUSED = 'A open-net link was refused: it was not a valid open-net:// link, so the app opened without it. Nothing was saved, and no server named in the link was contacted.';
+  const LINK_REFUSED = 'An open-net link was refused: it was not a valid open-net:// link, so the app opened without it. Nothing was saved, and no server named in the link was contacted.';
   function addOfferElsewhere(fields) { return 'A link asked to add ' + fields.server + ' to Saved servers, which are on the Play page. Choose the Play or Both workspace, then open the link again. Nothing was saved, and the link\'s server was not contacted.'; }
   // A join link (open-net://join?server=...&title=...&room=...) reaches the page the same way, already checked by the app. It is
   // checked again here and only preselects Play: the person still presses Save & check server, and the app starts no game.
@@ -633,7 +633,7 @@
     if (kind === 'refused') hints.push('The port may be wrong.', 'The server may not be running.');
     else if (kind === 'timeout') hints.push('A firewall or router may be blocking the port, or not forwarding it to the server.', 'The address may be wrong, or the computer may be off or on another network.');
     else if (kind === 'status') hints.push('The status URL may be mistyped or may not point at a status page.', 'The server may not be running.');
-    else hints.push('The port may be wrong, or the address may not be a open-net server.', 'The server may not be running.');
+    else hints.push('The port may be wrong, or the address may not be an open-net server.', 'The server may not be running.');
     if (p.used_status_url || kind === 'status') hints.push('The status page may need an access token. A token file can be named in the settings file; see the app README.');
     return hints;
   }

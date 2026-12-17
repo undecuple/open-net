@@ -160,7 +160,7 @@ func TestAnalyzeDoctor(t *testing.T) {
 			}),
 			want:    map[string]string{"tcp": "fail", "udp": "skipped"},
 			result:  "fail",
-			mention: map[string][]string{"tcp": {"not a open-net game server"}},
+			mention: map[string][]string{"tcp": {"not an open-net game server"}},
 		},
 		{
 			name:    "DNS failure",

@@ -252,7 +252,7 @@ func busyRetry(logger *slog.Logger, port int, replace bool, listen func() error)
 	case f.pid == 0:
 		return fmt.Errorf("%w: port %d is in use and no open-net pidfile names its holder (%v); not stopping anything", err, port, why)
 	case why != nil:
-		return fmt.Errorf("%w: port %d is in use by pid %d (started %s), which is not a open-net instance of this user: %v",
+		return fmt.Errorf("%w: port %d is in use by pid %d (started %s), which is not an open-net instance of this user: %v",
 			err, port, f.pid, startedAt(f.start), why)
 	}
 	logger.Info("replacing the earlier instance", "pid", f.pid, "port", port)

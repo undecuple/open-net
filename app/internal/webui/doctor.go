@@ -288,7 +288,7 @@ func analyzeDoctor(f doctorFacts, me func(netip.Addr) string) Doctor {
 		tcp.Result, tcp.Detail = "fail", "Connected to "+f.Target.String()+", but the game server refused the check."
 		tcp.Advice = []string{"The server may be full or may limit connections from your address; try again later or ask the server operator."}
 	default:
-		tcp.Result, tcp.Detail = "fail", "Connected to "+f.Target.String()+", but the reply was not a open-net game server's, or the connection was closed."
+		tcp.Result, tcp.Detail = "fail", "Connected to "+f.Target.String()+", but the reply was not an open-net game server's, or the connection was closed."
 		tcp.Advice = []string{"Check the port: it may belong to another program, such as a web page.", "The server may limit connections from your address; ask the server operator."}
 	}
 	add(tcp)

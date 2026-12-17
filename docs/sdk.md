@@ -1,6 +1,6 @@
 # Client quick start
 
-How to build the C client, or use the single-file Python client, against a open-net server. This is unofficial fan
+How to build the C client, or use the single-file Python client, against an open-net server. This is unofficial fan
 work. The server has no account of its own: run your own server on loopback while you develop.
 For what the messages mean see [Protocol](api.md); for wiring a client into a recompiled game see
 [Integrating open-net into a recompiled game](integrating.md). For two-player sessions in a few calls (a room by code, UDP

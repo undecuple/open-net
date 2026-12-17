@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Check that deploy/open-net.env.example and the server's flags agree: every flag has a OPEN_NET_<FLAG> line (commented is fine), every
+# Check that deploy/open-net.env.example and the server's flags agree: every flag has an OPEN_NET_<FLAG> line (commented is fine), every
 # line names a real flag, and the deprecated-names comment block lists the old PSNR_<FLAG> name of every flag older than the
 # rename and nothing else. Flags added after the rename have no PSNR_ name; they are listed in newonly below and must match
 # newOnlyEnv in server/config.go (TestNewOnlyEnvLists).

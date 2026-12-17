@@ -57,9 +57,9 @@ func runUI(args []string, stdout, stderr io.Writer) int {
 	browser := fs.Bool("browser", false, "open a browser tab even when open-net-window is installed beside this program")
 	urlFile := fs.String("url-file", "", "new private file for the one-use launch link")
 	window := fs.Bool("window", false, "for open-net-window: also write a window key into --url-file; an app started this way takes actions only from a window holding a key")
-	addLink := fs.String("add-link", "", "fill in the Add server form from a open-net://add link; nothing is saved until you press Add server")
-	joinLink := fs.String("join-link", "", "preselect a server, title ID and room on Play from a open-net://join link; nothing is saved and the link's server is not contacted until you press a button")
-	linkRefused := fs.Bool("link-refused", false, "open the app with a note that a open-net:// link was refused")
+	addLink := fs.String("add-link", "", "fill in the Add server form from an open-net://add link; nothing is saved until you press Add server")
+	joinLink := fs.String("join-link", "", "preselect a server, title ID and room on Play from an open-net://join link; nothing is saved and the link's server is not contacted until you press a button")
+	linkRefused := fs.Bool("link-refused", false, "open the app with a note that an open-net:// link was refused")
 	if fs.Parse(args) != nil || fs.NArg() != 0 {
 		return 2
 	}

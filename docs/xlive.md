@@ -59,7 +59,7 @@ protocol fixes the layout, not the numbers): 1 bad request, 2 not found, 3 full,
 
 ## How it maps onto open-net
 
-- **A client** is a open-net client of the xlive kind once it has said HELLO. It is filed under the title `XL` plus the title
+- **A client** is an open-net client of the xlive kind once it has said HELLO. It is filed under the title `XL` plus the title
   ID as 8 upper-case hex digits (title `0x4D5307E6` is `XL4D5307E6`), so it can never collide with a PS3 communication ID.
   It counts toward `-max-conns` and `-max-conns-per-addr` like any other connection, and it is not a PS3 player: it holds no
   online ID, takes none, and has no UDP token or notices. Its client ID, the one in HELLO_ACK and PLAYER_JOINED, is the

@@ -14,7 +14,7 @@ candidate is tested, implemented or supported.
 - [Project Helghast's network evidence at a pinned revision](https://github.com/undecuple/project-helghast/blob/221f690330b2761e4cd2b7052737b680921f2348/docs/NETWORK-EVIDENCE.md)
   names the candidate and app ID. Its game-free host tests use generated inputs and substituted sockets and transport,
   not a game, real ticket, certificate, capture or server. The reported earlier multiplayer menu was not reproduced
-  there and did not identify a title version. These are source reports, not a open-net interoperability test.
+  there and did not identify a title version. These are source reports, not an open-net interoperability test.
 - That evidence describes a diagnostic with modelled responses, not a verified exchange with a 1.14 client. The app ID
   is named by the source, not established from a verified 1.14 network exchange.
 

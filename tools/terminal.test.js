@@ -272,7 +272,7 @@ test('classify: options, variables, numbers and a leading label; the text is unc
   assert.strictEqual(t(r), s);
   assert.deepStrictEqual(c(r), ['label:Evidence:', 'opt:-addr', 'opt:--status', 'env:OPEN_NET_ADDR', 'num:36100', 'num:v0.3.0', 'num:1.5']);
   assert.deepStrictEqual(c(T.classify('Evidence: x', false)), []);
-  assert.deepStrictEqual(c(T.classify('each is also a OPEN_NET_<FLAG> variable', false)), ['env:OPEN_NET_<FLAG>']);
+  assert.deepStrictEqual(c(T.classify('each is also an OPEN_NET_<FLAG> variable', false)), ['env:OPEN_NET_<FLAG>']);
   assert.deepStrictEqual(T.classify('', true), []);
 });
 

@@ -1,4 +1,4 @@
-// open-net-app: the desktop app for players and hosts of a open-net server. With
+// open-net-app: the desktop app for players and hosts of an open-net server. With
 // no arguments it opens a private local browser interface. The advanced terminal
 // interface is available through tui; check and version also remain available.
 package main
@@ -48,7 +48,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 || len(args) == 1 && args[0] == "--" {
 		return startUI(nil, stdout, stderr)
 	}
-	// A open-net:// link as the only argument is what a desktop link handler passes (Exec=open-net-app %u on Linux).
+	// An open-net:// link as the only argument is what a desktop link handler passes (Exec=open-net-app %u on Linux).
 	if len(args) == 1 && addlink.IsLink(args[0]) {
 		return openURL(args[0], stdout, stderr)
 	}
@@ -120,7 +120,7 @@ func usage(w io.Writer) {
 `)
 }
 
-// openURL checks a open-net:// link and opens the app (or the one already running) with its Add server form filled in
+// openURL checks an open-net:// link and opens the app (or the one already running) with its Add server form filled in
 // (open-net://add) or with a server, title ID and room preselected on Play (open-net://join). Any other link is refused: the
 // app opens with a fixed note saying a link was refused, nothing was saved and no server named in it was contacted,
 // because a desktop link handler has no terminal to show the reason in. The link's text never reaches the page; the

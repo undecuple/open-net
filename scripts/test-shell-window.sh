@@ -48,7 +48,7 @@ wait_for() {
 		sleep 0.2
 	done
 }
-# shell_window PID: the id of a open-net window that process PID owns (the last one listed if it has several), empty if none yet
+# shell_window PID: the id of an open-net window that process PID owns (the last one listed if it has several), empty if none yet
 shell_window() {
 	for id in $(xdotool search --pid "$1" 2>/dev/null); do
 		case "$(xdotool getwindowname "$id" 2>/dev/null)" in *open-net*) echo "$id" ;; esac

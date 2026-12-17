@@ -1,6 +1,6 @@
 # Running a server that the internet can reach
 
-Recommended settings for a open-net server that is open to the internet, not only to a LAN, a VPN or friends you know. Read
+Recommended settings for an open-net server that is open to the internet, not only to a LAN, a VPN or friends you know. Read
 [SECURITY.md](../SECURITY.md) first: open-net is written for people you would let onto your own network, and this page does
 not change that. It lists what to set, what to leave off and what stays your problem when anyone can connect. The flags
 are in [running.md](running.md); this page only recommends values.

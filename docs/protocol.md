@@ -1,6 +1,6 @@
 # Protocol specification
 
-This page specifies the wire protocol between a game client and a open-net server, precisely enough to write a second
+This page specifies the wire protocol between a game client and an open-net server, precisely enough to write a second
 client or server from it. [api.md](api.md) is the guide to the same protocol: it explains why and gives advice. This page
 is the reference: byte layouts, the order things happen in, what is refused and with which code. The two are meant to
 agree. If either disagrees with what the server in `server/` does, that is a defect in the page: please open an issue.

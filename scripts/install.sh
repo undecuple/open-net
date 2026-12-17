@@ -279,7 +279,7 @@ else
     # The window program is optional: releases before it was added do not carry it.
     window_src="$extras/open-net-window"
     if [ -L "$window_src" ] || { [ -e "$window_src" ] && [ ! -f "$window_src" ]; }; then
-      die "the app archive has a open-net-window that is not a regular file; nothing was installed."
+      die "the app archive has an open-net-window that is not a regular file; nothing was installed."
     fi
     [ -f "$window_src" ] || window_src=''
   fi

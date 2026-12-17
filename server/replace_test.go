@@ -395,7 +395,7 @@ func TestReplaceRefuses(t *testing.T) {
 		forge(addr, pidFile{h.cmd.Process.Pid, "1", os.Args[0], addr})
 		code, out := run(addr)
 		want := fmt.Sprintf("in use by pid %d (started", h.cmd.Process.Pid)
-		if code != 1 || !strings.Contains(out, want) || !strings.Contains(out, "not a open-net instance of this user") || !h.running() {
+		if code != 1 || !strings.Contains(out, want) || !strings.Contains(out, "not an open-net instance of this user") || !h.running() {
 			t.Fatalf("exit %d, holder running %v\n%s", code, h.running(), out)
 		}
 	})
@@ -420,7 +420,7 @@ func TestReplaceRefuses(t *testing.T) {
 		pid := h.cmd.Process.Pid
 		forge(addr, pidFile{pid, procStart(pid), py, addr}) // everything right but the program
 		code, out := run(addr)
-		if code != 1 || !strings.Contains(out, "not a open-net instance of this user: its program is") || !h.running() {
+		if code != 1 || !strings.Contains(out, "not an open-net instance of this user: its program is") || !h.running() {
 			t.Fatalf("exit %d, holder running %v\n%s", code, h.running(), out)
 		}
 	})

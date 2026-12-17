@@ -675,7 +675,7 @@ def render_action_page(data):
     w('<meta name="viewport" content="width=device-width, initial-scale=1">\n')
     w(f'<meta http-equiv="Content-Security-Policy" content="{esc(CSP)}">\n')
     w('<meta name="color-scheme" content="dark">\n')
-    w(f'<meta name="description" content="How a open-net server introduces players, and when it carries their traffic: four simulated scenarios. {esc(UNOFFICIAL)}">\n')
+    w(f'<meta name="description" content="How an open-net server introduces players, and when it carries their traffic: four simulated scenarios. {esc(UNOFFICIAL)}">\n')
     w('<title>open-net in action</title>\n')
     w('<link rel="icon" href="favicon.svg" type="image/svg+xml">\n<link rel="stylesheet" href="style.css">\n<script src="action.js" defer></script>\n<script src="nav.js" defer></script>\n</head>\n<body id="top">\n')
     w('<a class="skip" href="#scenarios">Skip to the scenarios</a>\n')
@@ -690,7 +690,7 @@ def render_action_page(data):
     w(page_nav())
     w('<main>\n')
     w('<section id="scenarios">\n<h2>How the pieces talk</h2>\n')
-    w('<p>A open-net server keeps rooms and leaderboards and tells each player where the others are. These four scenarios follow two players '
+    w('<p>An open-net server keeps rooms and leaderboards and tells each player where the others are. These four scenarios follow two players '
       'from first contact to game traffic. Each is a fixed script, not live traffic: the addresses are the ones reserved for '
       'documentation, and every message name is one of the server\'s own, described in '
       f'<a href="{esc(doc_url("docs/api.md"))}">docs/api.md</a>. The way game traffic is routed is explained in '

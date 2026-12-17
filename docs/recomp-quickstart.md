@@ -23,7 +23,7 @@ works. The full list is in [integrating.md](integrating.md#not-covered).
 
 - A ps3recomp revision that has the network bridge: `libs/network/np_psnr.c` and the client copy in
   `libs/network/psnr/`, with [ps3recomp#200](https://github.com/sp00nznet/ps3recomp/pull/200) merged.
-- A open-net server: a [release](https://github.com/undecuple/open-net/releases) or a build from this repository.
+- An open-net server: a [release](https://github.com/undecuple/open-net/releases) or a build from this repository.
 - Nothing else from this repository. ps3recomp's CMake already compiles its own `psnr.c`; **do not link a second
   `psnr.c`**, or the two copies' symbols clash.
 
@@ -250,7 +250,7 @@ a ps3recomp change.
   offline until the game is restarted.
 - **No reconnect.** When the connection drops, pending requests fail and the bridge stays offline for the rest of the run.
 - **8 peers.** The punch and relay table holds 8 peers and entries are never freed, so after 8 different players in one
-  run, new peers get no hole punching and no relay. A open-net room can hold up to 255 members.
+  run, new peers get no hole punching and no relay. An open-net room can hold up to 255 members.
 - **No source check on relay datagrams.** The bridge unwraps any relay-shaped datagram, whatever address it came from, so a
   room member can send one that looks like it came from another member. Current open-net clients check the source with
   `psnr_relay_unwrap_from` ([integrating.md](integrating.md#peer-sockets-nat-and-relay)).

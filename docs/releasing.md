@@ -1,6 +1,6 @@
 # Releasing
 
-How a maintainer cuts a open-net pre-release: where the version lives, the bump, the tag, the draft release and what is
+How a maintainer cuts an open-net pre-release: where the version lives, the bump, the tag, the draft release and what is
 checked on the way. Pre-releases come often and on no schedule, whenever there is something worth trying.
 
 > [!NOTE]

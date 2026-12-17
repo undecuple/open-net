@@ -196,7 +196,7 @@
       if (!hit) { return { lines: [err('settings: no setting named ' + args[0].slice(0, 40) + ', run settings to list them')] }; }
       return { lines: [settingLine(hit), ''].concat([md(hit.description, data)]) };
     }
-    var out = [data.settings.length + ' flags; each is also a OPEN_NET_<FLAG> variable. A flag wins over the variable. settings <name> shows one.'];
+    var out = [data.settings.length + ' flags; each is also an OPEN_NET_<FLAG> variable. A flag wins over the variable. settings <name> shows one.'];
     data.settings.forEach(function (s) {
       out.push('', settingLine(s), '  ');
       out[out.length - 1] = ['  '].concat(md(s.description, data));

@@ -4,7 +4,7 @@ The desktop app can own a portable open-net identity and an offline trophy store
 through a small local C SDK. Separately, a player can register the same public identity with explicitly selected
 social companions hosted beside relays, and manage a different friend list at each host.
 
-This authenticates control of a open-net key. Trophy reports are game/player supplied, with a local receipt time;
+This authenticates control of an open-net key. Trophy reports are game/player supplied, with a local receipt time;
 they do not prove an achievement, game ownership or a PSN account. The examples use invented metadata. This does
 not provide Sony authentication, ticket processing, a provider-verification badge or authenticated gameplay HELLO.
 

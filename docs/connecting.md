@@ -1,6 +1,6 @@
 # Connecting players
 
-The ways players can reach a open-net server: on one LAN, through a port forward on the host's router, through a server with a
+The ways players can reach an open-net server: on one LAN, through a port forward on the host's router, through a server with a
 public address (with `-relay` when players cannot reach each other), over a VPN overlay network such as Tailscale or ZeroTier,
 or behind a reverse proxy. Each comes with what it needs, its limits, and what has and has not been tested. The server's flags
 and ports are in [running.md](running.md); the protocol is in [api.md](api.md).

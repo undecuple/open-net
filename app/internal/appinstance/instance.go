@@ -149,7 +149,7 @@ func ValidLink(link, origin string) bool {
 // MaxAddLink is the longest open-net:// link (add or join) Reopen passes on.
 const MaxAddLink = 2048
 
-// RefusedLink, passed as the add-server link, asks the running app to tell the page that a open-net:// link was refused.
+// RefusedLink, passed as the add-server link, asks the running app to tell the page that an open-net:// link was refused.
 // It is not a link, so it can never be read as one; the link that was refused is not passed on.
 const RefusedLink = "refused"
 
@@ -167,7 +167,7 @@ func (i *Instance) ReopenWith(ctx context.Context, profile, binary, link string)
 	return out, err
 }
 
-// ReopenWindow is ReopenWith for a open-net window: the running app also hands out a new window key, which the window
+// ReopenWindow is ReopenWith for an open-net window: the running app also hands out a new window key, which the window
 // sends with every request so that actions are accepted from it when the app requires a window. The request asks for
 // the key under its own proof domain and the response proof covers the key, so only a process that can read the
 // private reopen key gets one, and a key changed in transit is refused. An app from before window keys refuses the

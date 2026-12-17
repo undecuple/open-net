@@ -67,7 +67,7 @@ words are in the [glossary](#18-glossary).
 
 ## 1. How the pieces fit together
 
-**What this chapter is for.** Before you write a line of integration code you need a picture of what a open-net server is,
+**What this chapter is for.** Before you write a line of integration code you need a picture of what an open-net server is,
 what it is not, and which bytes go where. Most integration bugs come from guessing wrong about one of these.
 
 open-net is unofficial fan work. The server has no account of its own: you run your own server, and while

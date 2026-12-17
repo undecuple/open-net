@@ -334,7 +334,7 @@ func TestGamePlayFromALinkMatchesTheCurrentPreselection(t *testing.T) {
 	}
 }
 
-// A open-net:// link has no way to name a program or arguments, and handing one to a page starts and saves nothing.
+// An open-net:// link has no way to name a program or arguments, and handing one to a page starts and saves nothing.
 func TestLinksCannotSetAProgramOrStartAnything(t *testing.T) {
 	for _, raw := range []string{
 		"open-net://join?server=h.example:1&title=NPWR00860_00&room=1&program=/bin/sh",

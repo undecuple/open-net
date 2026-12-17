@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src &#x27;self&#x27;; script-src &#x27;self&#x27;; style-src &#x27;self&#x27;; img-src &#x27;self&#x27; data:; connect-src &#x27;self&#x27;">
 <meta name="color-scheme" content="dark">
-<meta name="description" content="How a open-net server introduces players, and when it carries their traffic: four simulated scenarios. Unofficial; not affiliated with Sony, Microsoft or Nintendo.">
+<meta name="description" content="How an open-net server introduces players, and when it carries their traffic: four simulated scenarios. Unofficial; not affiliated with Sony, Microsoft or Nintendo.">
 <title>open-net in action</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
@@ -43,7 +43,7 @@
 <main>
 <section id="scenarios">
 <h2>How the pieces talk</h2>
-<p>A open-net server keeps rooms and leaderboards and tells each player where the others are. These four scenarios follow two players from first contact to game traffic. Each is a fixed script, not live traffic: the addresses are the ones reserved for documentation, and every message name is one of the server's own, described in <a href="https://github.com/undecuple/open-net/blob/main/docs/api.md">docs/api.md</a>. The way game traffic is routed is explained in <a href="https://github.com/undecuple/open-net/blob/main/docs/architecture.md">docs/architecture.md</a>.</p>
+<p>An open-net server keeps rooms and leaderboards and tells each player where the others are. These four scenarios follow two players from first contact to game traffic. Each is a fixed script, not live traffic: the addresses are the ones reserved for documentation, and every message name is one of the server's own, described in <a href="https://github.com/undecuple/open-net/blob/main/docs/api.md">docs/api.md</a>. The way game traffic is routed is explained in <a href="https://github.com/undecuple/open-net/blob/main/docs/architecture.md">docs/architecture.md</a>.</p>
 <p class="legend"><span class="lg lg-tcp">TCP control connection</span> <span class="lg lg-direct">direct game traffic</span> <span class="lg lg-blocked">a direct path that fails</span> <span class="lg lg-relay">game traffic through the server</span></p>
 </section>
 <section id="direct">

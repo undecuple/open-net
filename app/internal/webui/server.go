@@ -54,7 +54,7 @@ type Options struct {
 
 // windowHeader carries a window key. The open-net window gives its page the key before the page's own script runs; the
 // page sends it with every request. It never enters a URL, process arguments, page storage or an answer from the app
-// other than the authenticated reopen reply to a open-net window.
+// other than the authenticated reopen reply to an open-net window.
 const windowHeader = "X-Re-Psn-Window"
 
 // maxWindowKeys bounds the window keys kept in memory; the oldest window loses its key first.
@@ -165,7 +165,7 @@ type Server struct {
 	bootstrap        string
 	bootstrapExpires time.Time
 	bootstrapAdd     *addlink.Offer // an add-server link for the page that opens the current bootstrap; memory only
-	bootstrapRefused bool           // the page that opens the current bootstrap is told a open-net:// link was refused
+	bootstrapRefused bool           // the page that opens the current bootstrap is told an open-net:// link was refused
 	bootstrapJoin    *addlink.Join  // a join link for that page instead; memory only
 	preselect        *addlink.Join  // the join link a page was last handed, which Play from a link must match; memory only
 	reopenKey        string
@@ -251,7 +251,7 @@ func (s *Server) Locator() appinstance.Locator {
 	return appinstance.Locator{Origin: "http://" + s.authority, Key: s.reopenKey, Profile: s.opts.ProfileDir, Binary: s.opts.ServerBinary}
 }
 
-// OfferRefused tells the page that opens the current launch link that a open-net:// link was refused. The page shows a
+// OfferRefused tells the page that opens the current launch link that an open-net:// link was refused. The page shows a
 // fixed note; the link itself is never passed on. Call it before Serve.
 func (s *Server) OfferRefused() {
 	s.mu.Lock()
@@ -475,7 +475,7 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 			Proof     string `json:"proof"`
 			Add       string `json:"add"`
 			Join      string `json:"join"`
-			Window    string `json:"window"` // "1": a open-net window asks for a window key, under its own proof domain
+			Window    string `json:"window"` // "1": an open-net window asks for a window key, under its own proof domain
 		}
 		// The proof covers the add or join link too, so only a process that can read the private reopen key can pass one.
 		err := decode(r, &q)
