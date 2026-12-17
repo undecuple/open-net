@@ -38,6 +38,8 @@ type roomJSON struct {
 	Age      string `json:"age"`
 	// Compat is the room's compatibility key (compat.go), empty for none. It is not secret and names no player.
 	Compat string `json:"compat_key"`
+	// XLive marks a session of the xlive listener (xlive.go); Title is then XL and the title ID in hex. Its host's XNADDR is never shown.
+	XLive bool `json:"xlive,omitempty"`
 }
 
 // CompatShort is the key as the status page shows it.
@@ -53,6 +55,7 @@ type publicRoomJSON struct {
 	SignedIn []bool   `json:"signed_in"`
 	Age      string   `json:"age"`
 	Compat   string   `json:"compat_key"`
+	XLive    bool     `json:"xlive,omitempty"`
 }
 
 type publicRoomsJSON struct {
@@ -93,6 +96,9 @@ type statsJSON struct {
 	Limits              limitsJSON   `json:"limits"`
 	TCPRefusals         refusalsJSON `json:"tcp_refusals"`
 
+	// XLive counts the xlive listener's open connections and the sessions they registered (xlive.go); zero when -xlive is off.
+	XLive xliveJSON `json:"xlive"`
+
 	// RelayLoad is how fast the relay runs now: moving rates, the cap and the busiest rooms (relay_meter.go). It is not
 	// called relay because that name is the on/off switch above.
 	RelayLoad relayLoadJSON `json:"relay_load"`
@@ -104,6 +110,12 @@ type statsJSON struct {
 	openConns    int // open TCP connections, players and relay legs
 	relayStreams int // relay streams from their offer to the end of their splice
 	extra        metricsCounts
+}
+
+// xliveJSON is the xlive part of /api/stats: aggregate counts only.
+type xliveJSON struct {
+	Connections int `json:"connections"`
+	Sessions    int `json:"sessions"`
 }
 
 // metricsCounts are the counters /metrics reports that /api/stats does not, read with atomic loads into the snapshot.
@@ -224,7 +236,7 @@ func (s *Server) statusSnapshot() statsJSON {
 		for i, r := range st.Rooms {
 			feed.Rooms[i] = publicRoomJSON{
 				ID: r.ID, Title: r.Title, Label: r.Label, Max: r.Max, Members: r.Members, Tags: r.Tags, SignedIn: r.SignedIn,
-				Age: r.Age, Compat: r.Compat,
+				Age: r.Age, Compat: r.Compat, XLive: r.XLive,
 			}
 		}
 		b, _ := json.Marshal(feed) // strings, numbers and slices only: it cannot fail
@@ -254,8 +266,9 @@ func (s *Server) snapshot() statsJSON {
 		RelayThrottledBytes: atomic.LoadUint64(&s.relayThrottled),
 		RelayDroppedBytes:   atomic.LoadUint64(&s.relayDropped),
 		RelayLoad:           load,
+		XLive:               xliveJSON{Connections: s.xliveConns},
 
-		started:      s.started,
+		started:     s.started,
 		openConns:    s.openConns,
 		relayStreams: len(s.live),
 		extra: metricsCounts{
@@ -279,12 +292,15 @@ func (s *Server) snapshot() statsJSON {
 	}
 	now := time.Now()
 	for _, r := range s.rooms {
+		if r.xlive != nil {
+			st.XLive.Sessions++
+		}
 		if r.code != "" { // invite-only rooms are counted, not listed
 			st.Unlisted++
 			continue
 		}
 		rj := roomJSON{ID: r.id, seq: r.seq, Title: r.commID, Max: r.max,
-			Age: time.Since(r.created).Round(time.Second).String(), Compat: r.compatKey}
+			Age: time.Since(r.created).Round(time.Second).String(), Compat: r.compatKey, XLive: r.xlive != nil}
 		rj.Label, rj.Game, rj.Serials = titleLabel(r.commID)
 		for _, m := range r.members {
 			rj.Members = append(rj.Members, m.c.onlineID)
