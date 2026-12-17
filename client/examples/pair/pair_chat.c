@@ -4,7 +4,7 @@
  *
  * Build: cc -std=c11 -Wall -Wextra -pedantic -D_POSIX_C_SOURCE=200112L -I.. pair_chat.c ../psnr.c ../psnr_pair.c -o pair_chat
  *        (run from client/examples/pair)
- * Run:   PSNR_SERVER=127.0.0.1:36100 ./pair_chat host            prints a room code
+ * Run:   PSNR_SERVER=127.0.0.1:36100 ./pair_chat host            prints an 8-character invite code (the room is invite-only)
  *        PSNR_SERVER=127.0.0.1:36100 ./pair_chat join CODE       on the other machine (or terminal)
  * The server must run with -relay for the relay fallback. Force a path with PSNR_PAIR_RELAY=only or direct. */
 #include "psnr_pair.h"
@@ -36,8 +36,9 @@ int main(int argc, char** argv)
         return 2;
     }
     cfg.role = strcmp(argv[1], "join") == 0 ? PSNR_PAIR_GUEST : PSNR_PAIR_HOST;
-    if (cfg.role == PSNR_PAIR_GUEST && psnr_room_parse64(argv[2], &cfg.room) != 1) {
-        fprintf(stderr, "CODE is a room number\n");
+    /* CODE is the host's 8-character invite code; a room number (a public room) works too. */
+    if (cfg.role == PSNR_PAIR_GUEST && psnr_pair_parse_room(argv[2], &cfg.room, cfg.code) == PSNR_PAIR_ROOM_INVALID) {
+        fprintf(stderr, "CODE is the 8-character code the host shows\n");
         return 2;
     }
     /* The server wants a unique name per player. */
@@ -51,8 +52,8 @@ int main(int argc, char** argv)
 
     /* Step until the pair is ready; show the code as soon as the room exists. */
     while ((state = psnr_pair_step(p, 100)) != PSNR_PAIR_READY && state != PSNR_PAIR_FAILED) {
-        if (!shown_room && psnr_pair_is_host(p) && psnr_pair_room(p)) {
-            psnr_pair_room_text(psnr_pair_room(p), text, sizeof(text));
+        if (!shown_room && psnr_pair_is_host(p) && psnr_pair_room_text(p, text, sizeof(text))) {
+            /* The code once the room is set up: it is the game's to show, the kit never prints it. */
             printf("room code %s - run: pair_chat join %s\n", text, text);
             fflush(stdout);
             shown_room = 1;
