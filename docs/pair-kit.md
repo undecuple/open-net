@@ -6,10 +6,10 @@ directly and fall back to the server's relay if that fails, then move game datag
 Before the session starts the two sides compare a 32-byte compat key, so a player with a different build is refused with a
 clear reason. It is MIT, like the rest of the client, and it uses only the public API of [`psnr.h`](../client/psnr.h).
 
-This is the layer above the [C client](sdk.md). If you need rooms with more than two players, room lists, scores or your own
-transport, use the client directly ([Integrating](integrating.md), [Protocol](api.md)).
+This is the layer above the [C client](sdk.md). For up to 8 players use the [room kit](room-kit.md), the same transport for a
+whole room. If you need room lists, scores or your own transport, use the client directly ([Integrating](integrating.md), [Protocol](api.md)).
 
-To build it: compile `psnr.c` and `psnr_pair.c` together, link `psnr::psnr` (the static library includes the kit), or with
+To build it: compile `psnr.c`, `psnr_peer.c` (the transport code the pair and [room](room-kit.md) kits share) and `psnr_pair.c` together, link `psnr::psnr` (the static library includes the kit), or with
 FetchContent link `psnr::pair_sources`, which adds the kit on top of `psnr::sources` ([SDK](sdk.md#compile-the-client-with-fetchcontent)).
 
 ## A minimal use
