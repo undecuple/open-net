@@ -43,7 +43,8 @@ type room struct {
 	nextMember uint16
 	created    time.Time
 	srv        *Server
-	meter      *roomMeter // the relay's byte count for the room; made by roomAdded, ended by roomRemoved (relay_meter.go)
+	meter      *roomMeter    // the relay's byte count for the room; made by roomAdded, ended by roomRemoved (relay_meter.go)
+	xlive      *xliveSession // set for an xlive session (xlive.go): PS3 requests never see or join it
 }
 
 type member struct {
@@ -334,7 +335,7 @@ func (s *Server) searchRooms(c *client, req uint32, rd *reader) (byte, []byte) {
 	}
 	var open []*room
 	for _, r := range s.sortedRooms(c.commID) {
-		if len(r.members) < int(r.max) && r.code == "" && r.compatKey == c.compatKey {
+		if len(r.members) < int(r.max) && r.code == "" && r.compatKey == c.compatKey && r.xlive == nil {
 			open = append(open, r)
 		}
 	}
@@ -390,7 +391,7 @@ func (s *Server) joinRoom(c *client, req uint32, rd *reader) (byte, []byte, []pu
 	switch {
 	case rd.err != nil || tooBig(mine):
 		return msgError, errReply(req, errBadRequest), nil
-	case !ok || r.commID != c.commID:
+	case !ok || r.commID != c.commID || r.xlive != nil: // an xlive session is not joined with JOIN_ROOM
 		return msgError, errReply(req, errNotFound), nil
 	case r.code != "" && r.memberOf(c) == nil:
 		return msgError, errReply(req, errNotFound), nil // invite-only: not joinable by room ID

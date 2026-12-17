@@ -86,6 +86,7 @@ type Server struct {
 	stopped  chan struct{}
 	owned    map[*ownedConn]struct{}
 	handlers sync.WaitGroup
+	xliveLn  net.Listener // the -xlive listener (xlive.go); nil when off
 
 	// ponytail: one lock for everything; per-title locks if one server ever
 	// carries enough titles for it to show.
@@ -120,6 +121,10 @@ type Server struct {
 	discover bool   // -discover: answer LAN DISCOVER packets (discover.go)
 	name     string // -name: shown in discovery, at most 24 bytes
 	tcpPort  uint16 // the game TCP port, for discovery replies
+
+	xliveConns     int           // open xlive connections (they also count in openConns), under mu
+	xliveTimeout   time.Duration // an xlive connection with no packet for this long is closed and its session expires
+	xliveHelloWait time.Duration // an xlive connection that has not sent HELLO by then is closed
 
 	udpAnySource bool // accept UDP probes and relay packets from an address other than the player's TCP address (udp.go)
 	maxUDPRate   int  // datagrams per second per source IP; zero disables admission limiting
@@ -199,6 +204,8 @@ type client struct {
 	output     clientOutput
 
 	relayBucket *byteBucket // -relay-rate for the datagrams this player sends through the relay; made on first use, under s.mu
+
+	xl *xliveConn // set for an xlive connection (xlive.go), which is not in s.clients; under s.mu
 }
 
 type push struct {
@@ -238,6 +245,9 @@ func NewServer(maxRooms int, verbose bool) *Server {
 		addrMisses:     map[string]*addrMisses{},
 		stopped:        make(chan struct{}),
 		owned:          map[*ownedConn]struct{}{},
+
+		xliveTimeout:   defaultXLiveIdle,
+		xliveHelloWait: defaultXLiveHelloWait,
 	}
 }
 

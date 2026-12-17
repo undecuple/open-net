@@ -37,6 +37,7 @@ Words such as title, online ID, room, push, PROBE, PUNCH, relay and pass are exp
 - [Docker Compose for a public server](public-compose.md): the compose file for a server open to the internet, and why each setting is there.
 - [Health checks and restarts](restarts.md): the health endpoint and shutdown behavior.
 - [UDP rate limits and drop counters](udp-guardrails.md): the packet allowance per UDP source and its counters.
+- [The xlive listener](xlive.md): an optional listener for Xbox 360 recomps that use the xlive session protocol, and how it maps onto rooms.
 - [fail2ban for the status page](fail2ban.md): an optional example that blocks sources of refused status-page tokens.
 - [Running re-psn beside a title's own server](side-service.md): using re-psn as a side service for the platform layer.
 

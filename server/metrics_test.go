@@ -274,8 +274,8 @@ func TestMetricsFormat(t *testing.T) {
 		"re_psn_connections_accepted_total": "counter", "re_psn_tcp_refusals_total": "counter", "re_psn_udp_drops_total": "counter",
 		"re_psn_relay_bytes_total": "counter", "re_psn_relay_throttled_bytes_total": "counter", "re_psn_relay_dropped_bytes_total": "counter",
 		"re_psn_requests_refused_before_sign_in_total": "counter", "re_psn_udp_probes_accepted_total": "counter",
-		"re_psn_relay_datagrams_total": "counter",
-		"re_psn_relay_rate_bytes":      "gauge", "re_psn_relay_cap_bytes": "gauge", "re_psn_relay_rooms_active": "gauge",
+		"re_psn_relay_datagrams_total": "counter", "re_psn_xlive_connections": "gauge", "re_psn_xlive_sessions": "gauge",
+		"re_psn_relay_rate_bytes": "gauge", "re_psn_relay_cap_bytes": "gauge", "re_psn_relay_rooms_active": "gauge",
 	}
 	if len(types) != len(want) {
 		t.Errorf("families %v, want %v", types, want)
@@ -349,6 +349,7 @@ func TestMetricsMatchStats(t *testing.T) {
 		Throttled       uint64       `json:"relay_throttled_bytes"`
 		Dropped         uint64       `json:"relay_dropped_bytes"`
 		TCPRefusals     refusalsJSON `json:"tcp_refusals"`
+		XLive           xliveJSON    `json:"xlive"`
 	}
 	if err := json.NewDecoder(metricsGet(t, s, "GET", "/api/stats", "").Body).Decode(&st); err != nil {
 		t.Fatal(err)
@@ -385,6 +386,8 @@ func TestMetricsMatchStats(t *testing.T) {
 		"re_psn_relay_bytes_total":                             st.RelayBytes,
 		"re_psn_relay_throttled_bytes_total":                   st.Throttled,
 		"re_psn_relay_dropped_bytes_total":                     st.Dropped,
+		"re_psn_xlive_connections":                             uint64(st.XLive.Connections),
+		"re_psn_xlive_sessions":                                uint64(st.XLive.Sessions),
 
 		// not in /api/stats
 		"re_psn_tcp_refusals_total{reason=banned}":                   21,

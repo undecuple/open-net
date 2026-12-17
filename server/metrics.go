@@ -76,6 +76,8 @@ func metricsText(st statsJSON) []byte {
 	m.family("re_psn_rooms", "gauge", "Open rooms by visibility: public rooms are listed, invite-only rooms only counted.")
 	m.sample("re_psn_rooms", `visibility="public"`, count(len(st.Rooms)))
 	m.sample("re_psn_rooms", `visibility="invite_only"`, count(st.Unlisted))
+	m.one("re_psn_xlive_connections", "gauge", "Open connections on the -xlive listener (xlive.connections in /api/stats); they also count in re_psn_connections_open.", count(st.XLive.Connections))
+	m.one("re_psn_xlive_sessions", "gauge", "Open xlive sessions (xlive.sessions in /api/stats); they also count in the room limits.", count(st.XLive.Sessions))
 	m.one("re_psn_relay_streams", "gauge", "Relay streams from their offer to the end of their splice.", count(st.relayStreams))
 	load := st.RelayLoad
 	m.family("re_psn_relay_rate_bytes", "gauge", "Relay payload bytes per second, averaged over the last 10 s and the last 60 s (rate_10s and rate_60s in relay_load in /api/stats), as of the last once-a-second reading.")
