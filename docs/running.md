@@ -36,6 +36,9 @@ go build -o re-psn .      # re-psn.exe on Windows
 time=2026-09-29T02:17:35.000+00:00 level=INFO msg=started version=0.1.0 clients=[::]:36100 udp=[::]:36100 relay=false
 ```
 
+To try a game on one PC, `./re-psn dev` starts a throwaway server with no flags, no token and nothing written to disk; see
+[the development server](dev-server.md).
+
 With Docker (see [docker/README.md](../docker/README.md)):
 
 ```sh

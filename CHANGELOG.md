@@ -12,6 +12,15 @@ All notable changes to this project are documented here. The format follows
   fallback pairs could switch to the relay instead of punching. Elapsed times now never wrap, and the step re-reads the
   clock after handling replies. The pair and lockstep tests give the guest's wait for the host's room a deadline, so a
   failing host no longer hangs them.
+- Server: `re-psn dev`, a one-command local server for game developers, and reserved development title IDs. `re-psn dev`
+  needs no settings: it listens on 127.0.0.1:36100 (TCP and UDP; the next ten ports are tried when one is busy) with the relay,
+  public rooms, the status page on the next port without a token (loopback only), a debug log, scores in memory, no sign-in and
+  development titles, writes nothing to disk, and prints the `PSNR_SERVER` and `PSNR_TITLE` lines and two example command lines
+  (host, then join with `PSNR_ROOM`). `-port`, `-lan` (every interface, with a warning), `-relay-force` and `-ignore-env`; it
+  refuses to start while a `RE_PSN_` setting is in the environment. A development title is `DEVL`, five digits and `_00`
+  (`DEVL00001_00`): a normal server refuses a HELLO with one (ERROR 1, with a log line saying why) unless the new `-dev-titles`
+  flag (`RE_PSN_DEV_TITLES`, off by default) is set, and a malformed `DEVL` title is refused either way. Rooms and boards of a
+  development title are marked `"dev": true` in `/api/stats` and `/api/rooms`. No wire change. See `docs/dev-server.md`.
 - Client: the lockstep kit, `client/psnr_lockstep.h` and `psnr_lockstep.c` (MIT, C99, POSIX and Windows), on top of the pair
   kit, for a deterministic two-player game. Each frame's input goes out with a fixed input delay (automatic from the round
   trip: 1 to 4 frames, or 1 to 8 by hand), every datagram carries all inputs the peer has not acknowledged plus an ack so a lost

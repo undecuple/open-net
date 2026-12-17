@@ -147,6 +147,11 @@ process uses the first one's connection. It is the ID from the game, not a disc 
 
 ## Run locally
 
+The quickest start is [`re-psn dev`](dev-server.md): a throwaway server on this PC with no settings, no token and the relay
+and status page on. The bridge sends the game's own ID (see above), which that server accepts like any other; the `DEVL`
+development IDs matter for a game that picks its own, such as one using the [pair kit](pair-kit.md). The rest of this
+section starts a server by hand, for the settings you choose.
+
 Start a server on one machine. With a release (Linux):
 
 ```sh
