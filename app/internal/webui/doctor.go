@@ -23,7 +23,7 @@ import (
 
 // doctorTitle is the communication ID the doctor says HELLO with when no game's is known. No real title has it, so the
 // server applies its default rules; it is the same one the Play check uses without a title ID.
-const doctorTitle = "RE-PSN-CHECK"
+const doctorTitle = "OPENNET-PING"
 
 // validDoctorTitle reports whether t can be sent as a title communication ID: 1 to 12 letters, digits, - or _, the same
 // rule as the Play page's title box.

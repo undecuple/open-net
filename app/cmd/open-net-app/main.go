@@ -29,7 +29,7 @@ var version = "0.17.0"
 
 // checkTitle is the communication ID check uses: no real title has it, so the
 // check never sees or touches a game's rooms.
-const checkTitle = "RE-PSN-CHECK"
+const checkTitle = "OPENNET-PING"
 
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))

@@ -132,7 +132,7 @@ import sys
 sys.path.insert(0, "client/python")
 from psnr_client import Client, ServerError
 
-with Client("127.0.0.1", 36100, "RE-PSN-DEMO", "alice") as c:
+with Client("127.0.0.1", 36100, "OPENNET-DEMO", "alice") as c:
     room = c.create_room(max_members=4, external=b"mode=1")
     print(c.search_rooms())
     print("rank", c.record_score(board=1, score=500))

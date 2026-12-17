@@ -5,7 +5,7 @@ Covers HELLO, heartbeat, rooms, room data and messages, and scores. It does not 
 relay, UDP probes, sign-in passes or peer keys. Unofficial fan work; it talks only to the
 host you give it. Not thread-safe: use one thread per Client.
 
-    c = Client("127.0.0.1", 36100, "RE-PSN-DEMO", "alice")
+    c = Client("127.0.0.1", 36100, "OPENNET-DEMO", "alice")
     room = c.create_room(max_members=4, external=b"hi")
     print(c.search_rooms())
 """
@@ -228,6 +228,6 @@ if __name__ == "__main__":
     import sys
     if len(sys.argv) != 4:
         sys.exit("usage: psnr_client.py HOST PORT NAME")
-    with Client(sys.argv[1], int(sys.argv[2]), "RE-PSN-DEMO", sys.argv[3]) as c:
+    with Client(sys.argv[1], int(sys.argv[2]), "OPENNET-DEMO", sys.argv[3]) as c:
         print("user", c.user_id, "ip", c.public_ip, "flags", c.flags)
         print("rooms", c.search_rooms())

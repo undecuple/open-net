@@ -70,7 +70,7 @@ func TestInstanceAliasesShareOneOwner(t *testing.T) {
 	}
 	peer.Close()
 	if runtime.GOOS == "windows" {
-		peer, yes, err = Acquire(filepath.Join(dir, "RE-PSN.INI"))
+		peer, yes, err = Acquire(filepath.Join(dir, "OPEN-NET.INI"))
 		if err != nil || yes {
 			t.Fatal("Windows basename case bypassed lock", yes, err)
 		}

@@ -84,7 +84,7 @@ Whatever the result, the reply states the test level. The form's level choice is
 | Tested with a real client | The title itself, with a client integration, ran against a server and its actions were seen working, with the log. Say which features and which network cases. |
 
 To loopback-test a title's ID on your own machine: follow the build steps in [integrating.md](integrating.md#first-test-the-server-and-c-client-without-a-game) but
-change the `RE-PSN-DEMO` constant in `client/examples/minimal.c` to the ID, rebuild, and run the server with `-v` (the same as
+change the `OPENNET-DEMO` constant in `client/examples/minimal.c` to the ID, rebuild, and run the server with `-v` (the same as
 `-log-level debug`) so its log shows the ID and room events. Do not commit that edit; send the log lines.
 
 The [features list](features.md) uses the same honesty: it says what was run and what was not.

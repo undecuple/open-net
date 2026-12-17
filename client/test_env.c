@@ -193,7 +193,7 @@ static void title_tests(void)
     assert(title("NPWR00860_0A") == -1);
     assert(title(" NPWR00860_00") == -1);
     assert(title("NPWR00860_00 ") == -1);
-    assert(title("RE-PSN-DEMO") == -1);     /* a comm_id the client takes, but not a title ID */
+    assert(title("OPENNET-DEMO") == -1);     /* a comm_id the client takes, but not a title ID */
     assert(psnr_title_parse("NPWR00860_00", NULL) == -1);
 }
 

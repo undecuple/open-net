@@ -1,7 +1,7 @@
 /* lobby.c */
 #include "psnr_util.h"
 
-#define COMM "RE-PSN-DEMO"
+#define COMM "OPENNET-DEMO"
 
 /* Print one push. m->data starts at room_id; there is no request id in a push. */
 static void print_push(const psnr_msg* m)

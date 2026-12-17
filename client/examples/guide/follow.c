@@ -26,7 +26,7 @@ int main(int argc, char** argv)
     time_t end;
 
     if (argc < 4) { fprintf(stderr, "usage: follow PORT NAME ROOM_ID\n"); return 2; }
-    c = psnr_connect_timeout("127.0.0.1", (uint16_t)atoi(argv[1]), "RE-PSN-DEMO", argv[2], 0, NULL, NULL, 3000);
+    c = psnr_connect_timeout("127.0.0.1", (uint16_t)atoi(argv[1]), "OPENNET-DEMO", argv[2], 0, NULL, NULL, 3000);
     if (!c) return 1;
     if (room_join(c, strtoull(argv[3], NULL, 10), NOBLOB, &r, &err) != CALL_OK) { fprintf(stderr, "join: %u\n", err); return 1; }
     if (!psnr_room_joined_parse(&r, &rj)) return 1;

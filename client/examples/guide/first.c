@@ -17,8 +17,8 @@ int main(int argc, char** argv)
     uint32_t user_id = 0;
     uint8_t public_ip[4] = {0};
 
-    /* "RE-PSN-DEMO" is a made-up title; a real adapter passes the title's own ID. */
-    psnr_client* c = psnr_connect_timeout(argv[1], (uint16_t)atoi(argv[2]), "RE-PSN-DEMO", argv[3],
+    /* "OPENNET-DEMO" is a made-up title; a real adapter passes the title's own ID. */
+    psnr_client* c = psnr_connect_timeout(argv[1], (uint16_t)atoi(argv[2]), "OPENNET-DEMO", argv[3],
                                           0, &user_id, public_ip, 3000);
     if (!c) {
         /* 0 here means "no HELLO refusal was recorded", not "no error". */

@@ -39,7 +39,7 @@ type Fetcher interface {
 }
 
 // probeTitle is the communication ID used when no title is set: no real title has it, so it sees no game's rooms.
-const probeTitle = "RE-PSN-CHECK"
+const probeTitle = "OPENNET-PING"
 
 // capsWait bounds the GET_CAPS a check sends to ask for notices, so a server that never answers it costs little.
 const capsWait = 500 * time.Millisecond

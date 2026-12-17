@@ -45,7 +45,7 @@ try {
  await click('button[data-page="profile"]');await fill('#profile-name','Synthetic browser profile');await submit('profile-create-form');await c.waitFor(`!document.querySelector('#profile-details').hidden`);
  await click('button[data-page="trophies"]');
  const doc=await c.call('DOM.getDocument');const file=await c.call('DOM.querySelector',{nodeId:doc.root.nodeId,selector:'#catalog-file'});await c.call('DOM.setFileInputFiles',{nodeId:file.nodeId,files:[catalogPath]});
- await c.waitFor(`document.querySelector('#catalog-preview').textContent.includes('RE-PSN-SDK-DEMO')`);await submit('catalog-form');
+ await c.waitFor(`document.querySelector('#catalog-preview').textContent.includes('OPEN-NET-SDK-DEMO')`);await submit('catalog-form');
  await c.waitFor(`document.querySelector('#trophy-title').options.length===1`);await click('#grant-start');
  await c.waitFor(`!document.querySelector('#grant-path').hidden`);
  const grant=(await c.evaluate(`document.querySelector('#grant-path').textContent`)).replace(/^Private descriptor: /,'');

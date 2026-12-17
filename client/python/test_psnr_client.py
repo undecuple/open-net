@@ -21,7 +21,7 @@ sys.path.insert(0, HERE)
 import psnr_client as pc  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(HERE))
-COMM = "RE-PSN-TEST"
+COMM = "OPENNET-TEST"
 
 
 def free_port():

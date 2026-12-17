@@ -85,7 +85,7 @@ func TestOpenURLPassesOnlyACheckedAddLink(t *testing.T) {
 	for _, args := range [][]string{
 		{"open-url", "open-net://add?server=Play.Example.org&name=Friends"},
 		{"open-net://add?server=play.example.org&port=36100&name=Friends"},
-		{"RE-PSN://add?name=Friends&server=play.example.org."},
+		{"OPEN-NET://add?name=Friends&server=play.example.org."},
 	} {
 		got = nil
 		if code := run(args, io.Discard, io.Discard); code != 0 || len(got) != 1 || strings.Join(got[0], " ") != strings.Join(want, " ") {
@@ -133,7 +133,7 @@ func TestOpenURLPassesOnlyACheckedJoinLink(t *testing.T) {
 	for _, args := range [][]string{
 		{"open-url", "open-net://join?server=play.example.org&title=npwr00860_00&room=7"},
 		{"open-net://join?server=Play.Example.org:36100&title=NPWR00860_00&room=7"},
-		{"RE-PSN://JOIN?room=7&title=NPWR00860_00&server=play.example.org."},
+		{"OPEN-NET://JOIN?room=7&title=NPWR00860_00&server=play.example.org."},
 	} {
 		got = nil
 		if code := run(args, io.Discard, io.Discard); code != 0 || len(got) != 1 || strings.Join(got[0], " ") != strings.Join(want, " ") {

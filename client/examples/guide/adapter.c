@@ -29,7 +29,7 @@
 #include <time.h>
 #include <unistd.h>
 
-#define COMM_ID     "RE-PSN-DEMO"   /* a made-up title, used when PSNR_TITLE is not set; a real adapter passes the title's own communication ID */
+#define COMM_ID     "OPENNET-DEMO"   /* a made-up title, used when PSNR_TITLE is not set; a real adapter passes the title's own communication ID */
 #define COMPAT_KEY  "demo-build-1"  /* build it from the build id and mod list (docs/integrating.md) */
 #define BLOB_CAP    256             /* this example's own cap; the server takes up to 4096 bytes per blob */
 #define REQ_MAX     64              /* queued guest calls per adapter */
