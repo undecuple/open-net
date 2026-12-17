@@ -37,7 +37,36 @@ fail() { echo "FAIL: $*" >&2; exit 1; }
 apps() { pgrep -f "$dir/open-net-app ui" | wc -l | tr -d ' '; }
 windows() { xdotool search --name 'open-net' 2>/dev/null | wc -l | tr -d ' '; }
 alive() { kill -0 "$1" 2>/dev/null; }
-# wait_for DESCRIPTION COMMAND...: poll for up to 20 seconds
+# Closing a window. wmctrl -c asks the window manager to close it, and under xvfb a close sent before the window
+# manager has taken (mapped) the window can be lost. So close_window waits until wmctrl -l lists the window before it
+# sends the close, and the next wait_for sends the close once more if the process it should end still runs after about
+# 5 seconds.
+close_pid=""
+close_win=""
+# listed WINDOW: wmctrl -l lists WINDOW, a window ID (0x...) or, as wmctrl -c matches a name, a title holding it in any case
+listed() {
+	wmctrl -l 2>/dev/null | awk -v w="$1" '
+		BEGIN { w = tolower(w); found = 1 }
+		w ~ /^0x/ { if (tolower($1) == w) found = 0; next }
+		{ $1 = $2 = $3 = ""; if (index(tolower($0), w)) found = 0 }
+		END { exit found }'
+}
+send_close() {
+	case "$close_win" in
+	0x*) wmctrl -i -c "$close_win" ;;
+	*) wmctrl -c "$close_win" ;;
+	esac
+}
+# close_window PID WINDOW: close WINDOW (an ID, or a name as wmctrl -c takes it) once the window manager lists it; PID is
+# the process the close should end
+close_window() {
+	wait_for "the window manager to list $2" listed "$2"
+	close_pid="$1"
+	close_win="$2"
+	send_close || true
+}
+# wait_for DESCRIPTION COMMAND...: poll for up to 20 seconds; right after close_window, send the close once more if
+# COMMAND still fails after about 5 seconds and the process the close should end is still alive
 wait_for() {
 	desc="$1"
 	shift
@@ -45,8 +74,12 @@ wait_for() {
 	while ! "$@"; do
 		n=$((n + 1))
 		[ "$n" -le 100 ] || fail "timed out waiting for $desc"
+		if [ "$n" -eq 25 ] && [ -n "$close_pid" ] && alive "$close_pid"; then
+			send_close || true
+		fi
 		sleep 0.2
 	done
+	close_pid=""
 }
 # shell_window PID: the id of an open-net window that process PID owns (the last one listed if it has several), empty if none yet
 shell_window() {
@@ -84,14 +117,14 @@ echo "3. closing the second window leaves the app and the first shell"
 # The window of the second shell itself: the last window the name search lists is not always the second shell's.
 wait_for "the second shell's own window" has_shell_window "$s2"
 w2="$(shell_window "$s2")"
-wmctrl -i -c "$(printf '0x%08x' "$w2")"
+close_window "$s2" "$(printf '0x%08x' "$w2")"
 wait_for "the second shell to end" shell_gone "$s2"
 sleep 1
 [ "$(apps)" -eq 1 ] || fail "closing the second window stopped the app"
 alive "$s1" || fail "closing the second window ended the first shell"
 
 echo "4. closing the first window stops the app and the shell"
-wmctrl -c 'open-net'
+close_window "$s1" 'open-net'
 wait_for "the app to stop" no_app
 wait_for "the first shell to end" shell_gone "$s1"
 
@@ -112,7 +145,7 @@ a1=$!
 pids="$pids $a1"
 wait_for "the window" one_window
 [ "$(apps)" -eq 1 ] || fail "expected one app, found $(apps)"
-wmctrl -c 'open-net'
+close_window "$a1" 'open-net'
 wait_for "the app to stop" no_app
 wait_for "open-net-app to end" shell_gone "$a1"
 
