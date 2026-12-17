@@ -11,7 +11,7 @@ for the apps and the site, the images use dark), the transcripts in docs/art/tra
 tools/art/capture.sh; this script only draws them and never adds output), and JetBrains Mono (SIL OFL 1.1), fetched
 from the tagged release of the official repository and pinned by SHA-256. The fonts are not committed, only the images.
 
-The banner and the social preview show the name, "Private Server Network", a short tagline and a small network: a
+The banner and the social preview show the name, "Private game servers", a short tagline and a small network: a
 server, a room of three players, a direct link between two of them and a relay path for the third. Nothing in them is
 specific to one console, and neither reads docs/features.tsv.
 
@@ -73,7 +73,7 @@ SOCIAL = (1280, 640)
 SOCIAL_SAFE = (96, 64)   # social.png keeps its content this far from the left/right and top/bottom edges
 SS = 2               # the banner is drawn at twice the size and scaled down once
 NAME = ("re-", "psn")
-SUBTITLE = "Private Server Network"
+SUBTITLE = "Private game servers"
 TAGLINE = "rooms · matchmaking · leaderboards · relay"
 REPO = "github.com/undecuple/open-net"
 
@@ -401,7 +401,7 @@ def svg_banner(png, pal, cursor_box):
     data = base64.b64encode(png).decode("ascii")
     return "\n".join([
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" role="img" '
-        f'aria-label="open-net, Private Server Network: {TAGLINE}">',
+        f'aria-label="open-net, private game servers: {TAGLINE}">',
         "<style>",
         ".still{display:none}",
         f".blink{{animation:blink {BLINK_S}s steps(1,end) infinite}}",

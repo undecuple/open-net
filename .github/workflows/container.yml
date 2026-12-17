@@ -59,9 +59,12 @@ jobs:
         run: |
           version="$(tr -d '\r\n' < VERSION)"
           name="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/open-net"
-          tags="$name:$version"
+          # The image's name before the open-net rename gets the same tags for one release (0.18.x), so pulls of
+          # ghcr.io/<owner>/re-psn keep updating while people move. Same digest; the attestation is stored once.
+          old="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/re-psn"
+          tags="$name:$version,$old:$version"
           if [ "$PRERELEASE" != "true" ]; then
-            tags="$tags,$name:${version%.*},$name:latest"
+            tags="$tags,$name:${version%.*},$name:latest,$old:${version%.*},$old:latest"
           fi
           {
             echo "name=$name"

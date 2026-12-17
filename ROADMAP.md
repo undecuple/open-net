@@ -10,7 +10,7 @@ What open-net has, what is being worked on, and what comes next. Each item start
 > scope below is specific to open-net. Upstream's own roadmap, including ps3recomp work, is in
 > [psnr's ROADMAP.md](https://github.com/sp00nznet/psnr/blob/main/ROADMAP.md).
 
-open-net, the Private Server Network, began with statically recompiled PS3 games and aims to serve any recompiled
+open-net (formerly re-psn) began with statically recompiled PS3 games and aims to serve any recompiled
 game: PC ports and mods first, then Xbox 360 and Nintendo recompilations. The server is not tied to a platform: a game
 names itself with any ID of up to 12 bytes, and each platform gets its own adapter, as ps3recomp's NP modules are for
 PS3. Features modelled on [Nakama](https://heroiclabs.com/nakama/) (a matchmaker queue, parties, scheduled

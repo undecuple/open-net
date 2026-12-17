@@ -256,12 +256,14 @@ is `OPEN_NET_TCP_ADDR`, `-v` is `OPEN_NET_V`. A variable that is set but empty c
 page off even when `PSNR_HTTP` is set. A number or true/false that does not parse stops the server at start with a message naming the variable it read.
 Booleans take `true` or `false` (also `1`, `0`).
 
-The old names, `PSNR_<FLAG>`, still work. The order is: the flag on the command line, then `OPEN_NET_<FLAG>`, then
-`PSNR_<FLAG>`, then the default; set-but-empty counts as set for both names. When the server reads an old name it logs a
-warning at start naming the old and the new variable, once per variable. When both are set with different values it uses
-`OPEN_NET_<FLAG>` and logs a warning saying so. These warnings name variables only, never their values. Rename the old
-variables when convenient; nothing else changes. Settings added after the rename, such as
-`OPEN_NET_TRUST_CF_CONNECTING_IP`, have no old name: the server ignores `PSNR_TRUST_CF_CONNECTING_IP` and logs a warning.
+The old names still work until 1.0: `RE_PSN_<FLAG>` (the name up to v0.17.0, before the open-net rename) for every
+setting, and the older `PSNR_<FLAG>` for settings that had one. The order is: the flag on the command line, then
+`OPEN_NET_<FLAG>`, then `RE_PSN_<FLAG>`, then `PSNR_<FLAG>`, then the default; set-but-empty counts as set for every name.
+When the server reads an old name it logs a warning at start naming the old and the new variable, once per variable.
+When a new and an old name are both set with different values it uses `OPEN_NET_<FLAG>` and logs a warning saying so.
+These warnings name variables only, never their values. Rename the old variables when convenient; nothing else changes.
+Settings added after the first rename, such as `OPEN_NET_TRUST_CF_CONNECTING_IP`, have no `PSNR_` name: the server ignores
+`PSNR_TRUST_CF_CONNECTING_IP` and logs a warning. See [Renamed from re-psn](renamed.md) for the other old names.
 
 The Docker image has no fixed flags: it is configured only by these variables. The status page is off, and not reachable from
 the host, until you set `OPEN_NET_HTTP` (for example `0.0.0.0:36101` inside the container) and `OPEN_NET_HTTP_TOKEN`; the compose file

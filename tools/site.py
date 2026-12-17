@@ -73,6 +73,9 @@ GLYPHS = {
     "p": ("11110", "10001", "10001", "10001", "11110", "10000", "10000"),
     "s": ("01111", "10000", "01110", "00001", "11110", "00000", "00000"),
     "n": ("10110", "11001", "10001", "10001", "10001", "00000", "00000"),
+    "o": ("01110", "10001", "10001", "10001", "01110", "00000", "00000"),
+    "t": ("01000", "11110", "01000", "01001", "00110", "00000", "00000"),
+    "-": ("000", "000", "111", "000", "000", "000", "000"),
 }
 BANNER_TEXT = "open-net"
 
@@ -540,7 +543,7 @@ def render_page(data):
     w('<meta name="viewport" content="width=device-width, initial-scale=1">\n')
     w(f'<meta http-equiv="Content-Security-Policy" content="{esc(CSP)}">\n')
     w('<meta name="color-scheme" content="dark">\n')
-    w(f'<meta name="description" content="open-net, Private Server Network: matchmaking rooms and leaderboards for statically recompiled games (PS3 ports today), with NAT traversal and an optional relay. {esc(UNOFFICIAL)}">\n')
+    w(f'<meta name="description" content="open-net (formerly re-psn), private game servers: matchmaking rooms and leaderboards for statically recompiled games (PS3 ports today), with NAT traversal and an optional relay. {esc(UNOFFICIAL)}">\n')
     w(f'<title>{esc(TITLE)}</title>\n')
     w('<link rel="icon" href="favicon.svg" type="image/svg+xml">\n<link rel="stylesheet" href="style.css">\n<script src="terminal.js" defer></script>\n</head>\n<body id="top">\n')
     w('<a class="skip" href="#overview">Skip to the content</a>\n')
