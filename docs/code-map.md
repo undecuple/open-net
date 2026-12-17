@@ -135,7 +135,8 @@ sits behind one mutex (`Server.mu`, `server/server.go:90`); the score store has 
   five `site/` files), `tools/features.py` (`docs/features.md` from `docs/features.tsv`), `tools/badges.py`
   (`docs/img/badges/`), `tools/project_facts.py` (`docs/project-facts.svg`), `tools/art/make_art.py` (`docs/img/banner.svg`,
   `banner.png`, `social.png`, `term-*.png` and `tools/art/art.json`). `tools/site_action.py` holds the script of
-  `site/action.html` for `tools/site.py`.
+  `site/action.html` for `tools/site.py`. `tools/single_header.py` writes `psnr_single.h` (the C client and its kits in
+  one stb-style header, not checked in) and takes `--check FILE`; tested by `tools/test_single_header.py`.
 - `tools/art/`: `capture.sh` records the transcripts in `docs/art/transcripts/` from a loopback run; `capture-app.sh`,
   `capture-status.sh` (with `capture-app.mjs`, `capture-status.mjs`, `pin.mjs`, `status-frame.js`, `browser-env.sh`)
   take the app and status page screenshots.
@@ -173,7 +174,7 @@ sits behind one mutex (`Server.mu`, `server/server.go:90`); the score store has 
 | Native window | `app/shell/src/main.rs` `main` |
 | C API | `client/psnr.h`, `client/psnr_app.h` |
 | Python client | `client/python/psnr_client.py` `Client` and its `__main__` block |
-| Generators and checks | `tools/site.py`, `tools/features.py`, `tools/badges.py`, `tools/project_facts.py`, `tools/art/make_art.py`, `tools/repo_check.py`, `tools/loopback.py`, `tools/third_party.py` (`THIRD-PARTY-WINDOW.txt` for the release), `tools/third_party_go.py` (`THIRD-PARTY-GO.txt`) |
+| Generators and checks | `tools/site.py`, `tools/features.py`, `tools/badges.py`, `tools/project_facts.py`, `tools/art/make_art.py`, `tools/repo_check.py`, `tools/loopback.py`, `tools/third_party.py` (`THIRD-PARTY-WINDOW.txt` for the release), `tools/third_party_go.py` (`THIRD-PARTY-GO.txt`), `tools/single_header.py` (`psnr_single.h`) |
 | Release | `scripts/release-build.sh`, `scripts/check-release.sh`, `.github/workflows/release.yml` |
 | NAT lab | `lab/run.sh` |
 

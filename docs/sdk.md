@@ -114,6 +114,33 @@ Add `client\psnr_app.c` for the local trophy SDK. CI compiles and links these wi
 route above is the other way; its Windows part is not tested here. For a ps3recomp port nothing is built here: see
 [Add open-net to a ps3recomp port](recomp-quickstart.md).
 
+### One header (psnr_single.h)
+
+For a port that vendors one file, `tools/single_header.py` writes `psnr_single.h` in the stb style: `psnr.h` and the
+pair, lockstep and room kit headers, then `psnr.c`, `psnr_peer.c`, `psnr_pair.c`, `psnr_lockstep.c` and `psnr_room.c`
+behind `#ifdef PSNR_IMPLEMENTATION`. The trophy SDK (`psnr_app.c`) is not in it. The file is not checked in; generate
+it from the checkout you want:
+
+```sh
+python3 tools/single_header.py --out /tmp/psnr_single.h
+python3 tools/single_header.py --check /tmp/psnr_single.h   # exit 1 if the file is not what the sources give
+```
+
+In exactly one C file, define `PSNR_IMPLEMENTATION` and include the header before any other header; every other file
+includes it plainly:
+
+```c
+#define PSNR_IMPLEMENTATION
+#include "psnr_single.h"
+```
+
+Included first, the implementation compiles with strict `-std=c99`, because the header then sets `_DEFAULT_SOURCE`
+for the POSIX and BSD declarations the client needs; after another system header it needs `-std=gnu99` or newer. On
+Windows link `ws2_32`. The output has no time stamp, so the same sources always give the same bytes. The .c files reuse
+some private names (`pump`, `fail`, `BUF_SIZE`); the generator renames a clashing file-scope name per file
+(`psnr_single_pair_pump`) and `#undef`s each file's private macros after it. The public API and its names are
+unchanged. Only gcc on Linux has compiled the result; Windows and macOS have not been tried.
+
 ## Python client
 
 `client/python/psnr_client.py` is one file with no dependencies beyond the Python 3 standard library. It covers
