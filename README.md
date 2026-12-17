@@ -436,6 +436,7 @@ Variables are upper case, with dashes as underscores. Defaults are those of `./r
 | `-addr` | `RE_PSN_ADDR` | `:36100` | TCP and UDP address for game clients |
 | `-tcp-addr` | `RE_PSN_TCP_ADDR` | `-addr` | TCP address for game clients, if different |
 | `-udp-addr` | `RE_PSN_UDP_ADDR` | `-addr` | UDP address for game clients, if different |
+| `-xlive` | `RE_PSN_XLIVE` | none (off) | TCP address of the optional xlive session listener for Xbox 360 recomps, for example `:36000`; sessions count as rooms, no game traffic is carried ([docs/xlive.md](docs/xlive.md)) |
 | `-http` | `RE_PSN_HTTP` | none (off) | Status page, `/api/stats`, `/api/rooms` (with `-public-rooms`), `/metrics` (with `-metrics`) and `/healthz` on this address, for example `127.0.0.1:36101` |
 | `-http-token` | `RE_PSN_HTTP_TOKEN` | none | Token the status page requires (`Authorization: Bearer`, or `?token=`) |
 | `-public-rooms` | `RE_PSN_PUBLIC_ROOMS` | off | Serve `/api/rooms` without a token, including public-room members' online IDs. Requires `-http`. |

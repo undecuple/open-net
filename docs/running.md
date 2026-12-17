@@ -48,6 +48,7 @@ docker compose -f docker/docker-compose.yml up -d
 |---|---|---|
 | `-addr` | `:36100` | TCP and UDP address for game clients |
 | `-tcp-addr`, `-udp-addr` | `-addr` | Give TCP or UDP its own address (a different port, or one interface). Unset, each takes `-addr`. |
+| `-xlive` | none (off) | A TCP address for the optional xlive session listener, for Xbox 360 recomps built for the xlive protocol (`RE_PSN_XLIVE`, for example `:36000`, the protocol's port). Its sessions count as rooms and its connections in the connection limits; it carries no game traffic and has no sign-in. See [xlive](xlive.md). |
 | `-http` | none (off) | Status page, `/api/stats`, `/api/rooms` (with `-public-rooms`), `/metrics` (with `-metrics`) and `/healthz` on this address, for example `127.0.0.1:36101`. Unset or empty, none of them is served. |
 | `-http-token` | none | Require this token on the status page, as `Authorization: Bearer <token>` or `?token=<token>`. Set it whenever `-http` is not on localhost; the server logs a warning if it is not. |
 | `-public-rooms` | off | Serve `/api/rooms` without a token (`RE_PSN_PUBLIC_ROOMS=true`). Requires `-http`. Anyone who can reach it sees the online IDs of public-room members. |
