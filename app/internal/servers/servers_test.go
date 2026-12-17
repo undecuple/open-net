@@ -321,7 +321,7 @@ func TestPartnerFileVersion(t *testing.T) {
 }
 
 func TestSaveAndLoad(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "conf", "re-psn", FileName)
+	path := filepath.Join(t.TempDir(), "conf", "open-net", FileName)
 	if l, err := Load(path); err != nil || len(l.Entries) != 0 {
 		t.Fatalf("a missing file must be an empty list: %+v, %v", l, err)
 	}
@@ -368,8 +368,8 @@ func TestCorruptFileIsRefusedAndKept(t *testing.T) {
 }
 
 func TestPathForIsBesideTheSettingsFile(t *testing.T) {
-	got := PathFor(filepath.Join("home", "u", ".config", "re-psn", "re-psn.ini"))
-	if want := filepath.Join("home", "u", ".config", "re-psn", FileName); got != want {
+	got := PathFor(filepath.Join("home", "u", ".config", "open-net", "open-net.ini"))
+	if want := filepath.Join("home", "u", ".config", "open-net", FileName); got != want {
 		t.Errorf("PathFor = %q, want %q", got, want)
 	}
 }

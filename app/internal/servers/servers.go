@@ -18,7 +18,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/undecuple/re-psn/app/internal/config"
+	"github.com/undecuple/open-net/app/internal/config"
 )
 
 // FileName is the list's name, in the same folder as the settings file.

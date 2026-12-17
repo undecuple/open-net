@@ -4,8 +4,8 @@ body:
   - type: markdown
     attributes:
       value: |
-        Read [Requesting a title](https://github.com/undecuple/re-psn/blob/main/docs/title-requests.md) first.
-        re-psn carries no game code, and a stock game cannot use it without a client-side integration.
+        Read [Requesting a title](https://github.com/undecuple/open-net/blob/main/docs/title-requests.md) first.
+        open-net carries no game code, and a stock game cannot use it without a client-side integration.
         Do not attach game files, keys, firmware, saves or private logs, and do not link to them.
   - type: input
     id: game

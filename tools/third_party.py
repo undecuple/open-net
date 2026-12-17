@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Write THIRD-PARTY-WINDOW.txt: the Rust crates compiled into re-psn-window, with their licence texts.
+"""Write THIRD-PARTY-WINDOW.txt: the Rust crates compiled into open-net-window, with their licence texts.
 
 Input is the JSON of `cargo metadata --locked --format-version 1`, run in app/shell after `cargo fetch --locked` so
 that every crate's sources are on disk (from --metadata FILE, or stdin). The crates are the dependencies of the
-re-psn-shell package found through the "resolve" graph: normal and build dependencies for every platform, which is a
+open-net-shell package found through the "resolve" graph: normal and build dependencies for every platform, which is a
 superset of what one binary contains (development dependencies are left out; the root package is not listed).
 
 Each crate is listed with its name, version, the SPDX licence expression from its metadata, its repository URL and
@@ -45,7 +45,7 @@ ALLOWED_EXCEPTIONS = frozenset({"LLVM-exception"})
 # Licences whose terms ask that the source of the covered files stay available; the entry says where it is.
 SOURCE_OFFER = frozenset({"MPL-2.0"})
 
-ROOT_PACKAGE = "re-psn-shell"
+ROOT_PACKAGE = "open-net-shell"
 FILE_PREFIXES = ("license", "licence", "copying", "copyright", "notice", "unlicense")
 LICENCE_DIRS = ("licenses", "licences", "license", "licence")
 MAX_FILE_BYTES = 200 * 1024
@@ -359,10 +359,10 @@ def build(meta, root_name=ROOT_PACKAGE):
         return None, problems
 
     lines = [
-        "THIRD-PARTY LICENCES OF re-psn-window",
+        "THIRD-PARTY LICENCES OF open-net-window",
         RULE,
         "",
-        "re-psn-window is the native window program of the re-psn desktop app. It is written in Rust (app/shell in the",
+        "open-net-window is the native window program of the open-net desktop app. It is written in Rust (app/shell in the",
         "source tree) and is built with the crates listed here. This file gives each crate's name, version, declared",
         "licence, repository and the full text of the licence and notice files that came with it.",
         "",

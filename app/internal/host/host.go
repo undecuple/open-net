@@ -44,13 +44,13 @@ type Manager struct {
 func New(binary string) *Manager {
 	if binary == "" {
 		if self, err := os.Executable(); err == nil {
-			name := "re-psn-host"
+			name := "open-net-host"
 			if runtime.GOOS == "windows" {
 				name += ".exe"
 			}
 			binary = filepath.Join(filepath.Dir(self), name)
 			if _, err := os.Stat(binary); os.IsNotExist(err) {
-				legacy := "re-psn"
+				legacy := "open-net"
 				if runtime.GOOS == "windows" {
 					legacy += ".exe"
 				}
@@ -100,7 +100,7 @@ func (m *Manager) Start(ctx context.Context, address string, relay bool) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	temp, err := os.MkdirTemp("", "re-psn-host-")
+	temp, err := os.MkdirTemp("", "open-net-host-")
 	if err != nil {
 		return errors.New("host private state unavailable")
 	}
@@ -126,11 +126,11 @@ func (m *Manager) Start(ctx context.Context, address string, relay bool) error {
 	for _, entry := range os.Environ() {
 		name, _, _ := strings.Cut(entry, "=")
 		upper := strings.ToUpper(name)
-		if !strings.HasPrefix(upper, "RE_PSN_") && !strings.HasPrefix(upper, "PSNR_") {
+		if !strings.HasPrefix(upper, "OPEN_NET_") && !strings.HasPrefix(upper, "PSNR_") {
 			cmd.Env = append(cmd.Env, entry)
 		}
 	}
-	cmd.Env = append(cmd.Env, "RE_PSN_HTTP_TOKEN="+token)
+	cmd.Env = append(cmd.Env, "OPEN_NET_HTTP_TOKEN="+token)
 	cmd.Stdout, cmd.Stderr = io.Discard, io.Discard
 	configureChild(cmd)
 	if err = cmd.Start(); err != nil {

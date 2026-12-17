@@ -16,8 +16,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/undecuple/re-psn/app/internal/addlink"
-	"github.com/undecuple/re-psn/app/internal/appinstance"
+	"github.com/undecuple/open-net/app/internal/addlink"
+	"github.com/undecuple/open-net/app/internal/appinstance"
 )
 
 // openJoinReply exchanges a launch nonce and returns the add and join offers the page would get.
@@ -44,7 +44,7 @@ func TestJoinLinkReachesThePageAndSavesOrContactsNothing(t *testing.T) {
 	}
 	defer game.Close()
 	port := game.Addr().(*net.TCPAddr).Port
-	join, err := addlink.ParseJoin("re-psn://join?server=127.0.0.1:" + strconv.Itoa(port) + "&title=npwr00860_00&room=42")
+	join, err := addlink.ParseJoin("open-net://join?server=127.0.0.1:" + strconv.Itoa(port) + "&title=npwr00860_00&room=42")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +55,7 @@ func TestJoinLinkReachesThePageAndSavesOrContactsNothing(t *testing.T) {
 		t.Fatal("a room ID with a leading zero was accepted")
 	}
 	// An add offer set first is replaced: a launch link carries one link at most.
-	add, _ := addlink.Parse("re-psn://add?server=play.example.org")
+	add, _ := addlink.Parse("open-net://add?server=play.example.org")
 	if err := f.server.OfferAdd(add); err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +75,7 @@ func TestJoinLinkReachesThePageAndSavesOrContactsNothing(t *testing.T) {
 	if len(state.Servers.Entries) != 0 || len(state.Games.Entries) != 0 || state.Settings.Server != "" || state.Play.Status != "unchecked" {
 		t.Fatalf("a join link changed state: servers %d games %d target %q play %q", len(state.Servers.Entries), len(state.Games.Entries), state.Settings.Server, state.Play.Status)
 	}
-	for _, name := range []string{"re-psn.ini", "servers.json", "games.json"} {
+	for _, name := range []string{"open-net.ini", "servers.json", "games.json"} {
 		if _, err := os.Stat(filepath.Join(f.dir, name)); !os.IsNotExist(err) {
 			t.Fatalf("a join link wrote %s", name)
 		}
@@ -95,7 +95,7 @@ func TestJoinLinkReachesThePageAndSavesOrContactsNothing(t *testing.T) {
 func TestJoinLinkPassesThroughTheAuthenticatedReopen(t *testing.T) {
 	f := serveUI(t)
 	openJoinReply(t, f, f.nonce) // use up the first launch link
-	owner, yes, err := appinstance.Acquire(filepath.Join(f.dir, "re-psn.ini"))
+	owner, yes, err := appinstance.Acquire(filepath.Join(f.dir, "open-net.ini"))
 	if err != nil || !yes {
 		t.Fatal("instance lock", err)
 	}
@@ -103,7 +103,7 @@ func TestJoinLinkPassesThroughTheAuthenticatedReopen(t *testing.T) {
 	if err := owner.Publish(f.server.Locator()); err != nil {
 		t.Fatal(err)
 	}
-	peer, yes, err := appinstance.Acquire(filepath.Join(f.dir, "re-psn.ini"))
+	peer, yes, err := appinstance.Acquire(filepath.Join(f.dir, "open-net.ini"))
 	if err != nil || yes {
 		t.Fatal("second instance became owner", err)
 	}
@@ -111,7 +111,7 @@ func TestJoinLinkPassesThroughTheAuthenticatedReopen(t *testing.T) {
 	defer cancel()
 	profile, binary := filepath.Join(f.dir, "profile"), filepath.Join(f.dir, "missing-server")
 
-	join, _ := addlink.ParseJoin("re-psn://join?server=%5B2001:db8::1%5D:36101&title=SYNTHETIC&room=7")
+	join, _ := addlink.ParseJoin("open-net://join?server=%5B2001:db8::1%5D:36101&title=SYNTHETIC&room=7")
 	link, err := peer.ReopenWith(ctx, profile, binary, join.Link())
 	if err != nil {
 		t.Fatal("reopen with join link", err)
@@ -126,7 +126,7 @@ func TestJoinLinkPassesThroughTheAuthenticatedReopen(t *testing.T) {
 	if _, err := peer.ReopenWith(ctx, profile, binary, join.Link()); err != nil {
 		t.Fatal(err)
 	}
-	add, _ := addlink.Parse("re-psn://add?server=play.example.org")
+	add, _ := addlink.Parse("open-net://add?server=play.example.org")
 	if link, err = peer.ReopenWith(ctx, profile, binary, add.Link()); err != nil {
 		t.Fatal(err)
 	}
@@ -159,7 +159,7 @@ func TestJoinLinkPassesThroughTheAuthenticatedReopen(t *testing.T) {
 	challenge := hex.EncodeToString(nonceBytes[:])
 	good, other := join.Link(), add.Link()
 	sign := func(s string) string { return appinstance.Proof(key, "request", challenge+"\n"+s) }
-	loose := "re-psn://join?server=play.example.org&title=t&room=7"
+	loose := "open-net://join?server=play.example.org&title=t&room=7"
 	for _, c := range []struct {
 		body map[string]string
 		want int
@@ -178,10 +178,10 @@ func TestJoinLinkPassesThroughTheAuthenticatedReopen(t *testing.T) {
 			t.Fatalf("reopen %q status%d want%d", c.body, got, c.want)
 		}
 	}
-	if _, err := peer.ReopenWith(ctx, profile, binary, "re-psn://join?server=a\nb"); err == nil {
+	if _, err := peer.ReopenWith(ctx, profile, binary, "open-net://join?server=a\nb"); err == nil {
 		t.Fatal("a link with a line break was sent")
 	}
-	if _, err := peer.ReopenWith(ctx, profile, binary, "re-psn://launch?x=1"); err == nil || errors.Is(err, context.DeadlineExceeded) {
+	if _, err := peer.ReopenWith(ctx, profile, binary, "open-net://launch?x=1"); err == nil || errors.Is(err, context.DeadlineExceeded) {
 		t.Fatal("a link that is neither add nor join was sent", err)
 	}
 }
@@ -190,7 +190,7 @@ func TestJoinLinkPassesThroughTheAuthenticatedReopen(t *testing.T) {
 // an add offer and a join request replace each other, the last one set winning.
 func TestRefusedJoinLinkGivesOnlyTheFlag(t *testing.T) {
 	f := serveUI(t)
-	join, _ := addlink.ParseJoin("re-psn://join?server=play.example.org&title=T&room=1")
+	join, _ := addlink.ParseJoin("open-net://join?server=play.example.org&title=T&room=1")
 	if err := f.server.OfferJoin(join); err != nil {
 		t.Fatal(err)
 	}
@@ -200,11 +200,11 @@ func TestRefusedJoinLinkGivesOnlyTheFlag(t *testing.T) {
 	if err := json.Unmarshal(body, &reply); err != nil {
 		t.Fatal(err)
 	}
-	if reply["link_refused"] != true || reply["join"] != nil || reply["add"] != nil || len(reply) != 2 || strings.Contains(string(body), "re-psn") {
+	if reply["link_refused"] != true || reply["join"] != nil || reply["add"] != nil || len(reply) != 2 || strings.Contains(string(body), "open-net") {
 		t.Fatalf("refused reply %s", body)
 	}
 
-	owner, yes, err := appinstance.Acquire(filepath.Join(f.dir, "re-psn.ini"))
+	owner, yes, err := appinstance.Acquire(filepath.Join(f.dir, "open-net.ini"))
 	if err != nil || !yes {
 		t.Fatal("instance lock", err)
 	}
@@ -212,7 +212,7 @@ func TestRefusedJoinLinkGivesOnlyTheFlag(t *testing.T) {
 	if err := owner.Publish(f.server.Locator()); err != nil {
 		t.Fatal(err)
 	}
-	peer, _, err := appinstance.Acquire(filepath.Join(f.dir, "re-psn.ini"))
+	peer, _, err := appinstance.Acquire(filepath.Join(f.dir, "open-net.ini"))
 	if err != nil {
 		t.Fatal(err)
 	}

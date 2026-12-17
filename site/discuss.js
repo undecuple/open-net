@@ -1,4 +1,4 @@
-/* re-psn project site: the discussion page (site/discuss.html).
+/* open-net project site: the discussion page (site/discuss.html).
 
    Nothing is requested from another site when the page loads. When the reader presses the button, this script adds one script element
    for the giscus client (https://giscus.app/client.js), which draws a frame of a GitHub Discussions thread. The settings come from

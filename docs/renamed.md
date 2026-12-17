@@ -1,0 +1,35 @@
+# Renamed from re-psn
+
+open-net was called **re-psn** up to v0.17.0; v0.18.0 is the first release under the new name. The old name was too close
+to RePSN (repsn.org), a separate project, and to PlayStation Network, and the project now serves more than PS3 ports.
+
+Nothing about the protocol changes: games, ports and servers from before the rename keep talking to each other.
+
+## What still works, and until when
+
+| Old | New | Old name works until |
+|---|---|---|
+| `RE_PSN_<FLAG>` server settings | `OPEN_NET_<FLAG>` | 1.0 (a warning names each old variable at start) |
+| `PSNR_<FLAG>` server settings (before re-psn) | `OPEN_NET_<FLAG>` | 1.0 |
+| `re-psn://add` and `re-psn://join` links | `open-net://` | 1.0 (the app opens and registers both) |
+| `re_psn_*` metrics on `/metrics` | `open_net_*` | served alongside in 0.18.x only; move dashboards and alerts now |
+| `ghcr.io/undecuple/re-psn` image | `ghcr.io/undecuple/open-net` | tagged with each 0.18.x release only |
+| App settings `re-psn/re-psn.ini` | `open-net/open-net.ini` | moved automatically on the app's first start |
+| `github.com/undecuple/re-psn` | `github.com/undecuple/open-net` | GitHub redirects the repository, clones and links |
+| Project site `undecuple.github.io/re-psn/` | `undecuple.github.io/open-net/` | not redirected: update bookmarks |
+
+## What does not change
+
+- The game side: `PSNR_SERVER`, `PSNR_TITLE`, `PSNR_ROOM` and the other variables a game reads, the C API (`psnr_*`), the
+  Python client and the wire protocol. Ports need no change.
+- The app grant file header (`re-psn-app-grant-v1`): it is a file format, so games built with an older client keep working.
+- Release tags and assets before v0.18.0 keep their old names (`re-psn-v0.17.0-…`). Install those with the installer from
+  the same release.
+
+## What to do
+
+- **Server hosts:** rename `RE_PSN_` (or `PSNR_`) to `OPEN_NET_` in your environment file when convenient, and point
+  dashboards and alerts at the `open_net_*` metrics before 0.19.0. The binary is now `open-net`; a systemd unit or script
+  that names `re-psn` needs the new path.
+- **Players:** install the new app; it brings your settings, profile and saved servers along.
+- **Container users:** pull `ghcr.io/undecuple/open-net`.

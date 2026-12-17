@@ -1,5 +1,5 @@
 // Package config reads and writes the app's per-user settings file,
-// re-psn.ini. The format is fixed and small: [section] lines, key = value
+// open-net.ini. The format is fixed and small: [section] lines, key = value
 // lines, and whole-line comments starting with # or ;. There are no
 // includes, escapes, quotes or variable expansion. Lines the package does not
 // know (other keys, other sections, comments) are kept and written back.
@@ -21,7 +21,7 @@ import (
 )
 
 // FileName is the settings file's name.
-const FileName = "re-psn.ini"
+const FileName = "open-net.ini"
 
 // Mode is what the app does: play, host or both.
 type Mode string
@@ -339,31 +339,70 @@ func (f *File) addMissing(b *bytes.Buffer, sec string, written map[*key]bool) {
 	}
 }
 
-// Path returns where the settings file lives for this user.
+// Path returns where the settings file lives for this user. The first time it
+// runs after the open-net rename it moves the old folder (re-psn) to the new
+// name, and the old re-psn.ini inside it to open-net.ini, so the settings, the
+// profile and the saved servers come along (migrateFromRePSN).
 func Path() (string, error) {
 	home, _ := os.UserHomeDir()
-	return pathFor(runtime.GOOS, os.Getenv, home)
+	p, err := pathFor(runtime.GOOS, os.Getenv, home)
+	if err != nil {
+		return p, err
+	}
+	return migrateFromRePSN(p), nil
 }
 
-// pathFor: %AppData%\re-psn on Windows; elsewhere $XDG_CONFIG_HOME/re-psn
-// (when absolute), else ~/.config/re-psn.
+// oldDirName and oldFileName are the folder and file names before the open-net rename.
+const (
+	oldDirName  = "re-psn"
+	oldFileName = "re-psn.ini"
+)
+
+// migrateFromRePSN moves the pre-rename folder next to the new one into place when only the old one exists, and
+// renames its settings file. It returns the path to use: the new one, or the old file's path when the move failed,
+// so a player never loses their settings to a failed rename.
+func migrateFromRePSN(p string) string {
+	dir := filepath.Dir(p)
+	old := filepath.Join(filepath.Dir(dir), oldDirName)
+	if _, err := os.Stat(dir); !errors.Is(err, os.ErrNotExist) {
+		return p // the new folder exists (or cannot be checked): nothing to move
+	}
+	if fi, err := os.Stat(old); err != nil || !fi.IsDir() {
+		return p // no old folder: a new install
+	}
+	if err := os.Rename(old, dir); err != nil {
+		return filepath.Join(old, oldFileName)
+	}
+	oldFile := filepath.Join(dir, oldFileName)
+	if _, err := os.Stat(oldFile); err == nil {
+		if _, err := os.Stat(p); errors.Is(err, os.ErrNotExist) {
+			if err := os.Rename(oldFile, p); err != nil {
+				return oldFile
+			}
+		}
+	}
+	return p
+}
+
+// pathFor: %AppData%\open-net on Windows; elsewhere $XDG_CONFIG_HOME/open-net
+// (when absolute), else ~/.config/open-net.
 func pathFor(goos string, getenv func(string) string, home string) (string, error) {
 	if goos == "windows" {
 		dir := getenv("AppData")
 		if dir == "" {
 			return "", errors.New("settings file: %AppData% is not set")
 		}
-		return filepath.Join(dir, "re-psn", FileName), nil
+		return filepath.Join(dir, "open-net", FileName), nil
 	}
 	// Not filepath.IsAbs: this branch is for non-Windows systems, where absolute means a leading slash, whatever
 	// system the code runs on (the tests run it on Windows too).
 	if dir := getenv("XDG_CONFIG_HOME"); strings.HasPrefix(dir, "/") {
-		return filepath.Join(dir, "re-psn", FileName), nil
+		return filepath.Join(dir, "open-net", FileName), nil
 	}
 	if home == "" {
 		return "", errors.New("settings file: neither $XDG_CONFIG_HOME nor a home directory is set")
 	}
-	return filepath.Join(home, ".config", "re-psn", FileName), nil
+	return filepath.Join(home, ".config", "open-net", FileName), nil
 }
 
 // Load reads the settings file at path. A missing file gives an empty File

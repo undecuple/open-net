@@ -1,8 +1,8 @@
 // Browser-local appearance and read-only polling. No external resources or HTML injection.
 (() => {
   'use strict';
-  const key = 're-psn-status-appearance-v1';
-  const roleKey = 're-psn-status-role-v1';
+  const key = 'open-net-status-appearance-v1';
+  const roleKey = 'open-net-status-role-v1';
   const statusRole = value => ['play', 'host', 'both'].includes(value) ? value : 'play';
   function hostRows(data) {
     const count = value => (typeof value === 'number' && Number.isFinite(value) || typeof value === 'string' && /^\d+$/.test(value)) ? String(value) : 'Not reported';

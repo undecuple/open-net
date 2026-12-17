@@ -73,7 +73,7 @@ int main(int argc, char** argv)
     /* Synthetic communication ID, scoped separately from real titles.
      * A game adapter replaces this with its actual NP communication ID.
      * p2p_port is 0 because this example has no peer socket. */
-    psnr_client* client = psnr_connect(argv[1], port, "RE-PSN-DEMO", argv[3],
+    psnr_client* client = psnr_connect(argv[1], port, "OPENNET-DEMO", argv[3],
                                        0, &user_id, public_ip);
     if (!client) {
         fprintf(stderr, "Connection/HELLO failed\n");

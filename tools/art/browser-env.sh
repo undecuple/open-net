@@ -1,18 +1,30 @@
 # Sourced by capture-app.sh and capture-status.sh (not run on its own). Starts a headless Chromium on DEBUG_PORT for a
-# screenshot that comes out the same on every run: Chromium, Node, Pillow and the fonts all come from one pinned nixpkgs
-# revision, and Chromium sees only those fonts (a generated fonts.conf), never the fonts installed on this machine.
+# screenshot that comes out the same on every run: Chromium, Node, Pillow and the fonts all come from pinned nixpkgs
+# revisions, and Chromium sees only those fonts (a generated fonts.conf), never the fonts installed on this machine.
 # Needs RUN (a scratch directory) and DEBUG_PORT; sets chromium, node, python and CH (the Chromium process). Source it
 # before starting the loopback servers and natcheck (a natcheck host gives up after 30 s without a join), and with the
 # user's own HOME, so nix finds its usual settings and cache.
 NIXPKGS=github:NixOS/nixpkgs/1d060086d60cb76a40cf37109f979d88a5bd6396
-nix build --no-link "$NIXPKGS#chromium" "$NIXPKGS#nodejs_24" "$NIXPKGS#ultimate-oldschool-pc-font-pack" "$NIXPKGS#dejavu_fonts"
-chromium=$(nix build --no-link --print-out-paths "$NIXPKGS#chromium")/bin/chromium
-node=$(nix build --no-link --print-out-paths "$NIXPKGS#nodejs_24")/bin/node
-python=$(nix build --no-link --print-out-paths --impure --expr \
-  "(builtins.getFlake \"$NIXPKGS\").legacyPackages.\${builtins.currentSystem}.python3.withPackages (p: [p.pillow])")/bin/python3
-# The pixel font the app and the status page ask for (Px437 IBM VGA 8x16), and a fallback for the few symbols it lacks.
-pcfonts=$(nix build --no-link --print-out-paths "$NIXPKGS#ultimate-oldschool-pc-font-pack")/share/fonts
-dejavu=$(nix build --no-link --print-out-paths "$NIXPKGS#dejavu_fonts")/share/fonts
+# Python and Pillow (the PNG crop and encode) come from a later revision with Pillow 13.0.0; Chromium, Node and the fonts
+# stay on NIXPKGS above, so the browser's rendering does not move with the Pillow bump.
+PYPKGS=github:NixOS/nixpkgs/0067d0dd3efca4bf277a49ca91bafccd7c6a4127
+if [ -n "${ART_PREBUILT_PINS:-}" ]; then
+  # A capture host with no nix or network at run time (a build container) builds the same packages from the same two
+  # revisions ahead of time and names them: ART_CHROMIUM, ART_NODE, ART_PYTHON (bin paths), ART_PCFONTS, ART_DEJAVU (font
+  # dirs). It must say which revisions they came from; anything else than the two above is refused.
+  [ "$ART_PREBUILT_PINS" = "$NIXPKGS $PYPKGS" ] || {
+    echo "capture: the prebuilt tools are from '$ART_PREBUILT_PINS', not '$NIXPKGS $PYPKGS'" >&2; exit 1; }
+  chromium=$ART_CHROMIUM node=$ART_NODE python=$ART_PYTHON pcfonts=$ART_PCFONTS dejavu=$ART_DEJAVU
+else
+  nix build --no-link "$NIXPKGS#chromium" "$NIXPKGS#nodejs_24" "$NIXPKGS#ultimate-oldschool-pc-font-pack" "$NIXPKGS#dejavu_fonts"
+  chromium=$(nix build --no-link --print-out-paths "$NIXPKGS#chromium")/bin/chromium
+  node=$(nix build --no-link --print-out-paths "$NIXPKGS#nodejs_24")/bin/node
+  python=$(nix build --no-link --print-out-paths --impure --expr \
+    "(builtins.getFlake \"$PYPKGS\").legacyPackages.\${builtins.currentSystem}.python3.withPackages (p: [p.pillow])")/bin/python3
+  # The pixel font the app and the status page ask for (Px437 IBM VGA 8x16), and a fallback for the few symbols it lacks.
+  pcfonts=$(nix build --no-link --print-out-paths "$NIXPKGS#ultimate-oldschool-pc-font-pack")/share/fonts
+  dejavu=$(nix build --no-link --print-out-paths "$NIXPKGS#dejavu_fonts")/share/fonts
+fi
 cat >"$RUN/fonts.conf" <<EOF
 <?xml version="1.0"?>
 <!DOCTYPE fontconfig SYSTEM "fonts.dtd">

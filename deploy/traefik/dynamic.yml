@@ -1,8 +1,8 @@
 # Traefik dynamic configuration. TCP: PROXY protocol v2 to psnr so it sees the real player address. Traefik listens on
 # 36100 (game) and 36101 (status page); psnr listens behind it on 36200 and 36201, so both can run on one host. Set on psnr:
-#   RE_PSN_TCP_ADDR=127.0.0.1:36200  RE_PSN_HTTP=127.0.0.1:36201  RE_PSN_TRUSTED_PROXIES=<the address Traefik connects from>  RE_PSN_PROXY_PROTOCOL=true
+#   OPEN_NET_TCP_ADDR=127.0.0.1:36200  OPEN_NET_HTTP=127.0.0.1:36201  OPEN_NET_TRUSTED_PROXIES=<the address Traefik connects from>  OPEN_NET_PROXY_PROTOCOL=true
 # psnr's UDP stays on its own port (default 36100, a different protocol from Traefik's TCP) and is published directly.
-# UDP is not proxied: publish UDP straight to the psnr host. The status page needs RE_PSN_HTTP_TOKEN if you expose it.
+# UDP is not proxied: publish UDP straight to the psnr host. The status page needs OPEN_NET_HTTP_TOKEN if you expose it.
 tcp:
   routers:
     game:

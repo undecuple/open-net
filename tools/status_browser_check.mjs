@@ -42,7 +42,7 @@ try {
   await evaluate('localStorage.clear()');
   await navigate();
   ok(await evaluate("getComputedStyle(document.documentElement).backgroundColor === 'rgb(16, 17, 19)'"), 'project dark palette');
-  ok(await evaluate("document.title === 're:psn · server status'"), 'updated title');
+  ok(await evaluate("document.title === 'open-net · server status'"), 'updated title');
   ok(await evaluate("document.querySelector('#rooms-body').textContent.includes('alice')"), 'real loopback room is rendered');
   ok(await evaluate("document.querySelector('#boards-body').textContent.includes('100')"), 'real loopback score is rendered');
   ok(await evaluate("document.querySelector('#boards-panel').hidden"), 'rooms tab starts selected');
@@ -106,7 +106,7 @@ try {
   await click('#refresh');
   await c.waitFor("document.querySelector('#refresh-state').textContent.startsWith('Updated ')");
   ok(true, 'authenticated live refresh works');
-  ok(await evaluate("!localStorage.getItem('re-psn-status-appearance-v1').includes('synthetic-status-token')"), 'token is not stored with preferences');
+  ok(await evaluate("!localStorage.getItem('open-net-status-appearance-v1').includes('synthetic-status-token')"), 'token is not stored with preferences');
   await click('#pause');
   ok(await evaluate("document.querySelector('#pause').getAttribute('aria-pressed') === 'true'"), 'automatic refresh can pause');
   // Failure retains the last rendered snapshot; no fabricated zero counts.

@@ -22,7 +22,7 @@ class ClientCMakeTest(unittest.TestCase):
             build = Path(tmp) / "example build"
             subprocess.run([
                 "cmake", "-S", ROOT / "client/examples/fetchcontent", "-B", build,
-                "-G", "Unix Makefiles", f"-DFETCHCONTENT_SOURCE_DIR_RE_PSN={ROOT}",
+                "-G", "Unix Makefiles", f"-DFETCHCONTENT_SOURCE_DIR_OPEN_NET={ROOT}",
                 "-DFETCHCONTENT_FULLY_DISCONNECTED=ON",
                 "-DCMAKE_C_STANDARD=11", "-DCMAKE_C_EXTENSIONS=OFF",
             ], check=True)

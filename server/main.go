@@ -25,7 +25,7 @@ import (
 var version = "0.17.0"
 
 func main() {
-	if len(os.Args) > 1 && os.Args[1] == "dev" { // re-psn dev: a throwaway server for game developers (dev.go)
+	if len(os.Args) > 1 && os.Args[1] == "dev" { // open-net dev: a throwaway server for game developers (dev.go)
 		os.Exit(runDev(os.Args[2:]))
 	}
 	var bad error
@@ -77,7 +77,7 @@ func main() {
 	relayRateTotal := num("relay-rate-total", 0, "with -relay, bytes per second through the relay in total, streams and datagrams together, with the same burst (0 for no limit)")
 	relayRateRoom := num("relay-rate-room", 0, "with -relay, bytes per second through the relay for one room, all its streams and datagrams together, with the same burst, charged before -relay-rate-total so one room cannot take the whole relay (0 for no limit)")
 	relayForce := toggle("relay-force", false, "send every stream through the relay, whether or not the players could connect directly (for testing the relay from one network; needs -relay; uses this server's bandwidth)")
-	devTitles := toggle("dev-titles", false, "accept development titles (DEVL, five digits, _00, such as DEVL00001_00) in HELLO, for a server that game developers test against; off by default, when HELLO with one is refused with ERROR 1 (re-psn dev turns it on; see docs/dev-server.md)")
+	devTitles := toggle("dev-titles", false, "accept development titles (DEVL, five digits, _00, such as DEVL00001_00) in HELLO, for a server that game developers test against; off by default, when HELLO with one is refused with ERROR 1 (open-net dev turns it on; see docs/dev-server.md)")
 	lanPublic := flag.String("lan-public-addr", "", "IPv4 address to give players outside the LAN as the address of players who connected over a private, CGNAT or link-local address (the host must forward each such player's P2P port to them; off unless set)")
 	discover := toggle("discover", false, "answer LAN discovery broadcasts on the game UDP port, from private-network senders only (off by default)")
 	passKeyFile := flag.String("pass-key-file", envStr("pass-key-file", ""), "file of public keys (one \"<kid> <base64url key>\" per line, mode 0600) that sign-in passes are checked against; read again on SIGHUP")

@@ -10,21 +10,21 @@ Caddy is optional; it is not bundled.
 
 | Traffic | Listener | Destination |
 |---|---|---|
-| Status page | Caddy, `127.0.0.1:36101` | re-psn, `127.0.0.1:36201` |
-| Game TCP and UDP | re-psn, `:36100` | Direct from players |
+| Status page | Caddy, `127.0.0.1:36101` | open-net, `127.0.0.1:36201` |
+| Game TCP and UDP | open-net, `:36100` | Direct from players |
 
-Set `RE_PSN_HTTP` to `127.0.0.1:36201` and `RE_PSN_TRUSTED_PROXIES` to `127.0.0.1/32` in your private settings file.
-Leave `RE_PSN_PROXY_PROTOCOL` off: Caddy is proxying HTTP only, and the game TCP port still accepts players directly.
-Enable `RE_PSN_HTTP_TOKEN` before exposing the status page beyond localhost. The server checks the client's bearer
+Set `OPEN_NET_HTTP` to `127.0.0.1:36201` and `OPEN_NET_TRUSTED_PROXIES` to `127.0.0.1/32` in your private settings file.
+Leave `OPEN_NET_PROXY_PROTOCOL` off: Caddy is proxying HTTP only, and the game TCP port still accepts players directly.
+Enable `OPEN_NET_HTTP_TOKEN` before exposing the status page beyond localhost. The server checks the client's bearer
 header or token query as usual; the config does not insert a token or grant access to an unauthenticated request.
-The one path that answers without the token is `/api/rooms` while `RE_PSN_PUBLIC_ROOMS` is on; see
+The one path that answers without the token is `/api/rooms` while `OPEN_NET_PUBLIC_ROOMS` is on; see
 [Publishing only the rooms feed](#publishing-only-the-rooms-feed).
 
 ```mermaid
 flowchart LR
   admin["Status client"] --> caddy["Caddy HTTP<br/>127.0.0.1:36101"]
-  caddy --> status["re-psn HTTP<br/>127.0.0.1:36201"]
-  player["Player"] --> game["re-psn TCP and UDP<br/>:36100"]
+  caddy --> status["open-net HTTP<br/>127.0.0.1:36201"]
+  player["Player"] --> game["open-net TCP and UDP<br/>:36100"]
 ```
 
 The [Caddyfile](Caddyfile) removes `CF-Connecting-IP` before forwarding. Leave `-trust-cf-connecting-ip` off for this
@@ -55,8 +55,8 @@ certificate credentials are stored in this file.
 
 ## Publishing only the rooms feed
 
-The app watches a server's rooms through `/api/rooms`, without a token. To allow that, set `RE_PSN_PUBLIC_ROOMS=true`
-and keep `RE_PSN_HTTP_TOKEN` set, then publish only that path, so the status page, `/api/stats` and `/healthz` are not
+The app watches a server's rooms through `/api/rooms`, without a token. To allow that, set `OPEN_NET_PUBLIC_ROOMS=true`
+and keep `OPEN_NET_HTTP_TOKEN` set, then publish only that path, so the status page, `/api/stats` and `/healthz` are not
 reachable through Caddy at all. Anyone can then read the server version, the client count and the online IDs of
 public-room members; see [Letting players watch your rooms](../../docs/operating.md#letting-players-watch-your-rooms).
 This site block is untested like the rest of this example; use a hostname you control:
@@ -78,11 +78,11 @@ status.example.org {
 }
 ```
 
-re-psn's status listener has no request-rate limiter. Stock Caddy has none either, so limit requests to this hostname
+open-net's status listener has no request-rate limiter. Stock Caddy has none either, so limit requests to this hostname
 with a reviewed rate-limit module, another proxy in front, or your firewall.
 
 ## Game traffic
 
 Stock Caddy's HTTP `reverse_proxy` does not proxy the game's TCP protocol or UDP packets. Keep those ports directed
-at re-psn. A separate layer-4 plugin is outside this example, has not been tested, and would need its own dependency
+at open-net. A separate layer-4 plugin is outside this example, has not been tested, and would need its own dependency
 and configuration review. Do not put an HTTP load balancer between a game client and the game port.

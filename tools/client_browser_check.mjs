@@ -24,7 +24,7 @@ try {
  await navigate(await readLink(linkFile));
  ok(await c.evaluate(`!document.querySelector('#welcome').hidden`),'explicit three-role welcome');
  eq(await c.evaluate(`location.hash`),'','bootstrap removed from URL');
- ok(await c.evaluate(`!document.body.textContent.includes(sessionStorage.getItem('re-psn-ui-token-v1'))`),'persistent capability absent from DOM');
+ ok(await c.evaluate(`!document.body.textContent.includes(sessionStorage.getItem('open-net-ui-token-v1'))`),'persistent capability absent from DOM');
  const colours=await c.evaluate(`({page:getComputedStyle(document.documentElement).getPropertyValue('--page').trim(),bg:getComputedStyle(document.body).backgroundColor,font:getComputedStyle(document.body).fontFamily,text:getComputedStyle(document.body).color})`);
  await writeFile(rootDir+'/browser-colours.json',JSON.stringify(colours,null,2)+'\n');
  await c.screenshot(rootDir+'/screenshots/welcome.png');
@@ -45,7 +45,7 @@ try {
  await click('button[data-page="profile"]');await fill('#profile-name','Synthetic browser profile');await submit('profile-create-form');await c.waitFor(`!document.querySelector('#profile-details').hidden`);
  await click('button[data-page="trophies"]');
  const doc=await c.call('DOM.getDocument');const file=await c.call('DOM.querySelector',{nodeId:doc.root.nodeId,selector:'#catalog-file'});await c.call('DOM.setFileInputFiles',{nodeId:file.nodeId,files:[catalogPath]});
- await c.waitFor(`document.querySelector('#catalog-preview').textContent.includes('RE-PSN-SDK-DEMO')`);await submit('catalog-form');
+ await c.waitFor(`document.querySelector('#catalog-preview').textContent.includes('OPEN-NET-SDK-DEMO')`);await submit('catalog-form');
  await c.waitFor(`document.querySelector('#trophy-title').options.length===1`);await click('#grant-start');
  await c.waitFor(`!document.querySelector('#grant-path').hidden`);
  const grant=(await c.evaluate(`document.querySelector('#grant-path').textContent`)).replace(/^Private descriptor: /,'');
@@ -78,17 +78,17 @@ try {
  // Check the actual download handler and that password inputs clear.
  await click('button[data-page="profile"]');await c.call('Page.setDownloadBehavior',{behavior:'allow',downloadPath:rootDir+'/downloads'});await fill('#export-passphrase','Synthetic browser backup phrase');await fill('#export-confirm','Synthetic browser backup phrase');await submit('export-form');await idle();
  await c.waitFor(`document.querySelector('#export-passphrase').value==='' && document.querySelector('#export-confirm').value===''`);
- let backup;for(let i=0;i<100;i++){try{backup=await readFile(rootDir+'/downloads/re-psn-profile.backup');break;}catch{await new Promise(r=>setTimeout(r,30));}}
+ let backup;for(let i=0;i<100;i++){try{backup=await readFile(rootDir+'/downloads/open-net-profile.backup');break;}catch{await new Promise(r=>setTimeout(r,30));}}
  ok(backup?.subarray(0,8).toString()==='RPSNBAK1' && !backup.includes(me),'browser downloads encrypted portable backup');
  const passFile=rootDir+'/backup-passphrase';await writeFile(passFile,'Synthetic browser backup phrase',{mode:0o600});
- const restored=JSON.parse(execFileSync(appPath,['profile','restore','--dir',rootDir+'/restored','--input',rootDir+'/downloads/re-psn-profile.backup','--passphrase-file',passFile],{encoding:'utf8'}));
+ const restored=JSON.parse(execFileSync(appPath,['profile','restore','--dir',rootDir+'/restored','--input',rootDir+'/downloads/open-net-profile.backup','--passphrase-file',passFile],{encoding:'utf8'}));
  eq(restored.account_id,me,'downloaded UI backup restores the same portable account');
  // Closing the only tab must not strand the still-owned host.
  errors.push(...c.events.filter(x=>x.method==='Runtime.exceptionThrown'));requests.push(...c.events.filter(x=>x.method==='Network.requestWillBeSent'));
  await c.close();
  const reopened=rootDir+'/dispatched-file-uri';
  await mkdir(rootDir+'/bin');await writeFile(rootDir+'/bin/xdg-open','#!/bin/sh\nprintf \"%s\\n\" \"$1\" > \"$REPSN_TEST_LAUNCH\"\n',{mode:0o700});
- execFileSync(appPath,['ui','--config',rootDir+'/state/re-psn.ini','--profile-dir',rootDir+'/state/profile','--server-binary',serverPath],{env:{...process.env,PATH:rootDir+'/bin:'+process.env.PATH,REPSN_TEST_LAUNCH:reopened},stdio:['ignore','pipe','pipe']});
+ execFileSync(appPath,['ui','--config',rootDir+'/state/open-net.ini','--profile-dir',rootDir+'/state/profile','--server-binary',serverPath],{env:{...process.env,PATH:rootDir+'/bin:'+process.env.PATH,REPSN_TEST_LAUNCH:reopened},stdio:['ignore','pipe','pipe']});
  const fileURI=(await readFile(reopened,'utf8')).trim();ok(fileURI.startsWith('file://') && !fileURI.includes('token='),'OS dispatcher receives private file URI without bootstrap');
  c=await connect(Number(debugPort));await navigate(fileURI);
  eq(await c.evaluate(`document.querySelector('#host-started').textContent`),started,'reopen preserves actual hosted server');

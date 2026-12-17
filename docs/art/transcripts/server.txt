@@ -1,4 +1,4 @@
-$ ./re-psn -v -http 127.0.0.1:36101
+$ ./open-net -v -http 127.0.0.1:36101
 time=2026-11-06T01:44:24.538Z level=INFO msg=storage backend=memory
 time=2026-11-06T01:44:24.538Z level=INFO msg=started version=0.2.0 clients=[::]:36100 udp=[::]:36100 relay=false
 time=2026-11-06T01:44:24.538Z level=INFO msg="status page" addr=127.0.0.1:36101 token=false

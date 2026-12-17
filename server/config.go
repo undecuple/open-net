@@ -1,10 +1,11 @@
 package main
 
-// Every flag can also be set from the environment as RE_PSN_<FLAG>, with the
-// dashes as underscores (-max-rooms is RE_PSN_MAX_ROOMS). The old name,
-// PSNR_<FLAG>, still works when the new one is not set. A flag on the command
-// line wins over both. A variable that does not parse stops the server at
-// start instead of being ignored.
+// Every flag can also be set from the environment as OPEN_NET_<FLAG>, with the
+// dashes as underscores (-max-rooms is OPEN_NET_MAX_ROOMS). Two older names
+// still work when the new one is not set, until 1.0: RE_PSN_<FLAG> (the name
+// before the open-net rename) and, for flags older than the re-psn rename,
+// PSNR_<FLAG>. A flag on the command line wins over all of them. A variable
+// that does not parse stops the server at start instead of being ignored.
 
 import (
 	"fmt"
@@ -17,12 +18,28 @@ import (
 )
 
 func envName(flag string) string {
+	return "OPEN_NET_" + strings.ToUpper(strings.ReplaceAll(flag, "-", "_"))
+}
+
+// oldEnvName is the name before the re-psn rename (PSNR_), still read as an
+// alias for flags older than it.
+func oldEnvName(flag string) string {
+	return "PSNR_" + strings.ToUpper(strings.ReplaceAll(flag, "-", "_"))
+}
+
+// rePSNEnvName is the name before the open-net rename (RE_PSN_), still read as
+// an alias for every flag until 1.0.
+func rePSNEnvName(flag string) string {
 	return "RE_PSN_" + strings.ToUpper(strings.ReplaceAll(flag, "-", "_"))
 }
 
-// oldEnvName is the name before the rename, still read as an alias.
-func oldEnvName(flag string) string {
-	return "PSNR_" + strings.ToUpper(strings.ReplaceAll(flag, "-", "_"))
+// envAliases are the old names read for flag when OPEN_NET_<FLAG> is not set,
+// newest first.
+func envAliases(flag string) []string {
+	if newOnlyEnv[flag] {
+		return []string{rePSNEnvName(flag)}
+	}
+	return []string{rePSNEnvName(flag), oldEnvName(flag)}
 }
 
 // envNotice is a warning about an old variable name. It holds names only,
@@ -33,9 +50,10 @@ type envNotice struct{ msg, old, new string }
 // exists; logEnvNotices writes them once it does.
 var envNotices []envNotice
 
-// newOnlyEnv lists flags added after the rename. They never had a PSNR_ name,
-// so that name is not read for them: a stray old-style variable must not turn
-// one on. scripts/check-deploy.sh keeps the same list (TestNewOnlyEnvLists).
+// newOnlyEnv lists flags added after the re-psn rename. They never had a PSNR_
+// name, so that name is not read for them: a stray old-style variable must not
+// turn one on. They do have a RE_PSN_ name. scripts/check-deploy.sh keeps the
+// same list (TestNewOnlyEnvLists).
 var newOnlyEnv = map[string]bool{
 	"trust-cf-connecting-ip": true,
 	"relay-rate":             true,
@@ -47,26 +65,36 @@ var newOnlyEnv = map[string]bool{
 }
 
 // lookupEnv returns the variable for flag and the name it came from:
-// RE_PSN_<FLAG> if set (even empty), else PSNR_<FLAG> for a flag older than
-// the rename.
+// OPEN_NET_<FLAG> if set (even empty), else the first set alias (RE_PSN_<FLAG>,
+// then PSNR_<FLAG> for a flag older than the re-psn rename).
 func lookupEnv(flag string) (string, string, bool) {
-	name, old := envName(flag), oldEnvName(flag)
+	name := envName(flag)
 	v, ok := os.LookupEnv(name)
-	ov, oldOK := os.LookupEnv(old)
 	if newOnlyEnv[flag] {
-		if oldOK {
-			envNotices = append(envNotices, envNotice{"this setting has no old variable name; ignoring the old one", old, name})
+		if old := oldEnvName(flag); envSet(old) {
+			envNotices = append(envNotices, envNotice{"this setting has no old variable name (PSNR_); ignoring that one", old, name})
 		}
-		return v, name, ok
 	}
-	switch {
-	case ok && oldOK && v != ov:
-		envNotices = append(envNotices, envNotice{"both the new and the old variable are set and differ; using the new one", old, name})
-	case !ok && oldOK:
-		envNotices = append(envNotices, envNotice{"old variable name; it still works, rename it when convenient", old, name})
-		return ov, old, true
+	for _, alias := range envAliases(flag) {
+		av, aok := os.LookupEnv(alias)
+		if !aok {
+			continue
+		}
+		if ok {
+			if av != v {
+				envNotices = append(envNotices, envNotice{"both the new and an old variable are set and differ; using the new one", alias, name})
+			}
+			continue
+		}
+		envNotices = append(envNotices, envNotice{"old variable name; it works until 1.0, rename it when convenient", alias, name})
+		return av, alias, true
 	}
 	return v, name, ok
+}
+
+func envSet(name string) bool {
+	_, ok := os.LookupEnv(name)
+	return ok
 }
 
 func logEnvNotices(l *slog.Logger) {
@@ -120,7 +148,7 @@ func listenAddrs(addr, tcp, udp string) (string, string) {
 	return tcp, udp
 }
 
-// setting is a value with the name it was read under (-db, RE_PSN_DB,
+// setting is a value with the name it was read under (-db, OPEN_NET_DB,
 // PSNR_DB), for errors that name the setting but not its value.
 type setting struct {
 	val, name string

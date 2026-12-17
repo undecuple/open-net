@@ -5,7 +5,7 @@ No servers are listed yet.
 Operators add their own servers to this page by pull request. Players copy the details by hand. The app never fetches
 this list or any server list. You choose which servers to add. Listing a server is no endorsement, and entries have no rank.
 
-re-psn is fan work and has no affiliation with Sony. It has no account of its own. A server may require a sign-in pass.
+open-net is fan work and has no affiliation with Sony. It has no account of its own. A server may require a sign-in pass.
 
 ## Add a server in the app
 
@@ -20,10 +20,10 @@ choice is yours.
 
 ## A link that adds your server
 
-Operators can put a link on their website that opens the re-psn app with **Add server** filled in:
+Operators can put a link on their website that opens the open-net app with **Add server** filled in:
 
 ```text
-re-psn://add?server=play.example.org&port=36100&name=Example%20server
+open-net://add?server=play.example.org&port=36100&name=Example%20server
 ```
 
 | Setting | Meaning |
@@ -42,7 +42,7 @@ handler ([Add-server links](../app/README.md#add-server-links)); give the plain 
 A room list on your website can give each room a Join link:
 
 ```text
-re-psn://join?server=play.example.org:36100&title=NPWR00860_00&room=42
+open-net://join?server=play.example.org:36100&title=NPWR00860_00&room=42
 ```
 
 | Setting | Meaning |

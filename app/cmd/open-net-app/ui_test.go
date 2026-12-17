@@ -2,7 +2,7 @@ package main
 
 import (
 	"bytes"
-	"github.com/undecuple/re-psn/app/internal/appinstance"
+	"github.com/undecuple/open-net/app/internal/appinstance"
 	"io"
 	"os"
 	"path/filepath"
@@ -14,7 +14,7 @@ import (
 
 func TestExistingLaunchFileFailsCleanlyAndReleasesInstance(t *testing.T) {
 	root := t.TempDir()
-	config := filepath.Join(root, "private", "re-psn.ini")
+	config := filepath.Join(root, "private", "open-net.ini")
 	link := filepath.Join(root, "existing.url")
 	const sentinel = "existing caller data"
 	if err := os.WriteFile(link, []byte(sentinel), 0600); err != nil {
@@ -67,7 +67,7 @@ func TestUIExitsCleanlyWhenParentPipeCloses(t *testing.T) {
 	pr, pw := io.Pipe()
 	uiStdin = pr
 	root := t.TempDir()
-	cfg := filepath.Join(root, "private", "re-psn.ini")
+	cfg := filepath.Join(root, "private", "open-net.ini")
 	if err := os.MkdirAll(filepath.Dir(cfg), 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +111,7 @@ func fakeWindow(t *testing.T, body string) string {
 	if runtime.GOOS == "windows" {
 		t.Skip("shell script stand-in for the window program")
 	}
-	path := filepath.Join(t.TempDir(), "re-psn-window")
+	path := filepath.Join(t.TempDir(), "open-net-window")
 	if err := os.WriteFile(path, []byte("#!/bin/sh\n"+body+"\n"), 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -125,12 +125,12 @@ func TestDelegateToWindowPassesFlagsAndExitCode(t *testing.T) {
 	prog := fakeWindow(t, `printf '%s\n' "$@" > '`+rec+`'; echo shown; exit 0`)
 	windowProgram = func() string { return prog }
 	var out, errs bytes.Buffer
-	handled, code := delegateToWindow([]string{"--config", "/x/re-psn.ini", "--profile-dir", "/x/p"}, false, false, "", &out, &errs)
+	handled, code := delegateToWindow([]string{"--config", "/x/open-net.ini", "--profile-dir", "/x/p"}, false, false, "", &out, &errs)
 	if !handled || code != 0 || !strings.Contains(out.String(), "shown") {
 		t.Fatal("window not used", handled, code, out.String(), errs.String())
 	}
 	b, err := os.ReadFile(rec)
-	if err != nil || string(b) != "--config\n/x/re-psn.ini\n--profile-dir\n/x/p\n" {
+	if err != nil || string(b) != "--config\n/x/open-net.ini\n--profile-dir\n/x/p\n" {
 		t.Fatal("flags not passed through", string(b), err)
 	}
 }
@@ -168,7 +168,7 @@ func TestDelegateToWindowFallsBackWhenItFailsAtOnce(t *testing.T) {
 }
 
 func TestFindWindowProgramRequiresARegularFileBesideTheProgram(t *testing.T) {
-	// The test program's folder holds no re-psn-window.
+	// The test program's folder holds no open-net-window.
 	if p := findWindowProgram(); p != "" {
 		t.Fatal("found a window program in the test folder", p)
 	}
@@ -176,9 +176,9 @@ func TestFindWindowProgramRequiresARegularFileBesideTheProgram(t *testing.T) {
 
 func TestUIRefusesAHostileAddLinkBeforeStarting(t *testing.T) {
 	root := t.TempDir()
-	cfg := filepath.Join(root, "private", "re-psn.ini")
+	cfg := filepath.Join(root, "private", "open-net.ini")
 	link := filepath.Join(root, "link.txt")
-	for _, bad := range []string{"re-psn://join?server=play.example.org", "re-psn://add?server=play.example.org&port=70000", "https://play.example.org/"} {
+	for _, bad := range []string{"open-net://join?server=play.example.org", "open-net://add?server=play.example.org&port=70000", "https://play.example.org/"} {
 		var out, errs bytes.Buffer
 		if code := runUI([]string{"--config", cfg, "--no-open", "--url-file", link, "--add-link", bad}, &out, &errs); code != 2 || !strings.Contains(errs.String(), "ignored") {
 			t.Fatalf("add link %q code%d stderr%q", bad, code, errs.String())
@@ -194,14 +194,14 @@ func TestUIRefusesAHostileAddLinkBeforeStarting(t *testing.T) {
 
 func TestUIRefusesAHostileJoinLinkBeforeStarting(t *testing.T) {
 	root := t.TempDir()
-	cfg := filepath.Join(root, "private", "re-psn.ini")
+	cfg := filepath.Join(root, "private", "open-net.ini")
 	link := filepath.Join(root, "link.txt")
 	for _, args := range [][]string{
-		{"--join-link", "re-psn://join?server=play.example.org&title=T&room=01"},
-		{"--join-link", "re-psn://add?server=play.example.org"},
-		{"--join-link", "re-psn://join?server=play.example.org&title=T&room=1&name=x"},
-		{"--add-link", "re-psn://add?server=play.example.org", "--join-link", "re-psn://join?server=play.example.org&title=T&room=1"},
-		{"--link-refused", "--join-link", "re-psn://join?server=play.example.org&title=T&room=1"},
+		{"--join-link", "open-net://join?server=play.example.org&title=T&room=01"},
+		{"--join-link", "open-net://add?server=play.example.org"},
+		{"--join-link", "open-net://join?server=play.example.org&title=T&room=1&name=x"},
+		{"--add-link", "open-net://add?server=play.example.org", "--join-link", "open-net://join?server=play.example.org&title=T&room=1"},
+		{"--link-refused", "--join-link", "open-net://join?server=play.example.org&title=T&room=1"},
 	} {
 		var out, errs bytes.Buffer
 		if code := runUI(append([]string{"--config", cfg, "--no-open", "--url-file", link}, args...), &out, &errs); code != 2 || errs.Len() == 0 {

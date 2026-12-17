@@ -9,8 +9,8 @@ int main(int argc, char** argv)
     const char* names[3] = { "ada", "bob", "nobody" };
 
     if (argc < 2) { fprintf(stderr, "usage: scores PORT\n"); return 2; }
-    a = psnr_connect_timeout("127.0.0.1", (uint16_t)atoi(argv[1]), "RE-PSN-DEMO", "ada", 0, NULL, NULL, 3000);
-    b = psnr_connect_timeout("127.0.0.1", (uint16_t)atoi(argv[1]), "RE-PSN-DEMO", "bob", 0, NULL, NULL, 3000);
+    a = psnr_connect_timeout("127.0.0.1", (uint16_t)atoi(argv[1]), "OPENNET-DEMO", "ada", 0, NULL, NULL, 3000);
+    b = psnr_connect_timeout("127.0.0.1", (uint16_t)atoi(argv[1]), "OPENNET-DEMO", "bob", 0, NULL, NULL, 3000);
     if (!a || !b) return 1;
 
     /* the first record on the board says "lower is better" (a lap time in ms), and that stays */

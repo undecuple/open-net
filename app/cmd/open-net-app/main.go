@@ -1,4 +1,4 @@
-// re-psn-app: the desktop app for players and hosts of a re-psn server. With
+// open-net-app: the desktop app for players and hosts of an open-net server. With
 // no arguments it opens a private local browser interface. The advanced terminal
 // interface is available through tui; check and version also remain available.
 package main
@@ -17,19 +17,19 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/term"
 
-	"github.com/undecuple/re-psn/app/internal/addlink"
-	"github.com/undecuple/re-psn/app/internal/client"
-	"github.com/undecuple/re-psn/app/internal/config"
-	"github.com/undecuple/re-psn/app/internal/desktop"
-	"github.com/undecuple/re-psn/app/internal/host"
-	"github.com/undecuple/re-psn/app/internal/tui"
+	"github.com/undecuple/open-net/app/internal/addlink"
+	"github.com/undecuple/open-net/app/internal/client"
+	"github.com/undecuple/open-net/app/internal/config"
+	"github.com/undecuple/open-net/app/internal/desktop"
+	"github.com/undecuple/open-net/app/internal/host"
+	"github.com/undecuple/open-net/app/internal/tui"
 )
 
 var version = "0.17.0"
 
 // checkTitle is the communication ID check uses: no real title has it, so the
 // check never sees or touches a game's rooms.
-const checkTitle = "RE-PSN-CHECK"
+const checkTitle = "OPENNET-PING"
 
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
@@ -48,14 +48,14 @@ func run(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 || len(args) == 1 && args[0] == "--" {
 		return startUI(nil, stdout, stderr)
 	}
-	// A re-psn:// link as the only argument is what a desktop link handler passes (Exec=re-psn-app %u on Linux).
+	// An open-net:// link as the only argument is what a desktop link handler passes (Exec=open-net-app %u on Linux).
 	if len(args) == 1 && addlink.IsLink(args[0]) {
 		return openURL(args[0], stdout, stderr)
 	}
 	if len(args) == 1 && args[0] == "tui" {
 		if !isTerminal() {
 			if err := launchDesktop(); err != nil {
-				fmt.Fprintln(stderr, "re-psn-app: not a terminal:", err)
+				fmt.Fprintln(stderr, "open-net-app: not a terminal:", err)
 				return 2
 			}
 			return 0
@@ -72,16 +72,16 @@ func run(args []string, stdout, stderr io.Writer) int {
 	case "--profile-dir":
 		return runProfileTUI(args, stderr)
 	case "--no-tui", "-no-tui":
-		fmt.Fprintln(stderr, "re-psn-app: the terminal UI is off (--no-tui); use re-psn-app check HOST:PORT or re-psn-app version")
+		fmt.Fprintln(stderr, "open-net-app: the terminal UI is off (--no-tui); use open-net-app check HOST:PORT or open-net-app version")
 		return 2
 	case "open-url":
 		if len(args) != 2 {
-			fmt.Fprintln(stderr, "re-psn-app open-url: want one re-psn://add or re-psn://join link")
+			fmt.Fprintln(stderr, "open-net-app open-url: want one open-net://add or open-net://join link")
 			return 2
 		}
 		return openURL(args[1], stdout, stderr)
 	case "version":
-		fmt.Fprintln(stdout, "re-psn-app", version)
+		fmt.Fprintln(stdout, "open-net-app", version)
 		return 0
 	case "check":
 		return check(args[1:], stdout, stderr)
@@ -89,39 +89,39 @@ func run(args []string, stdout, stderr io.Writer) int {
 		usage(stdout)
 		return 0
 	}
-	fmt.Fprintf(stderr, "re-psn-app: unknown command %q\n", args[0])
+	fmt.Fprintf(stderr, "open-net-app: unknown command %q\n", args[0])
 	usage(stderr)
 	return 2
 }
 
 func usage(w io.Writer) {
 	fmt.Fprint(w, `usage:
-  re-psn-app [ui] [--browser]                open the app: in re-psn-window when it is beside this program, else in your browser
-  re-psn-app tui                             open the advanced terminal interface
-  re-psn-app ui --no-open --url-file FILE     write a private one-use launch link
-  re-psn-app host serve [--listen IP:PORT]     explicitly run the owned server component
-  re-psn-app open-url re-psn://add?server=HOST[&port=PORT][&name=LABEL]
+  open-net-app [ui] [--browser]                open the app: in open-net-window when it is beside this program, else in your browser
+  open-net-app tui                             open the advanced terminal interface
+  open-net-app ui --no-open --url-file FILE     write a private one-use launch link
+  open-net-app host serve [--listen IP:PORT]     explicitly run the owned server component
+  open-net-app open-url open-net://add?server=HOST[&port=PORT][&name=LABEL]
                                              open the app with the Add server form filled in; nothing is saved
                                              and the link's server is not contacted until you press Add server
                                              (the link alone works too)
-  re-psn-app open-url re-psn://join?server=HOST[:PORT]&title=TITLEID&room=ROOMID
+  open-net-app open-url open-net://join?server=HOST[:PORT]&title=TITLEID&room=ROOMID
                                              open Play with that server, title ID and room preselected; nothing
                                              is saved and the link's server is not contacted until you press a
                                              button, and no game is started
-  re-psn-app --no-tui                        do not start it: print a note and exit 2
-  re-psn-app check [-timeout 5s] HOST:PORT   connect, say HELLO and report what the server answers
-  re-psn-app version                         print the version
-  re-psn-app --profile-dir DIR               open local Profile, Trophies and Friends screens
-  re-psn-app profile create|show|export|restore|serve --dir DIR [OPTIONS]
-  re-psn-app trophies install|show --dir DIR [--input CATALOG]
-  re-psn-app friends register|list|request|accept|decline|cancel|remove|block|unblock --dir DIR --relay HTTPS_ORIGIN [--ca-file FILE] [--id PUBLIC_ID]
-  re-psn-app account-relay serve --state DIR --allow PUBLIC_IDS --tls-cert FILE --tls-key FILE [--listen HOST:PORT]
-  re-psn-app account-relay revoke --state DIR --id PUBLIC_ID  (stop the companion first)
+  open-net-app --no-tui                        do not start it: print a note and exit 2
+  open-net-app check [-timeout 5s] HOST:PORT   connect, say HELLO and report what the server answers
+  open-net-app version                         print the version
+  open-net-app --profile-dir DIR               open local Profile, Trophies and Friends screens
+  open-net-app profile create|show|export|restore|serve --dir DIR [OPTIONS]
+  open-net-app trophies install|show --dir DIR [--input CATALOG]
+  open-net-app friends register|list|request|accept|decline|cancel|remove|block|unblock --dir DIR --relay HTTPS_ORIGIN [--ca-file FILE] [--id PUBLIC_ID]
+  open-net-app account-relay serve --state DIR --allow PUBLIC_IDS --tls-cert FILE --tls-key FILE [--listen HOST:PORT]
+  open-net-app account-relay revoke --state DIR --id PUBLIC_ID  (stop the companion first)
 `)
 }
 
-// openURL checks a re-psn:// link and opens the app (or the one already running) with its Add server form filled in
-// (re-psn://add) or with a server, title ID and room preselected on Play (re-psn://join). Any other link is refused: the
+// openURL checks an open-net:// link and opens the app (or the one already running) with its Add server form filled in
+// (open-net://add) or with a server, title ID and room preselected on Play (open-net://join). Any other link is refused: the
 // app opens with a fixed note saying a link was refused, nothing was saved and no server named in it was contacted,
 // because a desktop link handler has no terminal to show the reason in. The link's text never reaches the page; the
 // reason goes to standard error only.
@@ -140,7 +140,7 @@ func openURL(link string, stdout, stderr io.Writer) int {
 		}
 	}
 	if err != nil {
-		fmt.Fprintln(stderr, "re-psn-app: this link was ignored:", err)
+		fmt.Fprintln(stderr, "open-net-app: this link was ignored:", err)
 		startUI([]string{"--link-refused"}, stdout, stderr)
 		return 2
 	}
@@ -151,13 +151,13 @@ func openURL(link string, stdout, stderr io.Writer) int {
 func runTUI(stderr io.Writer) int {
 	path, err := config.Path()
 	if err != nil {
-		fmt.Fprintln(stderr, "re-psn-app:", err)
+		fmt.Fprintln(stderr, "open-net-app:", err)
 		return 1
 	}
 	f, err := config.Load(path)
 	first := errors.Is(err, os.ErrNotExist)
 	if err != nil && !first {
-		fmt.Fprintln(stderr, "re-psn-app:", err)
+		fmt.Fprintln(stderr, "open-net-app:", err)
 		return 1
 	}
 	_, noColor := os.LookupEnv("NO_COLOR")
@@ -168,7 +168,7 @@ func runTUI(stderr io.Writer) int {
 	defer manager.Close()
 	m := tui.New(tui.Options{Path: path, File: f, FirstRun: first, NoColor: noColor, ProfileDir: profileDir, ProfileSession: session, Host: manager, SocialOrigin: f.SocialOrigin, SocialCAFile: f.SocialCAFile})
 	if _, err := tea.NewProgram(m).Run(); err != nil {
-		fmt.Fprintln(stderr, "re-psn-app:", err)
+		fmt.Fprintln(stderr, "open-net-app:", err)
 		return 1
 	}
 	return 0
@@ -182,7 +182,7 @@ func check(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	if fs.NArg() != 1 {
-		fmt.Fprintln(stderr, "re-psn-app check: want one HOST:PORT")
+		fmt.Fprintln(stderr, "open-net-app check: want one HOST:PORT")
 		return 2
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), *timeout)

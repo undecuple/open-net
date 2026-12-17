@@ -108,7 +108,7 @@ func TestStoreOfflinePersistenceAndIsolation(t *testing.T) {
 	}
 }
 func TestProcessExclusiveWriter(t *testing.T) {
-	if dir := os.Getenv("RE_PSN_TEST_LOCK_DIR"); dir != "" {
+	if dir := os.Getenv("OPEN_NET_TEST_LOCK_DIR"); dir != "" {
 		s, err := Open(dir)
 		if errors.Is(err, ErrBusy) {
 			os.Exit(0)
@@ -120,7 +120,7 @@ func TestProcessExclusiveWriter(t *testing.T) {
 	}
 	s := fixtureStore(t, "Synthetic lock player")
 	cmd := exec.Command(os.Args[0], "-test.run=^TestProcessExclusiveWriter$")
-	cmd.Env = append(os.Environ(), "RE_PSN_TEST_LOCK_DIR="+s.dir)
+	cmd.Env = append(os.Environ(), "OPEN_NET_TEST_LOCK_DIR="+s.dir)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("other process acquired writer: %s: %v", out, err)
 	}

@@ -328,8 +328,8 @@ func TestMetricsRelayLoad(t *testing.T) {
 	}
 	got := metricValues(t, s)
 	for k, v := range map[string]uint64{
-		"re_psn_relay_rate_bytes{window=10s}": 600, "re_psn_relay_rate_bytes{window=60s}": 600,
-		"re_psn_relay_cap_bytes": 5000, "re_psn_relay_rooms_active": 1,
+		"open_net_relay_rate_bytes{window=10s}": 600, "open_net_relay_rate_bytes{window=60s}": 600,
+		"open_net_relay_cap_bytes": 5000, "open_net_relay_rooms_active": 1,
 	} {
 		if g, ok := got[k]; !ok || g != v {
 			t.Errorf("%s = %d (present %v), want %d", k, g, ok, v)
@@ -343,10 +343,10 @@ func TestMetricsRelayLoad(t *testing.T) {
 	}
 	samples, _ := parseMetrics(t, body)
 	for _, sm := range samples {
-		if sm.name == "re_psn_relay_rate_bytes" && (len(sm.labels) != 1 || sm.labels["window"] == "") {
+		if sm.name == "open_net_relay_rate_bytes" && (len(sm.labels) != 1 || sm.labels["window"] == "") {
 			t.Errorf("%s has labels %v, want only window", sm.name, sm.labels)
 		}
-		if sm.name == "re_psn_relay_cap_bytes" || sm.name == "re_psn_relay_rooms_active" {
+		if sm.name == "open_net_relay_cap_bytes" || sm.name == "open_net_relay_rooms_active" {
 			if len(sm.labels) != 0 {
 				t.Errorf("%s has labels %v, want none", sm.name, sm.labels)
 			}

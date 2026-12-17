@@ -73,7 +73,7 @@ static void server_tests(void)
     assert(server_ok("192.168.1.20:36101", "192.168.1.20", 36101));
     assert(server_ok("0.0.0.0:1", "0.0.0.0", 1));
     assert(server_ok("255.255.255.255:65535", "255.255.255.255", 65535));
-    assert(server_ok("re-psn.example.org:36100", "re-psn.example.org", 36100));
+    assert(server_ok("open-net.example.org:36100", "open-net.example.org", 36100));
     assert(server_ok("localhost:1", "localhost", 1));
     assert(server_ok("a1-b.c2:65535", "a1-b.c2", 65535));
     assert(server_ok("10.example:36100", "10.example", 36100));     /* a numeric label that is not the last */
@@ -193,7 +193,7 @@ static void title_tests(void)
     assert(title("NPWR00860_0A") == -1);
     assert(title(" NPWR00860_00") == -1);
     assert(title("NPWR00860_00 ") == -1);
-    assert(title("RE-PSN-DEMO") == -1);     /* a comm_id the client takes, but not a title ID */
+    assert(title("OPENNET-DEMO") == -1);     /* a comm_id the client takes, but not a title ID */
     assert(psnr_title_parse("NPWR00860_00", NULL) == -1);
 }
 

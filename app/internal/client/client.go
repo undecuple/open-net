@@ -1,4 +1,4 @@
-// Package client speaks the re-psn server's TCP protocol (docs/api.md): one
+// Package client speaks the open-net server's TCP protocol (docs/api.md): one
 // connection per player, requests matched to replies by request id, and
 // server pushes delivered on a channel. It has no UI and no global state.
 package client

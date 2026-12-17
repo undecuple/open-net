@@ -1,22 +1,22 @@
 # Roadmap
 
-What re-psn has, what is being worked on, and what comes next. Each item starts with its id in
+What open-net has, what is being worked on, and what comes next. Each item starts with its id in
 [docs/features.md](docs/features.md), where its status, evidence and notes are. No dates are promised.
 
 ## Scope
 
 > [!NOTE]
 > The private self-hosting goal comes from sp00nz's [psnr](https://github.com/sp00nznet/psnr); the narrow Medius
-> scope below is specific to re-psn. Upstream's own roadmap, including ps3recomp work, is in
+> scope below is specific to open-net. Upstream's own roadmap, including ps3recomp work, is in
 > [psnr's ROADMAP.md](https://github.com/sp00nznet/psnr/blob/main/ROADMAP.md).
 
-re-psn, the Private Server Network, began with statically recompiled PS3 games and aims to serve any recompiled
+open-net (formerly re-psn) began with statically recompiled PS3 games and aims to serve any recompiled
 game: PC ports and mods first, then Xbox 360 and Nintendo recompilations. The server is not tied to a platform: a game
 names itself with any ID of up to 12 bytes, and each platform gets its own adapter, as ps3recomp's NP modules are for
 PS3. Features modelled on [Nakama](https://heroiclabs.com/nakama/) (a matchmaker queue, parties, scheduled
 leaderboards, per-player storage) are added one by one, each off unless a host turns it on.
 
-re-psn is for a group of players running their own server: a LAN, a tailnet, or
+open-net is for a group of players running their own server: a LAN, a tailnet, or
 friends connecting to one person's machine. The goal is for that group to have
 everything a title's online mode needs: matchmaking, friends, invites,
 leaderboards, per-player storage.
@@ -39,7 +39,7 @@ Names can be impersonated, and a private network is not authentication. Real tic
 Unknown or unsupported profiles, versions, application IDs and messages must fail explicitly in any future
 implementation, not fall back to generic success.
 
-SVO is outside re-psn. If it proves necessary, a separate synthetic companion requires its own scope decision and
+SVO is outside open-net. If it proves necessary, a separate synthetic companion requires its own scope decision and
 review; it must not proxy live services. If a title requires an excluded service or secret, that path remains out of
 scope.
 
@@ -85,7 +85,7 @@ Merged into main. Releases v0.2.0 to v0.17.0 are tagged. Some lines name the rel
 - [deploy-caddy] A stock Caddy 2 status-page example, in v0.4.0, not run or validated with Caddy; game TCP and UDP stay direct.
 - [deploy-fail2ban] Disabled fail2ban example for HTTP status-token failures, with offline filter checks; live journal/firewall enforcement remains unverified.
 - [deploy-container] A Dockerfile and compose file, run under Podman.
-- [settings-env] Every flag as a `RE_PSN_*` variable, with the old `PSNR_*` names as aliases.
+- [settings-env] Every flag as a `OPEN_NET_*` variable, with the old `PSNR_*` names as aliases.
 
 [Network](docs/features.md#network) and the [client](docs/features.md#client)
 - [net-punch] Address discovery and hole punching over UDP, reproduced in the NAT lab.
@@ -102,8 +102,8 @@ Merged into main. Releases v0.2.0 to v0.17.0 are tagged. Some lines name the rel
 - [client-lan-discover] `psnr_discover` in the C client broadcasts one UDP request and returns the LAN servers that answer; it finds only servers started with `-discover`. In v0.5.0.
 - [client-connect-policy] `psnr_set_connect_policy` in the C client registers one callback asked before each TCP connection the client opens, including relay legs; a refusal skips that address. In v0.6.0.
 - [client-c] A one-file C client with no dependencies.
-- [app-tui] The released terminal app provides a first-run choice, Rooms/Leaderboards, Settings and dark/light themes. An optional HTTP status source adds version, totals, public room members/age and board summaries, with game-protocol fallback. Since v0.7.0 it is the advanced `re-psn-app tui`, with an owned Host pane; see the client work below. It does not launch or join a game.
-- [app-client] Partial: a Go client package for the TCP protocol, used by the desktop app and `re-psn-app check`; room data and messages, kicks, invite-only rooms, relay streams and UDP are not in it yet. In v0.3.0.
+- [app-tui] The released terminal app provides a first-run choice, Rooms/Leaderboards, Settings and dark/light themes. An optional HTTP status source adds version, totals, public room members/age and board summaries, with game-protocol fallback. Since v0.7.0 it is the advanced `open-net-app tui`, with an owned Host pane; see the client work below. It does not launch or join a game.
+- [app-client] Partial: a Go client package for the TCP protocol, used by the desktop app and `open-net-app check`; room data and messages, kicks, invite-only rooms, relay streams and UDP are not in it yet. In v0.3.0.
 - [app-lan-discover] Find on LAN in the desktop app lists servers started with `-discover` and fills the server field with the chosen address; typing host:port still works. In v0.5.0.
 - [app-server-view] With a status URL set, the desktop app's Status screen has a read-only Server tab showing version, uptime, relay, limits, refusals and relay payload; fields an older server omits are shown as not reported. In v0.5.0.
 - [net-checks] Partial: the desktop app's connection doctor checks the saved server step by step (name, TCP game port
@@ -116,7 +116,7 @@ Merged into main. Releases v0.2.0 to v0.17.0 are tagged. Some lines name the rel
 - [release-archives] Release archives with checksums, built by a workflow; partial: published in the v0.2.0 pre-release; the Windows and arm64 binaries are cross-built and not run.
 - [release-process] Written release steps and a dry run, then the first tag (v0.2.0, a pre-release); further pre-releases come with no fixed release day.
 - [release-appimage] A Linux x86_64 AppImage beside the archives; partial: published in the v0.2.0 pre-release, unsigned, and run on one machine.
-- [app-archives] Release builds make desktop app archives for linux/amd64, linux/arm64 and windows/amd64 with checksums; from v0.7.0 each app archive also holds the matching `re-psn-host`, and from v0.8.0 `re-psn-window`. First in v0.5.0.
+- [app-archives] Release builds make desktop app archives for linux/amd64, linux/arm64 and windows/amd64 with checksums; from v0.7.0 each app archive also holds the matching `open-net-host`, and from v0.8.0 `open-net-window`. First in v0.5.0.
 - [install-script] Install scripts for Linux and Windows that check SHA256SUMS; partial: release assets since v0.4.0 (the published v0.4.0 `install.sh` ran on Linux amd64 into a temporary directory), PowerShell fake-release tests passed on Linux and Windows CI under PowerShell 7, and PowerShell 5.1 remains untested.
 - [docs-features] This features list, generated from one data file and checked in CI.
 - [docs-diagrams] Architecture and NAT lab diagrams in Mermaid.
@@ -126,7 +126,7 @@ Merged into main. Releases v0.2.0 to v0.17.0 are tagged. Some lines name the rel
 - [docs-connecting] A page on the ways players connect, with Tailscale and ZeroTier links; neither overlay has been run.
 - [docs-readme] A rewritten README with an example from real runs, the features, the settings and credit to upstream.
 - [docs-art] A generator for the README banner and terminal images from real runs, in one palette, checked in CI.
-- [docs-website] A static project website built from the features list, version, settings table and changelog; partial: published at https://undecuple.github.io/re-psn/ with a dark terminal-style interface, commands, numbered file output and phone tabs. The site is read-only and has one theme; the local client/status page have separate appearance controls. Browser checks cover command entry, selection and narrow layouts; a real keyboard, screen reader, physical phone, self-hosted font and animated diagrams remain unverified or unfinished. See docs/website.md.
+- [docs-website] A static project website built from the features list, version, settings table and changelog; partial: published at https://undecuple.github.io/open-net/ with a dark terminal-style interface, commands, numbered file output and phone tabs. The site is read-only and has one theme; the local client/status page have separate appearance controls. Browser checks cover command entry, selection and narrow layouts; a real keyboard, screen reader, physical phone, self-hosted font and animated diagrams remain unverified or unfinished. See docs/website.md.
 
 On the ps3recomp side (upstream's work):
 - **Sockets:** real host sockets behind `PS3_NET_ONLINE`
@@ -156,7 +156,7 @@ These have shipped (v0.3.0 to v0.8.0) and work in synthetic local checks:
   4.5:1, Reset, and export/import as text to paste; saved in the settings file. Not in the terminal UI. First in v0.15.0.
 - [app-framework] Working app-managed offline store, private title-scoped C/C++ trophy reporting and encrypted recovery.
   Real-title adapters, Sony trophy-save parsing, automatic platinum, trophy verification and remote sync are not supplied.
-- [players-accounts] Portable re-psn identities and explicit authenticated per-host registration. These authenticate key
+- [players-accounts] Portable open-net identities and explicit authenticated per-host registration. These authenticate key
   control, not gameplay names or provider ownership; restoring a profile does not restore another host's authority.
 - [players-friends] Per-host mutually accepted requests, removal and blocks in the client and companion. Live presence,
   game-facing NPBasic integration, invitations and join-a-friend remain absent.
@@ -164,7 +164,7 @@ These have shipped (v0.3.0 to v0.8.0) and work in synthetic local checks:
 Windows/Linux binaries are built. Linux synthetic browser/owned-host/SDK runs and Windows controller/profile/SDK/reopen
 checks under Wine are separately labeled. Wine rejects the server UDP setup with WSAIoctl error 10045; those runs do
 not establish native Windows hosting. Native physical Windows/ARM64 execution and real-title support remain unverified.
-App installers refuse archives without `re-psn-host` (before v0.7.0); paired replacements are not crash-atomic.
+App installers refuse archives without `open-net-host` (before v0.7.0); paired replacements are not crash-atomic.
 
 ## Now
 
@@ -175,7 +175,7 @@ Nothing is in progress right now; no feature is tagged in-progress.
 In about this order.
 
 ### Platforms
-- [platform-pc] Games that are not PS3 ports (PC ports and mods): a guide to using re-psn with any game ID, and the C
+- [platform-pc] Games that are not PS3 ports (PC ports and mods): a guide to using open-net with any game ID, and the C
   client's `PSNR_TITLE` accepting any ID of up to 12 bytes.
 
 ### Storage, off unless a host turns it on
@@ -239,7 +239,7 @@ In about this order.
 - **Wallets, virtual currency or purchases** (Nakama's economy features): commerce stays out of scope.
 - **Real PSN authentication and tickets**, including issuing, verifying or accepting real tickets. TicketLogin is in
   scope only for the explicitly unauthenticated synthetic local envelope described above.
-- **SVO in re-psn.** A synthetic companion, if needed, is a separate decision and must not proxy live services.
+- **SVO in open-net.** A synthetic companion, if needed, is a separate decision and must not proxy live services.
 - **Third-party game servers:** Demonware (Guitar Hero III), GameSpy (MUA,
   Saints Row 2), EA, Quazal. Each would be its own project.
 - **DNAS, publisher services, store, commerce, DRM, or real secrets.** No emulation or fake success for DNAS, and no

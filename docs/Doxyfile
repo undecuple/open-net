@@ -1,6 +1,6 @@
-PROJECT_NAME           = re-psn
-PROJECT_NUMBER         = "$(RE_PSN_DOCS_VERSION)"
-OUTPUT_DIRECTORY       = "$(RE_PSN_DOCS_OUTPUT)"
+PROJECT_NAME           = open-net
+PROJECT_NUMBER         = "$(OPEN_NET_DOCS_VERSION)"
+OUTPUT_DIRECTORY       = "$(OPEN_NET_DOCS_OUTPUT)"
 INPUT                  = client/psnr.h client/psnr_app.h client/examples
 RECURSIVE              = NO
 EXTRACT_ALL            = NO

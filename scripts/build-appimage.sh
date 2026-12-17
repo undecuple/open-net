@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the Linux AppImage of the server, re-psn-vX.Y.Z-x86_64.AppImage, from the linux/amd64 release archive in dist/.
+# Build the Linux AppImage of the server, open-net-vX.Y.Z-x86_64.AppImage, from the linux/amd64 release archive in dist/.
 # It holds the same server binary as that archive, its examples, LICENSE, NOTICE.md and THIRD-PARTY-GO.txt, an AppRun that runs the binary
 # with the arguments given, a .desktop file and an icon (scripts/appimage/). x86_64 only.
 #
@@ -76,22 +76,22 @@ build() {
   sha256_ok "$stage/runtime" "$RUNTIME_SHA256" || die "refusing to use type-2 runtime $RUNTIME_VERSION"
   chmod 755 "$stage/appimagetool"
 
-  local name="re-psn-$tag-x86_64.AppImage" archive="$dist/re-psn-$tag-linux-amd64.tar.gz"
+  local name="open-net-$tag-x86_64.AppImage" archive="$dist/open-net-$tag-linux-amd64.tar.gz"
   [ -f "$archive" ] || die "$archive is missing; run scripts/release-build.sh $tag first"
   mkdir -p "$stage/archive" "$stage/tmp"
   tar -xzf "$archive" -C "$stage/archive"
-  local src="$stage/archive/re-psn-$tag-linux-amd64"
+  local src="$stage/archive/open-net-$tag-linux-amd64"
 
   local app="$stage/AppDir"
-  mkdir -p "$app/usr/bin" "$app/usr/share/re-psn" "$app/usr/share/doc/re-psn"
-  cp "$src/re-psn" "$app/usr/bin/re-psn"
-  cp -R "$src/examples" "$app/usr/share/re-psn/examples"
-  cp "$src/LICENSE" "$src/LICENSE-MIT" "$src/NOTICE.md" "$src/THIRD-PARTY-GO.txt" "$app/usr/share/doc/re-psn/"
-  cp "$root/scripts/appimage/AppRun" "$root/scripts/appimage/re-psn.desktop" "$root/scripts/appimage/re-psn.svg" "$app/"
-  cp "$root/scripts/appimage/re-psn.svg" "$app/.DirIcon"
+  mkdir -p "$app/usr/bin" "$app/usr/share/open-net" "$app/usr/share/doc/open-net"
+  cp "$src/open-net" "$app/usr/bin/open-net"
+  cp -R "$src/examples" "$app/usr/share/open-net/examples"
+  cp "$src/LICENSE" "$src/LICENSE-MIT" "$src/NOTICE.md" "$src/THIRD-PARTY-GO.txt" "$app/usr/share/doc/open-net/"
+  cp "$root/scripts/appimage/AppRun" "$root/scripts/appimage/open-net.desktop" "$root/scripts/appimage/open-net.svg" "$app/"
+  cp "$root/scripts/appimage/open-net.svg" "$app/.DirIcon"
   find "$app" -type d -exec chmod 755 {} +
   find "$app" -type f -exec chmod 644 {} +
-  chmod 755 "$app/AppRun" "$app/usr/bin/re-psn"
+  chmod 755 "$app/AppRun" "$app/usr/bin/open-net"
   find "$app" -exec touch -h -d "@$sde" {} +
 
   # appimagetool runs from its own extracted copy (no FUSE needed); its temporary files stay under the stage.
@@ -114,14 +114,14 @@ smoke() {
   mkdir -p "$s"
   (cd "$s" && TMPDIR="$stage/tmp" "$image" --appimage-extract > /dev/null)
   diff -r "$app" "$s/squashfs-root" || die "the AppImage's files differ from the AppDir"
-  cmp "$src/re-psn" "$s/squashfs-root/usr/bin/re-psn" || die "the AppImage's binary differs from the archive's"
+  cmp "$src/open-net" "$s/squashfs-root/usr/bin/open-net" || die "the AppImage's binary differs from the archive's"
 
-  local norm='1s/^Usage of .*:$/Usage of re-psn:/'
-  "$src/re-psn" -h > "$s/plain.txt" 2>&1 || die "re-psn -h failed"
+  local norm='1s/^Usage of .*:$/Usage of open-net:/'
+  "$src/open-net" -h > "$s/plain.txt" 2>&1 || die "open-net -h failed"
   TMPDIR="$stage/tmp" "$image" --appimage-extract-and-run -h > "$s/image.txt" 2>&1 || die "the AppImage's -h failed"
   sed "$norm" "$s/plain.txt" > "$s/plain.norm"
   sed "$norm" "$s/image.txt" > "$s/image.norm"
-  head -n 1 "$s/plain.norm" | grep -qx 'Usage of re-psn:' || die "re-psn -h does not start with its usage line"
+  head -n 1 "$s/plain.norm" | grep -qx 'Usage of open-net:' || die "open-net -h does not start with its usage line"
   diff "$s/plain.norm" "$s/image.norm" || die "the AppImage's -h differs from the binary's"
 
   # The version: start the server through the AppImage's AppRun on loopback ports chosen by the system.

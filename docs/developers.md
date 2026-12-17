@@ -22,8 +22,8 @@ needs Go 1.22 or newer; CI tests it with 1.22, the oldest it supports, and relea
 packages; Go can download that toolchain, or install it yourself. On Linux, `nix develop` gives a shell with Go, gcc and make; otherwise install them yourself.
 
 ```sh
-git clone https://github.com/undecuple/re-psn.git
-cd re-psn
+git clone https://github.com/undecuple/open-net.git
+cd open-net
 nix develop            # optional: Go, gcc and make
 go test ./server       # the first run compiles everything and takes a few minutes
 python3 tools/repo_check.py
@@ -55,7 +55,7 @@ which test covers what.
 1. **Say what it is.** Open a feature request, or find the row in [ROADMAP.md](../ROADMAP.md). Ask first if the change adds a flag, a message or a dependency, or touches more than one area; the answer comes on that issue. Small fixes need no ask.
 2. **Write the server code** in `server/` and a test beside it. The test goes in the same commit.
 3. **If the wire format changes,** follow [protocol.md section 13](protocol.md#13-versioning-and-compatibility): there is no protocol version number on the wire, so a change must stay compatible or come with a new capability bit or message type. Update [protocol.md](protocol.md) (the reference) and [api.md](api.md) in the same commit, then the C client (`client/`) and the Go client in `app/` so they still match.
-4. **If you add a flag,** add its `RE_PSN_` variable, a line in `deploy/re-psn.env.example`, a row in [running.md](running.md) and a row in the README settings table. Never log a setting's value.
+4. **If you add a flag,** add its `OPEN_NET_` variable, a line in `deploy/open-net.env.example`, a row in [running.md](running.md) and a row in the README settings table. Never log a setting's value.
 5. **Record the status.** Add or edit the row in `docs/features.tsv`. A row may say `available` only with evidence: a path, a test name or a pull request. Tag the item in `ROADMAP.md`.
 6. **Regenerate** the generated files (next section) and commit them with the change.
 7. **Add a line** under Unreleased in [CHANGELOG.md](../CHANGELOG.md).

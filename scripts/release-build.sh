@@ -2,12 +2,12 @@
 # Build the release into dist/: archives of static server binaries (no cgo) for the three targets, archives of the desktop
 # app (app/, a Go module of its own, also no cgo) for the same three targets, copies of
 # scripts/install.sh and scripts/install.ps1 (byte for byte, under those names), and one SHA256SUMS (LF, no BOM) listing
-# them. With --shell-dir DIR the app archives also hold the native window program re-psn-window (re-psn-window.exe on
-# Windows): DIR holds re-psn-window-windows-amd64.exe, re-psn-window-linux-amd64 and re-psn-window-linux-arm64, each built
+# them. With --shell-dir DIR the app archives also hold the native window program open-net-window (open-net-window.exe on
+# Windows): DIR holds open-net-window-windows-amd64.exe, open-net-window-linux-amd64 and open-net-window-linux-arm64, each built
 # natively by release.yml, since the window needs a native toolchain and cannot be cross-built from here; all three must be
 # there. With --shell-dir, --licence-file FILE is required: FILE (THIRD-PARTY-WINDOW.txt, written by tools/third_party.py in
-# release.yml) is copied into each app archive beside re-psn-window, so no archive ships the window without the licence
-# texts of its Rust crates. Without --shell-dir the app archives are as before. With --appimage-tools DIR it also builds re-psn-vX.Y.Z-x86_64.AppImage with scripts/build-appimage.sh (DIR holds
+# release.yml) is copied into each app archive beside open-net-window, so no archive ships the window without the licence
+# texts of its Rust crates. Without --shell-dir the app archives are as before. With --appimage-tools DIR it also builds open-net-vX.Y.Z-x86_64.AppImage with scripts/build-appimage.sh (DIR holds
 # the pinned files from `scripts/build-appimage.sh fetch DIR`), SHA256SUMS lists it too, and
 # `scripts/check-release.sh --assets` then checks that dist/ holds exactly the ten release assets.
 # --go-licence-file FILE is always required: FILE (THIRD-PARTY-GO.txt, written by tools/third_party_go.py in release.yml)
@@ -45,7 +45,7 @@ version="${tag#v}"
 root="$(cd "$(dirname "$0")/.." && pwd)"
 dist="$root/dist"
 if [ -n "$shells" ]; then
-  for f in re-psn-window-windows-amd64.exe re-psn-window-linux-amd64 re-psn-window-linux-arm64; do
+  for f in open-net-window-windows-amd64.exe open-net-window-linux-amd64 open-net-window-linux-arm64; do
     [ -s "$shells/$f" ] || { echo "release-build: $shells/$f is missing or empty" >&2; exit 1; }
   done
   [ -n "$licence" ] || { echo "release-build: --shell-dir needs --licence-file (THIRD-PARTY-WINDOW.txt)" >&2; exit 2; }
@@ -62,8 +62,8 @@ trap 'rm -rf "$stage"' EXIT
 
 for target in windows/amd64 linux/amd64 linux/arm64; do
   os="${target%/*}"; arch="${target#*/}"
-  exe=re-psn; [ "$os" = windows ] && exe=re-psn.exe
-  name="re-psn-$tag-$os-$arch"
+  exe=open-net; [ "$os" = windows ] && exe=open-net.exe
+  name="open-net-$tag-$os-$arch"
   d="$stage/$name"; mkdir -p "$d"
   (cd "$root" && CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" \
     go build -trimpath -ldflags "-s -w -X main.version=$version" -o "$d/$exe" ./server)
@@ -77,34 +77,34 @@ for target in windows/amd64 linux/amd64 linux/arm64; do
   fi
 done
 
-# The desktop app: re-psn-app-vX.Y.Z-OS-ARCH, with the app's own module and version variable.
+# The desktop app: open-net-app-vX.Y.Z-OS-ARCH, with the app's own module and version variable.
 for target in windows/amd64 linux/amd64 linux/arm64; do
   os="${target%/*}"; arch="${target#*/}"
-  exe=re-psn-app; [ "$os" = windows ] && exe=re-psn-app.exe
-  name="re-psn-app-$tag-$os-$arch"
+  exe=open-net-app; [ "$os" = windows ] && exe=open-net-app.exe
+  name="open-net-app-$tag-$os-$arch"
   d="$stage/$name"; mkdir -p "$d"
   app_ldflags="-s -w -X main.version=$version"
-  host_exe=re-psn-host
-  server_exe=re-psn
+  host_exe=open-net-host
+  server_exe=open-net
   if [ "$os" = windows ]; then
     app_ldflags="$app_ldflags -H=windowsgui"
-    host_exe=re-psn-host.exe
-    server_exe=re-psn.exe
+    host_exe=open-net-host.exe
+    server_exe=open-net.exe
   fi
   (cd "$root/app" && CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" \
-    go build -mod=readonly -trimpath -ldflags "$app_ldflags" -o "$d/$exe" ./cmd/re-psn-app)
+    go build -mod=readonly -trimpath -ldflags "$app_ldflags" -o "$d/$exe" ./cmd/open-net-app)
   # Copy the already-built server bytes. Its distinct installed name keeps an
   # app update from replacing the user's independent standalone server.
-  cp "$stage/re-psn-$tag-$os-$arch/$server_exe" "$d/$host_exe"
+  cp "$stage/open-net-$tag-$os-$arch/$server_exe" "$d/$host_exe"
   cp "$root/LICENSE" "$root/LICENSE-MIT" "$root/NOTICE.md" "$d/"
   cp "$golicence" "$d/THIRD-PARTY-GO.txt"
   cp "$root/app/README.md" "$d/README.md"
   if [ -n "$shells" ]; then
     if [ "$os" = windows ]; then
-      cp "$shells/re-psn-window-$os-$arch.exe" "$d/re-psn-window.exe"
+      cp "$shells/open-net-window-$os-$arch.exe" "$d/open-net-window.exe"
     else
-      cp "$shells/re-psn-window-$os-$arch" "$d/re-psn-window"
-      chmod 0755 "$d/re-psn-window"
+      cp "$shells/open-net-window-$os-$arch" "$d/open-net-window"
+      chmod 0755 "$d/open-net-window"
     fi
     cp "$licence" "$d/THIRD-PARTY-WINDOW.txt"
   fi
@@ -120,7 +120,7 @@ done
 # Every server and app archive must hold the Go licence texts.
 for target in windows/amd64 linux/amd64 linux/arm64; do
   os="${target%/*}"; arch="${target#*/}"
-  for prefix in re-psn re-psn-app; do
+  for prefix in open-net open-net-app; do
     name="$prefix-$tag-$os-$arch"
     if [ "$os" = windows ]; then
       unzip -Z1 "$dist/$name.zip" | grep -x "$name/THIRD-PARTY-GO.txt" >/dev/null || { echo "release-build: $name.zip lacks THIRD-PARTY-GO.txt" >&2; exit 1; }
@@ -134,12 +134,12 @@ done
 if [ -n "$shells" ]; then
   for target in windows/amd64 linux/amd64 linux/arm64; do
     os="${target%/*}"; arch="${target#*/}"
-    name="re-psn-app-$tag-$os-$arch"
+    name="open-net-app-$tag-$os-$arch"
     if [ "$os" = windows ]; then
-      unzip -Z1 "$dist/$name.zip" | grep -x "$name/re-psn-window.exe" >/dev/null || { echo "release-build: $name.zip lacks re-psn-window.exe" >&2; exit 1; }
+      unzip -Z1 "$dist/$name.zip" | grep -x "$name/open-net-window.exe" >/dev/null || { echo "release-build: $name.zip lacks open-net-window.exe" >&2; exit 1; }
       unzip -Z1 "$dist/$name.zip" | grep -x "$name/THIRD-PARTY-WINDOW.txt" >/dev/null || { echo "release-build: $name.zip lacks THIRD-PARTY-WINDOW.txt" >&2; exit 1; }
     else
-      tar -tzf "$dist/$name.tar.gz" | grep -x "$name/re-psn-window" >/dev/null || { echo "release-build: $name.tar.gz lacks re-psn-window" >&2; exit 1; }
+      tar -tzf "$dist/$name.tar.gz" | grep -x "$name/open-net-window" >/dev/null || { echo "release-build: $name.tar.gz lacks open-net-window" >&2; exit 1; }
       tar -tzf "$dist/$name.tar.gz" | grep -x "$name/THIRD-PARTY-WINDOW.txt" >/dev/null || { echo "release-build: $name.tar.gz lacks THIRD-PARTY-WINDOW.txt" >&2; exit 1; }
     fi
   done
@@ -148,7 +148,7 @@ fi
 cp "$root/scripts/install.sh" "$root/scripts/install.ps1" "$dist/"
 
 cd "$dist"
-sha256sum re-psn-*.zip re-psn-*.tar.gz install.sh install.ps1 > SHA256SUMS
+sha256sum open-net-*.zip open-net-*.tar.gz install.sh install.ps1 > SHA256SUMS
 sha256sum -c SHA256SUMS
 if [ -n "$tools" ]; then
   "$root/scripts/build-appimage.sh" build "$tag" "$tools"

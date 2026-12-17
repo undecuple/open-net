@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=open-net
+Comment=Optional player extras and local hosting for open-net
+Exec=open-net-app %u
+Icon=open-net
+Terminal=false
+Categories=Game;Network;
+StartupNotify=false
+MimeType=x-scheme-handler/open-net;x-scheme-handler/re-psn;

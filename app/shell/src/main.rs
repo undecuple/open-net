@@ -1,4 +1,4 @@
-//! Native window for the re-psn desktop app. It starts `re-psn-app` (the Go
+//! Native window for the open-net desktop app. It starts `open-net-app` (the Go
 //! program that serves the interface on a private loopback address), shows the
 //! one-use launch link in a window, and stops the app when the window closes.
 //! The app also hands the window a window key through the same private file; the window gives it to its own page, which
@@ -39,9 +39,9 @@ struct State {
 fn app_binary() -> Result<PathBuf, String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let name = if cfg!(windows) {
-        "re-psn-app.exe"
+        "open-net-app.exe"
     } else {
-        "re-psn-app"
+        "open-net-app"
     };
     let path = exe.parent().ok_or("no program folder")?.join(name);
     if path.is_file() {
@@ -57,7 +57,7 @@ fn private_dir() -> Result<PathBuf, String> {
         .duration_since(std::time::UNIX_EPOCH)
         .map_err(|e| e.to_string())?
         .subsec_nanos();
-    let dir = std::env::temp_dir().join(format!("re-psn-shell-{}-{nanos}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("open-net-shell-{}-{nanos}", std::process::id()));
     // Only the Unix branch below changes the builder.
     #[cfg_attr(not(unix), allow(unused_mut))]
     let mut b = fs::DirBuilder::new();
@@ -159,7 +159,7 @@ fn stop_within(mut b: Backend, timeout: Duration) {
     let _ = b.child.wait();
 }
 
-/// The command line for the app: the caller's own `re-psn-app ui` flags (a settings file or
+/// The command line for the app: the caller's own `open-net-app ui` flags (a settings file or
 /// profile folder, say) first, then the flags this window needs, which win over any repeat.
 fn app_args(user: &[String], link_file: &Path) -> Vec<std::ffi::OsString> {
     let mut args: Vec<std::ffi::OsString> = vec!["ui".into()];
@@ -218,7 +218,7 @@ fn main() {
     let (backend, link, key, reopened) = match start() {
         Ok(v) => v,
         Err(e) => {
-            eprintln!("re-psn: {e}");
+            eprintln!("open-net: {e}");
             std::process::exit(1);
         }
     };
@@ -231,7 +231,7 @@ fn main() {
         .setup(move |app| {
             let url = WebviewUrl::External(link.clone());
             let mut window = WebviewWindowBuilder::new(app, "main", url)
-                .title("re:psn")
+                .title("open-net")
                 .inner_size(1100.0, 780.0);
             if let Some(key) = &key {
                 let origin = link.origin().ascii_serialization();
@@ -420,7 +420,7 @@ mod tests {
         let a = app_args(
             &[
                 "--config".into(),
-                "/x/re-psn.ini".into(),
+                "/x/open-net.ini".into(),
                 "--no-open".into(),
             ],
             Path::new("/tmp/l.txt"),
@@ -431,7 +431,7 @@ mod tests {
             [
                 "ui",
                 "--config",
-                "/x/re-psn.ini",
+                "/x/open-net.ini",
                 "--no-open",
                 "--no-open",
                 "--exit-with-parent",
@@ -445,7 +445,7 @@ mod tests {
 
     #[test]
     fn app_binary_must_be_beside_the_program() {
-        // The test program's folder holds no re-psn-app.
+        // The test program's folder holds no open-net-app.
         assert!(app_binary().is_err());
     }
 

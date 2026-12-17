@@ -23,7 +23,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/undecuple/re-psn/app/framework"
+	"github.com/undecuple/open-net/app/framework"
 )
 
 func nativeExample(t *testing.T) string {

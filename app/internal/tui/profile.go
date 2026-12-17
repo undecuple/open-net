@@ -15,7 +15,7 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/undecuple/re-psn/app/framework"
+	"github.com/undecuple/open-net/app/framework"
 )
 
 // ProfileSession owns one unlocked profile for the desktop. Trophy reporting

@@ -1,11 +1,11 @@
 # Running a server that the internet can reach
 
-Recommended settings for a re-psn server that is open to the internet, not only to a LAN, a VPN or friends you know. Read
-[SECURITY.md](../SECURITY.md) first: re-psn is written for people you would let onto your own network, and this page does
+Recommended settings for an open-net server that is open to the internet, not only to a LAN, a VPN or friends you know. Read
+[SECURITY.md](../SECURITY.md) first: open-net is written for people you would let onto your own network, and this page does
 not change that. It lists what to set, what to leave off and what stays your problem when anyone can connect. The flags
 are in [running.md](running.md); this page only recommends values.
 
-This is for a host who chooses to expose their own server. The project's own public server, [re:psn official](https://re-psn.undecuple.com/), is run the same way.
+This is for a host who chooses to expose their own server. The project's own public server, [open-net official](https://re-psn.undecuple.com/), is run the same way.
 
 After setup, see [Operating a public server](operating.md) for room watching, moderation and day-to-day checks.
 
@@ -35,13 +35,13 @@ For a typical public host: leave the status page off or on localhost with a toke
 unless you have bandwidth to give, publish only 36100 (TCP and UDP), run as an unprivileged user, and keep the logs.
 
 ```sh
-# /etc/re-psn/re-psn.env  (systemd; or use --env-file with Docker). Everything not listed keeps its default.
-RE_PSN_ADDR=:36100
-RE_PSN_HTTP=127.0.0.1:36101
-RE_PSN_HTTP_TOKEN=<a long random string>
-RE_PSN_LOG_FORMAT=json
-RE_PSN_LOG_FILE=/var/lib/psnr/re-psn.log
-# RE_PSN_RELAY=true            # only if you accept the bandwidth, see "The relay" below
+# /etc/open-net/open-net.env  (systemd; or use --env-file with Docker). Everything not listed keeps its default.
+OPEN_NET_ADDR=:36100
+OPEN_NET_HTTP=127.0.0.1:36101
+OPEN_NET_HTTP_TOKEN=<a long random string>
+OPEN_NET_LOG_FORMAT=json
+OPEN_NET_LOG_FILE=/var/lib/psnr/open-net.log
+# OPEN_NET_RELAY=true            # only if you accept the bandwidth, see "The relay" below
 ```
 
 ## Settings
@@ -106,11 +106,11 @@ for a server you cannot afford to carry traffic for.
 
 ## Run it as an unprivileged service
 
-- **systemd:** [`deploy/re-psn.service`](../deploy/re-psn.service) already uses `DynamicUser`, `NoNewPrivileges`,
+- **systemd:** [`deploy/open-net.service`](../deploy/open-net.service) already uses `DynamicUser`, `NoNewPrivileges`,
   `ProtectSystem=strict`, `PrivateTmp` and more, and `LimitNOFILE=16384`. Keep them.
 - **Docker or Podman:** the compose files run as user 10001 with `cap_drop: [ALL]`, `no-new-privileges` and a read-only root
   file system. A log file needs a volume. The game port is above 1024, so no capability is needed.
-- **Firewall:** allow 36100/tcp and 36100/udp, and nothing else inbound for re-psn. Commands are in
+- **Firewall:** allow 36100/tcp and 36100/udp, and nothing else inbound for open-net. Commands are in
   [running.md](running.md#firewall).
 - **Do not run it as root.**
 

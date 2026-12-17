@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-const sample = `# re-psn settings
+const sample = `# open-net settings
 [app]
 mode = both
 theme = dark
@@ -22,7 +22,7 @@ name = alice_01
 [server]
 server = play.example.org:36100
 status_url = https://play.example.org/status
-status_token_file = /etc/re-psn/status-token
+status_token_file = /etc/open-net/status-token
 retries = 3
 
 [later]
@@ -36,7 +36,7 @@ func TestParse(t *testing.T) {
 	}
 	want := Settings{
 		Mode: ModeBoth, Theme: ThemeDark, Name: "alice_01", Server: "play.example.org:36100",
-		StatusURL: "https://play.example.org/status", StatusTokenFile: "/etc/re-psn/status-token",
+		StatusURL: "https://play.example.org/status", StatusTokenFile: "/etc/open-net/status-token",
 	}
 	if f.Settings != want {
 		t.Fatalf("got %+v\nwant %+v", f.Settings, want)
@@ -138,10 +138,10 @@ func TestPathFor(t *testing.T) {
 		env        map[string]string
 		home, want string
 	}{
-		{"xdg", "linux", map[string]string{"XDG_CONFIG_HOME": "/x"}, "/h", filepath.Join("/x", "re-psn", FileName)},
-		{"relative xdg is ignored", "linux", map[string]string{"XDG_CONFIG_HOME": "rel"}, "/h", filepath.Join("/h", ".config", "re-psn", FileName)},
-		{"home", "darwin", nil, "/h", filepath.Join("/h", ".config", "re-psn", FileName)},
-		{"windows", "windows", map[string]string{"AppData": `C:\Users\a\AppData\Roaming`, "XDG_CONFIG_HOME": "/x"}, "", filepath.Join(`C:\Users\a\AppData\Roaming`, "re-psn", FileName)},
+		{"xdg", "linux", map[string]string{"XDG_CONFIG_HOME": "/x"}, "/h", filepath.Join("/x", "open-net", FileName)},
+		{"relative xdg is ignored", "linux", map[string]string{"XDG_CONFIG_HOME": "rel"}, "/h", filepath.Join("/h", ".config", "open-net", FileName)},
+		{"home", "darwin", nil, "/h", filepath.Join("/h", ".config", "open-net", FileName)},
+		{"windows", "windows", map[string]string{"AppData": `C:\Users\a\AppData\Roaming`, "XDG_CONFIG_HOME": "/x"}, "", filepath.Join(`C:\Users\a\AppData\Roaming`, "open-net", FileName)},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -160,7 +160,7 @@ func TestPathFor(t *testing.T) {
 }
 
 func TestSaveAndLoad(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "re-psn", FileName)
+	path := filepath.Join(t.TempDir(), "open-net", FileName)
 	if _, err := Load(path); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("missing file: %v, want ErrNotExist", err)
 	}
@@ -222,5 +222,58 @@ func TestSetupDoneKeepsUnknownLines(t *testing.T) {
 	want := "# mine\n[app]\nmode = play\nsetup_done = true\nfuture = 1\n\n[later]\nanything = goes here\n"
 	if string(b) != want {
 		t.Fatalf("got:\n%s\nwant:\n%s", b, want)
+	}
+}
+
+// TestMigrateFromRePSN: the first run after the open-net rename moves the old re-psn folder (settings, profile, saved
+// servers) to open-net and renames re-psn.ini; a second run, a new install and an existing new folder change nothing.
+func TestMigrateFromRePSN(t *testing.T) {
+	root := t.TempDir()
+	old := filepath.Join(root, "re-psn")
+	if err := os.MkdirAll(filepath.Join(old, "profile"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for name, body := range map[string]string{"re-psn.ini": "[play]\nserver = a:1\n", "servers.json": "[]", "profile/id": "k"} {
+		if err := os.WriteFile(filepath.Join(old, name), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	p := filepath.Join(root, "open-net", FileName)
+	if got := migrateFromRePSN(p); got != p {
+		t.Fatalf("path %q, want %q", got, p)
+	}
+	if b, err := os.ReadFile(p); err != nil || string(b) != "[play]\nserver = a:1\n" {
+		t.Fatalf("settings not moved: %q %v", b, err)
+	}
+	for _, name := range []string{"servers.json", "profile/id"} {
+		if _, err := os.Stat(filepath.Join(root, "open-net", name)); err != nil {
+			t.Fatalf("%s not moved: %v", name, err)
+		}
+	}
+	if _, err := os.Stat(old); !os.IsNotExist(err) {
+		t.Fatalf("old folder still there: %v", err)
+	}
+	if got := migrateFromRePSN(p); got != p { // second run: nothing to do
+		t.Fatalf("second run %q", got)
+	}
+	fresh := filepath.Join(t.TempDir(), "open-net", FileName)
+	if got := migrateFromRePSN(fresh); got != fresh { // new install
+		t.Fatalf("new install %q", got)
+	}
+	if _, err := os.Stat(filepath.Dir(fresh)); !os.IsNotExist(err) {
+		t.Fatalf("a new install must not create the folder here: %v", err)
+	}
+	both := t.TempDir() // both folders exist: the new one wins, the old one is left alone
+	for _, d := range []string{"re-psn", "open-net"} {
+		if err := os.MkdirAll(filepath.Join(both, d), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	bp := filepath.Join(both, "open-net", FileName)
+	if got := migrateFromRePSN(bp); got != bp {
+		t.Fatalf("both exist: %q", got)
+	}
+	if _, err := os.Stat(filepath.Join(both, "re-psn")); err != nil {
+		t.Fatalf("the old folder must be left when the new one exists: %v", err)
 	}
 }

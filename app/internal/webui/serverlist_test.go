@@ -17,10 +17,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/undecuple/re-psn/app/internal/client"
-	"github.com/undecuple/re-psn/app/internal/history"
-	"github.com/undecuple/re-psn/app/internal/servers"
-	"github.com/undecuple/re-psn/app/internal/tui"
+	"github.com/undecuple/open-net/app/internal/client"
+	"github.com/undecuple/open-net/app/internal/history"
+	"github.com/undecuple/open-net/app/internal/servers"
+	"github.com/undecuple/open-net/app/internal/tui"
 )
 
 // fakeFetch answers every query as reachable (or as an error for addresses in fail) and records what it was asked.
@@ -303,7 +303,7 @@ func TestCorruptServerFileIsKept(t *testing.T) {
 	if err := os.WriteFile(path, []byte(junk), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	st := newServerStore(filepath.Join(dir, "re-psn.ini"))
+	st := newServerStore(filepath.Join(dir, "open-net.ini"))
 	if v := st.view(); v.Error == "" || len(v.Entries) != 0 {
 		t.Fatalf("a corrupt file must show an error and no entries: %+v", v)
 	}
@@ -491,7 +491,7 @@ func TestServerImportStopsAtTheCap(t *testing.T) {
 }
 
 func TestCheckAppendsHistory(t *testing.T) {
-	st := newServerStore(filepath.Join(t.TempDir(), "re-psn.ini"))
+	st := newServerStore(filepath.Join(t.TempDir(), "open-net.ini"))
 	e := servers.Entry{Name: "A", Server: "10.0.0.2:36100"}
 	if err := st.edit(func(l *servers.List) error { return l.Add(e) }); err != nil {
 		t.Fatal(err)
@@ -513,7 +513,7 @@ func TestCheckAppendsHistory(t *testing.T) {
 }
 
 func TestRenameKeepsHistory(t *testing.T) {
-	st := newServerStore(filepath.Join(t.TempDir(), "re-psn.ini"))
+	st := newServerStore(filepath.Join(t.TempDir(), "open-net.ini"))
 	e := servers.Entry{Name: "A", Server: "10.0.0.2:36100"}
 	st.edit(func(l *servers.List) error { return l.Add(e) })
 	st.record(servers.Key(e), Check{Status: "reachable", CheckedAt: time.Now().UnixMilli(), RoundTripMS: 5})
@@ -524,7 +524,7 @@ func TestRenameKeepsHistory(t *testing.T) {
 }
 
 func TestAddressEditDropsHistory(t *testing.T) {
-	st := newServerStore(filepath.Join(t.TempDir(), "re-psn.ini"))
+	st := newServerStore(filepath.Join(t.TempDir(), "open-net.ini"))
 	e := servers.Entry{Name: "A", Server: "10.0.0.2:36100"}
 	st.edit(func(l *servers.List) error { return l.Add(e) })
 	st.record(servers.Key(e), Check{Status: "reachable", CheckedAt: time.Now().UnixMilli(), RoundTripMS: 5})
@@ -537,7 +537,7 @@ func TestAddressEditDropsHistory(t *testing.T) {
 }
 
 func TestRemoveServerPrunesHistory(t *testing.T) {
-	st := newServerStore(filepath.Join(t.TempDir(), "re-psn.ini"))
+	st := newServerStore(filepath.Join(t.TempDir(), "open-net.ini"))
 	a, b := servers.Entry{Name: "A", Server: "10.0.0.2:36100"}, servers.Entry{Name: "B", Server: "10.0.0.3:36100"}
 	st.edit(func(l *servers.List) error { l.Add(a); return l.Add(b) })
 	for _, e := range []servers.Entry{a, b} {
@@ -553,7 +553,7 @@ func TestRemoveServerPrunesHistory(t *testing.T) {
 
 func TestHistoryFailureDoesNotFailCheck(t *testing.T) {
 	dir := t.TempDir()
-	st := newServerStore(filepath.Join(dir, "re-psn.ini"))
+	st := newServerStore(filepath.Join(dir, "open-net.ini"))
 	e := servers.Entry{Name: "A", Server: "10.0.0.2:36100"}
 	st.edit(func(l *servers.List) error { return l.Add(e) })
 	var calls int
@@ -611,7 +611,7 @@ func TestCheckAllWritesOnce(t *testing.T) {
 }
 
 func TestCancelledProbeAddsNothing(t *testing.T) {
-	st := newServerStore(filepath.Join(t.TempDir(), "re-psn.ini"))
+	st := newServerStore(filepath.Join(t.TempDir(), "open-net.ini"))
 	e := servers.Entry{Name: "A", Server: "10.0.0.2:36100"}
 	st.edit(func(l *servers.List) error { return l.Add(e) })
 	var saves int
@@ -629,7 +629,7 @@ func TestCancelledProbeAddsNothing(t *testing.T) {
 }
 
 func TestImportReplacesPrunes(t *testing.T) {
-	st := newServerStore(filepath.Join(t.TempDir(), "re-psn.ini"))
+	st := newServerStore(filepath.Join(t.TempDir(), "open-net.ini"))
 	a, b, c := servers.Entry{Name: "A", Server: "10.0.0.2:36100"}, servers.Entry{Name: "B", Server: "10.0.0.3:36100"}, servers.Entry{Name: "C", Server: "10.0.0.4:36100"}
 	st.edit(func(l *servers.List) error { l.Add(a); return l.Add(b) })
 	for _, e := range []servers.Entry{a, b} {
@@ -647,7 +647,7 @@ func TestImportReplacesPrunes(t *testing.T) {
 }
 
 func TestHistoryWriteNeverGoesBackwards(t *testing.T) {
-	st := newServerStore(filepath.Join(t.TempDir(), "re-psn.ini"))
+	st := newServerStore(filepath.Join(t.TempDir(), "open-net.ini"))
 	e := servers.Entry{Name: "A", Server: "10.0.0.2:36100"}
 	st.edit(func(l *servers.List) error { return l.Add(e) })
 	var wrote []int
@@ -683,7 +683,7 @@ func TestBadHistoryFileTurnsHistoryOff(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "check-history.json")
 	os.WriteFile(path, []byte(`{"version":9,"servers":[]}`), 0o600)
-	st := newServerStore(filepath.Join(dir, "re-psn.ini"))
+	st := newServerStore(filepath.Join(dir, "open-net.ini"))
 	e := servers.Entry{Name: "A", Server: "10.0.0.2:36100"}
 	st.edit(func(l *servers.List) error { return l.Add(e) })
 	st.record(servers.Key(e), Check{Status: "reachable", CheckedAt: time.Now().UnixMilli(), RoundTripMS: 5})
@@ -694,7 +694,7 @@ func TestBadHistoryFileTurnsHistoryOff(t *testing.T) {
 }
 
 func TestReachableWithoutRoomListStoresNoRooms(t *testing.T) {
-	st := newServerStore(filepath.Join(t.TempDir(), "re-psn.ini"))
+	st := newServerStore(filepath.Join(t.TempDir(), "open-net.ini"))
 	e := servers.Entry{Name: "A", Server: "10.0.0.2:36100"}
 	if err := st.edit(func(l *servers.List) error { return l.Add(e) }); err != nil {
 		t.Fatal(err)
@@ -724,7 +724,7 @@ func (emptyRooms) Fetch(context.Context, tui.Query) (tui.Snapshot, error) {
 
 func TestStaleHistoryKeysPrunedAtLoad(t *testing.T) {
 	dir := t.TempDir()
-	cfg := filepath.Join(dir, "re-psn.ini")
+	cfg := filepath.Join(dir, "open-net.ini")
 	live := servers.Entry{Name: "A", Server: "10.0.0.2:36100"}
 	if err := servers.Save(servers.PathFor(cfg), &servers.List{Entries: []servers.Entry{live}}); err != nil {
 		t.Fatal(err)
@@ -761,7 +761,7 @@ func TestStaleHistoryKeysPrunedAtLoad(t *testing.T) {
 }
 
 func TestHistorySummaryInRow(t *testing.T) {
-	st := newServerStore(filepath.Join(t.TempDir(), "re-psn.ini"))
+	st := newServerStore(filepath.Join(t.TempDir(), "open-net.ini"))
 	a, b := servers.Entry{Name: "A", Server: "a.example.org:36100"}, servers.Entry{Name: "B", Server: "b.example.org:36100", StatusURL: "https://b.example.org/status"}
 	if err := st.edit(func(l *servers.List) error { l.Add(a); return l.Add(b) }); err != nil {
 		t.Fatal(err)
@@ -816,7 +816,7 @@ func TestHistorySummaryInRow(t *testing.T) {
 func TestHistorySummaryWhenHistoryIsOff(t *testing.T) {
 	dir := t.TempDir()
 	os.WriteFile(filepath.Join(dir, history.FileName), []byte(`{"version":9,"servers":[]}`), 0o600)
-	st := newServerStore(filepath.Join(dir, "re-psn.ini"))
+	st := newServerStore(filepath.Join(dir, "open-net.ini"))
 	e := servers.Entry{Name: "A", Server: "a.example.org:36100"}
 	st.edit(func(l *servers.List) error { return l.Add(e) })
 	st.record(servers.Key(e), Check{Status: "reachable", CheckedAt: time.Now().UnixMilli(), RoundTripMS: 5})
@@ -918,7 +918,7 @@ func TestClearHistoryRoute(t *testing.T) {
 }
 
 func TestClearHistoryFailedWriteIsReported(t *testing.T) {
-	st := newServerStore(filepath.Join(t.TempDir(), "re-psn.ini"))
+	st := newServerStore(filepath.Join(t.TempDir(), "open-net.ini"))
 	e := servers.Entry{Name: "A", Server: "a.example.org:36100"}
 	st.edit(func(l *servers.List) error { return l.Add(e) })
 	st.record(servers.Key(e), Check{Status: "reachable", CheckedAt: time.Now().UnixMilli(), RoundTripMS: 5})

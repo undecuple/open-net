@@ -119,7 +119,7 @@ func TestColoursInFile(t *testing.T) {
 	}
 
 	// Save and load: the stored set round-trips, other lines in [colours] stay, unset slots are written empty.
-	path := filepath.Join(t.TempDir(), "re-psn", FileName)
+	path := filepath.Join(t.TempDir(), "open-net", FileName)
 	f.Colours = f.Colours.Stored()
 	f.Colours[ColourIndex(ThemeLight, "warn")] = "#123456"
 	if err := Save(path, f); err != nil {

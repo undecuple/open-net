@@ -8,8 +8,8 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
-	"github.com/undecuple/re-psn/app/internal/client"
-	"github.com/undecuple/re-psn/app/internal/config"
+	"github.com/undecuple/open-net/app/internal/client"
+	"github.com/undecuple/open-net/app/internal/config"
 )
 
 // notOverProtocol is what the screen says where the server's status page shows something the game protocol has no
@@ -21,7 +21,7 @@ const notOverProtocol = "not available over the protocol"
 func (m Model) View() tea.View {
 	v := tea.NewView(m.render())
 	v.AltScreen = true
-	v.WindowTitle = "re-psn"
+	v.WindowTitle = "open-net"
 	if !m.opt.NoColor && !m.quitting {
 		v.BackgroundColor, v.ForegroundColor = m.st.bg, m.st.fg
 	}
@@ -79,7 +79,7 @@ var modeHelp = map[config.Mode]string{
 
 func (m Model) renderChooser() string {
 	var b []string
-	b = append(b, m.st.heading.Render("re-psn")+m.st.muted.Render(" · first start"), "")
+	b = append(b, m.st.heading.Render("open-net")+m.st.muted.Render(" · first start"), "")
 	switch m.stage {
 	case stageMode:
 		b = append(b, m.st.text.Render("What is this app for on this machine?"), "")
@@ -130,7 +130,7 @@ func (m Model) problemLines() []string {
 // The home screen: a header, the menu and content panes (or one of them when narrow), a hint bar.
 
 func (m Model) renderHome() string {
-	header := m.st.heading.Render("re-psn") + "  " + m.st.text.Render(m.summary())
+	header := m.st.heading.Render("open-net") + "  " + m.st.text.Render(m.summary())
 	if gap := m.w - lipgloss.Width(header) - len(m.themeName()); gap > 1 {
 		header += strings.Repeat(" ", gap) + m.st.muted.Render(m.themeName())
 	}

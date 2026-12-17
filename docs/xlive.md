@@ -1,7 +1,7 @@
 # The xlive listener
 
 An optional listener that lets Xbox 360 recompilations built for the xlive session protocol find and join sessions
-through re-psn. It is off unless you turn it on.
+through open-net. It is off unless you turn it on.
 
 It is compatible with the session protocol of [sp00nznet/xlive](https://github.com/sp00nznet/xlive), as documented in its
 README. It was written from that protocol description alone, not from that project's code, and it is not part of that
@@ -11,7 +11,7 @@ project. The protocol is theirs; credit for it goes to them.
 
 xlive stands in for Xbox Live session discovery: a game registers a session, other copies of the game search for sessions
 and join one, and the players then talk to each other directly over the game's own network traffic. This listener is the
-session registry part, backed by the same rooms re-psn already keeps for PS3 titles.
+session registry part, backed by the same rooms open-net already keeps for PS3 titles.
 
 It does **not** carry any game traffic. The relay and the UDP probes of the main protocol do not apply to xlive players, so
 there is no XNet traffic relay yet: players still need the game's own UDP to be reachable between them (a forwarded port, a
@@ -22,7 +22,7 @@ do not put it on the internet without knowing that anyone who can reach it can r
 
 | Flag | Variable | Default | What it does |
 |---|---|---|---|
-| `-xlive ADDR` | `RE_PSN_XLIVE` | none (off) | A TCP address for the xlive listener. The protocol's own port is 36000, so `-xlive :36000` (everywhere) or `-xlive 127.0.0.1:36000` (this computer only). Unset or empty, nothing listens. |
+| `-xlive ADDR` | `OPEN_NET_XLIVE` | none (off) | A TCP address for the xlive listener. The protocol's own port is 36000, so `-xlive :36000` (everywhere) or `-xlive 127.0.0.1:36000` (this computer only). Unset or empty, nothing listens. |
 
 The setting is new, so it has no `PSNR_` name. Open the TCP port in the firewall like the game port; it needs no UDP.
 Starting with an address that is reachable from outside logs a warning, because there is no sign-in.
@@ -57,13 +57,13 @@ HELLO, REGISTER, UNREGISTER, LEAVE and HEARTBEAT get no reply when they succeed.
 protocol fixes the layout, not the numbers): 1 bad request, 2 not found, 3 full, 4 limit reached, 5 QoS data too large,
 6 session key already in use.
 
-## How it maps onto re-psn
+## How it maps onto open-net
 
-- **A client** is a re-psn client of the xlive kind once it has said HELLO. It is filed under the title `XL` plus the title
+- **A client** is an open-net client of the xlive kind once it has said HELLO. It is filed under the title `XL` plus the title
   ID as 8 upper-case hex digits (title `0x4D5307E6` is `XL4D5307E6`), so it can never collide with a PS3 communication ID.
   It counts toward `-max-conns` and `-max-conns-per-addr` like any other connection, and it is not a PS3 player: it holds no
   online ID, takes none, and has no UDP token or notices. Its client ID, the one in HELLO_ACK and PLAYER_JOINED, is the
-  ordinary re-psn connection counter.
+  ordinary open-net connection counter.
 - **REGISTER** makes a room in that title. The client is its owner, the maximum is the maximum players, and the XNKID, the
   host's XNADDR from its HELLO and the QoS data are kept with it. A client has one session; a second REGISTER replaces the
   first. A QoS blob over 512 bytes is an ERROR and changes nothing. Within one title an XNKID belongs to one session at a
@@ -99,8 +99,8 @@ protocol fixes the layout, not the numbers): 1 bad request, 2 not found, 3 full,
 ## What it adds to the status views
 
 - `/api/stats` has `xlive`: `{"connections": N, "sessions": N}`, both 0 when the listener is off. Its connections are also
-  in `re_psn_connections_open`, and its sessions are also in the room counts.
-- `/metrics` has the gauges `re_psn_xlive_connections` and `re_psn_xlive_sessions`, with no labels.
+  in `open_net_connections_open`, and its sessions are also in the room counts.
+- `/metrics` has the gauges `open_net_xlive_connections` and `open_net_xlive_sessions`, with no labels.
 - A room that is a session has `"xlive": true` in `/api/stats` and `/api/rooms`.
 
 ## Not done yet

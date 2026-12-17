@@ -1,7 +1,7 @@
 # Requesting a title
 
 How to ask for a game title to be added to the known list or to have its test level recorded, and what the
-maintainers do with the request. re-psn is unofficial fan work and is not affiliated with Sony.
+maintainers do with the request. open-net is unofficial fan work and is not affiliated with Sony.
 
 ## Contents
 
@@ -22,11 +22,11 @@ Two files make a title special:
 - **`server/titles.tsv`** is a table of ID, display name and serials. It is read once at start and changes only how the
   status page and `/api/stats` label a title (`[Killzone 3 (BCUS98234, BCES01007)]` instead of the bare ID). A row is not
   a support claim.
-- **`-no-peer-titles`** (`RE_PSN_NO_PEER_TITLES`) is a server setting that lists IDs of titles that use no peer traffic.
+- **`-no-peer-titles`** (`OPEN_NET_NO_PEER_TITLES`) is a server setting that lists IDs of titles that use no peer traffic.
   For them the server answers no UDP probe, relays nothing and sends no relay route. Rooms and scores still work. See
   [running.md](running.md) and [public-server.md](public-server.md).
 
-What a title needs to work with re-psn:
+What a title needs to work with open-net:
 
 1. A communication ID of 1 to 12 bytes; the server checks nothing else, except that the prefix `DEVL` is reserved for
    [development titles](dev-server.md#development-titles) (`DEVL00001_00`), which only a server started with `-dev-titles`
@@ -43,7 +43,7 @@ peer traffic or sync works.
 ## What is not possible
 
 - The server carries no game code and no game data. Room blobs are capped at 4096 bytes.
-- A stock game cannot use re-psn by itself. Its online calls must be mapped to the client by the title's own developers
+- A stock game cannot use open-net by itself. Its online calls must be mapped to the client by the title's own developers
   or by a patch or recompilation project for that title. A request cannot change that.
 - Game material is never sent here: no disc or update files, keys, firmware, saves or links to them.
 - Titles that need a publisher backend, other Sony services or genuine PSN authentication are out of scope. [medius-scope.md](medius-scope.md) is a scope
@@ -51,7 +51,7 @@ peer traffic or sync works.
 
 ## What to send
 
-Open a [title request](https://github.com/undecuple/re-psn/issues/new?template=title_request.yml). Give:
+Open a [title request](https://github.com/undecuple/open-net/issues/new?template=title_request.yml). Give:
 
 - **Title name and region.** Serials are fine if you read them from your own disc's files.
 - **NP communication ID.** The name of the title's trophy data directory, on a copy you own. It looks like `NPWR00001_00`; it is not the serial. Say where you read it.
@@ -84,7 +84,7 @@ Whatever the result, the reply states the test level. The form's level choice is
 | Tested with a real client | The title itself, with a client integration, ran against a server and its actions were seen working, with the log. Say which features and which network cases. |
 
 To loopback-test a title's ID on your own machine: follow the build steps in [integrating.md](integrating.md#first-test-the-server-and-c-client-without-a-game) but
-change the `RE-PSN-DEMO` constant in `client/examples/minimal.c` to the ID, rebuild, and run the server with `-v` (the same as
+change the `OPENNET-DEMO` constant in `client/examples/minimal.c` to the ID, rebuild, and run the server with `-v` (the same as
 `-log-level debug`) so its log shows the ID and room events. Do not commit that edit; send the log lines.
 
 The [features list](features.md) uses the same honesty: it says what was run and what was not.

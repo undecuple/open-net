@@ -17,9 +17,9 @@ import (
 
 // A small tree with every file scripts/bump-version.sh touches, at version 0.3.1.
 var fixtureTree = map[string]string{
-	"VERSION":                    "0.3.1\n",
-	"server/main.go":             "package main\n\nvar version = \"0.3.1\"\n",
-	"app/cmd/re-psn-app/main.go": "package main\n\nvar version = \"0.3.1\"\n",
+	"VERSION":                      "0.3.1\n",
+	"server/main.go":               "package main\n\nvar version = \"0.3.1\"\n",
+	"app/cmd/open-net-app/main.go": "package main\n\nvar version = \"0.3.1\"\n",
 	"README.md": "# x\n\n**<!-- version -->v0.3.1<!-- /version -->, alpha.** Get " +
 		"<!-- version -->[0.3.1](https://example.invalid/r/releases/tag/v0.3.1)<!-- /version -->.\n\nLog: version=0.3.1\n",
 	"CHANGELOG.md": `# Changelog
@@ -119,8 +119,8 @@ func TestVersionAgreesCatchesEachPlace(t *testing.T) {
 		"VERSION":        {"VERSION", "0.3.2\n"},
 		"main.go":        {"server/main.go", "package main\n\nvar version = \"0.3.0\"\n"},
 		"main.go ldflag": {"server/main.go", "package main\n\nvar version string\n"},
-		"app main.go":    {"app/cmd/re-psn-app/main.go", "package main\n\nvar version = \"0.3.0\"\n"},
-		"app ldflag":     {"app/cmd/re-psn-app/main.go", "package main\n\nvar version string\n"},
+		"app main.go":    {"app/cmd/open-net-app/main.go", "package main\n\nvar version = \"0.3.0\"\n"},
+		"app ldflag":     {"app/cmd/open-net-app/main.go", "package main\n\nvar version string\n"},
 		"CHANGELOG":      {"CHANGELOG.md", "## [Unreleased]\n\n## [0.3.2] - 2026-11-01\n"},
 		"README span":    {"README.md", "<!-- version -->v0.3.1<!-- /version --> <!-- version -->0.3.0<!-- /version -->\n"},
 		"README none":    {"README.md", "v0.3.1\n"},
@@ -143,7 +143,7 @@ func TestReleaseNotes(t *testing.T) {
 		files[k] = v
 	}
 	files["CHANGELOG.md"] = strings.ReplaceAll(fixtureTree["CHANGELOG.md"], "\n", "\r\n") // CRLF in, LF out
-	files["extra.md"] = "### Files\r\n\r\nre-psn-v0.3.1-linux-amd64.tar.gz\r\n"
+	files["extra.md"] = "### Files\r\n\r\nopen-net-v0.3.1-linux-amd64.tar.gz\r\n"
 	root := newTree(t, files)
 	notice := "Pre-release: this is a 0.x version and may change without notice.\n\n"
 	closing := "Next release: when ready\n"
@@ -155,7 +155,7 @@ func TestReleaseNotes(t *testing.T) {
 		{[]string{"0.3.0"}, notice + "### Added\n- First.\n\n" + closing},
 		{[]string{"--unreleased"}, notice + "### Added\n- New thing.\n  More of it.\n\n### Fixed\n- A fix.\n\n" + closing},
 		{[]string{"--extra", "extra.md", "0.3.1"},
-			notice + "### Fixed\n- Old fix.\n\n### Files\n\nre-psn-v0.3.1-linux-amd64.tar.gz\n\n" + closing},
+			notice + "### Fixed\n- Old fix.\n\n### Files\n\nopen-net-v0.3.1-linux-amd64.tar.gz\n\n" + closing},
 	} {
 		out, errout, err := run(t, root, "sh", append([]string{"scripts/release-notes.sh"}, c.args...)...)
 		if err != nil {
@@ -247,7 +247,7 @@ func TestBumpVersion(t *testing.T) {
 	if err != nil {
 		t.Fatalf("dry run: %v: %s", err, errout)
 	}
-	for _, want := range []string{"+++ b/VERSION", "+0.4.0", "+++ b/server/main.go", `+var version = "0.4.0"`, "+++ b/app/cmd/re-psn-app/main.go",
+	for _, want := range []string{"+++ b/VERSION", "+0.4.0", "+++ b/server/main.go", `+var version = "0.4.0"`, "+++ b/app/cmd/open-net-app/main.go",
 		"+++ b/CHANGELOG.md", "+## [0.4.0] - 2026-11-05", "+[0.4.0]: https://example.invalid/r/compare/v0.3.1...v0.4.0",
 		"+++ b/README.md", "<!-- version -->v0.4.0<!-- /version -->"} {
 		if !strings.Contains(out, want) {
@@ -279,7 +279,7 @@ func TestBumpVersion(t *testing.T) {
 		t.Errorf("README.md:\n%s\nwant:\n%s", got, wantReadme)
 	}
 	st, _, _ := run(t, root, "git", "status", "--porcelain")
-	if st != " M CHANGELOG.md\n M README.md\n M VERSION\n M app/cmd/re-psn-app/main.go\n M server/main.go\n" {
+	if st != " M CHANGELOG.md\n M README.md\n M VERSION\n M app/cmd/open-net-app/main.go\n M server/main.go\n" {
 		t.Errorf("the bump changed other files:\n%s", st)
 	}
 	notes, errout, err := run(t, root, "sh", "scripts/release-notes.sh", "0.4.0")
@@ -421,10 +421,10 @@ func TestAppImagePinsAgree(t *testing.T) {
 
 // releaseAssets is the ten release assets for a tag, sorted as the C locale sorts them.
 func releaseAssets(tag string) []string {
-	return []string{"SHA256SUMS", "install.ps1", "install.sh", "re-psn-app-" + tag + "-linux-amd64.tar.gz",
-		"re-psn-app-" + tag + "-linux-arm64.tar.gz", "re-psn-app-" + tag + "-windows-amd64.zip",
-		"re-psn-" + tag + "-linux-amd64.tar.gz", "re-psn-" + tag + "-linux-arm64.tar.gz",
-		"re-psn-" + tag + "-windows-amd64.zip", "re-psn-" + tag + "-x86_64.AppImage"}
+	return []string{"SHA256SUMS", "install.ps1", "install.sh", "open-net-app-" + tag + "-linux-amd64.tar.gz",
+		"open-net-app-" + tag + "-linux-arm64.tar.gz", "open-net-app-" + tag + "-windows-amd64.zip",
+		"open-net-" + tag + "-linux-amd64.tar.gz", "open-net-" + tag + "-linux-arm64.tar.gz",
+		"open-net-" + tag + "-windows-amd64.zip", "open-net-" + tag + "-x86_64.AppImage"}
 }
 
 // sumsLine is the SHA256SUMS line for data, in the format sha256sum writes.
@@ -511,7 +511,7 @@ func TestCheckReleaseAssets(t *testing.T) {
 		t.Fatalf("ten good assets: want a pass, got %v %q", err, out)
 	}
 
-	appimage := "re-psn-" + tag + "-x86_64.AppImage"
+	appimage := "open-net-" + tag + "-x86_64.AppImage"
 	otherSh := map[string][]byte{"install.sh": []byte("#!/bin/sh\necho other\n")}
 	otherPs1 := map[string][]byte{"install.ps1": []byte("Write-Output other\n")}
 	ps1Line := sumsLine("install.ps1", script("install.ps1"))
@@ -523,8 +523,8 @@ func TestCheckReleaseAssets(t *testing.T) {
 	}{
 		{"install.ps1 missing", "not the ten assets", assets("install.ps1", nil), sums(assets("install.ps1", nil)), nil},
 		{"install.sh missing", "not the ten assets", assets("install.sh", nil), sums(assets("install.sh", nil)), nil},
-		{"an app archive missing", "not the ten assets", assets("re-psn-app-"+tag+"-windows-amd64.zip", nil),
-			sums(assets("re-psn-app-"+tag+"-windows-amd64.zip", nil)), nil},
+		{"an app archive missing", "not the ten assets", assets("open-net-app-"+tag+"-windows-amd64.zip", nil),
+			sums(assets("open-net-app-"+tag+"-windows-amd64.zip", nil)), nil},
 		{"the AppImage missing", "not the ten assets", assets(appimage, nil), sums(assets(appimage, nil)), nil},
 		{"an extra file", "not the ten assets", good, text, []string{"notes.md"}},
 		{"an extra hidden file", "not the ten assets", good, text, []string{".x"}},
@@ -578,7 +578,7 @@ func TestReleaseAssetListsAgree(t *testing.T) {
 	}
 	wantLine := func(file, variable string) string {
 		t.Helper()
-		m := regexp.MustCompile(`(?m)^\s*want="(re-psn-\$`+variable+`[^"]*)"$`).FindAllStringSubmatch(read(file), -1)
+		m := regexp.MustCompile(`(?m)^\s*want="(open-net-\$`+variable+`[^"]*)"$`).FindAllStringSubmatch(read(file), -1)
 		if len(m) != 1 {
 			t.Fatalf("%s: want one want=\"...\" asset list, got %d", file, len(m))
 		}
@@ -650,7 +650,7 @@ func TestReleaseCheckWorkflow(t *testing.T) {
 		{name: "old v0.4.0 seven assets", tag: "v0.4.0", seven: true, wantMetadata: true, wantCmp: true},
 		{name: "v0.4.0 with the app archives", tag: "v0.4.0"},
 		{name: "new ten assets", tag: "v0.3.1", wantMetadata: true, wantCmp: true},
-		{name: "new missing app archive", tag: "v0.3.1", drop: "re-psn-app-v0.3.1-windows-amd64.zip"},
+		{name: "new missing app archive", tag: "v0.3.1", drop: "open-net-app-v0.3.1-windows-amd64.zip"},
 		{name: "new missing sh", tag: "v0.3.1", drop: "install.sh"},
 		{name: "new missing ps1", tag: "v0.3.1", drop: "install.ps1"},
 		{name: "new extra asset", tag: "v0.3.1", extra: true},
@@ -674,12 +674,12 @@ func TestReleaseCheckWorkflow(t *testing.T) {
 				// v0.2.0 shipped each download with its own .sha256 file.
 				names = []string{"SHA256SUMS"}
 				for _, base := range []string{"linux-amd64.tar.gz", "linux-arm64.tar.gz", "windows-amd64.zip", "x86_64.AppImage"} {
-					name := "re-psn-v0.2.0-" + base
+					name := "open-net-v0.2.0-" + base
 					names = append(names, name, name+".sha256")
 				}
 			}
 			for _, name := range names {
-				if name == c.drop || ((c.seven || c.historical) && strings.HasPrefix(name, "re-psn-app-")) || (c.historical && (name == "install.sh" || name == "install.ps1")) {
+				if name == c.drop || ((c.seven || c.historical) && strings.HasPrefix(name, "open-net-app-")) || (c.historical && (name == "install.sh" || name == "install.ps1")) {
 					continue
 				}
 				assets = append(assets, map[string]string{"name": name})
@@ -704,14 +704,14 @@ func TestReleaseCheckWorkflow(t *testing.T) {
 			write("gh", `#!/bin/sh
 set -eu
 case "$*" in
-  "api repos/example/re-psn/releases/tags/$TAG") cat "$RUNNER_TEMP/fixture.json" ;;
-  "api -H Accept: application/vnd.github.raw+json repos/example/re-psn/contents/scripts/install.sh?ref=$TAG") cat "$RUNNER_TEMP/source-install.sh" ;;
-  "api -H Accept: application/vnd.github.raw+json repos/example/re-psn/contents/scripts/install.ps1?ref=$TAG") cat "$RUNNER_TEMP/source-install.ps1" ;;
+  "api repos/example/open-net/releases/tags/$TAG") cat "$RUNNER_TEMP/fixture.json" ;;
+  "api -H Accept: application/vnd.github.raw+json repos/example/open-net/contents/scripts/install.sh?ref=$TAG") cat "$RUNNER_TEMP/source-install.sh" ;;
+  "api -H Accept: application/vnd.github.raw+json repos/example/open-net/contents/scripts/install.ps1?ref=$TAG") cat "$RUNNER_TEMP/source-install.ps1" ;;
   *) echo 'unexpected API call' >&2; exit 1 ;;
 esac
 `)
 			env := append(append([]string{}, gitEnv...), "PATH="+root+string(os.PathListSeparator)+os.Getenv("PATH"),
-				"TAG="+c.tag, "GITHUB_REPOSITORY=example/re-psn", "RUNNER_TEMP="+root,
+				"TAG="+c.tag, "GITHUB_REPOSITORY=example/open-net", "RUNNER_TEMP="+root,
 				"GITHUB_ENV="+filepath.Join(root, "env"))
 			runStep := func(script string) (string, error) {
 				cmd := exec.Command("bash", "-e", "-o", "pipefail", "-c", script)
@@ -755,7 +755,7 @@ func TestReleaseBuildShellDir(t *testing.T) {
 		t.Fatal(err)
 	}
 	shells := t.TempDir()
-	names := []string{"re-psn-window-windows-amd64.exe", "re-psn-window-linux-amd64", "re-psn-window-linux-arm64"}
+	names := []string{"open-net-window-windows-amd64.exe", "open-net-window-linux-amd64", "open-net-window-linux-arm64"}
 	for _, n := range names[:2] {
 		if err := os.WriteFile(filepath.Join(shells, n), []byte("bin"), 0o755); err != nil {
 			t.Fatal(err)
@@ -769,7 +769,7 @@ func TestReleaseBuildShellDir(t *testing.T) {
 			}
 		}
 		_, errout, err := run(t, root, "bash", "scripts/release-build.sh", "v0.3.1", "--shell-dir", shells)
-		if err == nil || !strings.Contains(errout, "re-psn-window-linux-arm64 is missing or empty") {
+		if err == nil || !strings.Contains(errout, "open-net-window-linux-arm64 is missing or empty") {
 			t.Fatalf("%q: want a missing-window error, got %v %q", missing, err, errout)
 		}
 		if _, e := os.Stat(keep); e != nil {
@@ -790,7 +790,7 @@ func TestReleaseBuildLicenceFile(t *testing.T) {
 	needShell(t, "bash", "zip", "unzip", "tar", "sha256sum")
 	root := newTree(t, nil)
 	shells := t.TempDir()
-	for _, n := range []string{"re-psn-window-windows-amd64.exe", "re-psn-window-linux-amd64", "re-psn-window-linux-arm64"} {
+	for _, n := range []string{"open-net-window-windows-amd64.exe", "open-net-window-linux-amd64", "open-net-window-linux-arm64"} {
 		if err := os.WriteFile(filepath.Join(shells, n), []byte("bin"), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -866,12 +866,12 @@ func TestReleaseBuildLicenceFile(t *testing.T) {
 		t.Fatalf("release-build with both options: %v\n%s", err, out)
 	}
 	for _, c := range []struct{ archive, member string }{
-		{"re-psn-v0.3.1-windows-amd64.zip", "re-psn-v0.3.1-windows-amd64/THIRD-PARTY-GO.txt"},
-		{"re-psn-v0.3.1-linux-amd64.tar.gz", "re-psn-v0.3.1-linux-amd64/THIRD-PARTY-GO.txt"},
-		{"re-psn-v0.3.1-linux-arm64.tar.gz", "re-psn-v0.3.1-linux-arm64/THIRD-PARTY-GO.txt"},
-		{"re-psn-app-v0.3.1-windows-amd64.zip", "re-psn-app-v0.3.1-windows-amd64/THIRD-PARTY-GO.txt"},
-		{"re-psn-app-v0.3.1-linux-amd64.tar.gz", "re-psn-app-v0.3.1-linux-amd64/THIRD-PARTY-GO.txt"},
-		{"re-psn-app-v0.3.1-linux-arm64.tar.gz", "re-psn-app-v0.3.1-linux-arm64/THIRD-PARTY-GO.txt"},
+		{"open-net-v0.3.1-windows-amd64.zip", "open-net-v0.3.1-windows-amd64/THIRD-PARTY-GO.txt"},
+		{"open-net-v0.3.1-linux-amd64.tar.gz", "open-net-v0.3.1-linux-amd64/THIRD-PARTY-GO.txt"},
+		{"open-net-v0.3.1-linux-arm64.tar.gz", "open-net-v0.3.1-linux-arm64/THIRD-PARTY-GO.txt"},
+		{"open-net-app-v0.3.1-windows-amd64.zip", "open-net-app-v0.3.1-windows-amd64/THIRD-PARTY-GO.txt"},
+		{"open-net-app-v0.3.1-linux-amd64.tar.gz", "open-net-app-v0.3.1-linux-amd64/THIRD-PARTY-GO.txt"},
+		{"open-net-app-v0.3.1-linux-arm64.tar.gz", "open-net-app-v0.3.1-linux-arm64/THIRD-PARTY-GO.txt"},
 	} {
 		var out string
 		var err error
@@ -885,9 +885,9 @@ func TestReleaseBuildLicenceFile(t *testing.T) {
 		}
 	}
 	for _, c := range []struct{ archive, member string }{
-		{"re-psn-app-v0.3.1-windows-amd64.zip", "re-psn-app-v0.3.1-windows-amd64/THIRD-PARTY-WINDOW.txt"},
-		{"re-psn-app-v0.3.1-linux-amd64.tar.gz", "re-psn-app-v0.3.1-linux-amd64/THIRD-PARTY-WINDOW.txt"},
-		{"re-psn-app-v0.3.1-linux-arm64.tar.gz", "re-psn-app-v0.3.1-linux-arm64/THIRD-PARTY-WINDOW.txt"},
+		{"open-net-app-v0.3.1-windows-amd64.zip", "open-net-app-v0.3.1-windows-amd64/THIRD-PARTY-WINDOW.txt"},
+		{"open-net-app-v0.3.1-linux-amd64.tar.gz", "open-net-app-v0.3.1-linux-amd64/THIRD-PARTY-WINDOW.txt"},
+		{"open-net-app-v0.3.1-linux-arm64.tar.gz", "open-net-app-v0.3.1-linux-arm64/THIRD-PARTY-WINDOW.txt"},
 	} {
 		var out string
 		var err error
@@ -901,11 +901,11 @@ func TestReleaseBuildLicenceFile(t *testing.T) {
 		}
 	}
 	// Every archive also holds LICENSE-MIT, the MIT text that covers the C client and upstream psnr's code.
-	for _, a := range []string{"re-psn-v0.3.1-windows-amd64", "re-psn-v0.3.1-linux-amd64", "re-psn-v0.3.1-linux-arm64",
-		"re-psn-app-v0.3.1-windows-amd64", "re-psn-app-v0.3.1-linux-amd64", "re-psn-app-v0.3.1-linux-arm64"} {
+	for _, a := range []string{"open-net-v0.3.1-windows-amd64", "open-net-v0.3.1-linux-amd64", "open-net-v0.3.1-linux-arm64",
+		"open-net-app-v0.3.1-windows-amd64", "open-net-app-v0.3.1-linux-amd64", "open-net-app-v0.3.1-linux-arm64"} {
 		var out string
 		var err error
-		if strings.HasPrefix(a, "re-psn-v0.3.1-windows") || strings.HasPrefix(a, "re-psn-app-v0.3.1-windows") {
+		if strings.HasPrefix(a, "open-net-v0.3.1-windows") || strings.HasPrefix(a, "open-net-app-v0.3.1-windows") {
 			out, _, err = run(t, dist, "unzip", "-p", a+".zip", a+"/LICENSE-MIT")
 		} else {
 			out, _, err = run(t, dist, "tar", "-xzOf", a+".tar.gz", a+"/LICENSE-MIT")

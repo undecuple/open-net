@@ -1,7 +1,7 @@
 {
  "version": "0.17.0",
  "stage": "pre-release",
- "repository": "https://github.com/undecuple/re-psn",
+ "repository": "https://github.com/undecuple/open-net",
  "go": "1.22",
  "status_counts": {
   "available": 52,
@@ -161,7 +161,7 @@
    "id": "metrics-endpoint",
    "area": "Metrics",
    "feature": "Metrics endpoint",
-   "detail": "`-metrics` (`RE_PSN_METRICS`, off by default, needs `-http`) serves `/metrics` in the Prometheus text format on the status listener, behind `-http-token` exactly like `/api/stats`: open connections, players, verified players, rooms by visibility, relay streams, accepted connections, TCP refusals by reason (connection limits, banned addresses, missing PROXY headers, and the not-signed-in limits and sign-in deadline of `-require-pass connect`), requests refused before sign-in, UDP drops by reason (including refused LAN DISCOVER requests and failed replies), accepted UDP probes, relayed datagrams, and relay bytes. Values are read into the same snapshot as `/api/stats`; open connections, relay streams and the counts added after 0.15.0 have no `/api/stats` field. The only labels are `visibility` and `reason`, from fixed lists: no names, addresses, room IDs or codes, titles or tokens.",
+   "detail": "`-metrics` (`OPEN_NET_METRICS`, off by default, needs `-http`) serves `/metrics` in the Prometheus text format on the status listener, behind `-http-token` exactly like `/api/stats`: open connections, players, verified players, rooms by visibility, relay streams, accepted connections, TCP refusals by reason (connection limits, banned addresses, missing PROXY headers, and the not-signed-in limits and sign-in deadline of `-require-pass connect`), requests refused before sign-in, UDP drops by reason (including refused LAN DISCOVER requests and failed replies), accepted UDP probes, relayed datagrams, and relay bytes. Values are read into the same snapshot as `/api/stats`; open connections, relay streams and the counts added after 0.15.0 have no `/api/stats` field. The only labels are `visibility` and `reason`, from fixed lists: no names, addresses, room IDs or codes, titles or tokens.",
    "status": "available",
    "since": "0.15.0",
    "evidence": "server/metrics.go, TestMetricsOffByDefault, TestMetricsTokenLikeStats, TestMetricsMethodsAndHeaders, TestMetricsFormat, TestMetricsLabelsFromFixedLists, TestMetricsMatchStats, TestMetricsCountConnectionRefusals, TestMetricsCountSignInTimeouts, TestMetricsCountProbesAndRelayedDatagrams, TestMetricsFlagAndVariable, TestMetricsRequiresStatusListener, docs/api.md",
@@ -197,10 +197,10 @@
    "id": "deploy-examples",
    "area": "Deployment",
    "feature": "Settings file, service unit and Traefik example",
-   "detail": "`deploy/` holds `re-psn.env.example` (every setting, commented), a systemd unit and a Traefik config that sends PROXY v2. The release archives carry them as `examples/`.",
+   "detail": "`deploy/` holds `open-net.env.example` (every setting, commented), a systemd unit and a Traefik config that sends PROXY v2. The release archives carry them as `examples/`.",
    "status": "available",
    "since": "0.2.0",
-   "evidence": "deploy/re-psn.env.example, deploy/re-psn.service, deploy/traefik/dynamic.yml, scripts/check-deploy.sh, docs/running.md, #10",
+   "evidence": "deploy/open-net.env.example, deploy/open-net.service, deploy/traefik/dynamic.yml, scripts/check-deploy.sh, docs/running.md, #10",
    "note": "`scripts/check-deploy.sh` checks the env file and the unit against the server's flags. The Traefik run (Traefik 3.1 under Podman) is recorded in docs/running.md; no run of the systemd unit is recorded.",
    "status_label": "available",
    "status_class": "ok"
@@ -236,7 +236,7 @@
    "detail": "A disabled systemd-journal filter/jail example for repeated HTTP status-token refusals. Uses JSON logs and a host TCP status-port action, with setup, firewall placement, validation and recovery instructions.",
    "status": "unverified",
    "since": "0.4.0",
-   "evidence": "deploy/fail2ban/re-psn-status.conf, deploy/fail2ban/re-psn-status.local, docs/fail2ban.md, tools/check_fail2ban.py, TestHTTPStatusFail2banFixtures",
+   "evidence": "deploy/fail2ban/open-net-status.conf, deploy/fail2ban/open-net-status.local, docs/fail2ban.md, tools/check_fail2ban.py, TestHTTPStatusFail2banFixtures",
    "note": "Offline synthetic HTTP/logger and native fail2ban-engine checks do not establish live journal/firewall enforcement. Game TCP/UDP, proxy/CDN and bridged-container enforcement are outside the sample's scope; install and verify fail2ban separately.",
    "status_label": "not yet verified",
    "status_class": "unv"
@@ -245,7 +245,7 @@
    "id": "deploy-container",
    "area": "Deployment",
    "feature": "Docker and Podman",
-   "detail": "A two-stage Dockerfile and a compose file in `docker/`, configured only by `RE_PSN_*` variables. The status page is off until `RE_PSN_HTTP` is set.",
+   "detail": "A two-stage Dockerfile and a compose file in `docker/`, configured only by `OPEN_NET_*` variables. The status page is off until `OPEN_NET_HTTP` is set.",
    "status": "available",
    "since": "0.2.0",
    "evidence": "docker/Dockerfile, docker/docker-compose.yml, docker/docker-compose.host.yml, docker/docker-compose.test.yml, docker/README.md, lab/run.sh, #11",
@@ -256,8 +256,8 @@
   {
    "id": "settings-env",
    "area": "Settings",
-   "feature": "Flags and RE_PSN_* variables",
-   "detail": "Every flag can be set as `RE_PSN_<FLAG>`; the old `PSNR_<FLAG>` names still work as aliases. A flag wins, then `RE_PSN_`, then `PSNR_`. An old name logs a warning that names the variables, never the value. `-tcp-addr` and `-udp-addr` give the two game sockets their own addresses. A bad value stops the server at start.",
+   "feature": "Flags and OPEN_NET_* variables",
+   "detail": "Every flag can be set as `OPEN_NET_<FLAG>`; the old `PSNR_<FLAG>` names still work as aliases. A flag wins, then `OPEN_NET_`, then `PSNR_`. An old name logs a warning that names the variables, never the value. `-tcp-addr` and `-udp-addr` give the two game sockets their own addresses. A bad value stops the server at start.",
    "status": "available",
    "since": "0.2.0",
    "evidence": "server/config.go, TestEnvAlias, TestEnvNoticeHidesValue, TestFlagBeatsEnv, TestEnvBad, TestListenAddrs, #8, #17",
@@ -269,7 +269,7 @@
    "id": "store-interface",
    "area": "Storage",
    "feature": "Storage interface",
-   "detail": "A storage layer with an in-memory backend, the leaderboards wired through it, and a `-db` (`RE_PSN_DB`) setting. Off by default, so nothing changes unless a host turns it on.",
+   "detail": "A storage layer with an in-memory backend, the leaderboards wired through it, and a `-db` (`OPEN_NET_DB`) setting. Off by default, so nothing changes unless a host turns it on.",
    "status": "available",
    "since": "0.2.0",
    "evidence": "server/store/store.go, server/store/storetest/storetest.go, TestMemoryContract, TestDBSetting, TestDBNotLogged, TestScoreStoreFailure, TestScoresOutsideRoomLock, #22",
@@ -441,7 +441,7 @@
    "status": "partial",
    "since": "0.14.0",
    "evidence": "app/internal/webui/doctor.go, app/internal/webui/doctor_test.go, TestAnalyzeDoctor, TestGatherDoctorAgainstALocalServer, TestGatherDoctorUDPUnanswered, TestDoctorRoute, docs/client-ui.md",
-   "note": "The desktop app's connection doctor (browser interface, not `re-psn-app tui`) checks a player's saved server step by step: the name lookup, the TCP game port and HELLO (with its round trip), a few UDP probes, the address the server sees (a router or carrier-grade NAT in between), whether the router kept the UDP port, and the relay flag the server sends; each problem comes with advice and the result can be copied as a report. Missing: the NAT type (one server cannot show symmetric NAT), whether another player can be reached, packet loss, whether each peer is up, and any check from inside a game or room.",
+   "note": "The desktop app's connection doctor (browser interface, not `open-net-app tui`) checks a player's saved server step by step: the name lookup, the TCP game port and HELLO (with its round trip), a few UDP probes, the address the server sees (a router or carrier-grade NAT in between), whether the router kept the UDP port, and the relay flag the server sends; each problem comes with advice and the result can be copied as a report. Missing: the NAT type (one server cannot show symmetric NAT), whether another player can be reached, packet loss, whether each peer is up, and any check from inside a game or room.",
    "status_label": "partial",
    "status_class": "warn"
   },
@@ -521,7 +521,7 @@
    "id": "app-client",
    "area": "Client",
    "feature": "Go client package",
-   "detail": "`app/internal/client`: a Go client for the TCP protocol, for the desktop app. HELLO, heartbeat, create, search, join and leave rooms, record and read scores, and the member and route pushes, with typed messages and errors. `re-psn-app check HOST:PORT` uses it.",
+   "detail": "`app/internal/client`: a Go client for the TCP protocol, for the desktop app. HELLO, heartbeat, create, search, join and leave rooms, record and read scores, and the member and route pushes, with typed messages and errors. `open-net-app check HOST:PORT` uses it.",
    "status": "partial",
    "since": "0.3.0",
    "evidence": "app/internal/client, TestConformanceRoomsAndScores, TestConformanceRelayRoute, TestConformanceErrors",
@@ -533,11 +533,11 @@
    "id": "app-tui",
    "area": "Client",
    "feature": "Advanced terminal client",
-   "detail": "`re-psn-app tui`: Play/Host/Both chooser, Rooms/Leaderboards and optional read-only HTTP Server tab, settings, local Profile/Trophies/Friends and an owned Host pane. A narrow layout separates menu/content below 70 columns. Bubble Tea/Lip Gloss provide dark/light terminal appearance.",
+   "detail": "`open-net-app tui`: Play/Host/Both chooser, Rooms/Leaderboards and optional read-only HTTP Server tab, settings, local Profile/Trophies/Friends and an owned Host pane. A narrow layout separates menu/content below 70 columns. Bubble Tea/Lip Gloss provide dark/light terminal appearance.",
    "status": "partial",
    "since": "0.3.0",
    "evidence": "app/internal/tui, app/internal/desktop, app/internal/host, app/internal/tui/http_status.go, app/README.md",
-   "note": "The no-argument launch now opens the local client, in the native window when re-psn-window is installed beside the app and in the browser otherwise. Terminal Host explicitly starts/stops only its child; it does not launch/join a game or configure a recomp. HTTP status adds version/totals/public members/board summaries and can fall back to the game protocol. Linux terminal checks are synthetic; native Windows terminal behavior remains unverified. Packaged Windows browser app uses a GUI subsystem; console builds support terminal development.",
+   "note": "The no-argument launch now opens the local client, in the native window when open-net-window is installed beside the app and in the browser otherwise. Terminal Host explicitly starts/stops only its child; it does not launch/join a game or configure a recomp. HTTP status adds version/totals/public members/board summaries and can fall back to the game protocol. Linux terminal checks are synthetic; native Windows terminal behavior remains unverified. Packaged Windows browser app uses a GUI subsystem; console builds support terminal development.",
    "status_label": "partial",
    "status_class": "warn"
   },
@@ -548,8 +548,8 @@
    "detail": "Current source has independent Play target and local Host configuration, explicit owned start/stop, authenticated reopen, local trophy/friend extras and encrypted recovery. Ordinary game networking and standalone hosting do not need the app, a profile or an account.",
    "status": "partial",
    "since": "0.5.0",
-   "evidence": "app/cmd/re-psn-app/ui.go, app/internal/host, app/internal/appinstance, docs/client-ui.md",
-   "note": "No joining/configuration adapter: the Games list (v0.11.0) remembers a saved server and online ID per game and shows the line to give the game; Play starts a game only when the player saved a program for it, passing `PSNR_SERVER`, `PSNR_TITLE` and `PSNR_ROOM` (docs/sdk-guide.md, Started by the desktop app). Archives hold the app, re-psn-host and the re-psn-window native window; the window needs the system web view (WebKitGTK 4.1 on Linux, WebView2 on Windows), and the browser remains the fallback. Closing a tab keeps its controller/host alive; Stop app ends what it owns. Linux synthetic runtime and Windows PE/Wine controller evidence are distinct; Wine UDP setup fails and does not establish native Windows hosting.",
+   "evidence": "app/cmd/open-net-app/ui.go, app/internal/host, app/internal/appinstance, docs/client-ui.md",
+   "note": "No joining/configuration adapter: the Games list (v0.11.0) remembers a saved server and online ID per game and shows the line to give the game; Play starts a game only when the player saved a program for it, passing `PSNR_SERVER`, `PSNR_TITLE` and `PSNR_ROOM` (docs/sdk-guide.md, Started by the desktop app). Archives hold the app, open-net-host and the open-net-window native window; the window needs the system web view (WebKitGTK 4.1 on Linux, WebView2 on Windows), and the browser remains the fallback. Closing a tab keeps its controller/host alive; Stop app ends what it owns. Linux synthetic runtime and Windows PE/Wine controller evidence are distinct; Wine UDP setup fails and does not establish native Windows hosting.",
    "status_label": "partial",
    "status_class": "warn"
   },
@@ -561,7 +561,7 @@
    "status": "partial",
    "since": "0.7.0",
    "evidence": "app/internal/webui, app/internal/desktop/browser.go, tools/client_ui.test.js, tools/client_browser_check.mjs, docs/client-ui.md",
-   "note": "No frontend dependencies or external assets. The interface is shown in the native window when re-psn-window is installed, or in the browser otherwise. One-use launch bootstrap is exchanged for a separate session API capability; private HTML dispatch avoids credential-bearing process arguments. This local control surface is separate from the read-only status page and static website. Browser and physical/native platform accessibility/runtime evidence remain distinct.",
+   "note": "No frontend dependencies or external assets. The interface is shown in the native window when open-net-window is installed, or in the browser otherwise. One-use launch bootstrap is exchanged for a separate session API capability; private HTML dispatch avoids credential-bearing process arguments. This local control surface is separate from the read-only status page and static website. Browser and physical/native platform accessibility/runtime evidence remain distinct.",
    "status_label": "partial",
    "status_class": "warn"
   },
@@ -573,7 +573,7 @@
    "status": "available",
    "since": "0.5.0",
    "evidence": "app/internal/client/discover.go, TestDiscoverValidReply, TestDiscoverIgnoresBadDatagrams, TestDiscoverDeduplicates, TestDiscoverTimeoutIsEmptyNotError, TestDiscoverSanitisesText, TestDiscoverCancel, app/internal/tui/lan_test.go, TestFindOnLANShowsListAndFillsServer, TestFindOnLANNoneFound, TestFindOnLANWhileTypingTheServer, TestFindOnLANFirstRun",
-   "note": "Not in v0.4.0. Finds only servers started with -discover. Tested against a fake responder and, by hand, against a real server on loopback; not a real broadcast across a network. IPv4 and the local subnet only. `server = auto` in re-psn.ini is not supported.",
+   "note": "Not in v0.4.0. Finds only servers started with -discover. Tested against a fake responder and, by hand, against a real server on loopback; not a real broadcast across a network. IPv4 and the local subnet only. `server = auto` in open-net.ini is not supported.",
    "status_label": "available",
    "status_class": "ok"
   },
@@ -609,7 +609,7 @@
    "status": "available",
    "since": "0.15.0",
    "evidence": "app/internal/config/colours.go, app/internal/webui/colours.go, TestColoursFallBackToDefaults, TestColoursInFile, TestContrast, TestDefaultColoursPassContrast, TestUIColoursRoundTrip, tools/client_ui.test.js",
-   "note": "In the browser interface (Settings, Colours): one #rrggbb box per slot for Dark and for Light, a preview of each mode, and a written warning for every text colour below 4.5:1 on the background or the surface. Saved in the [colours] section of re-psn.ini; a missing or bad value uses the default for that slot. Export and import are a short JSON text to copy and paste; nothing is fetched. The advanced terminal UI does not use them. The read-only server status page keeps its own browser-local custom colours.",
+   "note": "In the browser interface (Settings, Colours): one #rrggbb box per slot for Dark and for Light, a preview of each mode, and a written warning for every text colour below 4.5:1 on the background or the surface. Saved in the [colours] section of open-net.ini; a missing or bad value uses the default for that slot. Export and import are a short JSON text to copy and paste; nothing is fetched. The advanced terminal UI does not use them. The read-only server status page keeps its own browser-local custom colours.",
    "status_label": "available",
    "status_class": "ok"
   },
@@ -653,11 +653,11 @@
    "id": "release-archives",
    "area": "Release",
    "feature": "Release archives and checksums",
-   "detail": "`scripts/release-build.sh` builds static binaries for windows/amd64, linux/amd64 and linux/arm64 into `re-psn-vX.Y.Z-<os>-<arch>` archives and one SHA256SUMS listing them. A pushed version tag makes a draft pre-release; a second workflow checks a published one.",
+   "detail": "`scripts/release-build.sh` builds static binaries for windows/amd64, linux/amd64 and linux/arm64 into `open-net-vX.Y.Z-<os>-<arch>` archives and one SHA256SUMS listing them. A pushed version tag makes a draft pre-release; a second workflow checks a published one.",
    "status": "partial",
    "since": "0.2.0",
    "evidence": "scripts/release-build.sh, .github/workflows/release.yml, .github/workflows/release-check.yml, #5",
-   "note": "Published as the v0.2.0 pre-release (2026-11-06): release and published-release checks passed. Current source also builds paired app archives with an identical staged server copied as re-psn-host and a Windows GUI-subsystem app. Linux amd64 runtime checks and Windows PE/Wine controller checks are separate from cross-builds; ARM64 execution and native Windows hosting remain unverified.",
+   "note": "Published as the v0.2.0 pre-release (2026-11-06): release and published-release checks passed. Current source also builds paired app archives with an identical staged server copied as open-net-host and a Windows GUI-subsystem app. Linux amd64 runtime checks and Windows PE/Wine controller checks are separate from cross-builds; ARM64 execution and native Windows hosting remain unverified.",
    "status_label": "partial",
    "status_class": "warn"
   },
@@ -665,7 +665,7 @@
    "id": "release-appimage",
    "area": "Release",
    "feature": "Linux AppImage",
-   "detail": "`scripts/build-appimage.sh` packs the linux/amd64 server binary and its examples as `re-psn-vX.Y.Z-x86_64.AppImage`, with appimagetool 1.9.1 and the type-2 runtime 20251108, both downloaded by the release workflow and checked against pinned SHA-256 hashes. A smoke test compares its `-h` and version with the binary's, and it is listed in SHA256SUMS.",
+   "detail": "`scripts/build-appimage.sh` packs the linux/amd64 server binary and its examples as `open-net-vX.Y.Z-x86_64.AppImage`, with appimagetool 1.9.1 and the type-2 runtime 20251108, both downloaded by the release workflow and checked against pinned SHA-256 hashes. A smoke test compares its `-h` and version with the binary's, and it is listed in SHA256SUMS.",
    "status": "partial",
    "since": "0.2.0",
    "evidence": "scripts/build-appimage.sh, scripts/appimage/AppRun, .github/workflows/release.yml, TestBuildAppImageRefuses, TestAppImagePinsAgree, docs/releasing.md",
@@ -677,11 +677,11 @@
    "id": "install-script",
    "area": "Release",
    "feature": "Install scripts",
-   "detail": "`scripts/install.sh` (Linux amd64/arm64, POSIX sh) and `scripts/install.ps1` (Windows amd64; PowerShell 5.1/7 syntax) install a standalone server or, when explicitly requested, the app plus matching re-psn-host. Downloads are checked against SHA256SUMS. No sudo/admin, automatic start/stop/kill or profile edits; dry-run and custom directories remain supported.",
+   "detail": "`scripts/install.sh` (Linux amd64/arm64, POSIX sh) and `scripts/install.ps1` (Windows amd64; PowerShell 5.1/7 syntax) install a standalone server or, when explicitly requested, the app plus matching open-net-host. Downloads are checked against SHA256SUMS. No sudo/admin, automatic start/stop/kill or profile edits; dry-run and custom directories remain supported.",
    "status": "partial",
    "since": "0.4.0",
    "evidence": "scripts/install.sh, scripts/install.ps1, scripts/test-install.sh, scripts/test-install.ps1, TestCheckReleaseAssets, docs/installing.md, docs/client-ui.md",
-   "note": "Current app install validates both members before replacement and refuses old app archives lacking the host; unrelated standalone re-psn is preserved. Stop the app/host first. Reported rename failures trigger best-effort rollback with retained recovery on rollback failure; two-file updates are not crash-atomic and metadata/PATH changes are separate. Fake-release shell and PowerShell 7/Linux tests cover byte identity and failure paths. Earlier published Linux v0.4.0 server installation and Windows CI PowerShell 7 checks do not validate this new pair on native Windows. PowerShell 5.1/macOS remain untested/unsupported respectively.",
+   "note": "Current app install validates both members before replacement and refuses old app archives lacking the host; unrelated standalone open-net is preserved. Stop the app/host first. Reported rename failures trigger best-effort rollback with retained recovery on rollback failure; two-file updates are not crash-atomic and metadata/PATH changes are separate. Fake-release shell and PowerShell 7/Linux tests cover byte identity and failure paths. Earlier published Linux v0.4.0 server installation and Windows CI PowerShell 7 checks do not validate this new pair on native Windows. PowerShell 5.1/macOS remain untested/unsupported respectively.",
    "status_label": "partial",
    "status_class": "warn"
   },
@@ -701,7 +701,7 @@
    "id": "release-signing",
    "area": "Release",
    "feature": "Signed releases",
-   "detail": "Sign `re-psn.exe` so Windows does not warn about an unsigned program, and sign the checksums.",
+   "detail": "Sign `open-net.exe` so Windows does not warn about an unsigned program, and sign the checksums.",
    "status": "later",
    "since": "",
    "evidence": ".github/workflows/release.yml",
@@ -753,7 +753,7 @@
    "status": "available",
    "since": "0.2.0",
    "evidence": "docs/connecting.md",
-   "note": "Not tested: re-psn has not been run over Tailscale, ZeroTier or any other overlay. Overlay addressing was imitated with network namespaces only.",
+   "note": "Not tested: open-net has not been run over Tailscale, ZeroTier or any other overlay. Overlay addressing was imitated with network namespaces only.",
    "status_label": "available",
    "status_class": "ok"
   },
@@ -761,7 +761,7 @@
    "id": "docs-readme",
    "area": "Documentation",
    "feature": "README rewrite",
-   "detail": "A README that says what re-psn is, with a quick start, the available features linking to this page, installation, configuration and credit to upstream.",
+   "detail": "A README that says what open-net is, with a quick start, the available features linking to this page, installation, configuration and credit to upstream.",
    "status": "available",
    "since": "0.2.0",
    "evidence": "README.md",
@@ -789,7 +789,7 @@
    "status": "partial",
    "since": "0.3.0",
    "evidence": "tools/site.py, tools/test_site.py, site/index.html, site/style.css, .github/workflows/pages.yml, tools/terminal.test.js, tools/site_browser_check.mjs, docs/website.md",
-   "note": "Published at https://undecuple.github.io/re-psn/ while PAGES_ENABLED is true. The website is read-only, separate from the optional local client and server status page. Unit/optional headless checks cover command typing, autocomplete/history, selection without gutter numbers, narrow layouts and static fallbacks. A physical keyboard/screen reader/phone and self-hosted font remain unverified or unfinished.",
+   "note": "Published at https://undecuple.github.io/open-net/ while PAGES_ENABLED is true. The website is read-only, separate from the optional local client and server status page. Unit/optional headless checks cover command typing, autocomplete/history, selection without gutter numbers, narrow layouts and static fallbacks. A physical keyboard/screen reader/phone and self-hosted font remain unverified or unfinished.",
    "status_label": "partial",
    "status_class": "warn"
   },
@@ -881,7 +881,7 @@
    "id": "net-relay-force",
    "area": "Network",
    "feature": "Force the relay (testing)",
-   "detail": "`-relay-force` (`RE_PSN_RELAY_FORCE`, off by default, needs `-relay`) sends every stream through the relay, even between players who could connect directly, so the relay can be tested from one network. Datagrams are not forced.",
+   "detail": "`-relay-force` (`OPEN_NET_RELAY_FORCE`, off by default, needs `-relay`) sends every stream through the relay, even between players who could connect directly, so the relay can be tested from one network. Datagrams are not forced.",
    "status": "available",
    "since": "0.5.0",
    "evidence": "server/relay.go, TestRelayForceRule, TestRoutePushForced, TestRelayForceNeedsRelay, TestRelayForceFlagAndEnv",
@@ -893,7 +893,7 @@
    "id": "net-relay-rate",
    "area": "Network",
    "feature": "Relay bandwidth caps",
-   "detail": "`-relay-rate` (`RE_PSN_RELAY_RATE`, default 1048576 bytes per second) caps each relay stream in each direction and each player's relayed datagrams; `-relay-rate-total` (`RE_PSN_RELAY_RATE_TOTAL`, 0 for no limit by default) caps the relay as a whole. Token buckets with a burst of one second's worth: a stream over a cap waits, a datagram over it is dropped. `/api/stats` reports both caps and the bytes they held back or dropped. Negative values stop the server at start.",
+   "detail": "`-relay-rate` (`OPEN_NET_RELAY_RATE`, default 1048576 bytes per second) caps each relay stream in each direction and each player's relayed datagrams; `-relay-rate-total` (`OPEN_NET_RELAY_RATE_TOTAL`, 0 for no limit by default) caps the relay as a whole. Token buckets with a burst of one second's worth: a stream over a cap waits, a datagram over it is dropped. `/api/stats` reports both caps and the bytes they held back or dropped. Negative values stop the server at start.",
    "status": "available",
    "since": "0.13.0",
    "evidence": "server/relay_rate.go, TestByteBucket, TestSpliceRelayRate, TestSpliceRelayRateTotalShared, TestUDPRelayRate, TestStatsRelayRate, TestRelayRateFlagsRefuseNegative",
@@ -977,7 +977,7 @@
    "id": "net-lan-public-addr",
    "area": "Network",
    "feature": "Public address for LAN players",
-   "detail": "`-lan-public-addr IP` (`RE_PSN_LAN_PUBLIC_ADDR`, IPv4, off by default) gives players on public addresses the host's address and the member's P2P port for a player who connected from a private, CGNAT or link-local address. The host forwards each such P2P port. Players on private addresses are unaffected.",
+   "detail": "`-lan-public-addr IP` (`OPEN_NET_LAN_PUBLIC_ADDR`, IPv4, off by default) gives players on public addresses the host's address and the member's P2P port for a player who connected from a private, CGNAT or link-local address. The host forwards each such P2P port. Players on private addresses are unaffected.",
    "status": "available",
    "since": "0.5.0",
    "evidence": "server/udp.go, TestLANPublicAddrOff, TestLANPublicAddrRemoteViewer, TestLANPublicAddrLANViewer, TestLANPublicAddrPublicMember, TestLANPublicAddrParse, TestLANPublicAddrBadFlag, TestLANPublicAddrFlagAndEnv",
@@ -989,7 +989,7 @@
    "id": "net-lan-discover",
    "area": "Network",
    "feature": "LAN discovery (server side)",
-   "detail": "`-discover` (`RE_PSN_DISCOVER`, off by default) answers a 64-byte DISCOVER sent to the game UDP port with a 52-byte reply: TCP and UDP ports, relay flag, player count, name (`-name`) and version. Only private, carrier-grade NAT, link-local and loopback senders are answered, under the UDP rate limit.",
+   "detail": "`-discover` (`OPEN_NET_DISCOVER`, off by default) answers a 64-byte DISCOVER sent to the game UDP port with a 52-byte reply: TCP and UDP ports, relay flag, player count, name (`-name`) and version. Only private, carrier-grade NAT, link-local and loopback senders are answered, under the UDP rate limit.",
    "status": "available",
    "since": "0.5.0",
    "evidence": "server/discover.go, TestDiscoverReply, TestDiscoverOffNoReply, TestDiscoverWrongLengthAndOtherTypes, TestDiscoverSourceClasses, TestDiscoverPublicSourceRefused, TestDiscoverRateLimited, TestDiscoverNameRules",
@@ -1001,7 +1001,7 @@
    "id": "net-xlive",
    "area": "Network",
    "feature": "xlive session listener",
-   "detail": "`-xlive ADDR` (`RE_PSN_XLIVE`, off unless set) is an optional TCP listener compatible with the session protocol of sp00nznet/xlive as documented in its README, so Xbox 360 recomps built for it find and join sessions through re-psn. A session is a room in a title named XL plus the title ID in hex: REGISTER, SEARCH (open sessions, newest first, at most 64), JOIN with PLAYER_JOINED to the host, LEAVE, UNREGISTER and disconnect with PLAYER_LEFT, and expiry after 90 s without a packet. Sessions count in the room limits and connections in the connection limits; `/api/stats` has xlive counts, `/metrics` two label-free gauges, and sessions are marked on the status page and `/api/rooms`. XNADDRs are never shown or logged.",
+   "detail": "`-xlive ADDR` (`OPEN_NET_XLIVE`, off unless set) is an optional TCP listener compatible with the session protocol of sp00nznet/xlive as documented in its README, so Xbox 360 recomps built for it find and join sessions through open-net. A session is a room in a title named XL plus the title ID in hex: REGISTER, SEARCH (open sessions, newest first, at most 64), JOIN with PLAYER_JOINED to the host, LEAVE, UNREGISTER and disconnect with PLAYER_LEFT, and expiry after 90 s without a packet. Sessions count in the room limits and connections in the connection limits; `/api/stats` has xlive counts, `/metrics` two label-free gauges, and sessions are marked on the status page and `/api/rooms`. XNADDRs are never shown or logged.",
    "status": "partial",
    "since": "main",
    "evidence": "server/xlive.go, TestXLiveSearchSeesSession, TestXLiveJoinAndLeave, TestXLiveDisconnectCleanup, TestXLiveSessionExpires, TestXLiveBadFramesClose, TestXLiveLimits, TestXLiveStatsAndMetrics, TestXLiveShutdownLeavesNothing, docs/xlive.md",
@@ -1061,11 +1061,11 @@
    "id": "app-archives",
    "area": "Release",
    "feature": "Desktop app archives",
-   "detail": "Release builds make app archives for linux/amd64, linux/arm64 and windows/amd64 with LICENSE, NOTICE.md, the app README and SHA256SUMS coverage. Current source additionally bundles the byte-identical standalone server under the distinct re-psn-host name beside the app, THIRD-PARTY-GO.txt, and the re-psn-window native window with THIRD-PARTY-WINDOW.txt; the Windows app uses a GUI subsystem for normal browser launch.",
+   "detail": "Release builds make app archives for linux/amd64, linux/arm64 and windows/amd64 with LICENSE, NOTICE.md, the app README and SHA256SUMS coverage. Current source additionally bundles the byte-identical standalone server under the distinct open-net-host name beside the app, THIRD-PARTY-GO.txt, and the open-net-window native window with THIRD-PARTY-WINDOW.txt; the Windows app uses a GUI subsystem for normal browser launch.",
    "status": "available",
    "since": "0.5.0",
    "evidence": "scripts/release-build.sh, scripts/check-release.sh, TestCheckReleaseAssets, TestReleaseAssetListsAgree, TestReleaseCheckWorkflow",
-   "note": "App archives first appeared in v0.5.0. re-psn-host was added in v0.7.0, re-psn-window in v0.8.0, and THIRD-PARTY-GO.txt and THIRD-PARTY-WINDOW.txt (with the window) in v0.10.0; old releases do not hold them. Current --app/-App installers require both payloads; published old app archives are refused. Linux packaged-host and SDK checks, Windows PE/Wine controller/SDK checks and ARM64 cross-builds carry separate qualifications. Wine UDP setup fails; native Windows hosting and ARM64 execution remain unverified.",
+   "note": "App archives first appeared in v0.5.0. open-net-host was added in v0.7.0, open-net-window in v0.8.0, and THIRD-PARTY-GO.txt and THIRD-PARTY-WINDOW.txt (with the window) in v0.10.0; old releases do not hold them. Current --app/-App installers require both payloads; published old app archives are refused. Linux packaged-host and SDK checks, Windows PE/Wine controller/SDK checks and ARM64 cross-builds carry separate qualifications. Wine UDP setup fails; native Windows hosting and ARM64 execution remain unverified.",
    "status_label": "available",
    "status_class": "ok"
   },
@@ -1276,327 +1276,327 @@
  "settings": [
   {
    "flag": "-addr",
-   "variable": "RE_PSN_ADDR",
+   "variable": "OPEN_NET_ADDR",
    "default": ":36100",
    "description": "TCP and UDP address for game clients"
   },
   {
    "flag": "-tcp-addr",
-   "variable": "RE_PSN_TCP_ADDR",
+   "variable": "OPEN_NET_TCP_ADDR",
    "default": "-addr",
    "description": "TCP address for game clients, if different"
   },
   {
    "flag": "-udp-addr",
-   "variable": "RE_PSN_UDP_ADDR",
+   "variable": "OPEN_NET_UDP_ADDR",
    "default": "-addr",
    "description": "UDP address for game clients, if different"
   },
   {
    "flag": "-xlive",
-   "variable": "RE_PSN_XLIVE",
+   "variable": "OPEN_NET_XLIVE",
    "default": "none (off)",
    "description": "TCP address of the optional xlive session listener for Xbox 360 recomps, for example :36000; sessions count as rooms, no game traffic is carried ([docs/xlive.md](docs/xlive.md))"
   },
   {
    "flag": "-http",
-   "variable": "RE_PSN_HTTP",
+   "variable": "OPEN_NET_HTTP",
    "default": "none (off)",
    "description": "Status page, /api/stats, /api/rooms (with -public-rooms), /metrics (with -metrics) and /healthz on this address, for example 127.0.0.1:36101"
   },
   {
    "flag": "-http-token",
-   "variable": "RE_PSN_HTTP_TOKEN",
+   "variable": "OPEN_NET_HTTP_TOKEN",
    "default": "none",
    "description": "Token the status page requires (Authorization: Bearer, or ?token=)"
   },
   {
    "flag": "-public-rooms",
-   "variable": "RE_PSN_PUBLIC_ROOMS",
+   "variable": "OPEN_NET_PUBLIC_ROOMS",
    "default": "off",
    "description": "Serve /api/rooms without a token, including public-room members' online IDs. Requires -http."
   },
   {
    "flag": "-metrics",
-   "variable": "RE_PSN_METRICS",
+   "variable": "OPEN_NET_METRICS",
    "default": "off",
    "description": "Serve /metrics in the Prometheus text format, behind -http-token like /api/stats: aggregate counts only, no names, addresses, rooms or tokens. Requires -http; not in v0.14.0"
   },
   {
    "flag": "-admin",
-   "variable": "RE_PSN_ADMIN",
+   "variable": "OPEN_NET_ADMIN",
    "default": "none (off)",
    "description": "**Experimental.** An admin API on its own address; needs -admin-read-token-file, and an address that is not loopback also needs -admin-tls-cert and -admin-tls-key ([admin-api.md](docs/admin-api.md)); not in v0.5.0"
   },
   {
    "flag": "-admin-read-token-file",
-   "variable": "RE_PSN_ADMIN_READ_TOKEN_FILE",
+   "variable": "OPEN_NET_ADMIN_READ_TOKEN_FILE",
    "default": "none",
    "description": "File holding the admin read token (at least 32 characters, mode 0600), read again on SIGHUP; not in v0.5.0"
   },
   {
    "flag": "-admin-write-token-file",
-   "variable": "RE_PSN_ADMIN_WRITE_TOKEN_FILE",
+   "variable": "OPEN_NET_ADMIN_WRITE_TOKEN_FILE",
    "default": "none (actions off)",
    "description": "Separate token file for moderation (mode 0600). Needs -admin-ban-file. Read again on SIGHUP."
   },
   {
    "flag": "-admin-ban-file",
-   "variable": "RE_PSN_ADMIN_BAN_FILE",
+   "variable": "OPEN_NET_ADMIN_BAN_FILE",
    "default": "none",
    "description": "Persistent moderation ban file (mode 0600). Needs -admin-write-token-file. Read again on SIGHUP."
   },
   {
    "flag": "-admin-tls-cert",
-   "variable": "RE_PSN_ADMIN_TLS_CERT",
+   "variable": "OPEN_NET_ADMIN_TLS_CERT",
    "default": "none",
    "description": "Certificate file for the admin listener (TLS 1.2 or newer); not in v0.5.0"
   },
   {
    "flag": "-admin-tls-key",
-   "variable": "RE_PSN_ADMIN_TLS_KEY",
+   "variable": "OPEN_NET_ADMIN_TLS_KEY",
    "default": "none",
    "description": "Private key file for the admin listener; not in v0.5.0"
   },
   {
    "flag": "-max-rooms",
-   "variable": "RE_PSN_MAX_ROOMS",
+   "variable": "OPEN_NET_MAX_ROOMS",
    "default": "1000",
    "description": "Rooms across all titles"
   },
   {
    "flag": "-max-player-rooms",
-   "variable": "RE_PSN_MAX_PLAYER_ROOMS",
+   "variable": "OPEN_NET_MAX_PLAYER_ROOMS",
    "default": "8",
    "description": "Rooms one player may be in at once (0: no limit)"
   },
   {
    "flag": "-max-conns",
-   "variable": "RE_PSN_MAX_CONNS",
+   "variable": "OPEN_NET_MAX_CONNS",
    "default": "4096",
    "description": "Open TCP connections in total, players and relay legs (0: no limit); not in v0.5.0"
   },
   {
    "flag": "-max-conns-per-addr",
-   "variable": "RE_PSN_MAX_CONNS_PER_ADDR",
+   "variable": "OPEN_NET_MAX_CONNS_PER_ADDR",
    "default": "32",
    "description": "Open connections per remote address; an IPv6 address counts as its /64 (0: no limit)"
   },
   {
    "flag": "-max-req-rate",
-   "variable": "RE_PSN_MAX_REQ_RATE",
+   "variable": "OPEN_NET_MAX_REQ_RATE",
    "default": "200",
    "description": "Requests per second per connection before it is closed (0: no limit)"
   },
   {
    "flag": "-max-udp-rate",
-   "variable": "RE_PSN_MAX_UDP_RATE",
+   "variable": "OPEN_NET_MAX_UDP_RATE",
    "default": "1000",
    "description": "UDP packets per second per source (IPv4 address or IPv6 /64), shared by probes and relay traffic; same-size burst (0: no limit); since v0.4.0"
   },
   {
    "flag": "-v",
-   "variable": "RE_PSN_V",
+   "variable": "OPEN_NET_V",
    "default": "off",
    "description": "Same as -log-level debug"
   },
   {
    "flag": "-log-level",
-   "variable": "RE_PSN_LOG_LEVEL",
+   "variable": "OPEN_NET_LOG_LEVEL",
    "default": "info",
    "description": "debug (room events), info, warn or error"
   },
   {
    "flag": "-log-format",
-   "variable": "RE_PSN_LOG_FORMAT",
+   "variable": "OPEN_NET_LOG_FORMAT",
    "default": "text",
    "description": "text or json"
   },
   {
    "flag": "-log-file",
-   "variable": "RE_PSN_LOG_FILE",
+   "variable": "OPEN_NET_LOG_FILE",
    "default": "none",
    "description": "Also append the log to this file (mode 0600)"
   },
   {
    "flag": "-trusted-proxies",
-   "variable": "RE_PSN_TRUSTED_PROXIES",
+   "variable": "OPEN_NET_TRUSTED_PROXIES",
    "default": "none",
    "description": "Reverse proxies allowed to name the real client (CIDRs or addresses)"
   },
   {
    "flag": "-trust-cf-connecting-ip",
-   "variable": "RE_PSN_TRUST_CF_CONNECTING_IP",
+   "variable": "OPEN_NET_TRUST_CF_CONNECTING_IP",
    "default": "off",
    "description": "Prefer CF-Connecting-IP from a trusted proxy in status-page logs. Enable with Cloudflare's ranges in -trusted-proxies. Leave off behind other proxies."
   },
   {
    "flag": "-proxy-protocol",
-   "variable": "RE_PSN_PROXY_PROTOCOL",
+   "variable": "OPEN_NET_PROXY_PROTOCOL",
    "default": "off",
    "description": "Require a PROXY v1/v2 header from a trusted proxy on the game TCP port"
   },
   {
    "flag": "-udp-any-source",
-   "variable": "RE_PSN_UDP_ANY_SOURCE",
+   "variable": "OPEN_NET_UDP_ANY_SOURCE",
    "default": "off",
    "description": "Accept UDP probes and relay packets from another address than the player's TCP one"
   },
   {
    "flag": "-relay",
-   "variable": "RE_PSN_RELAY",
+   "variable": "OPEN_NET_RELAY",
    "default": "off",
    "description": "Carry traffic for players who cannot reach each other (uses the host's bandwidth)"
   },
   {
    "flag": "-relay-idle",
-   "variable": "RE_PSN_RELAY_IDLE",
+   "variable": "OPEN_NET_RELAY_IDLE",
    "default": "600",
    "description": "With -relay, close a relay stream after this many seconds with no bytes in either direction (0: never); not in v0.5.0"
   },
   {
    "flag": "-relay-rate",
-   "variable": "RE_PSN_RELAY_RATE",
+   "variable": "OPEN_NET_RELAY_RATE",
    "default": "1048576",
    "description": "With -relay, bytes per second each way through one relay stream, and through the relay from one player's datagrams; over it a stream is slowed and a datagram dropped (0: no limit); not in v0.12.0"
   },
   {
    "flag": "-relay-rate-total",
-   "variable": "RE_PSN_RELAY_RATE_TOTAL",
+   "variable": "OPEN_NET_RELAY_RATE_TOTAL",
    "default": "0",
    "description": "With -relay, bytes per second through the relay in total, streams and datagrams together (0: no limit); not in v0.12.0"
   },
   {
    "flag": "-dev-titles",
-   "variable": "RE_PSN_DEV_TITLES",
+   "variable": "OPEN_NET_DEV_TITLES",
    "default": "off",
-   "description": "Accept development titles (DEVL00001_00) in HELLO, for a throwaway test server; re-psn dev turns it on ([docs/dev-server.md](docs/dev-server.md))"
+   "description": "Accept development titles (DEVL00001_00) in HELLO, for a throwaway test server; open-net dev turns it on ([docs/dev-server.md](docs/dev-server.md))"
   },
   {
    "flag": "-relay-force",
-   "variable": "RE_PSN_RELAY_FORCE",
+   "variable": "OPEN_NET_RELAY_FORCE",
    "default": "off",
    "description": "With -relay, send every stream through the relay, even between players who could connect directly. For testing the relay from one network; uses the host's bandwidth"
   },
   {
    "flag": "-no-peer-titles",
-   "variable": "RE_PSN_NO_PEER_TITLES",
+   "variable": "OPEN_NET_NO_PEER_TITLES",
    "default": "none",
    "description": "Comma-separated communication IDs of titles that use no peer traffic. For their players the server answers no UDP probe, relays nothing and routes nothing, and HELLO_ACK says the relay is off; rooms and scores work as usual. Other titles are unaffected; not in v0.5.0"
   },
   {
    "flag": "-title-rules",
-   "variable": "RE_PSN_TITLE_RULES",
+   "variable": "OPEN_NET_TITLE_RULES",
    "default": "none",
    "description": "File of per-title rules (JSON, version 1, mode 0600, read again on SIGHUP). peer and relay false turn those off for a title (never on); max_rooms, max_room_size and max_player_rooms apply, never above the server's own limits; max_players is shown only, not applied. See [running.md](docs/running.md)"
   },
   {
    "flag": "-pass-key-file",
-   "variable": "RE_PSN_PASS_KEY_FILE",
+   "variable": "OPEN_NET_PASS_KEY_FILE",
    "default": "none",
    "description": "File of public keys that sign-in passes are checked against (one <kid> <base64url key> per line, mode 0600, read again on SIGHUP); needs -pass-issuer and -pass-audience. See [Sign-in passes](docs/api.md#sign-in-passes)"
   },
   {
    "flag": "-pass-issuer",
-   "variable": "RE_PSN_PASS_ISSUER",
+   "variable": "OPEN_NET_PASS_ISSUER",
    "default": "none",
    "description": "The issuer a pass must carry exactly (needs -pass-key-file)"
   },
   {
    "flag": "-pass-audience",
-   "variable": "RE_PSN_PASS_AUDIENCE",
+   "variable": "OPEN_NET_PASS_AUDIENCE",
    "default": "none",
    "description": "The audience a pass must carry exactly, so a pass made for another server is refused (needs -pass-key-file)"
   },
   {
    "flag": "-require-pass",
-   "variable": "RE_PSN_REQUIRE_PASS",
+   "variable": "OPEN_NET_REQUIRE_PASS",
    "default": "none",
    "description": "What needs a pass, comma-separated: relay (the relay carries traffic only between players who both hold an unexpired pass with the relay scope) and connect (after HELLO nothing but AUTH, HEARTBEAT and the pass bit of GET_CAPS works until a pass with the connect scope is accepted; a client that never sends AUTH gets ERROR 10 and is closed after 30 s)"
   },
   {
    "flag": "-pass-revoked-file",
-   "variable": "RE_PSN_PASS_REVOKED_FILE",
+   "variable": "OPEN_NET_PASS_REVOKED_FILE",
    "default": "none",
    "description": "File of accounts to refuse, one github:<number> or discord:<number> per line; read again on SIGHUP"
   },
   {
    "flag": "-pass-max-conns-per-sub",
-   "variable": "RE_PSN_PASS_MAX_CONNS_PER_SUB",
+   "variable": "OPEN_NET_PASS_MAX_CONNS_PER_SUB",
    "default": "2",
    "description": "Connections one signed-in account may hold (0: no limit)"
   },
   {
    "flag": "-pass-max-unauth-conns",
-   "variable": "RE_PSN_PASS_MAX_UNAUTH_CONNS",
+   "variable": "OPEN_NET_PASS_MAX_UNAUTH_CONNS",
    "default": "64",
    "description": "With -require-pass connect: connections that have not signed in yet, in total (0: no limit); a further one is closed at once"
   },
   {
    "flag": "-pass-max-unauth-per-addr",
-   "variable": "RE_PSN_PASS_MAX_UNAUTH_PER_ADDR",
+   "variable": "OPEN_NET_PASS_MAX_UNAUTH_PER_ADDR",
    "default": "4",
    "description": "With -require-pass connect: connections that have not signed in yet from one remote address (an IPv6 address counts as its /64; 0: no limit)"
   },
   {
    "flag": "-discover",
-   "variable": "RE_PSN_DISCOVER",
+   "variable": "OPEN_NET_DISCOVER",
    "default": "off",
    "description": "Answer LAN discovery broadcasts on the game UDP port, from private-network senders only ([connecting.md](docs/connecting.md#finding-a-server-on-the-lan))"
   },
   {
    "flag": "-name",
-   "variable": "RE_PSN_NAME",
+   "variable": "OPEN_NET_NAME",
    "default": "none",
    "description": "Server name shown in LAN discovery: at most 24 printable ASCII bytes; shown only with -discover"
   },
   {
    "flag": "-lan-public-addr",
-   "variable": "RE_PSN_LAN_PUBLIC_ADDR",
+   "variable": "OPEN_NET_LAN_PUBLIC_ADDR",
    "default": "none",
    "description": "IPv4 address given to players outside the LAN as the address of players who connected over a private, carrier-grade NAT or link-local address; the host must forward each such player's P2P port"
   },
   {
    "flag": "-medius",
-   "variable": "RE_PSN_MEDIUS",
+   "variable": "OPEN_NET_MEDIUS",
    "default": "off",
    "description": "Medius compatibility switch. **No Medius protocol is implemented** ([scope](docs/medius-scope.md)): it opens the -medius-port listener, which closes every connection; not in v0.5.0"
   },
   {
    "flag": "-medius-port",
-   "variable": "RE_PSN_MEDIUS_PORT",
+   "variable": "OPEN_NET_MEDIUS_PORT",
    "default": "10071",
    "description": "TCP port of the Medius listener; a value other than the default needs -medius; not in v0.5.0"
   },
   {
    "flag": "-medius-addr",
-   "variable": "RE_PSN_MEDIUS_ADDR",
+   "variable": "OPEN_NET_MEDIUS_ADDR",
    "default": "127.0.0.1",
    "description": "Address of the Medius listener: a loopback, private or link-local IP address, or 0.0.0.0 / :: in a container (which also needs -medius-allow-wide); a value other than the default needs -medius; not in v0.5.0"
   },
   {
    "flag": "-medius-allow-wide",
-   "variable": "RE_PSN_MEDIUS_ALLOW_WIDE",
+   "variable": "OPEN_NET_MEDIUS_ALLOW_WIDE",
    "default": "false",
    "description": "Confirms that the Medius listener may bind every interface (-medius-addr 0.0.0.0 or ::). Checked at start only; refused when this computer has an address that may be reachable from outside, including 100.64.0.0/10, and it cannot see how a container's port is published (publish it to 127.0.0.1 or a private address only). Needs -medius"
   },
   {
    "flag": "-db",
-   "variable": "RE_PSN_DB",
+   "variable": "OPEN_NET_DB",
    "default": "off",
    "description": "Score storage: off or memory (in memory only), or file:PATH (a JSON file at that absolute path, kept across restarts)"
   },
   {
    "flag": "-db-file",
-   "variable": "RE_PSN_DB_FILE",
+   "variable": "OPEN_NET_DB_FILE",
    "default": "none",
    "description": "Read the -db setting from this file instead"
   },
   {
    "flag": "-replace",
-   "variable": "RE_PSN_REPLACE",
+   "variable": "OPEN_NET_REPLACE",
    "default": "off",
-   "description": "If an earlier re-psn of this user holds the game port, stop it (SIGTERM) and start in its place (Linux only)"
+   "description": "If an earlier open-net of this user holds the game port, stop it (SIGTERM) and start in its place (Linux only)"
   }
  ],
  "changelog": {
@@ -1615,28 +1615,28 @@
  },
  "about": {
   "paragraphs": [
-   "re-psn answers the matchmaking and leaderboard calls of a statically recompiled game (PS3 ports today; PC, Xbox 360 and Nintendo ports are on the roadmap), for a group running its own server: a LAN, a VPN, or friends connecting to one person's machine. The server keeps rooms and leaderboards and tells each player where the others are. Game traffic goes directly between players, and through the server only when two players cannot reach each other and the host has turned the relay on.",
+   "open-net answers the matchmaking and leaderboard calls of a statically recompiled game (PS3 ports today; PC, Xbox 360 and Nintendo ports are on the roadmap), for a group running its own server: a LAN, a VPN, or friends connecting to one person's machine. The server keeps rooms and leaderboards and tells each player where the others are. Game traffic goes directly between players, and through the server only when two players cannot reach each other and the host has turned the relay on.",
    "It began as a fork of [psnr](https://github.com/sp00nznet/psnr) by sp00nz: a Go server and a one-file C client, with no account of its own."
   ],
   "notice": "Unofficial; not affiliated with Sony, Microsoft or Nintendo. No game files, keys or firmware are in the repository or needed from it. Play only games you own."
  },
  "install": {
   "release_tag": "v0.17.0",
-  "release_url": "https://github.com/undecuple/re-psn/releases/tag/v0.17.0",
+  "release_url": "https://github.com/undecuple/open-net/releases/tag/v0.17.0",
   "archives": "Archives for Linux (amd64, arm64) and Windows (amd64), and a Linux x86_64 AppImage, all unsigned, with a `SHA256SUMS` file. Check a download on Linux:",
   "verify_unix": [
    "sha256sum -c SHA256SUMS --ignore-missing"
   ],
   "verify_windows": "On Windows, compare the output of `Get-FileHash <archive>` with the line in `SHA256SUMS`.",
   "container": [
-   "docker pull ghcr.io/undecuple/re-psn:0.17.0",
-   "docker run --rm -p 36100:36100 -p 36100:36100/udp ghcr.io/undecuple/re-psn:0.17.0"
+   "docker pull ghcr.io/undecuple/open-net:0.17.0",
+   "docker run --rm -p 36100:36100 -p 36100:36100/udp ghcr.io/undecuple/open-net:0.17.0"
   ],
   "container_note": "Podman works the same way. See [docker/README.md](docker/README.md).",
   "source_note": "You need Go 1.22 or newer; a C compiler only for the C client and its tests.",
   "source": [
-   "go build -o re-psn ./server",
-   "./re-psn"
+   "go build -o open-net ./server",
+   "./open-net"
   ]
  },
  "connect": {
@@ -2527,7 +2527,7 @@
  },
  "credits": [
   "sp00nz ([sp00nznet](https://github.com/sp00nznet)) wrote [psnr](https://github.com/sp00nznet/psnr): the server, the C client, the protocol, NAT traversal, the relay and the NAT lab.",
-  "undecuple ([undecuple](https://github.com/undecuple)) maintains re-psn and wrote everything added since the fork began: the release and container tooling, the AppImage, hardening and limits, rooms and invite codes, the desktop app, this website, the documentation and the tests.",
+  "undecuple ([undecuple](https://github.com/undecuple)) maintains open-net and wrote everything added since the fork began: the release and container tooling, the AppImage, hardening and limits, rooms and invite codes, the desktop app, this website, the documentation and the tests.",
   "[ps3recomp](https://github.com/sp00nznet/ps3recomp) is the recompiler whose NP modules use the client.",
   "The site's colours follow the [undecuple page](https://undecuple.github.io/me/), which credits them to [guts.nvim](https://github.com/vossenwout/guts.nvim) (that repository states no licence). The light colours of the desktop app and the status page are from [gruvbox-material](https://github.com/sainnhe/gruvbox-material) (MIT, Copyright (c) 2020 sainnhe)."
  ],
@@ -2535,19 +2535,19 @@
  "links": [
   {
    "title": "Repository",
-   "url": "https://github.com/undecuple/re-psn"
+   "url": "https://github.com/undecuple/open-net"
   },
   {
    "title": "Issues",
-   "url": "https://github.com/undecuple/re-psn/issues"
+   "url": "https://github.com/undecuple/open-net/issues"
   },
   {
    "title": "Releases",
-   "url": "https://github.com/undecuple/re-psn/releases"
+   "url": "https://github.com/undecuple/open-net/releases"
   },
   {
    "title": "Security policy",
-   "url": "https://github.com/undecuple/re-psn/blob/main/SECURITY.md"
+   "url": "https://github.com/undecuple/open-net/blob/main/SECURITY.md"
   },
   {
    "title": "Upstream psnr",
@@ -2563,91 +2563,91 @@
    "path": "docs/website.md",
    "title": "Website controls",
    "summary": "Numbered terminal output, keyboard controls and contributor checks",
-   "url": "https://github.com/undecuple/re-psn/blob/main/docs/website.md"
+   "url": "https://github.com/undecuple/open-net/blob/main/docs/website.md"
   },
   {
    "path": "docs/architecture.md",
    "title": "Architecture",
    "summary": "The parts, the threadless client, why game traffic is peer to peer, the relay",
-   "url": "https://github.com/undecuple/re-psn/blob/main/docs/architecture.md"
+   "url": "https://github.com/undecuple/open-net/blob/main/docs/architecture.md"
   },
   {
    "path": "docs/api.md",
    "title": "Protocol",
    "summary": "Framing, session, rooms, leaderboards, UDP, relay, HTTP",
-   "url": "https://github.com/undecuple/re-psn/blob/main/docs/api.md"
+   "url": "https://github.com/undecuple/open-net/blob/main/docs/api.md"
   },
   {
    "path": "docs/running.md",
    "title": "Running a server",
    "summary": "Flags, variables, UDP source check, reverse proxy, logging, ports, firewall, storage",
-   "url": "https://github.com/undecuple/re-psn/blob/main/docs/running.md"
+   "url": "https://github.com/undecuple/open-net/blob/main/docs/running.md"
   },
   {
    "path": "docs/public-server.md",
    "title": "Public server settings",
    "summary": "Recommended settings and limits for a server the internet can reach",
-   "url": "https://github.com/undecuple/re-psn/blob/main/docs/public-server.md"
+   "url": "https://github.com/undecuple/open-net/blob/main/docs/public-server.md"
   },
   {
    "path": "docs/connecting.md",
    "title": "Connecting players",
    "summary": "LAN, port forwarding, a public server, Tailscale or ZeroTier",
-   "url": "https://github.com/undecuple/re-psn/blob/main/docs/connecting.md"
+   "url": "https://github.com/undecuple/open-net/blob/main/docs/connecting.md"
   },
   {
    "path": "docs/features.md",
    "title": "Features",
    "summary": "Every feature with its status and evidence",
-   "url": "https://github.com/undecuple/re-psn/blob/main/docs/features.md"
+   "url": "https://github.com/undecuple/open-net/blob/main/docs/features.md"
   },
   {
    "path": "ROADMAP.md",
    "title": "Roadmap",
    "summary": "What is done, planned and out of scope",
-   "url": "https://github.com/undecuple/re-psn/blob/main/ROADMAP.md"
+   "url": "https://github.com/undecuple/open-net/blob/main/ROADMAP.md"
   },
   {
    "path": "CHANGELOG.md",
    "title": "Changelog",
    "summary": "What changed in each release",
-   "url": "https://github.com/undecuple/re-psn/blob/main/CHANGELOG.md"
+   "url": "https://github.com/undecuple/open-net/blob/main/CHANGELOG.md"
   },
   {
    "path": "docs/releasing.md",
    "title": "Releasing",
    "summary": "The version, the bump and cutting a pre-release",
-   "url": "https://github.com/undecuple/re-psn/blob/main/docs/releasing.md"
+   "url": "https://github.com/undecuple/open-net/blob/main/docs/releasing.md"
   },
   {
    "path": "deploy/README.md",
    "title": "Deployment examples",
    "summary": "Settings file, systemd unit, Traefik, nginx and HAProxy",
-   "url": "https://github.com/undecuple/re-psn/blob/main/deploy/README.md"
+   "url": "https://github.com/undecuple/open-net/blob/main/deploy/README.md"
   },
   {
    "path": "docker/README.md",
    "title": "Container",
    "summary": "Building and running with Docker or Podman",
-   "url": "https://github.com/undecuple/re-psn/blob/main/docker/README.md"
+   "url": "https://github.com/undecuple/open-net/blob/main/docker/README.md"
   },
   {
    "path": "lab/README.md",
    "title": "NAT lab",
    "summary": "Players behind routers, in Docker",
-   "url": "https://github.com/undecuple/re-psn/blob/main/lab/README.md"
+   "url": "https://github.com/undecuple/open-net/blob/main/lab/README.md"
   },
   {
    "path": "CONTRIBUTING.md",
    "title": "Contributing",
    "summary": "Ground rules and the tests to run",
-   "url": "https://github.com/undecuple/re-psn/blob/main/CONTRIBUTING.md"
+   "url": "https://github.com/undecuple/open-net/blob/main/CONTRIBUTING.md"
   },
   {
    "path": "SECURITY.md",
    "title": "Security",
    "summary": "How to report a vulnerability privately",
-   "url": "https://github.com/undecuple/re-psn/blob/main/SECURITY.md"
+   "url": "https://github.com/undecuple/open-net/blob/main/SECURITY.md"
   }
  ]
 }

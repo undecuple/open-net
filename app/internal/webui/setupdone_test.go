@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/undecuple/re-psn/app/internal/config"
+	"github.com/undecuple/open-net/app/internal/config"
 )
 
 func TestSetupDone(t *testing.T) {
@@ -33,7 +33,7 @@ func TestSetupDone(t *testing.T) {
 
 func TestUISetupDoneRoundTrip(t *testing.T) {
 	f := serveUI(t)
-	ini := filepath.Join(f.dir, "re-psn.ini")
+	ini := filepath.Join(f.dir, "open-net.ini")
 	read := func() State {
 		var st State
 		if err := json.Unmarshal(callUI(t, f, f.token, "/api/state", nil, 200), &st); err != nil {
@@ -68,7 +68,7 @@ func TestSetupDoneDefaultForExistingUser(t *testing.T) {
 		t.Fatal(err)
 	}
 	// An older settings file has no setup_done key: the checklist is not shown, with or without a saved server.
-	ini := filepath.Join(dir, "re-psn.ini")
+	ini := filepath.Join(dir, "open-net.ini")
 	if err := os.WriteFile(ini, []byte("[app]\nmode = play\n\n[server]\nserver = 127.0.0.1:36300\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}

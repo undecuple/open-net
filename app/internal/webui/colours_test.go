@@ -8,12 +8,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/undecuple/re-psn/app/internal/config"
+	"github.com/undecuple/open-net/app/internal/config"
 )
 
 func TestUIColoursRoundTrip(t *testing.T) {
 	f := serveUI(t)
-	ini := filepath.Join(f.dir, "re-psn.ini")
+	ini := filepath.Join(f.dir, "open-net.ini")
 	read := func() State {
 		var st State
 		if err := json.Unmarshal(callUI(t, f, f.token, "/api/state", nil, 200), &st); err != nil {

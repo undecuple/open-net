@@ -32,8 +32,8 @@ class BuildDocsTest(unittest.TestCase):
             "GENERATE_LATEX": "NO",
             "HAVE_DOT": "NO",
             "SEARCHENGINE": "YES",
-            "PROJECT_NUMBER": '"$(RE_PSN_DOCS_VERSION)"',
-            "OUTPUT_DIRECTORY": '"$(RE_PSN_DOCS_OUTPUT)"',
+            "PROJECT_NUMBER": '"$(OPEN_NET_DOCS_VERSION)"',
+            "OUTPUT_DIRECTORY": '"$(OPEN_NET_DOCS_OUTPUT)"',
         }
         for key, value in expected.items():
             with self.subTest(key=key):

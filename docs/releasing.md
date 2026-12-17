@@ -1,6 +1,6 @@
 # Releasing
 
-How a maintainer cuts a re-psn pre-release: where the version lives, the bump, the tag, the draft release and what is
+How a maintainer cuts an open-net pre-release: where the version lives, the bump, the tag, the draft release and what is
 checked on the way. Pre-releases come often and on no schedule, whenever there is something worth trying.
 
 > [!NOTE]
@@ -21,7 +21,7 @@ checked on the way. Pre-releases come often and on no schedule, whenever there i
 
 ## Versions and tags
 
-- [`VERSION`](../VERSION) holds the version, `X.Y.Z`. The default of `var version` in `server/main.go` and in `app/cmd/re-psn-app/main.go`, the newest numbered
+- [`VERSION`](../VERSION) holds the version, `X.Y.Z`. The default of `var version` in `server/main.go` and in `app/cmd/open-net-app/main.go`, the newest numbered
   heading in [CHANGELOG.md](../CHANGELOG.md) and the `<!-- version -->...<!-- /version -->` span in the
   [README](../README.md) status line state the same number; `TestVersionAgrees` fails when they differ. Release builds
   also set the version with `-ldflags -X main.version=...` from the tag.
@@ -34,7 +34,7 @@ checked on the way. Pre-releases come often and on no schedule, whenever there i
   the notes start with a pre-release notice, and `release-check` fails a 0.x release that is not marked pre-release.
 - The notes end with `Next release: when ready`. There is no release day and no skipped cycle to announce.
 - `VERSION` starts at 0.1.0, the number the code and CHANGELOG.md already state (the original psnr's first version). No
-  `v0.1.0` tag exists. The first pre-release of re-psn takes a new number with the first bump; 0.2.0 fits, since the
+  `v0.1.0` tag exists. The first pre-release of open-net takes a new number with the first bump; 0.2.0 fits, since the
   Unreleased entries include protocol changes that clients built against 0.1.0 do not match.
 
 ## Cut a pre-release
@@ -48,7 +48,7 @@ checked on the way. Pre-releases come often and on no schedule, whenever there i
    scripts/bump-version.sh 0.2.0
    ```
 
-   It changes exactly five files: `VERSION`, the `var version` default in `server/main.go` and in `app/cmd/re-psn-app/main.go`, `CHANGELOG.md` (the
+   It changes exactly five files: `VERSION`, the `var version` default in `server/main.go` and in `app/cmd/open-net-app/main.go`, `CHANGELOG.md` (the
    Unreleased entries move under `## [0.2.0] - <today, UTC>`, a fresh empty Unreleased stays above, and an
    `[Unreleased]: .../compare/...` link moves on if the file has one) and the version span in `README.md`. It refuses a
    version that is not `X.Y.Z` or not newer than `VERSION`, an empty Unreleased section, a CHANGELOG whose newest version
@@ -78,9 +78,9 @@ checked on the way. Pre-releases come often and on no schedule, whenever there i
    `scripts/check-release.sh --tag <tag>`, which fails unless the tag is `v` + `VERSION` at the tagged commit and the
    version checks pass; nothing is built after a failure. Then the `build` job vets and race-tests the server and desktop
    app with Go 1.26, runs `cargo test --locked` for the native window, and packages the server archives for windows/amd64, linux/amd64
-   and linux/arm64, the same three archives for the desktop app (`re-psn-app-vX.Y.Z-<os>-<arch>`, built from `app/`),
+   and linux/arm64, the same three archives for the desktop app (`open-net-app-vX.Y.Z-<os>-<arch>`, built from `app/`),
    (every server and app archive also holds `THIRD-PARTY-GO.txt`, the licence texts of the Go standard library and of the Go modules in the programs: a step of the `build` job runs `go mod download` and `go mod verify` in `app`, `go list -mod=readonly -deps -json` for each program and target with the toolchain that builds, and `tools/third_party_go.py`, which fails when a module has no licence file, its licence is not MIT, BSD-3-Clause, BSD-2-Clause or Apache-2.0, or its version or hash is not in `go.mod` and `go.sum`; `scripts/release-build.sh --go-licence-file` copies it into each archive and fails when one lacks it)
-   (each app archive also holds `re-psn-window`, the native window program from `app/shell/`: three `window` jobs build it, one per
+   (each app archive also holds `open-net-window`, the native window program from `app/shell/`: three `window` jobs build it, one per
    system, on native runners with the runner's rustup at Rust 1.99.1 and `Cargo.lock` enforced; a `licences` job runs
    `cargo fetch --locked` and `cargo metadata --locked` in `app/shell` and `tools/third_party.py` turns the result into
    `THIRD-PARTY-WINDOW.txt`, the licence texts of the Rust crates in the window (where a crate ships no licence file, the
@@ -139,12 +139,12 @@ scripts/release-build.sh v0.0.0 --appimage-tools /tmp/appimage-tools
 
 ## The AppImage
 
-`re-psn-vX.Y.Z-x86_64.AppImage` is the linux/amd64 server as one runnable file, for people who would rather not unpack an
-archive. It is a command-line server: double-clicking it does nothing useful. `./re-psn-vX.Y.Z-x86_64.AppImage -h` works
-like `re-psn -h`, and any other arguments go to the server the same way.
+`open-net-vX.Y.Z-x86_64.AppImage` is the linux/amd64 server as one runnable file, for people who would rather not unpack an
+archive. It is a command-line server: double-clicking it does nothing useful. `./open-net-vX.Y.Z-x86_64.AppImage -h` works
+like `open-net -h`, and any other arguments go to the server the same way.
 
-- **Contents:** the same `re-psn` binary as `re-psn-vX.Y.Z-linux-amd64.tar.gz`, byte for byte, the examples (`deploy/`,
-  in `usr/share/re-psn/examples`), `LICENSE`, `LICENSE-MIT` and `NOTICE.md`, and from [`scripts/appimage/`](../scripts/appimage) an
+- **Contents:** the same `open-net` binary as `open-net-vX.Y.Z-linux-amd64.tar.gz`, byte for byte, the examples (`deploy/`,
+  in `usr/share/open-net/examples`), `LICENSE`, `LICENSE-MIT` and `NOTICE.md`, and from [`scripts/appimage/`](../scripts/appimage) an
   `AppRun` that runs the binary with the arguments given, a `.desktop` file and an icon (a small SVG in the colours of
   [`docs/art/palette.json`](art/palette.json); the art in `docs/img/` has no square image). `--appimage-extract` unpacks
   it into `squashfs-root/`, which is how to get at the examples.
@@ -187,7 +187,7 @@ How it is built ([`scripts/build-appimage.sh`](../scripts/build-appimage.sh), ru
 
 ## The container image
 
-`.github/workflows/container.yml` builds `docker/Dockerfile` for linux/amd64 and linux/arm64 and pushes `ghcr.io/<owner>/re-psn`.
+`.github/workflows/container.yml` builds `docker/Dockerfile` for linux/amd64 and linux/arm64 and pushes `ghcr.io/<owner>/open-net`.
 
 - A published (not draft) release runs it and pushes. The workflow file is the one in the release's tag, so a tag made before the
   file existed does not trigger it.
@@ -207,7 +207,7 @@ How it is built ([`scripts/build-appimage.sh`](../scripts/build-appimage.sh), ru
 
 | Check | Where |
 |---|---|
-| `VERSION`, `server/main.go`, `app/cmd/re-psn-app/main.go`, the newest CHANGELOG.md version and the README span agree (`TestVersionAgrees`) | `go test ./...` in CI on pushes to `main` and pull requests; `scripts/check-release.sh`; `scripts/release-build.sh` |
+| `VERSION`, `server/main.go`, `app/cmd/open-net-app/main.go`, the newest CHANGELOG.md version and the README span agree (`TestVersionAgrees`) | `go test ./...` in CI on pushes to `main` and pull requests; `scripts/check-release.sh`; `scripts/release-build.sh` |
 | The bump and notes scripts on a fixture tree (`TestBumpVersion`, `TestReleaseNotes`) | the same; skipped on Windows, where the scripts do not run |
 | The notes for the current version build from the real CHANGELOG.md | `scripts/check-release.sh`; `release.yml` builds the notes with `scripts/release-notes.sh` |
 | Tag shape `vMAJOR.MINOR.PATCH` | `scripts/release-build.sh`, both release workflows |
@@ -222,7 +222,7 @@ How it is built ([`scripts/build-appimage.sh`](../scripts/build-appimage.sh), ru
 
 ## Not checked yet
 
-- The window program (`re-psn-window`): the app archives have carried it since v0.8.0 (`THIRD-PARTY-WINDOW.txt`, the licence texts of its Rust crates, came later; the list names every platform's crates, so it is a superset of one binary). It is built per system with a
+- The window program (`open-net-window`): the app archives have carried it since v0.8.0 (`THIRD-PARTY-WINDOW.txt`, the licence texts of its Rust crates, came later; the list names every platform's crates, so it is a superset of one binary). It is built per system with a
   Rust toolchain that the runner downloads at the pinned version, and `install.sh --app` /
   `install.ps1 -App` install it when the release has it. The Windows window has not been run at all. The binaries are
   unsigned.

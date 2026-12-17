@@ -13,7 +13,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/undecuple/re-psn/app/internal/addlink"
+	"github.com/undecuple/open-net/app/internal/addlink"
 )
 
 // Prefix starts every environment variable the app sets for a game. Every variable with it is removed from the app's own

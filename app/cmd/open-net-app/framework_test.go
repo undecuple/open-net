@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/undecuple/re-psn/app/framework"
+	"github.com/undecuple/open-net/app/framework"
 )
 
 func TestProfileCommandsOfflineAndEncryptedRestore(t *testing.T) {

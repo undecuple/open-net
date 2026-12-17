@@ -84,7 +84,7 @@ func TestCClient(t *testing.T) {
 	}
 
 	// Exercise the example's entry/blob length checks with a populated list.
-	host := dial(t, addr, "RE-PSN-DEMO", "demo-host", 0)
+	host := dial(t, addr, "OPENNET-DEMO", "demo-host", 0)
 	w := &writer{}
 	w.u8(2)
 	w.u32(0)

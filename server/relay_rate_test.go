@@ -320,16 +320,16 @@ func TestRelayRateFlagsRefuseNegative(t *testing.T) {
 		t.Skip("starts the server in a subprocess")
 	}
 	for _, c := range []struct{ env, want string }{
-		{"RE_PSN_TEST_ARGS=-relay-rate=-1", "-relay-rate must not be negative"},
-		{"RE_PSN_TEST_ARGS=-relay-rate-total=-1", "-relay-rate-total must not be negative"},
-		{"RE_PSN_RELAY_RATE=-5", "-relay-rate must not be negative"},
-		{"RE_PSN_RELAY_RATE_TOTAL=lots", "RE_PSN_RELAY_RATE_TOTAL: not a number"},
-		{"RE_PSN_TEST_ARGS=-relay-rate-room=-1", "-relay-rate-room must not be negative"},
-		{"RE_PSN_RELAY_RATE_ROOM=-5", "-relay-rate-room must not be negative"},
-		{"RE_PSN_RELAY_RATE_ROOM=lots", "RE_PSN_RELAY_RATE_ROOM: not a number"},
+		{"OPEN_NET_TEST_ARGS=-relay-rate=-1", "-relay-rate must not be negative"},
+		{"OPEN_NET_TEST_ARGS=-relay-rate-total=-1", "-relay-rate-total must not be negative"},
+		{"OPEN_NET_RELAY_RATE=-5", "-relay-rate must not be negative"},
+		{"OPEN_NET_RELAY_RATE_TOTAL=lots", "OPEN_NET_RELAY_RATE_TOTAL: not a number"},
+		{"OPEN_NET_TEST_ARGS=-relay-rate-room=-1", "-relay-rate-room must not be negative"},
+		{"OPEN_NET_RELAY_RATE_ROOM=-5", "-relay-rate-room must not be negative"},
+		{"OPEN_NET_RELAY_RATE_ROOM=lots", "OPEN_NET_RELAY_RATE_ROOM: not a number"},
 	} {
 		cmd := exec.Command(os.Args[0], "-test.run=^TestMainProcess$")
-		cmd.Env = append(cleanEnv(), "RE_PSN_TEST_MAIN=1", "RE_PSN_ADDR=127.0.0.1:0", c.env)
+		cmd.Env = append(cleanEnv(), "OPEN_NET_TEST_MAIN=1", "OPEN_NET_ADDR=127.0.0.1:0", c.env)
 		out, err := cmd.CombinedOutput()
 		if err == nil || !strings.Contains(string(out), c.want) {
 			t.Fatalf("%s: want a refusal with %q, got %v:\n%s", c.env, c.want, err, out)

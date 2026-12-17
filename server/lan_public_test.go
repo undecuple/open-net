@@ -89,21 +89,21 @@ func TestLANPublicAddrBadFlag(t *testing.T) {
 		t.Skip("starts the server in a subprocess")
 	}
 	cmd := exec.Command(os.Args[0], "-test.run=^TestMainProcess$")
-	cmd.Env = append(cleanEnv(), "RE_PSN_TEST_MAIN=1", "RE_PSN_ADDR=127.0.0.1:0", "RE_PSN_TEST_ARGS=-lan-public-addr=not-an-ip")
+	cmd.Env = append(cleanEnv(), "OPEN_NET_TEST_MAIN=1", "OPEN_NET_ADDR=127.0.0.1:0", "OPEN_NET_TEST_ARGS=-lan-public-addr=not-an-ip")
 	out, err := cmd.CombinedOutput()
 	if err == nil || !strings.Contains(string(out), "-lan-public-addr") {
 		t.Fatalf("want a refusal naming the flag, got %v:\n%s", err, out)
 	}
 }
 
-// TestLANPublicAddrFlagAndEnv: the flag and RE_PSN_LAN_PUBLIC_ADDR both set it, and the start-up log says so.
+// TestLANPublicAddrFlagAndEnv: the flag and OPEN_NET_LAN_PUBLIC_ADDR both set it, and the start-up log says so.
 func TestLANPublicAddrFlagAndEnv(t *testing.T) {
 	for name, c := range map[string]struct {
 		env  []string
 		args []string
 	}{
 		"flag": {nil, []string{"-lan-public-addr", "203.0.113.50"}},
-		"env":  {[]string{"RE_PSN_LAN_PUBLIC_ADDR=203.0.113.50"}, nil},
+		"env":  {[]string{"OPEN_NET_LAN_PUBLIC_ADDR=203.0.113.50"}, nil},
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, log := startMain(t, c.env, c.args...)

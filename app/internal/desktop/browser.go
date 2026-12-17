@@ -72,13 +72,13 @@ func OpenBrowser(target string) error {
 // browserLaunchFile keeps the bootstrap out of process listings. A killed launcher
 // can leave this private file behind; the controller expires the bootstrap itself.
 func browserLaunchFile(target string) (string, func(), error) {
-	dir, err := os.MkdirTemp("", "re-psn-launch-")
+	dir, err := os.MkdirTemp("", "open-net-launch-")
 	if err != nil {
 		return "", nil, errors.New("private browser launch file unavailable")
 	}
 	cleanup := func() { _ = os.RemoveAll(dir) }
 	path := filepath.Join(dir, "launch.html")
-	body := "<!doctype html><meta charset=\"utf-8\"><meta name=\"referrer\" content=\"no-referrer\"><meta http-equiv=\"refresh\" content=\"0;url=" + html.EscapeString(target) + "\"><title>Open re-psn</title><a href=\"" + html.EscapeString(target) + "\">Open re-psn</a>"
+	body := "<!doctype html><meta charset=\"utf-8\"><meta name=\"referrer\" content=\"no-referrer\"><meta http-equiv=\"refresh\" content=\"0;url=" + html.EscapeString(target) + "\"><title>Open open-net</title><a href=\"" + html.EscapeString(target) + "\">Open open-net</a>"
 	if err = os.WriteFile(path, []byte(body), 0600); err != nil {
 		cleanup()
 		return "", nil, errors.New("private browser launch file unavailable")

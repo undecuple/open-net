@@ -11,14 +11,14 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 SERVER = "github.com/sp00nznet/psnr/server"
-CLIENT = "github.com/undecuple/re-psn/app/internal/client"
+CLIENT = "github.com/undecuple/open-net/app/internal/client"
 APP_TESTS = ("TestConformanceRoomsAndScores", "TestConformanceRelayRoute", "TestConformanceErrors",
              "TestConformanceHeartbeatReportsRTT")
 
 
 def clean_env():
     return {key: value for key, value in os.environ.items()
-            if not key.upper().startswith(("RE_PSN_", "PSNR_"))}
+            if not key.upper().startswith(("OPEN_NET_", "PSNR_"))}
 
 
 def run_command(label, command, cwd, timeout):

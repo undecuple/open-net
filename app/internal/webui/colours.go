@@ -4,7 +4,7 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/undecuple/re-psn/app/internal/config"
+	"github.com/undecuple/open-net/app/internal/config"
 )
 
 // ColourSet is one mode's colours by slot name (background, surface, text, muted, accent, good, warn, bad).

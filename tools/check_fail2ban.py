@@ -15,7 +15,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 TEST = "TestHTTPStatusFail2banFixtures"
 PACKAGE = "github.com/sp00nznet/psnr/server"
-SOURCE_FILES = ("deploy/fail2ban/re-psn-status.conf", "deploy/fail2ban/re-psn-status.local",
+SOURCE_FILES = ("deploy/fail2ban/open-net-status.conf", "deploy/fail2ban/open-net-status.local",
                 "server/fail2ban_test.go", "server/api.go", "server/logging.go", "server/proxy.go",
                 "tools/check_fail2ban.py")
 
@@ -66,22 +66,22 @@ def validate_dump(stream, enabled):
     if not enabled:
         require(not additions, "shipped jail must remain disabled")
         return {}
-    require(additions == [["add", "re-psn-status", "systemd"]], "isolated dump enabled an unexpected jail/backend")
-    for suffix in (["usedns", "no"], ["addjournalmatch", "_SYSTEMD_UNIT=re-psn.service"],
+    require(additions == [["add", "open-net-status", "systemd"]], "isolated dump enabled an unexpected jail/backend")
+    for suffix in (["usedns", "no"], ["addjournalmatch", "_SYSTEMD_UNIT=open-net.service"],
                    ["maxretry", 10], ["findtime", "10m"], ["bantime", "10m"],
                    ["addignoreip", "127.0.0.1/8", "::1"], ["datepattern", "{NONE}"]):
-        require(["set", "re-psn-status", *suffix] in commands, "jail policy differs from the checked example")
-    declarations = [row for row in commands if row[:3] == ["set", "re-psn-status", "addaction"]]
-    require(declarations == [["set", "re-psn-status", "addaction", "nftables"]],
+        require(["set", "open-net-status", *suffix] in commands, "jail policy differs from the checked example")
+    declarations = [row for row in commands if row[:3] == ["set", "open-net-status", "addaction"]]
+    require(declarations == [["set", "open-net-status", "addaction", "nftables"]],
             "native dump must declare exactly one nftables action")
     actions = [row for row in commands if len(row) >= 3 and row[0] in ("set", "multi-set")
-               and row[1:3] == ["re-psn-status", "action"]]
+               and row[1:3] == ["open-net-status", "action"]]
     require(len(actions) == 1 and len(actions[0]) == 5 and
-            actions[0][:4] == ["multi-set", "re-psn-status", "action", "nftables"],
+            actions[0][:4] == ["multi-set", "open-net-status", "action", "nftables"],
             "missing, extra or ambiguous native action settings")
     action = dict(actions[0][4])
     require(all(action.get(key) == value for key, value in
-                {"type": "multiport", "port": "36101", "protocol": "tcp", "name": "re-psn-status",
+                {"type": "multiport", "port": "36101", "protocol": "tcp", "name": "open-net-status",
                  "chain_hook": "input"}.items()), "resolved action is not limited to direct-host TCP 36101")
     start = action.get("actionstart", "")
     require("36101" in start and "tcp" in start and "36100" not in start and "udp" not in start,
@@ -126,8 +126,8 @@ def check(args, out):
     version = run_logged([regex, "-V"], "version", out, args.timeout).strip()
     fixtures_path = out / "http-fixtures.json"
     env = {key: value for key, value in os.environ.items()
-           if not key.upper().startswith(("RE_PSN_", "PSNR_"))}
-    env["RE_PSN_FAIL2BAN_FIXTURES"] = str(fixtures_path)
+           if not key.upper().startswith(("OPEN_NET_", "PSNR_"))}
+    env["OPEN_NET_FAIL2BAN_FIXTURES"] = str(fixtures_path)
     go = [args.go, "test", "-count=1", f"-timeout={args.timeout}s", "-json", "-run", "^" + TEST + "$", "./server"]
     if args.race:
         go.insert(2, "-race")
@@ -147,13 +147,13 @@ def check(args, out):
     config.mkdir()
     (config / "filter.d").mkdir()
     (config / "action.d").mkdir()
-    shutil.copyfile(root / "deploy/fail2ban/re-psn-status.conf", config / "filter.d/re-psn-status.conf")
+    shutil.copyfile(root / "deploy/fail2ban/open-net-status.conf", config / "filter.d/open-net-status.conf")
     action_file = configdir / "action.d/nftables.conf"
     shutil.copyfile(action_file, config / "action.d/nftables.conf")
     (config / "fail2ban.conf").write_text("[Definition]\nlogtarget = STDERR\ndbfile = None\n"
                                          f"socket = {config / 'unused.sock'}\npidfile = {config / 'unused.pid'}\n")
     (config / "jail.conf").write_text("[DEFAULT]\n")
-    prefixes = ("", "re-psn: ", "re-psn[42]: ", "relay-host re-psn[42]: ", "relay-host re-psn: ")
+    prefixes = ("", "open-net: ", "open-net[42]: ", "relay-host open-net[42]: ", "relay-host open-net: ")
     results = []
     for index, row in enumerate(cases):
         for variant, prefix in enumerate(prefixes):
@@ -161,14 +161,14 @@ def check(args, out):
             log = out / (name + ".log")
             log.write_text(prefix + row["line"] + "\n" if row["line"] else "")
             output = run_logged([regex, "--usedns=no", "--config", config, "-o", "ip", log,
-                                 root / "deploy/fail2ban/re-psn-status.conf"], name, out, args.timeout)
+                                 root / "deploy/fail2ban/open-net-status.conf"], name, out, args.timeout)
             actual = [str(ipaddress.ip_address(value)) for value in output.splitlines()]
             expected = [str(ipaddress.ip_address(row["ip"]))] if row["ip"] else []
             require(actual == expected, f"native engine result differs for {row['name']} prefix {variant}: {actual}")
             results.append({"name": row["name"], "prefix": prefix, "expected": expected, "actual": actual,
                             "log": log.name})
     # No socket, daemon or firewall command is opened or executed by -d.
-    jail = (root / "deploy/fail2ban/re-psn-status.local").read_text()
+    jail = (root / "deploy/fail2ban/open-net-status.local").read_text()
     require(jail.count("enabled = false") == 1, "disabled example setting changed")
     (config / "jail.local").write_text(jail)
     validate_dump(run_logged([client, "-c", config, "-d"], "jail-disabled", out, args.timeout), False)

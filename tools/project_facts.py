@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generates docs/project-facts.svg, the "Project Facts" label on the README: what re-psn does, its limits and how to use it,
+"""Generates docs/project-facts.svg, the "Project Facts" label on the README: what open-net does, its limits and how to use it,
 set out like the label on a medicine box. It is drawn like the website's panels (a header bar, monospace text, green
 section marks) in the dark colours of docs/art/palette.json, on its own background, so it reads the same on a light or a
 dark page.
@@ -38,7 +38,7 @@ FONT = "ui-monospace, Cascadia Mono, Menlo, Consolas, DejaVu Sans Mono, Liberati
 LABEL = {
     "title": "Project Facts",
     "serving": "Serving size: one group of friends, up to a public server anyone can join",
-    "ingredient": [("Active ingredient", "re-psn server"),
+    "ingredient": [("Active ingredient", "open-net server"),
                    ("Purpose", "answers a recompiled PS3 game's matchmaking and leaderboard calls")],
     "boxes": [
         ("Uses", [
@@ -55,7 +55,7 @@ LABEL = {
         ]),
         ("Directions", [
             ("bullet", "get a release and check it with sha256sum -c SHA256SUMS"),
-            ("bullet", "host: run ./re-psn (or the container); it listens on port 36100"),
+            ("bullet", "host: run ./open-net (or the container); it listens on port 36100"),
             ("bullet", "players: point the game's client at host:36100, or add the server in the app"),
             ("bullet", "on different networks, forward the port, use a VPN or use a public server"),
         ]),
@@ -68,7 +68,7 @@ LABEL = {
             ("plain", "Go standard library, a C client (client/psnr.c), Docker or Podman (optional), a Tauri window (optional)"),
         ]),
         ("Questions or comments?", [
-            ("plain", "github.com/undecuple/re-psn"),
+            ("plain", "github.com/undecuple/open-net"),
         ]),
     ],
 }
@@ -137,7 +137,7 @@ def render(version):
     h = int(y + X0 - 4)
     o.append(f'<rect x="{X0 + 0.5}" y="{X0 + 0.5}" width="{X1 - X0 - 1}" height="{h - 2 * X0 - 1}" fill="none" stroke="{BAR}" stroke-width="1"/>')
     svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {h}" width="{W * SCALE:g}" height="{round(h * SCALE)}" role="img" '
-           f'aria-label="Project Facts: a label in the style of a drug facts panel, listing what re-psn does, its limits and how to use it" '
+           f'aria-label="Project Facts: a label in the style of a drug facts panel, listing what open-net does, its limits and how to use it" '
            f'font-family="{FONT}" text-rendering="geometricPrecision">' + "".join(o).replace("@H@", str(h)) + "</svg>\n")
     return svg
 

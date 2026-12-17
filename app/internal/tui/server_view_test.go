@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/undecuple/re-psn/app/internal/config"
+	"github.com/undecuple/open-net/app/internal/config"
 )
 
 const baseStats = `"uptime":"42s","clients":3,"connections_total":5,"unlisted_rooms":0,"rooms":[],"boards":[]`

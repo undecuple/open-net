@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "re-psn",
+  "productName": "open-net",
   "version": "0.7.0",
-  "identifier": "io.github.undecuple.re-psn",
+  "identifier": "io.github.undecuple.open-net",
   "app": { "windows": [], "security": { "csp": null } },
   "bundle": { "active": false }
 }

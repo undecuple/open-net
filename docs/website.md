@@ -1,6 +1,6 @@
 # Project website and terminal view
 
-The [project website](https://undecuple.github.io/re-psn/) presents the same features, settings, installation guidance and
+The [project website](https://undecuple.github.io/open-net/) presents the same features, settings, installation guidance and
 documentation links as this repository. It works as a normal document without JavaScript. Phones start in that plain
 view; choose **terminal view** to use the menu and command line. **plain view** returns to the document at any time.
 
@@ -44,7 +44,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory site
 # Terminal 2: use a fresh profile, not a personal browsing session.
 chromium --headless --no-first-run --disable-background-networking --disable-component-update --disable-sync \
   --remote-debugging-address=127.0.0.1 --remote-debugging-port=9222 \
-  --user-data-dir=/tmp/re-psn-site-check about:blank
+  --user-data-dir=/tmp/open-net-site-check about:blank
 
 # Terminal 3: check interactions and save local screenshots/results.
 node tools/site_browser_check.mjs 9222 http://127.0.0.1:8000/ work/site-browser-check

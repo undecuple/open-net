@@ -25,7 +25,7 @@ const testTitle = "NPWR00000_00"
 var serverBin, serverSkip string
 
 func TestMain(m *testing.M) {
-	dir, err := os.MkdirTemp("", "re-psn-conformance")
+	dir, err := os.MkdirTemp("", "open-net-conformance")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
@@ -50,7 +50,7 @@ func buildServer(dir string) (bin, skip string) {
 	if err != nil {
 		return "", "no go command on PATH"
 	}
-	bin = filepath.Join(dir, "re-psn")
+	bin = filepath.Join(dir, "open-net")
 	if runtime.GOOS == "windows" {
 		bin += ".exe"
 	}
@@ -176,7 +176,7 @@ func tryStart(t *testing.T, addr string, flags []string) (string, bool) {
 func cleanEnv() []string {
 	var env []string
 	for _, kv := range os.Environ() {
-		if !strings.HasPrefix(kv, "RE_PSN_") && !strings.HasPrefix(kv, "PSNR_") {
+		if !strings.HasPrefix(kv, "OPEN_NET_") && !strings.HasPrefix(kv, "PSNR_") {
 			env = append(env, kv)
 		}
 	}

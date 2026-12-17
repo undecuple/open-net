@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/undecuple/re-psn/app/internal/games"
+	"github.com/undecuple/open-net/app/internal/games"
 )
 
 func gameState(t *testing.T, f fixture) GameList {
@@ -135,8 +135,8 @@ func TestCorruptGameFileIsKept(t *testing.T) {
 	if err := os.WriteFile(path, []byte(junk), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	st := newGameStore(filepath.Join(dir, "re-psn.ini"))
-	if v := st.view(newServerStore(filepath.Join(dir, "re-psn.ini"))); v.Error == "" || len(v.Entries) != 0 {
+	st := newGameStore(filepath.Join(dir, "open-net.ini"))
+	if v := st.view(newServerStore(filepath.Join(dir, "open-net.ini"))); v.Error == "" || len(v.Entries) != 0 {
 		t.Fatalf("a corrupt file must show an error and no entries: %+v", v)
 	}
 	if err := st.edit(func(l *games.List) error { return l.Add(games.Entry{Name: "x", Server: "h:1"}) }); err == nil {

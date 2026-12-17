@@ -19,8 +19,8 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
-	"github.com/undecuple/re-psn/app/internal/client"
-	"github.com/undecuple/re-psn/app/internal/config"
+	"github.com/undecuple/open-net/app/internal/client"
+	"github.com/undecuple/open-net/app/internal/config"
 )
 
 // fake is a Fetcher that answers from memory and records the queries.
@@ -165,7 +165,7 @@ func homeModel(t *testing.T, f *fake, set config.Settings) Model {
 }
 
 func TestFirstRunChooser(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "re-psn", config.FileName)
+	path := filepath.Join(t.TempDir(), "open-net", config.FileName)
 	f := &fake{snap: sampleSnap}
 	m := New(Options{Path: path, FirstRun: true, Fetcher: f})
 	mustShow(t, m, "What is this app for", "> Play", "Host", "Both")

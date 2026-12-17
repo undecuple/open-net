@@ -174,16 +174,16 @@ func TestTrustCFConnectingIPFlagAndEnv(t *testing.T) {
 	}{
 		{"off by default", nil, trust, false, xffAddr},
 		{"flag", nil, append([]string{"-trust-cf-connecting-ip"}, trust...), false, cfAddr},
-		{"environment", []string{"RE_PSN_TRUST_CF_CONNECTING_IP=true"}, trust, false, cfAddr},
-		{"environment false", []string{"RE_PSN_TRUST_CF_CONNECTING_IP=false"}, trust, false, xffAddr},
+		{"environment", []string{"OPEN_NET_TRUST_CF_CONNECTING_IP=true"}, trust, false, cfAddr},
+		{"environment false", []string{"OPEN_NET_TRUST_CF_CONNECTING_IP=false"}, trust, false, xffAddr},
 		{"old-style name ignored", []string{"PSNR_TRUST_CF_CONNECTING_IP=true"}, trust, false, xffAddr},
-		{"flag overrides environment", []string{"RE_PSN_TRUST_CF_CONNECTING_IP=true"}, append([]string{"-trust-cf-connecting-ip=false"}, trust...), false, xffAddr},
+		{"flag overrides environment", []string{"OPEN_NET_TRUST_CF_CONNECTING_IP=true"}, append([]string{"-trust-cf-connecting-ip=false"}, trust...), false, xffAddr},
 		{"flag without trusted proxies", nil, []string{"-trust-cf-connecting-ip"}, true, "127.0.0.1"},
-		{"environment without trusted proxies", []string{"RE_PSN_TRUST_CF_CONNECTING_IP=true"}, nil, true, "127.0.0.1"},
+		{"environment without trusted proxies", []string{"OPEN_NET_TRUST_CF_CONNECTING_IP=true"}, nil, true, "127.0.0.1"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			addr := freePort(t)
-			logPath := t.TempDir() + "/re-psn.log"
+			logPath := t.TempDir() + "/open-net.log"
 			args := append([]string{"-http", addr, "-http-token", "s3cret-test", "-log-file", logPath}, c.args...)
 			_, log := startMain(t, c.env, args...)
 			if strings.Contains(log, warning) != c.wantWarn {

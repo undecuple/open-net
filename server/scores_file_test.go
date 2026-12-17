@@ -62,7 +62,7 @@ func rankingOver(t *testing.T, c *tc, board uint32) []string {
 func TestScoresSurviveRestart(t *testing.T) {
 	clearDBEnv(t)
 	p := filepath.Join(t.TempDir(), "scores.json")
-	t.Setenv("RE_PSN_DB", "file:"+p)
+	t.Setenv("OPEN_NET_DB", "file:"+p)
 	st, err := openStore(lookupSetting("db", "", false), lookupSetting("db-file", "", false))
 	if err != nil {
 		t.Fatal(err)
@@ -109,9 +109,9 @@ func TestDBFileSettingErrors(t *testing.T) {
 	}
 	p := filepath.Join(t.TempDir(), "scores.json")
 	os.WriteFile(p, []byte("{not json"), 0o600)
-	t.Setenv("RE_PSN_DB", "file:"+p)
+	t.Setenv("OPEN_NET_DB", "file:"+p)
 	_, err = openStore(lookupSetting("db", "", false), lookupSetting("db-file", "", false))
-	if err == nil || !strings.Contains(err.Error(), "RE_PSN_DB: score file "+p+" is not usable") {
+	if err == nil || !strings.Contains(err.Error(), "OPEN_NET_DB: score file "+p+" is not usable") {
 		t.Fatalf("corrupt file: %v", err)
 	}
 }
@@ -131,11 +131,11 @@ func TestScoresSavedOnStop(t *testing.T) {
 	defer cancel()
 	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestMainProcess$")
 	for _, e := range os.Environ() {
-		if !strings.HasPrefix(e, "RE_PSN_") && !strings.HasPrefix(e, "PSNR_") {
+		if !strings.HasPrefix(e, "OPEN_NET_") && !strings.HasPrefix(e, "PSNR_") {
 			cmd.Env = append(cmd.Env, e)
 		}
 	}
-	cmd.Env = append(cmd.Env, "RE_PSN_TEST_MAIN=1", "RE_PSN_ADDR=127.0.0.1:0", "RE_PSN_DB=file:"+p)
+	cmd.Env = append(cmd.Env, "OPEN_NET_TEST_MAIN=1", "OPEN_NET_ADDR=127.0.0.1:0", "OPEN_NET_DB=file:"+p)
 	out, err := cmd.StderrPipe()
 	if err != nil {
 		t.Fatal(err)

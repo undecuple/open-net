@@ -5,7 +5,7 @@
   const MAX_JSON = 8 * 1024 * 1024;
   // Check all runs 4 servers at a time with 5 s each; 64 unreachable ones take 80 s.
   const CHECK_ALL_MS = 100000;
-  const SESSION_KEY = 're-psn-ui-token-v1';
+  const SESSION_KEY = 'open-net-ui-token-v1';
   const ROUTES = new Set(['/api/settings', '/api/play', '/api/host/start', '/api/host/stop', '/api/host/invite', '/api/host/status', '/api/lan/find', '/api/doctor', '/api/profile/create', '/api/catalog', '/api/grant', '/api/revoke', '/api/friends', '/api/profile/export', '/api/profile/restore', '/api/shutdown', '/api/servers/add', '/api/servers/remove', '/api/servers/check', '/api/servers/check-all', '/api/servers/use', '/api/servers/export', '/api/servers/preview', '/api/servers/import', '/api/servers/clear-history', '/api/games/add', '/api/games/remove', '/api/games/use', '/api/colours', '/api/games/play']);
   const personal = mode => mode === 'play' || mode === 'both';
   const hosting = mode => mode === 'host' || mode === 'both';
@@ -19,14 +19,14 @@
     if (!match) throw new Error('Open the private launch link from the running app.');
     return match[1];
   }
-  // The re-psn window gives its page a window key before this script runs (as a read-only property of the window object);
+  // The open-net window gives its page a window key before this script runs (as a read-only property of the window object);
   // a browser tab has none. The key is sent with every request and never stored, shown or put in a link. When the window
   // started the app, the app takes actions only with it.
   const WINDOW_HEADER = 'X-Re-Psn-Window';
   function windowKeyOf(scope) {
     try { const key = scope ? scope.__rePsnWindowKey : ''; return typeof key === 'string' && /^[a-f0-9]{64}$/.test(key) ? key : ''; } catch { return ''; }
   }
-  const WINDOW_ONLY_NOTE = 'The re-psn window started this app, so changes are made only in that window: this browser tab can look but not change anything. To use a browser tab instead, close the window and start the app with re-psn-app ui --browser.';
+  const WINDOW_ONLY_NOTE = 'The open-net window started this app, so changes are made only in that window: this browser tab can look but not change anything. To use a browser tab instead, close the window and start the app with open-net-app ui --browser.';
   // The note for a page without a window key when the app takes actions only from its window, or ''.
   function windowOnlyNote(state, windowKey) { return state && state.window_only === true && !windowKey ? WINDOW_ONLY_NOTE : ''; }
   function storageHandle(storage) { try { return typeof storage === 'function' ? storage() : storage; } catch { return null; } }
@@ -48,7 +48,7 @@
     if (!/^[a-f0-9]{64}$/.test(saved || '')) throw new Error('This private app session is unavailable. Relaunch the app to open it.');
     return {bootstrap: '', token: saved};
   }
-  // An add-server link (re-psn://add?server=...) reaches the page only through the launch exchange, already checked by the
+  // An add-server link (open-net://add?server=...) reaches the page only through the launch exchange, already checked by the
   // app. It is checked again here and only ever fills in the Add server form: the person still presses Add server. The
   // name limit counts characters (code points), as the app does, not UTF-16 units.
   function addOfferFields(add) {
@@ -61,9 +61,9 @@
     return {server: add.server, name: add.name.trim() || host.slice(0, 64)};
   }
   function addOfferNote(fields) { return 'A link filled in ' + fields.server + ' below. Nothing was saved, and the link\'s server was not contacted. Check the address, then press Add server to save it, or Cancel.'; }
-  const LINK_REFUSED = 'A re-psn link was refused: it was not a valid re-psn:// link, so the app opened without it. Nothing was saved, and no server named in the link was contacted.';
+  const LINK_REFUSED = 'An open-net link was refused: it was not a valid open-net:// link, so the app opened without it. Nothing was saved, and no server named in the link was contacted.';
   function addOfferElsewhere(fields) { return 'A link asked to add ' + fields.server + ' to Saved servers, which are on the Play page. Choose the Play or Both workspace, then open the link again. Nothing was saved, and the link\'s server was not contacted.'; }
-  // A join link (re-psn://join?server=...&title=...&room=...) reaches the page the same way, already checked by the app. It is
+  // A join link (open-net://join?server=...&title=...&room=...) reaches the page the same way, already checked by the app. It is
   // checked again here and only preselects Play: the person still presses Save & check server, and the app starts no game.
   // The server is checked like the app's Go check for host names and IPv4: a host name whose labels are 1 to 63 letters,
   // digits and inner hyphens, the last starting with a letter and none in hex, octal or binary form or with a leading zero;
@@ -484,14 +484,14 @@
   }
   // The text a player copies to move colours: small JSON with both modes, every slot filled.
   function exportColours(dark, light, defaults) {
-    return JSON.stringify({re_psn_colours: 1, dark: colourSet(dark, defaults.dark), light: colourSet(light, defaults.light)}, null, 1);
+    return JSON.stringify({open_net_colours: 1, dark: colourSet(dark, defaults.dark), light: colourSet(light, defaults.light)}, null, 1);
   }
   // Reads pasted colours. A mode or slot that is missing or not #rrggbb takes the default and is named in fellBack.
   function importColours(text, defaults) {
     if (typeof text !== 'string' || text.length > 4096) throw new Error('Paste the exported colours (at most 4096 characters).');
     let value;
     try { value = JSON.parse(text); } catch { throw new Error('This is not exported colours: it is not JSON.'); }
-    if (!value || typeof value !== 'object' || Array.isArray(value) || value.re_psn_colours !== 1) throw new Error('This is not exported colours: re_psn_colours 1 is missing.');
+    if (!value || typeof value !== 'object' || Array.isArray(value) || value.open_net_colours !== 1) throw new Error('This is not exported colours: open_net_colours 1 is missing.');
     const out = {fellBack: []};
     for (const mode of COLOUR_MODES) {
       const present = value[mode] && typeof value[mode] === 'object' && !Array.isArray(value[mode]), given = present ? value[mode] : {};
@@ -633,7 +633,7 @@
     if (kind === 'refused') hints.push('The port may be wrong.', 'The server may not be running.');
     else if (kind === 'timeout') hints.push('A firewall or router may be blocking the port, or not forwarding it to the server.', 'The address may be wrong, or the computer may be off or on another network.');
     else if (kind === 'status') hints.push('The status URL may be mistyped or may not point at a status page.', 'The server may not be running.');
-    else hints.push('The port may be wrong, or the address may not be a re-psn server.', 'The server may not be running.');
+    else hints.push('The port may be wrong, or the address may not be an open-net server.', 'The server may not be running.');
     if (p.used_status_url || kind === 'status') hints.push('The status page may need an access token. A token file can be named in the settings file; see the app README.');
     return hints;
   }
@@ -1275,7 +1275,7 @@
   }
   async function exportServers() {
     const file = await api.post('/api/servers/export'), url = URL.createObjectURL(new Blob([JSON.stringify(file, null, 2) + '\n'], {type: 'application/json'})), link = node('a');
-    link.href = url; link.download = 're-psn-servers.json'; document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+    link.href = url; link.download = 'open-net-servers.json'; document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
     message('Server list downloaded. It holds names and addresses only.'); return null;
   }
   function renderTrophies(force = false) {
@@ -1476,7 +1476,7 @@
   $('friends-refresh').addEventListener('click', () => friendAction('list'));
   $('friend-register').addEventListener('click', () => friendAction('register'));
   $('friend-request-form').addEventListener('submit', e => { e.preventDefault(); friendAction('request', $('friend-id').value.trim()); });
-  submit('export-form', async () => { try { const passphrase = $('export-passphrase').value; if (passphrase !== $('export-confirm').value) throw new Error('The passphrases do not match.'); const bytes = await api.export(passphrase), url = URL.createObjectURL(new Blob([bytes], {type: 'application/octet-stream'})), link = node('a'); link.href = url; link.download = 're-psn-profile.backup'; document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000); message('Encrypted backup downloaded. Keep its passphrase separately.'); return null; } finally { $('export-passphrase').value = ''; $('export-confirm').value = ''; } });
+  submit('export-form', async () => { try { const passphrase = $('export-passphrase').value; if (passphrase !== $('export-confirm').value) throw new Error('The passphrases do not match.'); const bytes = await api.export(passphrase), url = URL.createObjectURL(new Blob([bytes], {type: 'application/octet-stream'})), link = node('a'); link.href = url; link.download = 'open-net-profile.backup'; document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000); message('Encrypted backup downloaded. Keep its passphrase separately.'); return null; } finally { $('export-passphrase').value = ''; $('export-confirm').value = ''; } });
   submit('restore-form', async () => { try { const file = $('restore-file').files[0]; if (!file || file.size > MAX_ARCHIVE) throw new Error('Choose a bounded encrypted profile backup.'); const archive = base64(new Uint8Array(await file.arrayBuffer())); const result = await api.post('/api/profile/restore', {archive, passphrase: $('restore-passphrase').value}); $('restore-file').value = ''; return result; } finally { $('restore-passphrase').value = ''; } });
   submit('servers-form', async () => {
     const body = serverFormBody({

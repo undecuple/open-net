@@ -1,6 +1,6 @@
 #!/bin/sh
 # Release checks that need no network: with --tag, that the tag is v + VERSION (checked first, so a wrong tag fails before
-# anything else runs); VERSION, the defaults in server/main.go and app/cmd/re-psn-app/main.go, the newest CHANGELOG.md version and the README version spans
+# anything else runs); VERSION, the defaults in server/main.go and app/cmd/open-net-app/main.go, the newest CHANGELOG.md version and the README version spans
 # agree (TestVersionAgrees); the bump and notes scripts pass their tests; and the notes for the current version build from
 # the real CHANGELOG.md. Run by release-build.sh (without --tag) and by release.yml on a tag (with --tag).
 # With --assets TAG DIR it checks only a built release in DIR (TestCheckReleaseAssets): DIR holds the ten assets and
@@ -20,7 +20,7 @@ assets() {
   case "$tag" in *[!0-9v.]*) fail "tag '$tag' has odd characters" ;; esac
   [ -d "$dir" ] || fail "$dir is not a directory"
   # The release assets; .github/workflows/release.yml and release-check.yml name the same ten (TestReleaseAssetListsAgree).
-  want="re-psn-$tag-windows-amd64.zip re-psn-$tag-linux-amd64.tar.gz re-psn-$tag-linux-arm64.tar.gz re-psn-app-$tag-windows-amd64.zip re-psn-app-$tag-linux-amd64.tar.gz re-psn-app-$tag-linux-arm64.tar.gz re-psn-$tag-x86_64.AppImage install.sh install.ps1 SHA256SUMS"
+  want="open-net-$tag-windows-amd64.zip open-net-$tag-linux-amd64.tar.gz open-net-$tag-linux-arm64.tar.gz open-net-app-$tag-windows-amd64.zip open-net-app-$tag-linux-amd64.tar.gz open-net-app-$tag-linux-arm64.tar.gz open-net-$tag-x86_64.AppImage install.sh install.ps1 SHA256SUMS"
   # shellcheck disable=SC2086 # split the list into lines
   want="$(printf '%s\n' $want | LC_ALL=C sort)"
   got="$(cd "$dir" && find . ! -name . -prune | sed 's#^\./##' | LC_ALL=C sort)"

@@ -38,7 +38,7 @@ func TestStatusTerminalPage(t *testing.T) {
 	if !strings.Contains(html, `<noscript><meta id="fallback-refresh" http-equiv="refresh" content="5"></noscript>`) || strings.Count(html, "http-equiv=\"refresh\"") != 1 {
 		t.Error("the page refresh fallback must be the only refresh tag and sit inside <noscript>")
 	}
-	for _, want := range []string{"re:psn", "lang=\"en\"", "fallback-refresh", "Rooms", "Leaderboards", "&lt;script&gt;bad&lt;/script&gt;", "&lt;svg&gt;",
+	for _, want := range []string{"open-net", "lang=\"en\"", "fallback-refresh", "Rooms", "Leaderboards", "&lt;script&gt;bad&lt;/script&gt;", "&lt;svg&gt;",
 		// player names show by the display rule (tags.go), so their markup is never there to escape
 		">?img?src?x?<", "?script?leader??script?"} {
 		if !strings.Contains(html, want) {
@@ -114,7 +114,7 @@ func TestStatusThemeAuthenticationAndHeaders(t *testing.T) {
 // check. Its room and leaderboard come through real loopback protocol requests.
 // Delete the ready file to stop; otherwise it exits after two minutes.
 func TestStatusBrowserFixture(t *testing.T) {
-	ready := os.Getenv("RE_PSN_STATUS_BROWSER_READY")
+	ready := os.Getenv("OPEN_NET_STATUS_BROWSER_READY")
 	if ready == "" {
 		t.Skip("opt-in browser fixture")
 	}

@@ -31,7 +31,7 @@ flowchart LR
     hb --> cb["client/psnr.c"]
     sb["sys_net (host sockets)"]
   end
-  srv[("re-psn server (server/)<br/>rooms, leaderboards<br/>HTTP status :36101 if -http is set")]
+  srv[("open-net server (server/)<br/>rooms, leaderboards<br/>HTTP status :36101 if -http is set")]
   ca -- "TCP 36100" --> srv
   cb -- "TCP 36100" --> srv
   sa <-. "UDP, peer to peer" .-> sb
@@ -46,7 +46,7 @@ the proxy, which tells the server the player's real address with PROXY protocol.
 ```mermaid
 flowchart LR
   player["player"] -- "TCP 36100" --> proxy["reverse proxy<br/>(Traefik, nginx, HAProxy)"]
-  proxy -- "TCP + PROXY protocol header<br/>(only from -trusted-proxies)" --> srv[("re-psn server")]
+  proxy -- "TCP + PROXY protocol header<br/>(only from -trusted-proxies)" --> srv[("open-net server")]
   player -. "UDP 36100, published directly" .-> srv
   admin["status page client"] -- "HTTP" --> proxy
   proxy -- "HTTP + X-Forwarded-For<br/>(from -trusted-proxies)" --> srv
@@ -95,7 +95,7 @@ Profiles are selected explicitly for a particular title and build; the frontend 
 unsupported profiles, versions, application IDs and messages must cause explicit failure, not a generic success or
 fallback. If a wire field's layout is unknown, it cannot be claimed as validated. The only allowed TicketLogin is the
 unauthenticated synthetic local envelope in the [scope](../ROADMAP.md#scope); it cannot establish a PSN identity or
-entitlement. SVO is not part of re-psn and would require a separate companion decision.
+entitlement. SVO is not part of open-net and would require a separate companion decision.
 
 ### Logical sessions across service sockets
 
@@ -129,13 +129,13 @@ the players need port forwarding or a shared VPN (Tailscale works).
 
 ### A relayed connection
 
-The example: the host runs re-psn with `-relay` on a VPS with a public address. Players A and B are in different homes, each behind a router, and B's
+The example: the host runs open-net with `-relay` on a VPS with a public address. Players A and B are in different homes, each behind a router, and B's
 router is a symmetric NAT. The control connection (rooms, leaderboards) always goes to the VPS. A direct path is tried first; when it fails, game
 datagrams and streams are carried by the VPS, which costs the VPS's bandwidth.
 
 ```mermaid
 flowchart TB
-  srv[("VPS with a public address<br/>re-psn -relay, TCP + UDP 36100")]
+  srv[("VPS with a public address<br/>open-net -relay, TCP + UDP 36100")]
   subgraph homeA["home A"]
     a["player A<br/>title + client/psnr.c"] --- ra["router"]
   end
@@ -154,7 +154,7 @@ How a relayed stream is set up (a player behind a router cannot accept an incomi
 ```mermaid
 sequenceDiagram
   participant A as player A
-  participant S as re-psn -relay (VPS)
+  participant S as open-net -relay (VPS)
   participant B as player B (behind NAT)
   S->>A: ROUTE: streams to B go through the relay
   A->>S: new TCP connection: STREAM_CONNECT (to B, vport)

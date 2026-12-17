@@ -73,7 +73,7 @@ class FeaturesTest(unittest.TestCase):
         self.assertIn("| not yet verified |", page)
         self.assertIn("[`server/rooms.go`](../server/rooms.go)", page)
         self.assertIn("[`TestRooms`](../server/rooms_test.go)", page)
-        self.assertIn("(https://github.com/undecuple/re-psn/pull/7)", page)
+        self.assertIn("(https://github.com/undecuple/open-net/pull/7)", page)
         self.assertIn("[the roadmap](../ROADMAP.md)", page)
 
     def test_roadmap_tags_known(self):

@@ -14,7 +14,7 @@
 # `go list -deps -json` of each program and target in the verified module cache, for every server and app archive.
 # Provenance: job `attest` makes a build provenance attestation (SLSA v1, signed through GitHub's Sigstore instance) for
 # every file in SHA256SUMS, also on a manual run, whose v0.0.0 files are then attested but not published; the draft waits
-# for it. Check a download with `gh attestation verify FILE --repo undecuple/re-psn` (docs/installing.md).
+# for it. Check a download with `gh attestation verify FILE --repo undecuple/open-net` (docs/installing.md).
 # Not checked here: that the binaries run on Windows or arm64 (they are cross-built), signing (the exe and the AppImage
 # are unsigned).
 name: release
@@ -65,7 +65,7 @@ jobs:
         run: |
           cargo build --release --locked
           mkdir "$RUNNER_TEMP/out"
-          cp "target/release/re-psn-shell${{ matrix.ext }}" "$RUNNER_TEMP/out/re-psn-window-${{ matrix.os }}-${{ matrix.arch }}${{ matrix.ext }}"
+          cp "target/release/open-net-shell${{ matrix.ext }}" "$RUNNER_TEMP/out/open-net-window-${{ matrix.os }}-${{ matrix.arch }}${{ matrix.ext }}"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: window-${{ matrix.os }}-${{ matrix.arch }}
@@ -73,7 +73,7 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
-  # The licence texts of the Rust crates compiled into re-psn-window: tools/third_party.py reads `cargo metadata` of
+  # The licence texts of the Rust crates compiled into open-net-window: tools/third_party.py reads `cargo metadata` of
   # app/shell after the sources are fetched (--locked) and writes THIRD-PARTY-WINDOW.txt. It fails when a crate has no
   # licence, a crate's sources are missing or a licence is not on the script's allow-list, so no archive ships without it.
   licences:
@@ -143,7 +143,7 @@ jobs:
           args=()
           for target in windows/amd64 linux/amd64 linux/arm64; do
             os="${target%/*}"; arch="${target#*/}"
-            (cd app && CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go list -mod=readonly -deps -json ./cmd/re-psn-app) > "$d/app-$os-$arch.json"
+            (cd app && CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go list -mod=readonly -deps -json ./cmd/open-net-app) > "$d/app-$os-$arch.json"
             CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go list -mod=readonly -deps -json ./server > "$d/server-$os-$arch.json"
             args+=(--list "app-$os-$arch=$d/app-$os-$arch.json" --list "server-$os-$arch=$d/server-$os-$arch.json")
           done
@@ -190,7 +190,7 @@ jobs:
             echo "### Files"
             echo
             echo "Each archive holds one self-contained server binary (no installer, no runtime needed), LICENSE (AGPL-3.0-or-later), LICENSE-MIT (the client and upstream psnr's code), NOTICE.md, THIRD-PARTY-GO.txt (the licence texts of the Go standard library and modules in the Go programs) and an examples folder (settings file, systemd unit, proxy configs)."
-            echo "The \`re-psn-app\` archives hold the desktop app (one static binary), the matching \`re-psn-host\` server binary the app starts for local hosting, \`re-psn-window\` (the same app in a window of its own: on Linux it needs WebKitGTK 4.1 installed, on Windows the WebView2 runtime that ships with Windows 10 and 11, and without it the app still opens in your browser), LICENSE, LICENSE-MIT, NOTICE.md, THIRD-PARTY-GO.txt, THIRD-PARTY-WINDOW.txt (the licence texts of the Rust crates in the window) and its README, for the same three platforms. \`install.sh --app\` and \`install.ps1 -App\` install the app and its host from a release instead of the server; or unpack one by hand."
+            echo "The \`open-net-app\` archives hold the desktop app (one static binary), the matching \`open-net-host\` server binary the app starts for local hosting, \`open-net-window\` (the same app in a window of its own: on Linux it needs WebKitGTK 4.1 installed, on Windows the WebView2 runtime that ships with Windows 10 and 11, and without it the app still opens in your browser), LICENSE, LICENSE-MIT, NOTICE.md, THIRD-PARTY-GO.txt, THIRD-PARTY-WINDOW.txt (the licence texts of the Rust crates in the window) and its README, for the same three platforms. \`install.sh --app\` and \`install.ps1 -App\` install the app and its host from a release instead of the server; or unpack one by hand."
             echo "The x86_64 AppImage holds the same Linux binary and examples as one runnable file; it needs FUSE to mount, or run it with \`--appimage-extract-and-run\`. It is not signed."
             echo "\`install.sh\` (Linux) and \`install.ps1\` (Windows) are the install scripts from this tag, listed in SHA256SUMS too: download one with SHA256SUMS, check it, read it, then run it (see docs/installing.md)."
             echo "Check a download with \`sha256sum -c SHA256SUMS --ignore-missing\`."
@@ -256,13 +256,13 @@ jobs:
           fi
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --prerelease \
             --title "$TAG" --notes-file dist/notes.md \
-            dist/re-psn-"$TAG"-windows-amd64.zip \
-            dist/re-psn-"$TAG"-linux-amd64.tar.gz \
-            dist/re-psn-"$TAG"-linux-arm64.tar.gz \
-            dist/re-psn-app-"$TAG"-windows-amd64.zip \
-            dist/re-psn-app-"$TAG"-linux-amd64.tar.gz \
-            dist/re-psn-app-"$TAG"-linux-arm64.tar.gz \
-            dist/re-psn-"$TAG"-x86_64.AppImage \
+            dist/open-net-"$TAG"-windows-amd64.zip \
+            dist/open-net-"$TAG"-linux-amd64.tar.gz \
+            dist/open-net-"$TAG"-linux-arm64.tar.gz \
+            dist/open-net-app-"$TAG"-windows-amd64.zip \
+            dist/open-net-app-"$TAG"-linux-amd64.tar.gz \
+            dist/open-net-app-"$TAG"-linux-arm64.tar.gz \
+            dist/open-net-"$TAG"-x86_64.AppImage \
             dist/install.sh \
             dist/install.ps1 \
             dist/SHA256SUMS

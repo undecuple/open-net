@@ -127,7 +127,7 @@ test('the window key comes only from the window object, rides on every request a
 test('a browser tab onto an app the window started says it can only look, and the key is never stored', () => {
   const key = '3'.repeat(64);
   assert.equal(ui.windowOnlyNote({window_only: true}, ''), ui.WINDOW_ONLY_NOTE);
-  assert.match(ui.WINDOW_ONLY_NOTE, /re-psn-app ui --browser/);
+  assert.match(ui.WINDOW_ONLY_NOTE, /open-net-app ui --browser/);
   assert.equal(ui.windowOnlyNote({window_only: true}, key), '');
   assert.equal(ui.windowOnlyNote({window_only: false}, ''), '');
   assert.equal(ui.windowOnlyNote({}, ''), ''); assert.equal(ui.windowOnlyNote(null, ''), '');
@@ -1157,8 +1157,8 @@ test('the launch exchange hands a checked join request to the page and nothing e
   const notes = [];
   await ui.openSession(capture, storage(), async () => json({token, join, link_refused: true}), o => notes.push(o), j => joins.push(j));
   assert.deepEqual(notes, [{refused: true}]); assert.equal(joins.length, 1);
-  assert.match(ui.LINK_REFUSED, /not a valid re-psn:\/\/ link.*Nothing was saved, and no server named in the link was contacted/);
-  assert.doesNotMatch(ui.LINK_REFUSED, /re-psn:\/\/add/);
+  assert.match(ui.LINK_REFUSED, /not a valid open-net:\/\/ link.*Nothing was saved, and no server named in the link was contacted/);
+  assert.doesNotMatch(ui.LINK_REFUSED, /open-net:\/\/add/);
 });
 test('joinOfferFields takes the largest room ID and the notes say nothing was saved and no game is started', () => {
   const max = {server: '[2001:db8::1]:65535', title: 'A-B_C', room: '18446744073709551615'};
@@ -1390,10 +1390,10 @@ test('colours export as small JSON and import back, with a default for each miss
   assert.ok(text.length < 1024);
   const back = ui.importColours(text, colourDefaults);
   assert.deepEqual(back.dark, {...colourDefaults.dark, accent: '#00ff00'}); assert.deepEqual(back.light, colourDefaults.light); assert.deepEqual(back.fellBack, []);
-  const partial = ui.importColours(JSON.stringify({re_psn_colours: 1, dark: {background: '#000000', text: 'url(x)'}}), colourDefaults);
+  const partial = ui.importColours(JSON.stringify({open_net_colours: 1, dark: {background: '#000000', text: 'url(x)'}}), colourDefaults);
   assert.equal(partial.dark.background, '#000000'); assert.equal(partial.dark.text, colourDefaults.dark.text);
   assert.deepEqual(partial.fellBack, ['dark surface', 'dark text', 'dark muted', 'dark accent', 'dark good', 'dark warn', 'dark bad', 'all of light']);
-  for (const bad of ['', 'not json', '[]', '{}', JSON.stringify({re_psn_colours: 2}), 'x'.repeat(5000)]) assert.throws(() => ui.importColours(bad, colourDefaults), /exported colours/);
+  for (const bad of ['', 'not json', '[]', '{}', JSON.stringify({open_net_colours: 2}), 'x'.repeat(5000)]) assert.throws(() => ui.importColours(bad, colourDefaults), /exported colours/);
 });
 test('the colours route is a fixed local POST', async () => {
   const calls = [], api = ui.makeAPI(token, async (url, options) => {calls.push([url, options]); return json({settings: {mode: 'play'}});});

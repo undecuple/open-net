@@ -1,9 +1,9 @@
 # NAT lab
 
 Players in different homes sit behind routers that translate addresses (NAT).
-This lab reproduces that in Docker, on one machine: a re-psn server on a pretend
+This lab reproduces that in Docker, on one machine: an open-net server on a pretend
 internet, and headless players on home networks behind NATing routers. It
-tests the part of re-psn that gets players through those routers, with the real
+tests the part of open-net that gets players through those routers, with the real
 C client and real UDP sockets.
 
 ```mermaid

@@ -1,6 +1,6 @@
 # SDK guide (C client)
 
-A developer-first guide to the re-psn client SDK: the C client (`client/psnr.h`, `client/psnr.c`), the local trophy SDK
+A developer-first guide to the open-net client SDK: the C client (`client/psnr.h`, `client/psnr.c`), the local trophy SDK
 (`client/psnr_app.h`, `client/psnr_app.c`), the single-file Python client (`client/python/psnr_client.py`), and how they
 talk to the server.
 
@@ -13,7 +13,7 @@ thread, and what to do when it fails.
 C compiler and make), and for the Python chapters Python 3. Every program in the guide talks to a server you start yourself on
 127.0.0.1.
 
-**Scope and status.** re-psn is unofficial fan work. The server has no account of its own: you run your own
+**Scope and status.** open-net is unofficial fan work. The server has no account of its own: you run your own
 server, and while you develop it listens on loopback. This guide teaches the SDK and the way it uses the wire. It does not
 claim that any particular game works, and it is not a substitute for the wire references, which are listed under "Where to go
 next".
@@ -67,10 +67,10 @@ words are in the [glossary](#18-glossary).
 
 ## 1. How the pieces fit together
 
-**What this chapter is for.** Before you write a line of integration code you need a picture of what a re-psn server is,
+**What this chapter is for.** Before you write a line of integration code you need a picture of what an open-net server is,
 what it is not, and which bytes go where. Most integration bugs come from guessing wrong about one of these.
 
-re-psn is unofficial fan work. The server has no account of its own: you run your own server, and while
+open-net is unofficial fan work. The server has no account of its own: you run your own server, and while
 you develop it listens on loopback. Nothing in this guide is a Sony protocol, and the protocol is not related to any
 title's own online services.
 
@@ -114,7 +114,7 @@ leaderboards, and the relay permission is per title. The server requires it to b
 no character set; only the IDs an operator lists in `-no-peer-titles` or `-title-rules` must be 1 to 12 printable ASCII
 bytes. The title is fixed per connection, by HELLO. The library itself allows several `psnr_client` connections in one
 process, each with its own title; ps3recomp's bridge keeps one connection per process, made with the ID of the first NP
-context that starts ([ps3recomp quickstart](recomp-quickstart.md#title-identity)). The examples in this guide use the made-up title `RE-PSN-DEMO`, which is scoped separately from any real
+context that starts ([ps3recomp quickstart](recomp-quickstart.md#title-identity)). The examples in this guide use the made-up title `OPENNET-DEMO`, which is scoped separately from any real
 title.
 
 **Online ID.** `online_id` is the player's name, at most 16 bytes. The server accepts an empty one and the C client lets it
@@ -174,8 +174,8 @@ not supply CMake or pkg-config, so the routes that need them need those tools fr
 ### Start a loopback server
 
 ```sh
-go build -o /tmp/re-psn-server ./server
-/tmp/re-psn-server -addr 127.0.0.1:36100 -http "" -db off
+go build -o /tmp/open-net-server ./server
+/tmp/open-net-server -addr 127.0.0.1:36100 -http "" -db off
 ```
 
 `-addr` sets TCP and UDP together (default `:36100`); `-tcp-addr` and `-udp-addr` override each. `-http ""` leaves the status
@@ -215,13 +215,13 @@ cl /W4 /std:c11 /Iclient client\psnr.c client\examples\minimal.c ws2_32.lib
 **Route 2: the vendored files in CMake.** Adapt the paths and your existing target:
 
 ```cmake
-add_library(re_psn_client STATIC vendor/re-psn/psnr.c)
-target_include_directories(re_psn_client PUBLIC vendor/re-psn)
-target_compile_features(re_psn_client PUBLIC c_std_11)
+add_library(open_net_client STATIC vendor/open-net/psnr.c)
+target_include_directories(open_net_client PUBLIC vendor/open-net)
+target_compile_features(open_net_client PUBLIC c_std_11)
 if(WIN32)
-  target_link_libraries(re_psn_client PUBLIC ws2_32)
+  target_link_libraries(open_net_client PUBLIC ws2_32)
 endif()
-target_link_libraries(your_game_target PRIVATE re_psn_client)
+target_link_libraries(your_game_target PRIVATE open_net_client)
 ```
 
 **Route 3: `make install`.** This builds `libpsnr.a` (from `psnr.o` and `psnr_app.o`) and `psnr.pc`, and installs
@@ -285,8 +285,8 @@ int main(int argc, char** argv)
     uint32_t user_id = 0;
     uint8_t public_ip[4] = {0};
 
-    /* "RE-PSN-DEMO" is a made-up title; a real adapter passes the title's own ID. */
-    psnr_client* c = psnr_connect_timeout(argv[1], (uint16_t)atoi(argv[2]), "RE-PSN-DEMO", argv[3],
+    /* "OPENNET-DEMO" is a made-up title; a real adapter passes the title's own ID. */
+    psnr_client* c = psnr_connect_timeout(argv[1], (uint16_t)atoi(argv[2]), "OPENNET-DEMO", argv[3],
                                           0, &user_id, public_ip, 3000);
     if (!c) {
         /* 0 here means "no HELLO refusal was recorded", not "no error". */
@@ -379,7 +379,7 @@ import psnr_client as psnr
 host, port, name = sys.argv[1], int(sys.argv[2]), sys.argv[3]
 try:
     # The constructor connects and sends HELLO; it raises if either fails.
-    with psnr.Client(host, port, "RE-PSN-DEMO", name, p2p_port=0, timeout=5.0) as c:
+    with psnr.Client(host, port, "OPENNET-DEMO", name, p2p_port=0, timeout=5.0) as c:
         print("user_id", c.user_id, "public_ip", c.public_ip, "token", hex(c.token), "flags", c.flags)
         bits, version = c.caps()
         print("caps", hex(bits), "server version", version)
@@ -608,7 +608,7 @@ static psnr_client* open_session(const session_cfg* cfg, uint32_t* user_id, int*
 heartbeat. The part of `main` that produces the takeover output below:
 
 ```c
-    session_cfg cfg = { argv[1], (uint16_t)atoi(argv[2]), "RE-PSN-DEMO", "Alice", 0 };
+    session_cfg cfg = { argv[1], (uint16_t)atoi(argv[2]), "OPENNET-DEMO", "Alice", 0 };
     uint32_t uid;
     int err;
     psnr_client* a = open_session(&cfg, &uid, &err);
@@ -869,7 +869,7 @@ import psnr_client as psnr
 port, run_for = int(sys.argv[1]), float(sys.argv[2])
 HEARTBEAT_EVERY = 20.0          # the C client's value; anything under 90 s works
 
-with psnr.Client("127.0.0.1", port, "RE-PSN-DEMO", "pykeep", timeout=5.0) as c:
+with psnr.Client("127.0.0.1", port, "OPENNET-DEMO", "pykeep", timeout=5.0) as c:
     last = time.monotonic()
     end = last + run_for
     while time.monotonic() < end:
@@ -898,7 +898,7 @@ port = int(sys.argv[1])
 
 # 1. A name that does not fit is refused before anything is sent.
 try:
-    psnr.Client("127.0.0.1", port, "RE-PSN-DEMO", "x" * 17)
+    psnr.Client("127.0.0.1", port, "OPENNET-DEMO", "x" * 17)
 except ValueError as e:
     print("ValueError:", e)
 
@@ -909,9 +909,9 @@ except psnr.ServerError as e:
     print("ServerError:", e.code, e)
 
 # 3. ERROR 8 needs a second source address. 127.0.0.2 is also loopback on Linux.
-first = psnr.Client("127.0.0.1", port, "RE-PSN-DEMO", "PyErrName")
+first = psnr.Client("127.0.0.1", port, "OPENNET-DEMO", "PyErrName")
 raw = socket.create_connection(("127.0.0.1", port), 5.0, source_address=("127.0.0.2", 0))
-hello = b"RE-PSN-DEMO".ljust(12, b"\0") + b"pyerrname".ljust(16, b"\0") + struct.pack(">H", 0)
+hello = b"OPENNET-DEMO".ljust(12, b"\0") + b"pyerrname".ljust(16, b"\0") + struct.pack(">H", 0)
 payload = struct.pack(">I", 1) + hello
 raw.sendall(struct.pack(">BH", psnr.HELLO, len(payload)) + payload)
 t, n = struct.unpack(">BH", raw.recv(3, socket.MSG_WAITALL))
@@ -924,13 +924,13 @@ silent = socket.socket()
 silent.bind(("127.0.0.1", 0))
 silent.listen(1)
 try:
-    psnr.Client("127.0.0.1", silent.getsockname()[1], "RE-PSN-DEMO", "pyerr_b", timeout=0.5)
+    psnr.Client("127.0.0.1", silent.getsockname()[1], "OPENNET-DEMO", "pyerr_b", timeout=0.5)
 except TimeoutError as e:
     print("TimeoutError:", e)
 silent.close()
 
 # 5. The server goes away under an open client.
-c = psnr.Client("127.0.0.1", port, "RE-PSN-DEMO", "pyerr_c")
+c = psnr.Client("127.0.0.1", port, "OPENNET-DEMO", "pyerr_c")
 c.sock.shutdown(socket.SHUT_RDWR)   # stands in for a server that closed the connection
 try:
     c.caps()
@@ -1970,7 +1970,7 @@ cc -std=gnu11 -Wall -Wextra -Iclient lobby.c client/psnr.c -o lobby
 /* lobby.c */
 #include "psnr_util.h"
 
-#define COMM "RE-PSN-DEMO"
+#define COMM "OPENNET-DEMO"
 
 /* Print one push. m->data starts at room_id; there is no request id in a push. */
 static void print_push(const psnr_msg* m)
@@ -2063,8 +2063,8 @@ int main(int argc, char** argv)
 Run it against a loopback server (replace `PORT` with a free port):
 
 ```sh
-go build -o re-psn-server ./server
-./re-psn-server -addr 127.0.0.1:PORT -http "" -db off &
+go build -o open-net-server ./server
+./open-net-server -addr 127.0.0.1:PORT -http "" -db off &
 ./lobby PORT hostA host &          # prints "ROOM <id>" first
 ./lobby PORT guestB join           # searches for the room, joins, says hi
 ```
@@ -2336,7 +2336,7 @@ int main(int argc, char** argv)
     time_t deadline;
 
     if (argc < 4) { fprintf(stderr, "usage: join_async PORT NAME ROOM_ID\n"); return 2; }
-    c = psnr_connect_timeout("127.0.0.1", (uint16_t)atoi(argv[1]), "RE-PSN-DEMO", argv[2], 0, NULL, NULL, 3000);
+    c = psnr_connect_timeout("127.0.0.1", (uint16_t)atoi(argv[1]), "OPENNET-DEMO", argv[2], 0, NULL, NULL, 3000);
     if (!c) return 1;
     memset(&L, 0, sizeof L);
 
@@ -2405,7 +2405,7 @@ int main(int argc, char** argv)
     time_t end;
 
     if (argc < 4) { fprintf(stderr, "usage: follow PORT NAME ROOM_ID\n"); return 2; }
-    c = psnr_connect_timeout("127.0.0.1", (uint16_t)atoi(argv[1]), "RE-PSN-DEMO", argv[2], 0, NULL, NULL, 3000);
+    c = psnr_connect_timeout("127.0.0.1", (uint16_t)atoi(argv[1]), "OPENNET-DEMO", argv[2], 0, NULL, NULL, 3000);
     if (!c) return 1;
     if (room_join(c, strtoull(argv[3], NULL, 10), NOBLOB, &r, &err) != CALL_OK) { fprintf(stderr, "join: %u\n", err); return 1; }
     if (!psnr_room_joined_parse(&r, &rj)) return 1;
@@ -2640,8 +2640,8 @@ int main(int argc, char** argv)
     const char* names[3] = { "ada", "bob", "nobody" };
 
     if (argc < 2) { fprintf(stderr, "usage: scores PORT\n"); return 2; }
-    a = psnr_connect_timeout("127.0.0.1", (uint16_t)atoi(argv[1]), "RE-PSN-DEMO", "ada", 0, NULL, NULL, 3000);
-    b = psnr_connect_timeout("127.0.0.1", (uint16_t)atoi(argv[1]), "RE-PSN-DEMO", "bob", 0, NULL, NULL, 3000);
+    a = psnr_connect_timeout("127.0.0.1", (uint16_t)atoi(argv[1]), "OPENNET-DEMO", "ada", 0, NULL, NULL, 3000);
+    b = psnr_connect_timeout("127.0.0.1", (uint16_t)atoi(argv[1]), "OPENNET-DEMO", "bob", 0, NULL, NULL, 3000);
     if (!a || !b) return 1;
 
     /* the first record on the board says "lower is better" (a lap time in ms), and that stays */
@@ -2807,7 +2807,7 @@ import time
 sys.path.insert(0, "client/python")
 from psnr_client import Client, ServerError
 
-COMM = "RE-PSN-DEMO"
+COMM = "OPENNET-DEMO"
 
 
 def decode_push(t, p):
@@ -2870,8 +2870,8 @@ with Client("127.0.0.1", port, COMM, "pyA") as a, Client("127.0.0.1", port, COMM
 ```
 
 ```sh
-go build -o re-psn-server ./server
-./re-psn-server -addr 127.0.0.1:PORT -http "" -db off &
+go build -o open-net-server ./server
+./open-net-server -addr 127.0.0.1:PORT -http "" -db off &
 python3 -I lobby.py PORT
 ```
 
@@ -2897,7 +2897,7 @@ def name16(s):
 
 
 port = int(sys.argv[1])
-with Client("127.0.0.1", port, "RE-PSN-DEMO", "pyHost") as host, Client("127.0.0.1", port, "RE-PSN-DEMO", "pyGuest") as guest:
+with Client("127.0.0.1", port, "OPENNET-DEMO", "pyHost") as host, Client("127.0.0.1", port, "OPENNET-DEMO", "pyGuest") as guest:
     rid = host.create_room(4, member_data=b"H")["room_id"]
 
     r = host.call(SET_ROOM_ACCESS, struct.pack(">QB", rid, 1))     # ROOM_ACCESS: mode u8, code[8]
@@ -3655,7 +3655,7 @@ no packet leaves the machine (this needs unprivileged user namespaces; run it as
 unshare -rn bash -c '
   ip link set lo up; ip link add dummy0 type dummy
   ip addr add ADDRESS/24 brd + dev dummy0; ip link set dummy0 up
-  ./re-psn-server -addr :36100 -discover -name "Demo host" -http "" -db off -relay 2>/dev/null &
+  ./open-net-server -addr :36100 -discover -name "Demo host" -http "" -db off -relay 2>/dev/null &
   SP=$!; sleep 0.7; ./disc; kill $SP'
 ```
 
@@ -3805,7 +3805,7 @@ Wire reference: [api.md, Sign-in passes](api.md#sign-in-passes), [Connect mode](
 ## 15. The local trophy SDK
 
 **What it is for.** `psnr_app` lets a game report trophy unlocks to a **local** desktop app (or the standalone service
-`re-psn-app profile serve`) on the same machine. It is separate from the network client: it has no server connection, no
+`open-net-app profile serve`) on the same machine. It is separate from the network client: it has no server connection, no
 accounts and no relay. It is not the game protocol, and it does not change the game protocol version.
 
 **The model.**
@@ -3994,12 +3994,12 @@ int trophy_flush(trophy_sink* t)
 
 ### 15.5 A worked example you can run
 
-The repository has a synthetic catalog (`client/examples/app_trophies.json`, title `RE-PSN-SDK-DEMO`, trophies 1 bronze,
+The repository has a synthetic catalog (`client/examples/app_trophies.json`, title `OPEN-NET-SDK-DEMO`, trophies 1 bronze,
 2 gold, 3 platinum) and a command-line program (`client/examples/app_trophy.c`). Build both halves:
 
 ```sh
 cc -std=c99 -Wall -Wextra -Werror -Iclient client/psnr_app.c client/examples/app_trophy.c -o app-trophy
-(cd app && go build -o re-psn-app ./cmd/re-psn-app)
+(cd app && go build -o open-net-app ./cmd/open-net-app)
 ```
 
 Create a private profile directory, install the catalog, and start the service. Keep it running; it prints
@@ -4007,9 +4007,9 @@ Create a private profile directory, install the catalog, and start the service. 
 
 ```sh
 DIR=$(mktemp -d); chmod 700 "$DIR"
-./app/re-psn-app profile create --dir "$DIR/profile" --name 'Demo player'
-./app/re-psn-app trophies install --dir "$DIR/profile" --input client/examples/app_trophies.json
-./app/re-psn-app profile serve --dir "$DIR/profile" --title RE-PSN-SDK-DEMO --grant-file "$DIR/grant.txt"
+./app/open-net-app profile create --dir "$DIR/profile" --name 'Demo player'
+./app/open-net-app trophies install --dir "$DIR/profile" --input client/examples/app_trophies.json
+./app/open-net-app profile serve --dir "$DIR/profile" --title OPEN-NET-SDK-DEMO --grant-file "$DIR/grant.txt"
 ```
 
 In a second terminal (`app-trophy GRANT unlock|status ID` prints `<id> <unlocked> <unlocked_at>`):
@@ -4066,9 +4066,9 @@ Build the server and run it on loopback only. Pick a random port above 40000 so 
 status page needs its own port.
 
 ```sh
-go build -o ./re-psn-server ./server
+go build -o ./open-net-server ./server
 P=$((40000 + RANDOM % 20000)); H=$((P + 1))
-./re-psn-server -addr 127.0.0.1:$P -http 127.0.0.1:$H -db memory -relay -relay-force -log-level debug 2>server.log &
+./open-net-server -addr 127.0.0.1:$P -http 127.0.0.1:$H -db memory -relay -relay-force -log-level debug 2>server.log &
 SERVER=$!
 # ... run your test against 127.0.0.1:$P ...
 kill $SERVER
@@ -4108,7 +4108,7 @@ connection (the old client's next `psnr_poll` returns -1 with `PSNR_DEAD_PEER_CL
 | `lab/run.sh` | NAT scenarios in Docker: cone, symmetric, symmetric-norelay, samelan |
 
 Run them with `go test ./server`, with `python3 tools/loopback.py [--race]` (it requires the named tests to run, with no
-skips, and strips `RE_PSN_*` from the environment), and with `python3 client/python/test_psnr_client.py`. Read
+skips, and strips `OPEN_NET_*` from the environment), and with `python3 client/python/test_psnr_client.py`. Read
 [testing.md](testing.md) for what the runner checks and what it does not: it does not run a game, prove Internet
 reachability or exercise a router's NAT.
 
@@ -4309,8 +4309,8 @@ def wrap(c, to_user, payload):
 
 
 ua, ub = p2p_socket(), p2p_socket()
-a = Client("127.0.0.1", port, "RE-PSN-DEMO", "py-alice", ua.getsockname()[1])
-b = Client("127.0.0.1", port, "RE-PSN-DEMO", "py-bob", ub.getsockname()[1])
+a = Client("127.0.0.1", port, "OPENNET-DEMO", "py-alice", ua.getsockname()[1])
+b = Client("127.0.0.1", port, "OPENNET-DEMO", "py-bob", ub.getsockname()[1])
 print("relay announced:", a.flags & 1, "caps:", a.caps())
 print("alice endpoint", probe(a, ua), "bob endpoint", probe(b, ub))
 room = a.create_room(4)

@@ -1,9 +1,9 @@
 [package]
-name = "re-psn-shell"
+name = "open-net-shell"
 version = "0.7.0"
 edition = "2021"
 rust-version = "1.99"
-description = "Native window for the re-psn desktop app"
+description = "Native window for the open-net desktop app"
 license = "AGPL-3.0-or-later"
 publish = false
 

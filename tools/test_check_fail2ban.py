@@ -22,16 +22,16 @@ class Fail2banCheckerTests(unittest.TestCase):
 
     @staticmethod
     def dump(action=None, backend="systemd"):
-        commands = [["add", "re-psn-status", backend]]
-        for suffix in (["usedns", "no"], ["addjournalmatch", "_SYSTEMD_UNIT=re-psn.service"],
+        commands = [["add", "open-net-status", backend]]
+        for suffix in (["usedns", "no"], ["addjournalmatch", "_SYSTEMD_UNIT=open-net.service"],
                        ["maxretry", 10], ["findtime", "10m"], ["bantime", "10m"],
                        ["addignoreip", "127.0.0.1/8", "::1"], ["datepattern", "{NONE}"]):
-            commands.append(["set", "re-psn-status", *suffix])
-        values = {"type": "multiport", "port": "36101", "protocol": "tcp", "name": "re-psn-status",
+            commands.append(["set", "open-net-status", *suffix])
+        values = {"type": "multiport", "port": "36101", "protocol": "tcp", "name": "open-net-status",
                   "chain_hook": "input", "actionstart": "nft add rule tcp dport 36101"}
         values.update(action or {})
-        commands.append(["set", "re-psn-status", "addaction", "nftables"])
-        commands.append(["multi-set", "re-psn-status", "action", "nftables", list(values.items())])
+        commands.append(["set", "open-net-status", "addaction", "nftables"])
+        commands.append(["multi-set", "open-net-status", "action", "nftables", list(values.items())])
         return "\n".join(map(repr, commands))
 
     def test_shipped_jail_cannot_be_enabled_and_dump_cannot_select_another_backend(self):
@@ -56,9 +56,9 @@ class Fail2banCheckerTests(unittest.TestCase):
             self.assertEqual((out / "failure.stdout").read_text(), "fixture\n")
 
     def test_extra_actions_cannot_hide_behind_the_correct_status_action(self):
-        extra = ["multi-set", "re-psn-status", "action", "other",
+        extra = ["multi-set", "open-net-status", "action", "other",
                  [("type", "allports"), ("protocol", "all")]]
-        declaration = ["set", "re-psn-status", "addaction", "other"]
+        declaration = ["set", "open-net-status", "addaction", "other"]
         for rows in ([declaration, extra], [extra], [declaration]):
             with self.subTest(rows=rows), self.assertRaises(ValueError):
                 check.validate_dump(self.dump() + "\n" + "\n".join(map(repr, rows)), True)

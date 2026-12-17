@@ -12,7 +12,7 @@ int main(int argc, char** argv)
     time_t deadline;
 
     if (argc < 4) { fprintf(stderr, "usage: join_async PORT NAME ROOM_ID\n"); return 2; }
-    c = psnr_connect_timeout("127.0.0.1", (uint16_t)atoi(argv[1]), "RE-PSN-DEMO", argv[2], 0, NULL, NULL, 3000);
+    c = psnr_connect_timeout("127.0.0.1", (uint16_t)atoi(argv[1]), "OPENNET-DEMO", argv[2], 0, NULL, NULL, 3000);
     if (!c) return 1;
     memset(&L, 0, sizeof L);
 

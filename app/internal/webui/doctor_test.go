@@ -160,7 +160,7 @@ func TestAnalyzeDoctor(t *testing.T) {
 			}),
 			want:    map[string]string{"tcp": "fail", "udp": "skipped"},
 			result:  "fail",
-			mention: map[string][]string{"tcp": {"not a re-psn game server"}},
+			mention: map[string][]string{"tcp": {"not an open-net game server"}},
 		},
 		{
 			name:    "DNS failure",
@@ -312,7 +312,7 @@ func TestDoctorReportShortensPublicAddresses(t *testing.T) {
 		t.Fatalf("the page shows the full address: %s", stepText(d, "address"))
 	}
 	r := d.Report
-	for _, want := range []string{"re-psn connection doctor report", "App version: 0.12.0", "Checked: 2026-12-07 10:30 UTC", "Game server: play.example.org:36100", "[OK] Server address", "[CHECK] Address the server sees", "198.51.x.x", "192.168.1.20", "203.0.113.10", "cut to its first two numbers", "keeps in full", "Check it before you post it publicly"} {
+	for _, want := range []string{"open-net connection doctor report", "App version: 0.12.0", "Checked: 2026-12-07 10:30 UTC", "Game server: play.example.org:36100", "[OK] Server address", "[CHECK] Address the server sees", "198.51.x.x", "192.168.1.20", "203.0.113.10", "cut to its first two numbers", "keeps in full", "Check it before you post it publicly"} {
 		if !strings.Contains(r, want) {
 			t.Errorf("report lacks %q:\n%s", want, r)
 		}

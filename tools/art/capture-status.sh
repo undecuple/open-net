@@ -14,7 +14,7 @@ ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 RUN=$(mktemp -d)
 SP= AP= CH=
 trap 'kill "$CH" "$AP" "$SP" 2>/dev/null || true; sleep 1; rm -rf "$RUN" 2>/dev/null || true' EXIT
-(cd "$ROOT" && go build -buildvcs=false -o "$RUN/re-psn" ./server)
+(cd "$ROOT" && go build -buildvcs=false -o "$RUN/open-net" ./server)
 ln -s "$ROOT/client" "$RUN/client"
 ln -s "$ROOT/lab" "$RUN/lab"
 # The browser first: the natcheck host below gives up after 30 s without a join, so nothing slow may come after it.
@@ -23,7 +23,7 @@ DEBUG_PORT=9398
 cd "$RUN"
 gcc -std=gnu11 -o natcheck client/psnr.c lab/natcheck.c
 gcc -std=gnu11 -o test_psnr client/psnr.c client/test_psnr.c
-./re-psn -http 127.0.0.1:36101 >/dev/null 2>&1 &
+./open-net -http 127.0.0.1:36101 >/dev/null 2>&1 &
 SP=$!
 sleep 1
 ./test_psnr 127.0.0.1 36100 >/dev/null

@@ -40,14 +40,14 @@ jobs:
             (.draft | not) and .name == $tag and ((.prerelease) or (.tag_name | startswith("v0") | not))' \
             "$RUNNER_TEMP/release.json" >/dev/null \
             || { echo "::error::release must be published, titled $TAG, and a pre-release while 0.x"; exit 1; }
-          want="re-psn-$TAG-linux-amd64.tar.gz re-psn-$TAG-linux-arm64.tar.gz re-psn-$TAG-windows-amd64.zip re-psn-app-$TAG-linux-amd64.tar.gz re-psn-app-$TAG-linux-arm64.tar.gz re-psn-app-$TAG-windows-amd64.zip re-psn-$TAG-x86_64.AppImage install.sh install.ps1 SHA256SUMS"
+          want="open-net-$TAG-linux-amd64.tar.gz open-net-$TAG-linux-arm64.tar.gz open-net-$TAG-windows-amd64.zip open-net-app-$TAG-linux-amd64.tar.gz open-net-app-$TAG-linux-arm64.tar.gz open-net-app-$TAG-windows-amd64.zip open-net-$TAG-x86_64.AppImage install.sh install.ps1 SHA256SUMS"
           INSTALLER_ASSETS=true
           case "$TAG" in
             v0.2.0)
               INSTALLER_ASSETS=false
-              want="re-psn-$TAG-linux-amd64.tar.gz re-psn-$TAG-linux-amd64.tar.gz.sha256 re-psn-$TAG-linux-arm64.tar.gz re-psn-$TAG-linux-arm64.tar.gz.sha256 re-psn-$TAG-windows-amd64.zip re-psn-$TAG-windows-amd64.zip.sha256 re-psn-$TAG-x86_64.AppImage re-psn-$TAG-x86_64.AppImage.sha256 SHA256SUMS" ;;
-            v0.3.0) INSTALLER_ASSETS=false; want="$(printf '%s' "$want" | sed 's/ re-psn-app-[^ ]*//g; s/ install.sh install.ps1//')" ;;
-            v0.4.0) want="$(printf '%s' "$want" | sed 's/ re-psn-app-[^ ]*//g')" ;;
+              want="open-net-$TAG-linux-amd64.tar.gz open-net-$TAG-linux-amd64.tar.gz.sha256 open-net-$TAG-linux-arm64.tar.gz open-net-$TAG-linux-arm64.tar.gz.sha256 open-net-$TAG-windows-amd64.zip open-net-$TAG-windows-amd64.zip.sha256 open-net-$TAG-x86_64.AppImage open-net-$TAG-x86_64.AppImage.sha256 SHA256SUMS" ;;
+            v0.3.0) INSTALLER_ASSETS=false; want="$(printf '%s' "$want" | sed 's/ open-net-app-[^ ]*//g; s/ install.sh install.ps1//')" ;;
+            v0.4.0) want="$(printf '%s' "$want" | sed 's/ open-net-app-[^ ]*//g')" ;;
           esac
           echo "INSTALLER_ASSETS=$INSTALLER_ASSETS" >> "$GITHUB_ENV"
           got="$(jq -r '.assets[].name' "$RUNNER_TEMP/release.json" | sort | tr '\n' ' ' | sed 's/ $//')"

@@ -19,8 +19,8 @@ import (
 // TestStatusPageDefaultOff: the -http flag has no default address, so the
 // status page and /api/stats are off unless asked for.
 func TestStatusPageDefaultOff(t *testing.T) {
-	t.Setenv("RE_PSN_HTTP", "")
-	os.Unsetenv("RE_PSN_HTTP")
+	t.Setenv("OPEN_NET_HTTP", "")
+	os.Unsetenv("OPEN_NET_HTTP")
 	os.Unsetenv("PSNR_HTTP")
 	if got := envStr("http", ""); got != "" {
 		t.Fatalf("http with no variable set gave %q", got)
@@ -37,7 +37,7 @@ func runUsage(t *testing.T) string {
 		t.Skip("starts the server in a subprocess")
 	}
 	cmd := exec.Command(os.Args[0], "-test.run=^TestMainProcess$")
-	cmd.Env = append(cleanEnv(), "RE_PSN_TEST_MAIN=1", "RE_PSN_TEST_ARGS=-h")
+	cmd.Env = append(cleanEnv(), "OPEN_NET_TEST_MAIN=1", "OPEN_NET_TEST_ARGS=-h")
 	out, _ := cmd.CombinedOutput()
 	return string(out)
 }
@@ -45,7 +45,7 @@ func runUsage(t *testing.T) string {
 func cleanEnv() []string {
 	var env []string
 	for _, e := range os.Environ() {
-		if !strings.HasPrefix(e, "RE_PSN_") && !strings.HasPrefix(e, "PSNR_") {
+		if !strings.HasPrefix(e, "OPEN_NET_") && !strings.HasPrefix(e, "PSNR_") {
 			env = append(env, e)
 		}
 	}
@@ -63,8 +63,8 @@ func startMain(t *testing.T, env []string, args ...string) (*exec.Cmd, string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	t.Cleanup(cancel)
 	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestMainProcess$")
-	cmd.Env = append(cleanEnv(), "RE_PSN_TEST_MAIN=1", "RE_PSN_ADDR=127.0.0.1:0", "RE_PSN_LOG_LEVEL=info")
-	cmd.Env = append(cmd.Env, "RE_PSN_TEST_ARGS="+strings.Join(args, "\x1f"))
+	cmd.Env = append(cleanEnv(), "OPEN_NET_TEST_MAIN=1", "OPEN_NET_ADDR=127.0.0.1:0", "OPEN_NET_LOG_LEVEL=info")
+	cmd.Env = append(cmd.Env, "OPEN_NET_TEST_ARGS="+strings.Join(args, "\x1f"))
 	cmd.Env = append(cmd.Env, env...)
 	pr, pw := io.Pipe()
 	cmd.Stdout, cmd.Stderr = pw, pw
@@ -176,7 +176,7 @@ func TestStatusPageOff(t *testing.T) {
 	}
 }
 
-// TestStatusPageOn: -http (or RE_PSN_HTTP) turns the page and /api/stats on
+// TestStatusPageOn: -http (or OPEN_NET_HTTP) turns the page and /api/stats on
 // at that address, as before, and -http-token still guards them.
 func TestStatusPageOn(t *testing.T) {
 	for _, c := range []struct {
@@ -187,13 +187,13 @@ func TestStatusPageOn(t *testing.T) {
 		publicRooms bool
 	}{
 		{"flag", nil, func(a string) []string { return []string{"-http", a} }, "", false},
-		{"variable", func(a string) []string { return []string{"RE_PSN_HTTP=" + a} }, nil, "", false},
+		{"variable", func(a string) []string { return []string{"OPEN_NET_HTTP=" + a} }, nil, "", false},
 		{"token", nil, func(a string) []string { return []string{"-http", a, "-http-token", "s3cret-test"} }, "s3cret-test", false},
 		{"public rooms flag", nil, func(a string) []string {
 			return []string{"-http", a, "-http-token", "s3cret-test", "-public-rooms"}
 		}, "s3cret-test", true},
 		{"public rooms variable", func(a string) []string {
-			return []string{"RE_PSN_HTTP=" + a, "RE_PSN_HTTP_TOKEN=s3cret-test", "RE_PSN_PUBLIC_ROOMS=true"}
+			return []string{"OPEN_NET_HTTP=" + a, "OPEN_NET_HTTP_TOKEN=s3cret-test", "OPEN_NET_PUBLIC_ROOMS=true"}
 		}, nil, "s3cret-test", true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -265,13 +265,13 @@ func TestPublicRoomsRequiresStatusListener(t *testing.T) {
 		env  []string
 	}{
 		{"flag", "-public-rooms", nil},
-		{"variable", "", []string{"RE_PSN_PUBLIC_ROOMS=true"}},
+		{"variable", "", []string{"OPEN_NET_PUBLIC_ROOMS=true"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
 			cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestMainProcess$")
-			cmd.Env = append(cleanEnv(), "RE_PSN_TEST_MAIN=1", "RE_PSN_TEST_ARGS="+c.args, "RE_PSN_ADDR=127.0.0.1:0")
+			cmd.Env = append(cleanEnv(), "OPEN_NET_TEST_MAIN=1", "OPEN_NET_TEST_ARGS="+c.args, "OPEN_NET_ADDR=127.0.0.1:0")
 			cmd.Env = append(cmd.Env, c.env...)
 			out, err := cmd.CombinedOutput()
 			exit, ok := err.(*exec.ExitError)

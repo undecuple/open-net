@@ -1177,8 +1177,8 @@ func TestConnectFlags(t *testing.T) {
 		}
 	})
 	for name, env := range map[string][]string{
-		"RE_PSN names": {"RE_PSN_PASS_MAX_UNAUTH_CONNS=7", "RE_PSN_PASS_MAX_UNAUTH_PER_ADDR=3"},
-		"PSNR names":   {"PSNR_PASS_MAX_UNAUTH_CONNS=7", "PSNR_PASS_MAX_UNAUTH_PER_ADDR=3"},
+		"OPEN_NET names": {"OPEN_NET_PASS_MAX_UNAUTH_CONNS=7", "OPEN_NET_PASS_MAX_UNAUTH_PER_ADDR=3"},
+		"PSNR names":     {"PSNR_PASS_MAX_UNAUTH_CONNS=7", "PSNR_PASS_MAX_UNAUTH_PER_ADDR=3"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if log := run(t, env); !strings.Contains(log, "max_unauth_conns=7") || !strings.Contains(log, "max_unauth_per_addr=3") {
@@ -1196,7 +1196,7 @@ func TestConnectFlags(t *testing.T) {
 	}
 	refuse := func(t *testing.T, env []string, args []string, want string) {
 		cmd := exec.Command(os.Args[0], "-test.run=^TestMainProcess$")
-		cmd.Env = append(cleanEnv(), "RE_PSN_TEST_MAIN=1", "RE_PSN_ADDR=127.0.0.1:0", "RE_PSN_TEST_ARGS="+strings.Join(args, "\x1f"))
+		cmd.Env = append(cleanEnv(), "OPEN_NET_TEST_MAIN=1", "OPEN_NET_ADDR=127.0.0.1:0", "OPEN_NET_TEST_ARGS="+strings.Join(args, "\x1f"))
 		cmd.Env = append(cmd.Env, env...)
 		out, err := cmd.CombinedOutput()
 		if err == nil || !strings.Contains(string(out), want) {
@@ -1211,6 +1211,6 @@ func TestConnectFlags(t *testing.T) {
 		refuse(t, nil, append(append([]string{}, base...), "-pass-max-unauth-per-addr", "-1"), "must not be negative")
 	})
 	t.Run("not a number", func(t *testing.T) {
-		refuse(t, []string{"RE_PSN_PASS_MAX_UNAUTH_CONNS=many"}, base, "PASS_MAX_UNAUTH_CONNS")
+		refuse(t, []string{"OPEN_NET_PASS_MAX_UNAUTH_CONNS=many"}, base, "PASS_MAX_UNAUTH_CONNS")
 	})
 }

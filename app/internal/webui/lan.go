@@ -10,7 +10,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/undecuple/re-psn/app/internal/client"
+	"github.com/undecuple/open-net/app/internal/client"
 )
 
 // maxLANServers bounds the list kept and shown; a busy network could otherwise bury the few servers that matter.

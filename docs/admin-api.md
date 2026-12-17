@@ -13,10 +13,10 @@ Bind `-admin` to a loopback socket and set `-admin-read-token-file` to the file 
 
 | Setting | Meaning |
 |---|---|
-| `-admin ADDR` (`RE_PSN_ADMIN`) | The address to listen on. Off when empty. It must not be the same as `-http`. |
-| `-admin-read-token-file FILE` (`RE_PSN_ADMIN_READ_TOKEN_FILE`) | The read token. Required: no token, no admin listener. |
-| `-admin-write-token-file FILE` (`RE_PSN_ADMIN_WRITE_TOKEN_FILE`) | The separate write token for moderation. Set together with `-admin-ban-file`. |
-| `-admin-ban-file FILE` (`RE_PSN_ADMIN_BAN_FILE`) | The persistent ban list. Set together with `-admin-write-token-file`. |
+| `-admin ADDR` (`OPEN_NET_ADMIN`) | The address to listen on. Off when empty. It must not be the same as `-http`. |
+| `-admin-read-token-file FILE` (`OPEN_NET_ADMIN_READ_TOKEN_FILE`) | The read token. Required: no token, no admin listener. |
+| `-admin-write-token-file FILE` (`OPEN_NET_ADMIN_WRITE_TOKEN_FILE`) | The separate write token for moderation. Set together with `-admin-ban-file`. |
+| `-admin-ban-file FILE` (`OPEN_NET_ADMIN_BAN_FILE`) | The persistent ban list. Set together with `-admin-write-token-file`. |
 | `-admin-tls-cert`, `-admin-tls-key` | A certificate and key. Required when `ADDR` is not loopback. TLS 1.2 or newer, HTTP/1.1 only. |
 
 The server checks these settings at startup. It binds the loopback name to an IPv4 loopback socket and requires TLS

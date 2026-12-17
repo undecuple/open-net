@@ -1,5 +1,5 @@
 #!/bin/sh
-# Takes the in-app screenshots in docs/img/app-*.png: the real desktop app (re-psn-app ui) in headless Chromium, driven
+# Takes the in-app screenshots in docs/img/app-*.png: the real desktop app (open-net-app ui) in headless Chromium, driven
 # through its own screens (first run, Host, Play, saved servers with check history and a watched server's rooms, Profile,
 # Home). Two loopback servers run beside it, each holding a room from lab/natcheck.c:
 #   127.0.0.1:36100 (status page 127.0.0.1:36101): the Play target; alice hosts, and the C client's own test leaves a score.
@@ -20,18 +20,18 @@ ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 RUN=$(mktemp -d)
 APP='' CH='' SP='' AP='' WP='' BP=''
 trap 'kill "$CH" "$APP" "$AP" "$BP" "$SP" "$WP" 2>/dev/null || true; sleep 1; rm -rf "$RUN" 2>/dev/null || true' EXIT
-(cd "$ROOT" && go build -buildvcs=false -o "$RUN/re-psn" ./server)
-(cd "$ROOT/app" && go build -buildvcs=false -o "$RUN/re-psn-app" ./cmd/re-psn-app)
+(cd "$ROOT" && go build -buildvcs=false -o "$RUN/open-net" ./server)
+(cd "$ROOT/app" && go build -buildvcs=false -o "$RUN/open-net-app" ./cmd/open-net-app)
 ln -s "$ROOT/client" "$RUN/client"
 (cd "$RUN" && gcc -std=gnu11 -o test_psnr client/psnr.c client/test_psnr.c && gcc -std=gnu11 -o natcheck client/psnr.c "$ROOT/lab/natcheck.c")
 # The browser first: a natcheck host below gives up after 30 s without a join, so nothing slow may come after it.
 DEBUG_PORT=9399
 . "$ROOT/tools/art/browser-env.sh"
 # The Play target: a room (alice hosting) and a score, then left running.
-"$RUN/re-psn" -addr 127.0.0.1:36100 -http 127.0.0.1:36101 >"$RUN/play-server.log" 2>&1 &
+"$RUN/open-net" -addr 127.0.0.1:36100 -http 127.0.0.1:36101 >"$RUN/play-server.log" 2>&1 &
 SP=$!
 # The watched server: its public rooms (bob hosting) are open to read at /api/rooms.
-"$RUN/re-psn" -addr 127.0.0.2:36100 -http 127.0.0.2:36101 -public-rooms >"$RUN/watch-server.log" 2>&1 &
+"$RUN/open-net" -addr 127.0.0.2:36100 -http 127.0.0.2:36101 -public-rooms >"$RUN/watch-server.log" 2>&1 &
 WP=$!
 sleep 1
 "$RUN/test_psnr" 127.0.0.1 36100 >/dev/null
@@ -42,7 +42,7 @@ BP=$!
 sleep 1
 mkdir -p "$RUN/home" "$RUN/profile" "$RUN/shots"
 GAME=127.0.0.1:37100
-HOME="$RUN/home" XDG_CONFIG_HOME="$RUN/home/.config" XDG_DATA_HOME="$RUN/home/.local/share" "$RUN/re-psn-app" ui --no-open --url-file "$RUN/link.txt" --profile-dir "$RUN/profile/p" >"$RUN/app.log" 2>&1 &
+HOME="$RUN/home" XDG_CONFIG_HOME="$RUN/home/.config" XDG_DATA_HOME="$RUN/home/.local/share" "$RUN/open-net-app" ui --no-open --url-file "$RUN/link.txt" --profile-dir "$RUN/profile/p" >"$RUN/app.log" 2>&1 &
 APP=$!
 i=0; while [ ! -s "$RUN/link.txt" ] && [ $i -lt 50 ]; do sleep 0.2; i=$((i + 1)); done
 [ -s "$RUN/link.txt" ] || { echo "capture-app: the app did not start" >&2; exit 1; }

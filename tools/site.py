@@ -39,7 +39,7 @@ JS = "site/terminal.js"
 ICON = "site/favicon.svg"
 PALETTE = "docs/art/palette.json"
 REPO_URL = features.REPO_URL
-TITLE = "re:psn by undecuple"
+TITLE = "open-net by undecuple"
 CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'"
 # The discussion page is the one page that may load anything from another site, and only after a click (site/discuss.js): the giscus
 # script, which draws a frame, and its stylesheet. The other pages keep CSP above.
@@ -50,7 +50,7 @@ DISCUSSIONS_URL = "https://github.com/undecuple/me/discussions"
 # public GitHub node ids, not secrets.
 GISCUS = {
     "repo": "undecuple/me", "repo-id": "R_kgDOVsQlzQ", "category": "Announcements", "category-id": "DIC_kwDOVsQlzc4DK_ZA",
-    "mapping": "specific", "term": "re-psn", "strict": "0", "reactions-enabled": "0", "emit-metadata": "0",
+    "mapping": "specific", "term": "open-net", "strict": "0", "reactions-enabled": "0", "emit-metadata": "0",
     "input-position": "top", "theme": "dark", "lang": "en", "loading": "lazy",
 }
 # The Discord server's invite (the same one the README gives) and the badge that links to it on the home page.
@@ -63,7 +63,7 @@ TAG_CLASS = {
     "available": "ok", "unverified": "unv", "partial": "warn", "in-progress": "info",
     "planned": "plan", "later": "dim", "declined": "bad",
 }
-# The banner: the name "re:psn" in pixel letters inside a double frame, as on the undecuple page. Drawn with classes (the stylesheet sets the
+# The banner: the name "open-net" in pixel letters inside a double frame, as on the undecuple page. Drawn with classes (the stylesheet sets the
 # colours from the palette tokens, since the page allows no inline style); the title bar below it carries the real text. There are two:
 # the top one (all screens) and a vertical one for the side of the page that the stylesheet shows only on wide screens.
 GLYPHS = {
@@ -73,8 +73,11 @@ GLYPHS = {
     "p": ("11110", "10001", "10001", "10001", "11110", "10000", "10000"),
     "s": ("01111", "10000", "01110", "00001", "11110", "00000", "00000"),
     "n": ("10110", "11001", "10001", "10001", "10001", "00000", "00000"),
+    "o": ("01110", "10001", "10001", "10001", "01110", "00000", "00000"),
+    "t": ("01000", "11110", "01000", "01001", "00110", "00000", "00000"),
+    "-": ("000", "000", "111", "000", "000", "000", "000"),
 }
-BANNER_TEXT = "re:psn"
+BANNER_TEXT = "open-net"
 
 # The Discord badge, site/discord-badge.svg: "DISCORD | JOIN" in a pixel font of its own, 5 rows high and mostly 3 wide (the banner's has no capitals), in
 # the site's own palette (the dark tokens of docs/art/palette.json), so it matches the page and needs no font, script or address.
@@ -131,6 +134,35 @@ def render_badge(root):
         raise SourceError(f"{PALETTE}: the dark mode needs {', '.join(BADGE_TOKENS)} for the Discord badge ({e})") from e
 
 
+# The favicon, site/favicon.svg: "ON" (open-net) in the badge's pixel font, 3 px cells on a 32 px tile, O in fg1 and N
+# in green on bg0, the dark tokens of docs/art/palette.json.
+FAVICON_TOKENS = ("bg0", "fg1", "green")
+
+
+def favicon_svg(colours):
+    """colours maps the FAVICON_TOKENS to '#rrggbb'."""
+    cell, x, y, parts = 3, 4, 8, []
+    for ch, token in (("O", "fg1"), ("N", "green")):
+        d = []
+        for r, row in enumerate(BADGE_GLYPHS[ch]):
+            for c, bit in enumerate(row):
+                if bit == "1":
+                    d.append(f"M{x + c * cell} {y + r * cell}h{cell}v{cell}h-{cell}z")
+        parts.append(f'<path fill="{colours[token]}" d="{"".join(d)}"/>')
+        x += (len(BADGE_GLYPHS[ch][0]) + 1) * cell
+    return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" shape-rendering="crispEdges">'
+            f'<title>open-net</title><rect width="32" height="32" rx="5" fill="{colours["bg0"]}"/>' + "".join(parts) + "</svg>\n")
+
+
+def render_favicon(root):
+    """The favicon's text, with the colours read from the palette."""
+    try:
+        dark = json.loads(read(root, PALETTE))["modes"]["dark"]
+        return favicon_svg({t: dark[t] for t in FAVICON_TOKENS})
+    except (ValueError, KeyError) as e:
+        raise SourceError(f"{PALETTE}: the dark mode needs {', '.join(FAVICON_TOKENS)} for the favicon ({e})") from e
+
+
 def _frame(w, h):
     return (f'<rect class="bn-frame" x="3" y="3" width="{w - 6}" height="{h - 6}"/>'
             f'<rect class="bn-frame" x="8" y="8" width="{w - 16}" height="{h - 16}"/>')
@@ -179,7 +211,7 @@ ROADMAP = (
 )
 # Paragraphs written once and used by the page and by the terminal interface (through data.json). Inline `code` and [text](link).
 ABOUT = (
-    "re-psn answers the matchmaking and leaderboard calls of a statically recompiled game (PS3 ports today; PC, Xbox 360 "
+    "open-net answers the matchmaking and leaderboard calls of a statically recompiled game (PS3 ports today; PC, Xbox 360 "
     "and Nintendo ports are on the roadmap), for a group running its own "
     "server: a LAN, a VPN, or friends connecting to one person's machine. The server keeps rooms and leaderboards and tells "
     "each player where the others are. Game traffic goes directly between players, and through the server only when two "
@@ -191,7 +223,7 @@ NOTICE = UNOFFICIAL + " No game files, keys or firmware are in the repository or
 CREDITS = (
     "sp00nz ([sp00nznet](https://github.com/sp00nznet)) wrote [psnr](https://github.com/sp00nznet/psnr): the server, the C client, "
     "the protocol, NAT traversal, the relay and the NAT lab.",
-    "undecuple ([undecuple](https://github.com/undecuple)) maintains re-psn and wrote everything added since the fork began: the release and "
+    "undecuple ([undecuple](https://github.com/undecuple)) maintains open-net and wrote everything added since the fork began: the release and "
     "container tooling, the AppImage, hardening and limits, rooms and invite codes, the desktop app, this website, the documentation "
     "and the tests.",
     "[ps3recomp](https://github.com/sp00nznet/ps3recomp) is the recompiler whose NP modules use the client.",
@@ -369,11 +401,11 @@ def build_data(root):
                         "`SHA256SUMS` file. Check a download on Linux:",
             "verify_unix": ["sha256sum -c SHA256SUMS --ignore-missing"],
             "verify_windows": "On Windows, compare the output of `Get-FileHash <archive>` with the line in `SHA256SUMS`.",
-            "container": [f"docker pull ghcr.io/undecuple/re-psn:{latest}",
-                          f"docker run --rm -p 36100:36100 -p 36100:36100/udp ghcr.io/undecuple/re-psn:{latest}"],
+            "container": [f"docker pull ghcr.io/undecuple/open-net:{latest}",
+                          f"docker run --rm -p 36100:36100 -p 36100:36100/udp ghcr.io/undecuple/open-net:{latest}"],
             "container_note": "Podman works the same way. See [docker/README.md](docker/README.md).",
             "source_note": f"You need {'Go ' + go + ' or newer' if go else 'Go'}; a C compiler only for the C client and its tests.",
-            "source": ["go build -o re-psn ./server", "./re-psn"],
+            "source": ["go build -o open-net ./server", "./open-net"],
         },
         "connect": {
             "intro": "Players on one LAN or VPN need nothing forwarded. Otherwise the host forwards a port, runs a public server, or "
@@ -540,14 +572,14 @@ def render_page(data):
     w('<meta name="viewport" content="width=device-width, initial-scale=1">\n')
     w(f'<meta http-equiv="Content-Security-Policy" content="{esc(CSP)}">\n')
     w('<meta name="color-scheme" content="dark">\n')
-    w(f'<meta name="description" content="re-psn, Private Server Network: matchmaking rooms and leaderboards for statically recompiled games (PS3 ports today), with NAT traversal and an optional relay. {esc(UNOFFICIAL)}">\n')
+    w(f'<meta name="description" content="open-net (formerly re-psn), private game servers: matchmaking rooms and leaderboards for statically recompiled games (PS3 ports today), with NAT traversal and an optional relay. {esc(UNOFFICIAL)}">\n')
     w(f'<title>{esc(TITLE)}</title>\n')
     w('<link rel="icon" href="favicon.svg" type="image/svg+xml">\n<link rel="stylesheet" href="style.css">\n<script src="terminal.js" defer></script>\n</head>\n<body id="top">\n')
     w('<a class="skip" href="#overview">Skip to the content</a>\n')
-    w(f'<h1 class="sr">re:psn by undecuple, v{esc(v)}, {esc(data["stage"])}</h1>\n')
+    w(f'<h1 class="sr">open-net by undecuple, v{esc(v)}, {esc(data["stage"])}</h1>\n')
     w(banner_svg())
     w(banner_side_svg())
-    w(top_block([("project", "re:psn by undecuple"), ("version", f"{esc(v)} ({esc(data['stage'])})"),
+    w(top_block([("project", "open-net by undecuple"), ("version", f"{esc(v)} ({esc(data['stage'])})"),
                  ("features", f"{total}, {n['available']} available"),
                  ("repository", f'<a href="{esc(REPO_URL)}">{esc(REPO_URL.split("//", 1)[1])}</a>')],
                 "Sections",
@@ -579,7 +611,7 @@ def render_page(data):
     w(f'<p>The full history is in <a href="{esc(doc_url("CHANGELOG.md"))}">CHANGELOG.md</a>.</p>\n</section>\n')
 
     w('<section id="settings">\n<h2>Settings</h2>\n')
-    w(f'<p>Each of the {len(data["settings"])} flags can also be set as a <code>RE_PSN_&lt;FLAG&gt;</code> variable. A flag on the '
+    w(f'<p>Each of the {len(data["settings"])} flags can also be set as a <code>OPEN_NET_&lt;FLAG&gt;</code> variable. A flag on the '
       'command line wins, then the variable; a value that does not parse stops the server at start. It runs with no settings at all. '
       f'<a href="{esc(doc_url("docs/running.md"))}">docs/running.md</a> has the full text.</p>\n')
     render_settings(data, w)
@@ -614,7 +646,7 @@ def render_page(data):
     w('<li><strong>sp00nz</strong> (<a href="https://github.com/sp00nznet">sp00nznet</a>) wrote '
       '<a href="https://github.com/sp00nznet/psnr">psnr</a>: the server, the C client, the protocol, NAT traversal, the relay and '
       'the NAT lab.</li>\n')
-    w('<li><strong>undecuple</strong> (<a href="https://github.com/undecuple">undecuple</a>) maintains re-psn and wrote everything '
+    w('<li><strong>undecuple</strong> (<a href="https://github.com/undecuple">undecuple</a>) maintains open-net and wrote everything '
       'added since the fork began: the release and container tooling, the AppImage, hardening and limits, rooms and invite codes, '
       'the desktop app, this website, the documentation and the tests.</li>\n')
     w('<li><a href="https://github.com/sp00nznet/ps3recomp">ps3recomp</a> is the recompiler whose NP modules use the client.</li>\n')
@@ -627,7 +659,7 @@ def render_page(data):
     w('</main>\n<footer>\n')
     bw, bh = badge_svg({t: "#000000" for t in BADGE_TOKENS})[1]
     w(f'<p class="discord"><a href="{esc(DISCORD_URL)}"><img src="discord-badge.svg" width="{bw * 2}" height="{bh * 2}" '
-      f'alt="Join the re-psn Discord"></a> <span>The re-psn Discord server, an unofficial fan community with a forum for players and hosts.</span></p>\n')
+      f'alt="Join the open-net Discord"></a> <span>The open-net Discord server, an unofficial fan community with a forum for players and hosts.</span></p>\n')
     w(f'<p>{esc(UNOFFICIAL)} {esc(AI_LINE)}</p>\n</footer>\n')
     w('<a class="totop" href="#top"><span aria-hidden="true">&uarr;</span> Top</a>\n</body>\n</html>\n')
     return "".join(o)
@@ -643,11 +675,11 @@ def render_action_page(data):
     w('<meta name="viewport" content="width=device-width, initial-scale=1">\n')
     w(f'<meta http-equiv="Content-Security-Policy" content="{esc(CSP)}">\n')
     w('<meta name="color-scheme" content="dark">\n')
-    w(f'<meta name="description" content="How a re:psn server introduces players, and when it carries their traffic: four simulated scenarios. {esc(UNOFFICIAL)}">\n')
-    w('<title>re:psn in action</title>\n')
+    w(f'<meta name="description" content="How an open-net server introduces players, and when it carries their traffic: four simulated scenarios. {esc(UNOFFICIAL)}">\n')
+    w('<title>open-net in action</title>\n')
     w('<link rel="icon" href="favicon.svg" type="image/svg+xml">\n<link rel="stylesheet" href="style.css">\n<script src="action.js" defer></script>\n<script src="nav.js" defer></script>\n</head>\n<body id="top">\n')
     w('<a class="skip" href="#scenarios">Skip to the scenarios</a>\n')
-    w(f'<h1 class="sr">re:psn in action, v{esc(v)}, {esc(data["stage"])}</h1>\n')
+    w(f'<h1 class="sr">open-net in action, v{esc(v)}, {esc(data["stage"])}</h1>\n')
     w(banner_svg())
     w(banner_side_svg())
     w(top_block([("page", "in action"), ("version", f"{esc(v)} ({esc(data['stage'])})"),
@@ -658,7 +690,7 @@ def render_action_page(data):
     w(page_nav())
     w('<main>\n')
     w('<section id="scenarios">\n<h2>How the pieces talk</h2>\n')
-    w('<p>A re:psn server keeps rooms and leaderboards and tells each player where the others are. These four scenarios follow two players '
+    w('<p>An open-net server keeps rooms and leaderboards and tells each player where the others are. These four scenarios follow two players '
       'from first contact to game traffic. Each is a fixed script, not live traffic: the addresses are the ones reserved for '
       'documentation, and every message name is one of the server\'s own, described in '
       f'<a href="{esc(doc_url("docs/api.md"))}">docs/api.md</a>. The way game traffic is routed is explained in '
@@ -693,11 +725,11 @@ def render_discuss_page(data):
     w('<meta name="viewport" content="width=device-width, initial-scale=1">\n')
     w(f'<meta http-equiv="Content-Security-Policy" content="{esc(CSP_DISCUSS)}">\n')
     w('<meta name="color-scheme" content="dark">\n')
-    w(f'<meta name="description" content="Questions and comments about re:psn, as a GitHub Discussions thread. {esc(UNOFFICIAL)}">\n')
-    w('<title>re:psn discussion</title>\n')
+    w(f'<meta name="description" content="Questions and comments about open-net, as a GitHub Discussions thread. {esc(UNOFFICIAL)}">\n')
+    w('<title>open-net discussion</title>\n')
     w('<link rel="icon" href="favicon.svg" type="image/svg+xml">\n<link rel="stylesheet" href="style.css">\n<script src="discuss.js" defer></script>\n<script src="nav.js" defer></script>\n</head>\n<body id="top">\n')
     w('<a class="skip" href="#discussion">Skip to the discussion</a>\n')
-    w(f'<h1 class="sr">re:psn discussion, v{esc(v)}, {esc(data["stage"])}</h1>\n')
+    w(f'<h1 class="sr">open-net discussion, v{esc(v)}, {esc(data["stage"])}</h1>\n')
     w(banner_svg())
     w(banner_side_svg())
     w(top_block([("page", "discussion"), ("version", f"{esc(v)} ({esc(data['stage'])})"), ("thread", "GitHub Discussions, via giscus")],
@@ -705,7 +737,7 @@ def render_discuss_page(data):
     w(page_nav())
     w('<main>\n')
     w('<section id="discussion">\n<h2>Discussion</h2>\n')
-    w('<p>Questions, ideas and reports about re:psn go in one thread. It is a GitHub Discussions thread in the repository of the '
+    w('<p>Questions, ideas and reports about open-net go in one thread. It is a GitHub Discussions thread in the repository of the '
       f'<a href="{esc(DISCUSSIONS_URL)}">undecuple/me</a> site, shown here with <a href="https://giscus.app/">giscus</a>. '
       'To write you sign in with GitHub, and what you write is public on GitHub. Bugs and feature requests are better as '
       f'<a href="{esc(REPO_URL)}/issues">issues</a>.</p>\n')
@@ -779,11 +811,12 @@ def main(argv=None):
     try:
         data = build_data(root)
         badge = render_badge(root)
+        favicon = render_favicon(root)
     except SourceError as e:
         print(f"site: problems:\n  - {e}", file=sys.stderr)
         return 1
     outputs = {OUT_HTML: render_page(data), OUT_JSON: render_json(data), OUT_ACTION: render_action_page(data),
-               OUT_DISCUSS: render_discuss_page(data), OUT_BADGE: badge}
+               OUT_DISCUSS: render_discuss_page(data), OUT_BADGE: badge, ICON: favicon}
     try:
         guard(outputs)
     except SourceError as e:

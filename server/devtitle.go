@@ -2,7 +2,7 @@ package main
 
 // Development titles: the reserved prefix DEVL, then five digits and _00, the shape of an NP communication ID
 // (DEVL00001_00). A game under development uses one so it needs no title request. A normal server refuses them unless
-// -dev-titles is set; `re-psn dev` sets it. See docs/dev-server.md.
+// -dev-titles is set; `open-net dev` sets it. See docs/dev-server.md.
 
 import "strings"
 

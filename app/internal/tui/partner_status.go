@@ -147,7 +147,7 @@ func fetchPartnerFeed(ctx context.Context, c *http.Client, endpoint string) (fee
 		return PartnerFeed{}, false, errPartnerStatus
 	}
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "re-psn-app")
+	req.Header.Set("User-Agent", "open-net-app")
 	res, err := c.Do(req)
 	if err != nil {
 		return PartnerFeed{}, false, errPartnerStatus

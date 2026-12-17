@@ -259,7 +259,7 @@ func TestTitleRulesStartFailsOnBadFile(t *testing.T) {
 	bad := writeRules(t, `{"version":1,"titles":{"A":{"secret_looking_value_77":1}}}`)
 	for name, path := range map[string]string{"invalid": bad, "missing": bad + ".missing"} {
 		cmd := exec.Command(os.Args[0], "-test.run=^TestMainProcess$")
-		cmd.Env = append(cleanEnv(), "RE_PSN_TEST_MAIN=1", "RE_PSN_ADDR=127.0.0.1:0", "RE_PSN_TEST_ARGS=-title-rules="+path)
+		cmd.Env = append(cleanEnv(), "OPEN_NET_TEST_MAIN=1", "OPEN_NET_ADDR=127.0.0.1:0", "OPEN_NET_TEST_ARGS=-title-rules="+path)
 		out, err := cmd.CombinedOutput()
 		if err == nil || !strings.Contains(string(out), "title rules file") || !strings.Contains(string(out), filepath.Base(path)) {
 			t.Errorf("%s: want a refusal naming the file, got %v:\n%s", name, err, out)
@@ -267,7 +267,7 @@ func TestTitleRulesStartFailsOnBadFile(t *testing.T) {
 	}
 	// The same through the environment, and a good file starts.
 	good := writeRules(t, rulesExample)
-	_, log := startMain(t, []string{"RE_PSN_TITLE_RULES=" + good})
+	_, log := startMain(t, []string{"OPEN_NET_TITLE_RULES=" + good})
 	if !strings.Contains(log, "title rules") || !strings.Contains(log, "titles=3") {
 		t.Fatalf("no start-up line:\n%s", log)
 	}

@@ -71,8 +71,8 @@ func TestLaunchRefusals(t *testing.T) {
 		environ    []string
 		want       string
 	}{
-		{"windows", "windows", []string{"DISPLAY=:1"}, "run re-psn-app in a terminal"},
-		{"other", "darwin", []string{"DISPLAY=:1"}, "run re-psn-app in a terminal"},
+		{"windows", "windows", []string{"DISPLAY=:1"}, "run open-net-app in a terminal"},
+		{"other", "darwin", []string{"DISPLAY=:1"}, "run open-net-app in a terminal"},
 		{"headless", "linux", nil, "no desktop display"},
 		{"guard", "linux", []string{"DISPLAY=:1", reexecGuard + "=1"}, "did not provide a terminal"},
 	} {
@@ -130,13 +130,13 @@ func TestLaunchFailuresDoNotLeakOrRetry(t *testing.T) {
 // so the real subprocess test can use exactly the terminal's -e argv contract.
 // No real terminal, shell, display, server or browser is started by the test.
 func init() {
-	switch os.Getenv("RE_PSN_DESKTOP_TEST_HELPER") {
+	switch os.Getenv("OPEN_NET_DESKTOP_TEST_HELPER") {
 	case "terminal":
 		if len(os.Args) != 4 || os.Args[1] != "-e" || os.Args[3] != "tui" {
 			os.Exit(91)
 		}
 		cmd := exec.Command(os.Args[2], os.Args[3:]...)
-		cmd.Env = append(os.Environ(), "RE_PSN_DESKTOP_TEST_HELPER=child")
+		cmd.Env = append(os.Environ(), "OPEN_NET_DESKTOP_TEST_HELPER=child")
 		if err := cmd.Run(); err != nil {
 			os.Exit(92)
 		}
@@ -150,8 +150,8 @@ func init() {
 			Args  []string
 			Keep  string
 			Guard string
-		}{os.Args[1:], os.Getenv("RE_PSN_DESKTOP_TEST_KEEP"), os.Getenv(reexecGuard)})
-		if os.WriteFile(os.Getenv("RE_PSN_DESKTOP_TEST_REPORT"), data, 0o600) != nil {
+		}{os.Args[1:], os.Getenv("OPEN_NET_DESKTOP_TEST_KEEP"), os.Getenv(reexecGuard)})
+		if os.WriteFile(os.Getenv("OPEN_NET_DESKTOP_TEST_REPORT"), data, 0o600) != nil {
 			os.Exit(94)
 		}
 		os.Exit(0)
@@ -174,8 +174,8 @@ func TestLaunchSyntheticTerminalProcess(t *testing.T) {
 		t.Fatal(err)
 	}
 	report := filepath.Join(dir, "report.json")
-	environ := []string{"DISPLAY=:synthetic", "RE_PSN_DESKTOP_TEST_HELPER=terminal",
-		"RE_PSN_DESKTOP_TEST_REPORT=" + report, "RE_PSN_DESKTOP_TEST_KEEP=literal ; $(value)"}
+	environ := []string{"DISPLAY=:synthetic", "OPEN_NET_DESKTOP_TEST_HELPER=terminal",
+		"OPEN_NET_DESKTOP_TEST_REPORT=" + report, "OPEN_NET_DESKTOP_TEST_KEEP=literal ; $(value)"}
 	if err := launch(system{goos: "linux", environ: environ,
 		executable: func() (string, error) { return child, nil },
 		lookPath:   func(string) (string, error) { return self, nil }, run: runTerminal}); err != nil {

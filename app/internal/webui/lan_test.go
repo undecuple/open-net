@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/undecuple/re-psn/app/internal/client"
+	"github.com/undecuple/open-net/app/internal/client"
 )
 
 // fakeDiscover is an injected discoverer. It records what it was asked and answers from found, err and hold.

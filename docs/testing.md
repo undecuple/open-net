@@ -56,7 +56,7 @@ the build instead of passing quietly.
 ## Isolation and cleanup
 
 The existing fixtures explicitly bind loopback: the C test uses `127.0.0.1`, and the app tests select free TCP/UDP
-loopback ports and disable the HTTP status page. The runner removes `RE_PSN_*` and legacy `PSNR_*` settings from child
+loopback ports and disable the HTTP status page. The runner removes `OPEN_NET_*` and legacy `PSNR_*` settings from child
 environments, so personal server settings are not applied. Test files and server binaries use temporary directories.
 
 The fixtures stop their servers on normal completion. Each phase also has a process deadline: on POSIX the runner

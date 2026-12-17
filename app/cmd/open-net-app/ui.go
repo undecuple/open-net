@@ -13,12 +13,12 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/undecuple/re-psn/app/internal/addlink"
-	"github.com/undecuple/re-psn/app/internal/appinstance"
-	"github.com/undecuple/re-psn/app/internal/config"
-	"github.com/undecuple/re-psn/app/internal/desktop"
-	"github.com/undecuple/re-psn/app/internal/host"
-	"github.com/undecuple/re-psn/app/internal/webui"
+	"github.com/undecuple/open-net/app/internal/addlink"
+	"github.com/undecuple/open-net/app/internal/appinstance"
+	"github.com/undecuple/open-net/app/internal/config"
+	"github.com/undecuple/open-net/app/internal/desktop"
+	"github.com/undecuple/open-net/app/internal/host"
+	"github.com/undecuple/open-net/app/internal/webui"
 )
 
 var startUI = runUI
@@ -54,24 +54,24 @@ func runUI(args []string, stdout, stderr io.Writer) int {
 	binary := fs.String("server-binary", "", "trusted local server component (default beside app)")
 	noOpen := fs.Bool("no-open", false, "serve without opening a browser; requires --url-file")
 	exitWithParent := fs.Bool("exit-with-parent", false, "stop cleanly when standard input closes; for a window shell that owns this process")
-	browser := fs.Bool("browser", false, "open a browser tab even when re-psn-window is installed beside this program")
+	browser := fs.Bool("browser", false, "open a browser tab even when open-net-window is installed beside this program")
 	urlFile := fs.String("url-file", "", "new private file for the one-use launch link")
-	window := fs.Bool("window", false, "for re-psn-window: also write a window key into --url-file; an app started this way takes actions only from a window holding a key")
-	addLink := fs.String("add-link", "", "fill in the Add server form from a re-psn://add link; nothing is saved until you press Add server")
-	joinLink := fs.String("join-link", "", "preselect a server, title ID and room on Play from a re-psn://join link; nothing is saved and the link's server is not contacted until you press a button")
-	linkRefused := fs.Bool("link-refused", false, "open the app with a note that a re-psn:// link was refused")
+	window := fs.Bool("window", false, "for open-net-window: also write a window key into --url-file; an app started this way takes actions only from a window holding a key")
+	addLink := fs.String("add-link", "", "fill in the Add server form from an open-net://add link; nothing is saved until you press Add server")
+	joinLink := fs.String("join-link", "", "preselect a server, title ID and room on Play from an open-net://join link; nothing is saved and the link's server is not contacted until you press a button")
+	linkRefused := fs.Bool("link-refused", false, "open the app with a note that an open-net:// link was refused")
 	if fs.Parse(args) != nil || fs.NArg() != 0 {
 		return 2
 	}
 	if *linkRefused && (*addLink != "" || *joinLink != "") {
-		fmt.Fprintln(stderr, "re-psn-app: give one link at a time")
+		fmt.Fprintln(stderr, "open-net-app: give one link at a time")
 		return 2
 	}
 	var offer *addlink.Offer
 	if *addLink != "" {
 		o, err := addlink.Parse(*addLink)
 		if err != nil {
-			fmt.Fprintln(stderr, "re-psn-app: this link was ignored:", err)
+			fmt.Fprintln(stderr, "open-net-app: this link was ignored:", err)
 			return 2
 		}
 		offer = &o
@@ -79,22 +79,22 @@ func runUI(args []string, stdout, stderr io.Writer) int {
 	var join *addlink.Join
 	if *joinLink != "" {
 		if offer != nil {
-			fmt.Fprintln(stderr, "re-psn-app: give one link at a time")
+			fmt.Fprintln(stderr, "open-net-app: give one link at a time")
 			return 2
 		}
 		j, err := addlink.ParseJoin(*joinLink)
 		if err != nil {
-			fmt.Fprintln(stderr, "re-psn-app: this link was ignored:", err)
+			fmt.Fprintln(stderr, "open-net-app: this link was ignored:", err)
 			return 2
 		}
 		join = &j
 	}
 	if *window && (*urlFile == "" || !*noOpen) {
-		fmt.Fprintln(stderr, "re-psn-app: --window requires --no-open and a private --url-file")
+		fmt.Fprintln(stderr, "open-net-app: --window requires --no-open and a private --url-file")
 		return 2
 	}
 	if *noOpen && *urlFile == "" {
-		fmt.Fprintln(stderr, "re-psn-app: --no-open requires a private --url-file")
+		fmt.Fprintln(stderr, "open-net-app: --no-open requires a private --url-file")
 		return 2
 	}
 	if handled, code := delegateToWindow(args, *browser, *noOpen, *urlFile, stdout, stderr); handled {
@@ -104,7 +104,7 @@ func runUI(args []string, stdout, stderr io.Writer) int {
 	if *configPath == "" {
 		*configPath, err = config.Path()
 		if err != nil {
-			fmt.Fprintln(stderr, "re-psn-app: settings location unavailable")
+			fmt.Fprintln(stderr, "open-net-app: settings location unavailable")
 			return 1
 		}
 	}
@@ -115,7 +115,7 @@ func runUI(args []string, stdout, stderr io.Writer) int {
 		if *path != "" {
 			*path, err = filepath.Abs(*path)
 			if err != nil {
-				fmt.Fprintln(stderr, "re-psn-app: invalid local path")
+				fmt.Fprintln(stderr, "open-net-app: invalid local path")
 				return 2
 			}
 			*path = appinstance.Canonical(*path)
@@ -123,7 +123,7 @@ func runUI(args []string, stdout, stderr io.Writer) int {
 	}
 	instance, owner, err := appinstance.Acquire(*configPath)
 	if err != nil {
-		fmt.Fprintln(stderr, "re-psn-app:", err)
+		fmt.Fprintln(stderr, "open-net-app:", err)
 		return 1
 	}
 	defer instance.Close()
@@ -145,7 +145,7 @@ func runUI(args []string, stdout, stderr io.Writer) int {
 			keyed = err == nil
 			if err != nil {
 				// A running app from before window keys refuses the request; it does not ask a window for a key either.
-				fmt.Fprintln(stderr, "re-psn-app: the running app gave no window key:", err)
+				fmt.Fprintln(stderr, "open-net-app: the running app gave no window key:", err)
 			}
 		}
 		if !keyed {
@@ -153,7 +153,7 @@ func runUI(args []string, stdout, stderr io.Writer) int {
 			link, err = instance.ReopenWith(ctx, *profile, *binary, pass)
 			if err != nil && pass != "" {
 				// An older running app does not take links or the refused note: open it without one rather than nothing.
-				fmt.Fprintln(stderr, "re-psn-app: the running app did not take the link:", err)
+				fmt.Fprintln(stderr, "open-net-app: the running app did not take the link:", err)
 				link, err = instance.ReopenWith(ctx, *profile, *binary, "")
 			}
 		}
@@ -164,7 +164,7 @@ func runUI(args []string, stdout, stderr io.Writer) int {
 			err = desktop.OpenBrowser(link)
 		}
 		if err != nil {
-			fmt.Fprintln(stderr, "re-psn-app:", err)
+			fmt.Fprintln(stderr, "open-net-app:", err)
 			return 1
 		}
 		fmt.Fprintln(stdout, "Opened the existing app; its owned server keeps running")
@@ -172,14 +172,14 @@ func runUI(args []string, stdout, stderr io.Writer) int {
 	}
 	s, err := webui.New(webui.Options{ConfigPath: *configPath, ProfileDir: *profile, ServerBinary: *binary, Version: version, WindowOnly: *window})
 	if err != nil {
-		fmt.Fprintln(stderr, "re-psn-app:", err)
+		fmt.Fprintln(stderr, "open-net-app:", err)
 		return 1
 	}
 	defer s.Close()
 	windowKey := ""
 	if *window {
 		if windowKey, err = s.NewWindowKey(); err != nil {
-			fmt.Fprintln(stderr, "re-psn-app:", err)
+			fmt.Fprintln(stderr, "open-net-app:", err)
 			return 1
 		}
 	}
@@ -188,19 +188,19 @@ func runUI(args []string, stdout, stderr io.Writer) int {
 	}
 	if offer != nil {
 		if err := s.OfferAdd(*offer); err != nil {
-			fmt.Fprintln(stderr, "re-psn-app: this link was ignored:", err)
+			fmt.Fprintln(stderr, "open-net-app: this link was ignored:", err)
 			return 2
 		}
 	}
 	if join != nil {
 		if err := s.OfferJoin(*join); err != nil {
-			fmt.Fprintln(stderr, "re-psn-app: this link was ignored:", err)
+			fmt.Fprintln(stderr, "open-net-app: this link was ignored:", err)
 			return 2
 		}
 	}
 	ln, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
-		fmt.Fprintln(stderr, "re-psn-app: private UI port unavailable")
+		fmt.Fprintln(stderr, "open-net-app: private UI port unavailable")
 		return 1
 	}
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -222,14 +222,14 @@ func runUI(args []string, stdout, stderr io.Writer) int {
 			}
 			cleanup = remove
 		}
-		fmt.Fprintln(stdout, "re-psn app UI ready at http://"+ln.Addr().String()+" (private launch link)")
+		fmt.Fprintln(stdout, "open-net app UI ready at http://"+ln.Addr().String()+" (private launch link)")
 		if !*noOpen {
 			return desktop.OpenBrowser(link)
 		}
 		return nil
 	})
 	if err != nil {
-		fmt.Fprintln(stderr, "re-psn-app:", err)
+		fmt.Fprintln(stderr, "open-net-app:", err)
 		return 1
 	}
 	return 0
@@ -251,13 +251,13 @@ func runHost(args []string, stdout, stderr io.Writer) int {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 	if err := m.Start(ctx, *address, *relay); err != nil {
-		fmt.Fprintln(stderr, "re-psn-app:", err)
+		fmt.Fprintln(stderr, "open-net-app:", err)
 		return 1
 	}
 	fmt.Fprintln(stdout, "Hosting game TCP/UDP on", m.View().Address, "until this app stops")
 	<-ctx.Done()
 	if err := m.Close(); err != nil && !errors.Is(err, context.Canceled) {
-		fmt.Fprintln(stderr, "re-psn-app: host shutdown failed")
+		fmt.Fprintln(stderr, "open-net-app: host shutdown failed")
 		return 1
 	}
 	return 0

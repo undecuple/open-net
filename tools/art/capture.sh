@@ -15,7 +15,7 @@ trap 'kill "$SP" 2>/dev/null || true; rm -rf "$RUN"' EXIT
 SP=
 export TZ=UTC
 mkdir -p "$OUT"
-(cd "$ROOT" && go build -o "$RUN/re-psn" ./server)
+(cd "$ROOT" && go build -o "$RUN/open-net" ./server)
 ln -s "$ROOT/client" "$RUN/client"
 ln -s "$ROOT/lab" "$RUN/lab"
 cd "$RUN"
@@ -26,8 +26,8 @@ gcc -std=gnu11 -o test_psnr client/psnr.c client/test_psnr.c
 rec() { f=$1; shift; printf '$ %s\n' "$*" >> "$OUT/$f"; sh -c "$*" >> "$OUT/$f" 2>&1; }
 for f in server alice bob client-test; do : > "$OUT/$f.txt"; done
 
-printf '$ ./re-psn -v -http 127.0.0.1:36101\n' > "$OUT/server.txt"
-./re-psn -v -http 127.0.0.1:36101 >> "$OUT/server.txt" 2>&1 &
+printf '$ ./open-net -v -http 127.0.0.1:36101\n' > "$OUT/server.txt"
+./open-net -v -http 127.0.0.1:36101 >> "$OUT/server.txt" 2>&1 &
 SP=$!
 sleep 1
 printf '$ ./natcheck 127.0.0.1 alice host 3658\n' > "$OUT/alice.txt"

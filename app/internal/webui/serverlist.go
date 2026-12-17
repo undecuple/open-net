@@ -10,11 +10,11 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/undecuple/re-psn/app/internal/config"
-	"github.com/undecuple/re-psn/app/internal/games"
-	"github.com/undecuple/re-psn/app/internal/history"
-	"github.com/undecuple/re-psn/app/internal/servers"
-	"github.com/undecuple/re-psn/app/internal/tui"
+	"github.com/undecuple/open-net/app/internal/config"
+	"github.com/undecuple/open-net/app/internal/games"
+	"github.com/undecuple/open-net/app/internal/history"
+	"github.com/undecuple/open-net/app/internal/servers"
+	"github.com/undecuple/open-net/app/internal/tui"
 )
 
 const (
@@ -562,7 +562,7 @@ func (s *Server) serverAction(w http.ResponseWriter, r *http.Request) error {
 			return errors.New("Saved servers could not be exported")
 		}
 		w.Header().Set("Content-Type", "application/json")
-		w.Header().Set("Content-Disposition", `attachment; filename="re-psn-servers.json"`)
+		w.Header().Set("Content-Disposition", `attachment; filename="open-net-servers.json"`)
 		w.Write(b)
 		return errNoState
 	}

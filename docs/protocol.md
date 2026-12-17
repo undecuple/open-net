@@ -1,11 +1,11 @@
 # Protocol specification
 
-This page specifies the wire protocol between a game client and a re-psn server, precisely enough to write a second
+This page specifies the wire protocol between a game client and an open-net server, precisely enough to write a second
 client or server from it. [api.md](api.md) is the guide to the same protocol: it explains why and gives advice. This page
 is the reference: byte layouts, the order things happen in, what is refused and with which code. The two are meant to
 agree. If either disagrees with what the server in `server/` does, that is a defect in the page: please open an issue.
 
-re-psn is unofficial fan work. The server has no account of its own: you run your own server or choose one to join. Nothing
+open-net is unofficial fan work. The server has no account of its own: you run your own server or choose one to join. Nothing
 here is a Sony protocol, and the protocol is not related to any title's own online services.
 
 ## Contents
@@ -37,7 +37,7 @@ broker ([app-framework-api.md](app-framework-api.md)), or the command-line flags
 the wire.
 
 The words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are used as in RFC 2119. A requirement on "a client" applies to any
-program that connects to a server. A requirement on "a server" applies to anything claiming to answer as re-psn does.
+program that connects to a server. A requirement on "a server" applies to anything claiming to answer as open-net does.
 Where this page says what the reference server does without a requirement word, that is observed behavior, and a
 compatible server SHOULD do the same.
 
@@ -252,7 +252,7 @@ Rules:
 - `comm_id` MUST NOT be empty (ERROR 1). `online_id` MAY be empty; the server accepts it. The Go client refuses to send
   an empty one and the C client does not.
 - A `comm_id` that starts with `DEVL` is in the reserved space of development titles: it MUST be `DEVL`, five ASCII digits and
-  `_00` (`DEVL00001_00`), and the server accepts it only when started with `-dev-titles` (`re-psn dev` does). Otherwise it gets
+  `_00` (`DEVL00001_00`), and the server accepts it only when started with `-dev-titles` (`open-net dev` does). Otherwise it gets
   ERROR 1 and nothing is registered or parked, in both modes. No new error code or capability bit: a client cannot tell this
   from other bad requests except by the title it sent. See [the development server](dev-server.md#development-titles).
 - `p2p_port` is the UDP port of the title's own P2P socket. The server hands it to other members as part of their

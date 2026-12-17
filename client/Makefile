@@ -25,7 +25,7 @@ SQ := '
 shq = '$(subst $(SQ),'\'',$1)'
 psnr.pc:
 	printf '%s\n' 'prefix='$(call shq,$(PREFIX)) 'libdir=$${prefix}/lib' 'includedir=$${prefix}/include' '' \
-	  'Name: psnr' 'Description: C client for the re-psn server (unofficial fan work)' \
+	  'Name: psnr' 'Description: C client for the open-net server (unofficial fan work)' \
 	  'Version: '$(call shq,$(VERSION)) 'Libs: -L$${libdir} -lpsnr' 'Cflags: -I$${includedir}' > $@
 
 install: all

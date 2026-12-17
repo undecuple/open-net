@@ -1,9 +1,9 @@
 # fail2ban for the status page
 
-The optional example in [deploy/fail2ban/](../deploy/fail2ban/re-psn-status.local) counts refused HTTP status-page
+The optional example in [deploy/fail2ban/](../deploy/fail2ban/open-net-status.local) counts refused HTTP status-page
 tokens and temporarily blocks their source addresses at a host firewall. It starts **disabled**. It uses existing
 logs and changes no server behavior, game protocol or application authentication. Install fail2ban separately;
-it is not bundled with re-psn.
+it is not bundled with open-net.
 
 Use it for an existing private status listener with `-http-token` enabled. Keep the listener on loopback, a VPN or a
 private network as described in [running.md](running.md#ports). A listener reachable only on loopback generally needs
@@ -19,7 +19,7 @@ no network ban. This example assumes the source IP in the log also reaches the h
 | Bridged containers or published container ports | Check the host's forwarding/NAT path and use an action for that path. The sample INPUT-chain action is not a tested container recipe. |
 
 Behind a proxy, configure only the actual proxy addresses in `-trusted-proxies` and ensure it reconstructs forwarded
-headers from trusted information. For trusted peers, re-psn walks `X-Forwarded-For` from the right. Behind Cloudflare,
+headers from trusted information. For trusted peers, open-net walks `X-Forwarded-For` from the right. Behind Cloudflare,
 enable `-trust-cf-connecting-ip` and put Cloudflare's published IP ranges in `-trusted-proxies` so a valid
 `CF-Connecting-IP` takes precedence. Behind any other proxy, leave the flag off. An incorrect trust configuration can
 put an innocent address in a ban log. Verify the logged address against your actual request path before enabling the
@@ -27,11 +27,11 @@ jail. See [proxy settings](running.md#behind-a-reverse-proxy).
 
 ## Configure logging
 
-The filter expects re-psn's **JSON** log format. In the existing `/etc/re-psn/re-psn.env`, set:
+The filter expects open-net's **JSON** log format. In the existing `/etc/open-net/open-net.env`, set:
 
 ```ini
-RE_PSN_LOG_FORMAT=json
-RE_PSN_LOG_LEVEL=info
+OPEN_NET_LOG_FORMAT=json
+OPEN_NET_LOG_LEVEL=info
 ```
 
 Keep your current private HTTP bind and token settings. `info` includes the required warning; `warn` also works,
@@ -43,18 +43,18 @@ For the supplied service, an explicit systemd drop-in can keep journal formattin
 ```ini
 [Service]
 StandardError=journal
-SyslogIdentifier=re-psn
+SyslogIdentifier=open-net
 ```
 
-Add it with `sudo systemctl edit re-psn.service`, then reload the unit and restart re-psn at a suitable time:
+Add it with `sudo systemctl edit open-net.service`, then reload the unit and restart open-net at a suitable time:
 
 ```sh
 sudo systemctl daemon-reload
-sudo systemctl restart re-psn.service
+sudo systemctl restart open-net.service
 ```
 
 A restart disconnects clients; [restarts.md](restarts.md) describes cleanup and lost in-memory state.
-The filter accepts raw JSON messages and the journal backend's standard `host re-psn[pid]: message` prefix.
+The filter accepts raw JSON messages and the journal backend's standard `host open-net[pid]: message` prefix.
 Custom identifiers, log processors, text format or reordered/extended records need their own reviewed filter.
 
 ## Install and test the example
@@ -66,14 +66,14 @@ verification on your host. The sample selects the packaged `nftables[type=multip
 From a source checkout:
 
 ```sh
-sudo install -m 0644 deploy/fail2ban/re-psn-status.conf /etc/fail2ban/filter.d/re-psn-status.conf
-sudo install -m 0644 deploy/fail2ban/re-psn-status.local /etc/fail2ban/jail.d/re-psn-status.local
+sudo install -m 0644 deploy/fail2ban/open-net-status.conf /etc/fail2ban/filter.d/open-net-status.conf
+sudo install -m 0644 deploy/fail2ban/open-net-status.local /etc/fail2ban/jail.d/open-net-status.local
 ```
 
 Release archives put deployment files under `examples/`; use those paths when working from an archive containing
 this example. Older packaged releases may not include it.
 
-Review `/etc/fail2ban/jail.d/re-psn-status.local` before enabling it. Set the correct port/action, retain loopback
+Review `/etc/fail2ban/jail.d/open-net-status.local` before enabling it. Set the correct port/action, retain loopback
 exclusions and add your management/monitoring addresses to `ignoreip`. The initial policy is ten matching requests in
 ten minutes, followed by a ten-minute ban. These are example thresholds, not measured recommendations.
 Both missing and wrong tokens count: ordinary unauthenticated browsing, a stale app token file or a monitor can
@@ -82,13 +82,13 @@ trigger it. One IP ban affects everyone behind that IP, including players sharin
 Check the actual journal and filter locally:
 
 ```sh
-sudo journalctl -u re-psn.service -n 20 --no-pager -o cat
-sudo fail2ban-regex systemd-journal /etc/fail2ban/filter.d/re-psn-status.conf --journalmatch='_SYSTEMD_UNIT=re-psn.service' --print-all-matched
+sudo journalctl -u open-net.service -n 20 --no-pager -o cat
+sudo fail2ban-regex systemd-journal /etc/fail2ban/filter.d/open-net-status.conf --journalmatch='_SYSTEMD_UNIT=open-net.service' --print-all-matched
 ```
 
 Journal logs may contain player names and addresses; review them locally and redact them before sharing.
 Confirm that matched addresses are the true request sources and that expected failures are present. A zero-match
-result does not establish protection. Use your actual unit name if it differs from `re-psn.service`.
+result does not establish protection. Use your actual unit name if it differs from `open-net.service`.
 The `systemd` backend uses `journalmatch`; do not add `logpath`. Its journal timestamp supplies the event time;
 the filter's `datepattern = {NONE}` keeps the embedded JSON timestamp from being stripped. This is a journal recipe,
 not a file-backend configuration for historical logs.
@@ -98,7 +98,7 @@ Once those checks succeed, edit the jail to `enabled = true`, then validate and 
 ```sh
 sudo fail2ban-client -t
 sudo systemctl reload fail2ban.service
-sudo fail2ban-client status re-psn-status
+sudo fail2ban-client status open-net-status
 ```
 
 The fail2ban service must already be running; use your distribution's service management instructions otherwise.
@@ -108,7 +108,7 @@ correct port and address family. Do not test by risking your only administration
 To remove one ban, substitute the actual address for `ADDRESS`:
 
 ```sh
-sudo fail2ban-client set re-psn-status unbanip ADDRESS
+sudo fail2ban-client set open-net-status unbanip ADDRESS
 ```
 
 To disable the integration, set `enabled = false`, run `fail2ban-client -t` and reload fail2ban. Check that its rules

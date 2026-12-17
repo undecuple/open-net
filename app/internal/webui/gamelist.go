@@ -7,9 +7,9 @@ import (
 	"reflect"
 	"sync"
 
-	"github.com/undecuple/re-psn/app/internal/games"
-	"github.com/undecuple/re-psn/app/internal/launch"
-	"github.com/undecuple/re-psn/app/internal/servers"
+	"github.com/undecuple/open-net/app/internal/games"
+	"github.com/undecuple/open-net/app/internal/launch"
+	"github.com/undecuple/open-net/app/internal/servers"
 )
 
 // GameRow is one saved game as the page sees it. ServerName is the saved server's name, empty when that server has since

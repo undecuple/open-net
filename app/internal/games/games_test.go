@@ -234,7 +234,7 @@ func TestCorruptFileIsRefusedAndKept(t *testing.T) {
 }
 
 func TestPathForIsBesideTheSettingsFile(t *testing.T) {
-	if got := PathFor(filepath.Join("a", "re-psn.ini")); got != filepath.Join("a", FileName) {
+	if got := PathFor(filepath.Join("a", "open-net.ini")); got != filepath.Join("a", FileName) {
 		t.Errorf("PathFor = %q", got)
 	}
 }

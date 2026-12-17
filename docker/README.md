@@ -1,7 +1,7 @@
-# Running re-psn in a container
+# Running open-net in a container
 
-How to build the re-psn image from this repository and run it with Docker or Podman, which ports to publish, and how
-to set it up. The current image is `ghcr.io/undecuple/re-psn:0.17.0` (0.16.0, 0.15.0, 0.14.0, 0.13.0, 0.12.0, 0.11.0, 0.10.0, 0.9.0, 0.8.0, 0.7.0, 0.6.0, 0.5.0, 0.4.0, 0.3.0 and 0.2.0 are still available), or you build it from this repository.
+How to build the open-net image from this repository and run it with Docker or Podman, which ports to publish, and how
+to set it up. The current image is `ghcr.io/undecuple/open-net:0.17.0` (0.16.0, 0.15.0, 0.14.0, 0.13.0, 0.12.0, 0.11.0, 0.10.0, 0.9.0, 0.8.0, 0.7.0, 0.6.0, 0.5.0, 0.4.0, 0.3.0 and 0.2.0 are still available), or you build it from this repository.
 
 ## Contents
 
@@ -33,8 +33,8 @@ to set it up. The current image is `ghcr.io/undecuple/re-psn:0.17.0` (0.16.0, 0.
 From the repository root:
 
 ```sh
-docker build -f docker/Dockerfile -t re-psn .
-docker run --rm -p 36100:36100 -p 36100:36100/udp re-psn
+docker build -f docker/Dockerfile -t open-net .
+docker run --rm -p 36100:36100 -p 36100:36100/udp open-net
 
 docker compose -f docker/docker-compose.yml up -d      # the same, with the ports and a restart policy
 ```
@@ -44,7 +44,7 @@ way (`podman build -f docker/Dockerfile .`).
 
 ## Ports
 
-The game port is published for TCP and UDP. The status page is off until you set `RE_PSN_HTTP` (see
+The game port is published for TCP and UDP. The status page is off until you set `OPEN_NET_HTTP` (see
 [Settings](#settings)); the compose file has the line that publishes it on this machine only, commented:
 
 ```mermaid
@@ -54,9 +54,9 @@ flowchart LR
   subgraph host["host"]
     p36100["published 36100/tcp and 36100/udp"]
     p36101["127.0.0.1:36101<br/>(not published by default)"]
-    subgraph ctr["re-psn container"]
-      game["game port :36100<br/>TCP and UDP (RE_PSN_ADDR)"]
-      status["status page<br/>off by default<br/>0.0.0.0:36101 with RE_PSN_HTTP and a token"]
+    subgraph ctr["open-net container"]
+      game["game port :36100<br/>TCP and UDP (OPEN_NET_ADDR)"]
+      status["status page<br/>off by default<br/>0.0.0.0:36101 with OPEN_NET_HTTP and a token"]
     end
   end
   player -- "TCP 36100" --> p36100
@@ -67,19 +67,19 @@ flowchart LR
 ```
 
 > [!WARNING]
-> re-psn refuses a UDP probe whose source address differs from the player's TCP address
+> open-net refuses a UDP probe whose source address differs from the player's TCP address
 > ([docs/running.md](../docs/running.md#udp-source-address), "UDP source address"). UDP must reach the server with the
 > player's own address, so publish it straight to the host, not through a proxy or port forwarder that rewrites the source.
 
 ## Relay and host networking
 
-The image is the whole re-psn server, not a relay-only build. Relay is one setting, `RE_PSN_RELAY`, and it is off by default: without
+The image is the whole open-net server, not a relay-only build. Relay is one setting, `OPEN_NET_RELAY`, and it is off by default: without
 it the server does matchmaking, rooms, scores and address discovery, and carries none of the players' game traffic. Turn it on
-(`RE_PSN_RELAY: "true"`, commented in the compose file) to carry traffic between players who can't reach each other directly; that
+(`OPEN_NET_RELAY: "true"`, commented in the compose file) to carry traffic between players who can't reach each other directly; that
 uses this server's bandwidth.
 
 Host networking is a separate, optional choice about addresses. With the shipped compose file the runtime forwards the published
-ports, and on some setups it rewrites each player's source address on the way in. Then re-psn sees every player as the host, and its UDP
+ports, and on some setups it rewrites each player's source address on the way in. Then open-net sees every player as the host, and its UDP
 source check refuses their probes. `docker-compose.host.yml` runs the container on the host's network (`network_mode: host`, no `ports`), so the real addresses
 arrive unchanged:
 
@@ -97,11 +97,11 @@ flowchart TD
   addr -- "Yes" --> keep["Keep it: published ports"]
   addr -- "No, every player shows the host" --> linux{"Linux with Docker Engine or Podman?"}
   linux -- "Yes" --> host["Use docker-compose.host.yml"]
-  linux -- "No, Docker Desktop on macOS or Windows" --> other["Host networking is not available:<br/>run re-psn directly on the host instead"]
+  linux -- "No, Docker Desktop on macOS or Windows" --> other["Host networking is not available:<br/>run open-net directly on the host instead"]
   keep --> relay{"Players who can't reach each other?"}
   host --> relay
   other --> relay
-  relay -- "Yes" --> on["Set RE_PSN_RELAY to true<br/>costs this server's bandwidth"]
+  relay -- "Yes" --> on["Set OPEN_NET_RELAY to true<br/>costs this server's bandwidth"]
   relay -- "No" --> off["Leave relay off (the default)"]
 ```
 
@@ -115,91 +115,91 @@ flowchart TD
 The same Dockerfile builds and runs with Podman, rootless included (ports above 1024 need no root):
 
 ```sh
-podman build -f docker/Dockerfile -t re-psn .
+podman build -f docker/Dockerfile -t open-net .
 
-podman run -d --name re-psn --restart=on-failure \
+podman run -d --name open-net --restart=on-failure \
   -p 36100:36100/tcp -p 36100:36100/udp \
-  re-psn
+  open-net
 ```
 
-Add `-e RE_PSN_<FLAG>=value` for any setting, or `--env-file re-psn.env` (copy `deploy/re-psn.env.example` from the release archive's `examples/`, or from
-this repository, and keep `re-psn.env` private; the old `PSNR_<FLAG>` names still work). Status page, from this machine only:
+Add `-e OPEN_NET_<FLAG>=value` for any setting, or `--env-file open-net.env` (copy `deploy/open-net.env.example` from the release archive's `examples/`, or from
+this repository, and keep `open-net.env` private; the old `PSNR_<FLAG>` names still work). Status page, from this machine only:
 
 ```sh
--e RE_PSN_HTTP=0.0.0.0:36101 -e RE_PSN_HTTP_TOKEN=<a long random string> -p 127.0.0.1:36101:36101
+-e OPEN_NET_HTTP=0.0.0.0:36101 -e OPEN_NET_HTTP_TOKEN=<a long random string> -p 127.0.0.1:36101:36101
 ```
 
-`podman logs re-psn` shows the log; `podman rm -f re-psn` stops and removes it.
+`podman logs open-net` shows the log; `podman rm -f open-net` stops and removes it.
 
 > [!NOTE]
 > Tested with Podman 6.1 on Linux: the image builds, a TCP connection to the published port is accepted, the status page answers 401
 > without the token and 200 with it, and the restart policy is set. Not tested: compose (`podman compose` needs a compose provider),
 > a systemd unit for the container (Quadlet), and Windows or macOS Podman machines.
 
-### Check the address re-psn sees
+### Check the address open-net sees
 
 Rootless Podman forwards published ports itself, and in the test a connection from 127.0.0.1 was logged inside the
-container as the machine's own LAN address. re-psn uses the player's address for `-max-conns-per-addr`, the same-name reconnect rule and the address it
-tells other players. Connect from another machine, look at the `hello` line in `podman logs re-psn`, and make sure it shows that machine's address and not
+container as the machine's own LAN address. open-net uses the player's address for `-max-conns-per-addr`, the same-name reconnect rule and the address it
+tells other players. Connect from another machine, look at the `hello` line in `podman logs open-net`, and make sure it shows that machine's address and not
 the host's; if every player shows the host's address, those features lump everyone together. Running with `--network=host` avoids the
-forwarding: there the addresses reach re-psn unchanged.
+forwarding: there the addresses reach open-net unchanged.
 
 Choosing the network mode, from that test:
 
 ```mermaid
 flowchart TD
-  run["podman run, default network mode (pasta)<br/>TCP and UDP 36100 published"] --> look["Connect from another machine<br/>read the hello line in podman logs re-psn"]
+  run["podman run, default network mode (pasta)<br/>TCP and UDP 36100 published"] --> look["Connect from another machine<br/>read the hello line in podman logs open-net"]
   look --> seen{"Which address does it show?"}
   seen -- "That machine's address" --> keep["Keep the default network mode"]
-  seen -- "The host's address, for every player" --> hostnet["Run with --network=host<br/>addresses reach re-psn unchanged"]
+  seen -- "The host's address, for every player" --> hostnet["Run with --network=host<br/>addresses reach open-net unchanged"]
 ```
 
 ### UDP and the source address check
 
-re-psn refuses a UDP probe whose source address differs from the player's TCP address ([docs/running.md](../docs/running.md#udp-source-address),
+open-net refuses a UDP probe whose source address differs from the player's TCP address ([docs/running.md](../docs/running.md#udp-source-address),
 "UDP source address"). Tested with rootless Podman 6.1.4 (pasta, the default network mode) and the commands above: a client sending TCP and UDP from one
 address was accepted, a client sending them from two different addresses was refused, and `PSNR_UDP_ANY_SOURCE=true` accepted it; the same held with
 `--network=host`. Not tested: a client on another machine, a NAT between client and host, slirp4netns, rootful Podman, and Docker.
 
 ## The image
 
-The server runs as a non-root user, `re-psn`, uid and gid 10001 (no home, no shell). The game port is above 1024, so it needs no capability.
+The server runs as a non-root user, `open-net`, uid and gid 10001 (no home, no shell). The game port is above 1024, so it needs no capability.
 Compose files can say `user: "10001:10001"`. There is no `HEALTHCHECK` instruction in the image. The base image has busybox `wget` and no `curl`;
 [docker-compose.public.yml](docker-compose.public.yml) uses it to call `/healthz` on the status listener with the token (so it needs the
-status listener and `RE_PSN_HTTP_TOKEN`). The other compose files define no health check.
+status listener and `OPEN_NET_HTTP_TOKEN`). The other compose files define no health check.
 
 Both base images are pinned by digest (`FROM image:tag@sha256:...`, the multi-arch index digest): `golang:1.26-alpine3.24` (Go 1.26.10 when
 this was written; `go.mod` says `go 1.22`, a minimum) and `alpine:3.24`. Dependabot's docker ecosystem updates the tag and the digest
 together. The image was built and run with rootless Podman 6.1.4 only (Docker is not installed on the test machine): `podman exec` showed
-`uid=10001(re-psn)`, and `client/test_psnr.c` passed against it on the host network. The NAT lab was not run, so `lab/Dockerfile`
+`uid=10001(open-net)`, and `client/test_psnr.c` passed against it on the host network. The NAT lab was not run, so `lab/Dockerfile`
 still has its own base tag.
 
 ## The published image
 
 `.github/workflows/container.yml` builds the image for `linux/amd64` and `linux/arm64` and pushes it to GitHub's container registry as
-`ghcr.io/undecuple/re-psn` when a release is published. Tags: `X.Y.Z` for every release; `X.Y` and `latest` only for a release that is
+`ghcr.io/undecuple/open-net` when a release is published. Tags: `X.Y.Z` for every release; `X.Y` and `latest` only for a release that is
 not a pre-release, so while every release is a 0.x pre-release only the exact version tag exists. Before it pushes, the workflow starts
 the amd64 image and checks that it reports the version and runs as uid 10001; the arm64 image is built under emulation and not run.
 
 ```sh
-docker pull ghcr.io/undecuple/re-psn:0.17.0
+docker pull ghcr.io/undecuple/open-net:0.17.0
 ```
 
 The first image, `0.2.0`, was pushed by a manual run of the workflow (the release it belongs to was tagged before the workflow existed): both
 platforms, one manifest list. The image is unsigned. Images pushed after 0.17.0 carry a build provenance attestation for
 their digest, made by the workflow and stored on GitHub and next to the image (`gh attestation verify
-oci://ghcr.io/undecuple/re-psn:X.Y.Z --repo undecuple/re-psn`); Buildx's own provenance and SBOM attestations stay off. The arm64 image was built under emulation and has not been run. A package under a user account starts private; its visibility is a
+oci://ghcr.io/undecuple/open-net:X.Y.Z --repo undecuple/open-net`); Buildx's own provenance and SBOM attestations stay off. The arm64 image was built under emulation and has not been run. A package under a user account starts private; its visibility is a
 setting on GitHub, and the image's source label links it to this repository.
 
 ## A shared test host
 
-`docker-compose.yml` and `docker-compose.host.yml` run the container as user 10001 with all capabilities dropped, no new privileges and a read-only root filesystem with a 16 MB tmpfs on `/tmp`. A log file (`RE_PSN_LOG_FILE`) needs a volume then, and a listen port below 1024 cannot be bound.
+`docker-compose.yml` and `docker-compose.host.yml` run the container as user 10001 with all capabilities dropped, no new privileges and a read-only root filesystem with a 16 MB tmpfs on `/tmp`. A log file (`OPEN_NET_LOG_FILE`) needs a volume then, and a listen port below 1024 cannot be bound.
 
 For a server you do not own outright, such as a shared machine with VPN links, `docker-compose.test.yml` adds hardening to the host-network
 setup: the same lines, plus memory, CPU and process limits, no volumes, no published ports, and `restart: "no"`.
 
 ```sh
-RE_PSN_BIND=192.0.2.10:36100 docker compose -f docker/docker-compose.test.yml up --build
+OPEN_NET_BIND=192.0.2.10:36100 docker compose -f docker/docker-compose.test.yml up --build
 docker compose -f docker/docker-compose.test.yml down
 ```
 
@@ -210,11 +210,11 @@ flowchart LR
   tester["tester"]
   vpn["VPN peer"]
   subgraph host["test host, host network"]
-    nic["listen address<br/>(RE_PSN_BIND)"]
+    nic["listen address<br/>(OPEN_NET_BIND)"]
     other["other interfaces<br/>(not bound)"]
     subgraph ctr["container: uid 10001, no capabilities, read-only"]
-      game["re-psn game port, with relay"]
-      status["status page<br/>off unless RE_PSN_HTTP is set"]
+      game["open-net game port, with relay"]
+      status["status page<br/>off unless OPEN_NET_HTTP is set"]
     end
   end
   tester -- "TCP and UDP 36100" --> nic
@@ -224,23 +224,23 @@ flowchart LR
 ```
 
 > [!WARNING]
-> - **Bind an explicit address.** `RE_PSN_BIND` is required and there is no default: the file refuses to start without it. A wildcard such as `:36100` would also answer on every VPN interface.
-> - **The relay is on** (`RE_PSN_RELAY`, default `true` here). It carries traffic between any two clients that can reach the server and uses its bandwidth. Set `RE_PSN_RELAY=false` to turn it off.
+> - **Bind an explicit address.** `OPEN_NET_BIND` is required and there is no default: the file refuses to start without it. A wildcard such as `:36100` would also answer on every VPN interface.
+> - **The relay is on** (`OPEN_NET_RELAY`, default `true` here). It carries traffic between any two clients that can reach the server and uses its bandwidth. Set `OPEN_NET_RELAY=false` to turn it off.
 > - **VPN peers** that can route to the listen address can connect; the firewall must allow 36100/tcp and 36100/udp only to who you intend.
-> - **Ports below 1024 fail.** `cap_drop: ALL` also drops `NET_BIND_SERVICE`, so a listen port below 1024 in `RE_PSN_BIND` cannot be bound (36100 is fine).
-> - The status page is off unless `RE_PSN_HTTP` is set (`127.0.0.1:36101` is the host's own localhost); set `RE_PSN_HTTP_TOKEN` if you ever bind it wider.
+> - **Ports below 1024 fail.** `cap_drop: ALL` also drops `NET_BIND_SERVICE`, so a listen port below 1024 in `OPEN_NET_BIND` cannot be bound (36100 is fine).
+> - The status page is off unless `OPEN_NET_HTTP` is set (`127.0.0.1:36101` is the host's own localhost); set `OPEN_NET_HTTP_TOKEN` if you ever bind it wider.
 
-Tested with rootless Podman 6.1.4 and podman-compose 1.6.0, with `RE_PSN_BIND=127.0.0.1:36100`: the container ran as uid 10001, a write to `/`
+Tested with rootless Podman 6.1.4 and podman-compose 1.6.0, with `OPEN_NET_BIND=127.0.0.1:36100`: the container ran as uid 10001, a write to `/`
 failed (read-only), `/tmp` was writable, `NoNewPrivs` was 1 and the effective capabilities were empty. `docker-compose config` (Compose v2)
-printed the expected file and failed with the message when `RE_PSN_BIND` was unset. `client/test_psnr.c` passed with `RE_PSN_RELAY=false`;
+printed the expected file and failed with the message when `OPEN_NET_BIND` was unset. `client/test_psnr.c` passed with `OPEN_NET_RELAY=false`;
 with the relay on, it stops early (it expects no relay push), which says nothing about the hardening. Not tested: Docker, a client on another
 machine, a VPN.
 
 ## Settings
 
-The image has no fixed flags. Every flag is a `RE_PSN_<FLAG>` environment variable, and the old `PSNR_<FLAG>` still works
+The image has no fixed flags. Every flag is a `OPEN_NET_<FLAG>` environment variable, and the old `PSNR_<FLAG>` still works
 ([docs/running.md](../docs/running.md#environment-variables), "Environment variables"); the compose
-file shows `RE_PSN_ADDR`. If you change a port, change the published port and your firewall too.
+file shows `OPEN_NET_ADDR`. If you change a port, change the published port and your firewall too.
 
 ### The status page
 
@@ -248,8 +248,8 @@ The status page lists every online ID, so it is off by default. To reach it, bin
 and set a token, then publish the port on this machine only (the lines are in the compose file, commented):
 
 ```dotenv
-RE_PSN_HTTP=0.0.0.0:36101
-RE_PSN_HTTP_TOKEN=<a long random string>
+OPEN_NET_HTTP=0.0.0.0:36101
+OPEN_NET_HTTP_TOKEN=<a long random string>
 ```
 
 Make the token with a random generator, not by hand. Any of these works (hex and base32 contain only characters that are safe in a `?token=` URL;
@@ -268,7 +268,7 @@ All three were run (OpenSSL 3.5.9 and GNU coreutils) and gave the lengths shown.
 
 ## Behind a reverse proxy
 
-Set `RE_PSN_TRUSTED_PROXIES` to your proxy's address as the container sees it and `RE_PSN_PROXY_PROTOCOL=true`, and have the proxy send PROXY
+Set `OPEN_NET_TRUSTED_PROXIES` to your proxy's address as the container sees it and `OPEN_NET_PROXY_PROTOCOL=true`, and have the proxy send PROXY
 protocol on the game TCP port. Publish UDP straight to the host. The release archives carry proxy examples in `examples/` (in this repository,
 [deploy/](../deploy/README.md)); see [docs/running.md](../docs/running.md#behind-a-reverse-proxy), "Behind a reverse proxy".
 

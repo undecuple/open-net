@@ -12,17 +12,17 @@ if ! command -v go >/dev/null 2>&1; then
 fi
 
 echo "Building the server..."
-if ! (cd server && go build -o re-psn . >> "$LOG" 2>&1); then
+if ! (cd server && go build -o open-net . >> "$LOG" 2>&1); then
   echo "The build failed. Details are in $LOG"
   exit 1
 fi
 
-cat > start-re-psn.sh <<'EOS'
+cat > start-open-net.sh <<'EOS'
 #!/bin/sh
-cd "$(dirname "$0")/server" && exec ./re-psn -http 127.0.0.1:36101
+cd "$(dirname "$0")/server" && exec ./open-net -http 127.0.0.1:36101
 EOS
-chmod +x start-re-psn.sh
-echo "Done. Run ./start-re-psn.sh, then open http://127.0.0.1:36101/"
+chmod +x start-open-net.sh
+echo "Done. Run ./start-open-net.sh, then open http://127.0.0.1:36101/"
 
 # Other players connect on TCP 36100. Say how to open it if a firewall is on;
 # changing the firewall is left to the admin.

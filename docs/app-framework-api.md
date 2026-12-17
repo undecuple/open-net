@@ -1,7 +1,7 @@
 # App framework API
 
-`github.com/undecuple/re-psn/app/framework` is an exported Go 1.26 package for an app-owned offline trophy store,
-portable re-psn identities and optional authenticated per-host friends. It is separate from the existing game
+`github.com/undecuple/open-net/app/framework` is an exported Go 1.26 package for an app-owned offline trophy store,
+portable open-net identities and optional authenticated per-host friends. It is separate from the existing game
 protocol and server module. No constructor implicitly registers with a host or starts a listener.
 
 ## Store and identity
@@ -16,7 +16,7 @@ protocol and server module. No constructor implicitly registers with a host or s
 | `Store.Export(writer, passphrase)` / `Restore(dir, reader, passphrase)` | Encrypted identity/trophy recovery into a new/empty destination; excludes remote caches and game capabilities. |
 
 Public IDs are `rp1-` plus lowercase SHA-256 hex of the raw Ed25519 public key. A key proves control of that
-re-psn identity, not a PSN login, earned achievement, game ownership or provider badge. Reusing it on different
+open-net identity, not a PSN login, earned achievement, game ownership or provider badge. Reusing it on different
 hosts makes those registrations linkable. Each host controls its own account and friendship authority.
 
 Use a private app-owned directory, separate from shared INI connection settings. Unix requires an existing

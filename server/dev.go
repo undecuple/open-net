@@ -1,6 +1,6 @@
 package main
 
-// `re-psn dev`: a one-command local server for game developers. It starts a throwaway server on loopback with the settings a
+// `open-net dev`: a one-command local server for game developers. It starts a throwaway server on loopback with the settings a
 // developer wants for testing online play on one PC (relay, public rooms, status page without a token, debug log, scores in
 // memory, development titles), with no flags to learn and nothing written to disk. See docs/dev-server.md.
 
@@ -31,7 +31,7 @@ const (
 	devAnyAddr      = "0.0.0.0"
 )
 
-// devOptions are the flags of `re-psn dev`.
+// devOptions are the flags of `open-net dev`.
 type devOptions struct {
 	port       int
 	lan        bool
@@ -42,17 +42,17 @@ type devOptions struct {
 // parseDevFlags reads the arguments after "dev". Usage and errors go to out. flag.ErrHelp is returned for -h.
 func parseDevFlags(args []string, out io.Writer) (devOptions, error) {
 	var o devOptions
-	fs := flag.NewFlagSet("re-psn dev", flag.ContinueOnError)
+	fs := flag.NewFlagSet("open-net dev", flag.ContinueOnError)
 	fs.SetOutput(out)
 	fs.Usage = func() {
-		fmt.Fprintln(out, "usage: re-psn dev [-port N] [-lan] [-relay-force] [-ignore-env]")
+		fmt.Fprintln(out, "usage: open-net dev [-port N] [-lan] [-relay-force] [-ignore-env]")
 		fmt.Fprintln(out, "A throwaway server on this PC for developing online play. See docs/dev-server.md.")
 		fs.PrintDefaults()
 	}
 	fs.IntVar(&o.port, "port", devDefaultPort, "game port, TCP and UDP; the status page uses the next one; if either is busy the next ports are tried")
 	fs.BoolVar(&o.lan, "lan", false, "listen on every network interface instead of only this PC, so a second PC on the network can join; anyone on the network can join too")
 	fs.BoolVar(&o.relayForce, "relay-force", false, "send every stream through the relay, to test the relay path from one PC")
-	fs.BoolVar(&o.ignoreEnv, "ignore-env", false, "start although RE_PSN_ settings are in the environment (dev mode does not read them)")
+	fs.BoolVar(&o.ignoreEnv, "ignore-env", false, "start although OPEN_NET_ settings are in the environment (dev mode does not read them)")
 	if err := fs.Parse(args); err != nil {
 		return o, err
 	}
@@ -65,13 +65,13 @@ func parseDevFlags(args []string, out io.Writer) (devOptions, error) {
 	return o, nil
 }
 
-// prodEnv returns the names, never the values, of the RE_PSN_ settings in environ (os.Environ form, NAME=value), sorted. A
+// prodEnv returns the names, never the values, of the OPEN_NET_ settings in environ (os.Environ form, NAME=value), sorted. A
 // server of this kind that is started with a production token or address in its environment is an accident.
 func prodEnv(environ []string) []string {
 	var names []string
 	for _, kv := range environ {
 		name, _, _ := strings.Cut(kv, "=")
-		if strings.HasPrefix(name, "RE_PSN_") {
+		if strings.HasPrefix(name, "OPEN_NET_") {
 			names = append(names, name)
 		}
 	}
@@ -143,7 +143,7 @@ func listenDev(host string, start int) (*devListeners, error) {
 	return l, nil
 }
 
-// newDevServer is the server `re-psn dev` runs: the settings of docs/dev-server.md and the limits of a normal server.
+// newDevServer is the server `open-net dev` runs: the settings of docs/dev-server.md and the limits of a normal server.
 func newDevServer(o devOptions, logger *slog.Logger) (*Server, error) {
 	scores, err := store.Open("memory")
 	if err != nil {
@@ -178,7 +178,7 @@ func renderDevBanner(b devBanner) string {
 	var w strings.Builder
 	server := net.JoinHostPort(devLoopback, strconv.Itoa(b.Port))
 	env := "PSNR_SERVER=" + server + " PSNR_TITLE=" + devExampleTitle
-	fmt.Fprintf(&w, "re-psn dev: a throwaway server for developing online play. Nothing is saved.\n\n")
+	fmt.Fprintf(&w, "open-net dev: a throwaway server for developing online play. Nothing is saved.\n\n")
 	if b.LAN {
 		fmt.Fprintf(&w, "WARNING: -lan listens on every network interface. Anyone on your network can reach port %d and join, make rooms\n", b.Port)
 		fmt.Fprintf(&w, "and use the relay, and there is no sign-in. Use it on a network you trust. It is not a public server.\n\n")
@@ -204,7 +204,7 @@ func renderDevBanner(b devBanner) string {
 	return w.String()
 }
 
-// runDev is `re-psn dev`; args are those after "dev". It returns the exit status.
+// runDev is `open-net dev`; args are those after "dev". It returns the exit status.
 func runDev(args []string) int {
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, stopSignals()...)
@@ -220,11 +220,11 @@ func runDevWith(args, environ []string, stdout, stderr io.Writer, stop <-chan os
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
 		}
-		fmt.Fprintf(stderr, "re-psn dev: %v\n", err)
+		fmt.Fprintf(stderr, "open-net dev: %v\n", err)
 		return 2
 	}
 	if names := prodEnv(environ); len(names) > 0 && !o.ignoreEnv {
-		fmt.Fprintf(stderr, "re-psn dev: refusing to start: these settings are in the environment: %s.\n", strings.Join(names, ", "))
+		fmt.Fprintf(stderr, "open-net dev: refusing to start: these settings are in the environment: %s.\n", strings.Join(names, ", "))
 		fmt.Fprintf(stderr, "That looks like a production server's settings. dev mode does not read them. Unset them, or add -ignore-env to start anyway.\n")
 		return 2
 	}
@@ -235,7 +235,7 @@ func runDevWith(args, environ []string, stdout, stderr io.Writer, stop <-chan os
 	}
 	l, err := listenDev(host, o.port)
 	if err != nil {
-		fmt.Fprintf(stderr, "re-psn dev: %v\n", err)
+		fmt.Fprintf(stderr, "open-net dev: %v\n", err)
 		return 1
 	}
 	if l.port != o.port {
@@ -244,7 +244,7 @@ func runDevWith(args, environ []string, stdout, stderr io.Writer, stop <-chan os
 	s, err := newDevServer(o, logger)
 	if err != nil {
 		l.close()
-		fmt.Fprintf(stderr, "re-psn dev: %v\n", err)
+		fmt.Fprintf(stderr, "open-net dev: %v\n", err)
 		return 1
 	}
 	s.tcpPort = uint16(l.ln.Addr().(*net.TCPAddr).Port)
@@ -279,7 +279,7 @@ func runDevWith(args, environ []string, stdout, stderr io.Writer, stop <-chan os
 	}
 	s.scores.Close()
 	if serveErr != nil {
-		fmt.Fprintf(stderr, "re-psn dev: %v\n", serveErr)
+		fmt.Fprintf(stderr, "open-net dev: %v\n", serveErr)
 		return 1
 	}
 	return 0
