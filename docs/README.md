@@ -48,6 +48,7 @@ Words such as title, online ID, room, push, PROBE, PUNCH, relay and pass are exp
 - [Integrating re-psn into a recompiled game](integrating.md): choose an integration path for your port.
 - [The pair kit](pair-kit.md): two players in a few calls on top of the C client: a room code, UDP punching with relay fallback, a build check and datagrams that hide the path.
 - [The lockstep kit](lockstep-kit.md): delay-based lockstep on top of the pair kit: input exchange with an automatic delay, resends, a state hash check that reports the first desync, and a status for a status line; shaped for rollback later.
+- [The room kit](room-kit.md): the pair kit for up to 8 players: a link to every member (punching with relay fallback, a build check, round trips), events for members joining and leaving, and datagrams to one member or all.
 - [Write your own runtime adapter](runtime-adapter.md): for a port without ps3recomp's NP modules: the worker thread, queues, connecting, mapping, errors, peer transport and shutdown, with a tested example.
 - [Client quick start](sdk.md): build the C client with make or CMake, or use the single-file Python client.
 - [SDK guide (C client)](sdk-guide.md): a detailed, code-first guide to the C client, the Python client and the local trophy SDK: connection, rooms, pushes, scores, NAT traversal, the relay, testing and a checklist.

@@ -1,6 +1,6 @@
 /* The lockstep kit's pure core, no network: the input ring and delay, acks and resend selection, the hash schedule and
  * comparison, parsing, and the RTT-to-delay table. It includes psnr_lockstep.c to reach the core's static functions, and links
- * psnr.c and psnr_pair.c for the symbols the I/O layer names (nothing here opens a socket). Run by server/client_lockstep_test.go. */
+ * psnr.c, psnr_peer.c and psnr_pair.c for the symbols the I/O layer names (nothing here opens a socket). Run by server/client_lockstep_test.go. */
 #include "psnr_lockstep.c"
 
 #include <stdio.h>

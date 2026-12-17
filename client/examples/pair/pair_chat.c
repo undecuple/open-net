@@ -2,7 +2,7 @@
  * the path they took (direct or relay) and the round trip to the other player.
  * POSIX only (it polls stdin); the kit itself also builds on Windows.
  *
- * Build: cc -std=c11 -Wall -Wextra -pedantic -D_POSIX_C_SOURCE=200112L -I.. pair_chat.c ../psnr.c ../psnr_pair.c -o pair_chat
+ * Build: cc -std=c11 -Wall -Wextra -pedantic -D_POSIX_C_SOURCE=200112L -I.. pair_chat.c ../psnr.c ../psnr_peer.c ../psnr_pair.c -o pair_chat
  *        (run from client/examples/pair)
  * Run:   PSNR_SERVER=127.0.0.1:36100 ./pair_chat host            prints an 8-character invite code (the room is invite-only)
  *        PSNR_SERVER=127.0.0.1:36100 ./pair_chat join CODE       on the other machine (or terminal)

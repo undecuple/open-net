@@ -2,7 +2,7 @@
  * POSIX only: each player runs on its own thread. Usage: test_lockstep PORT
  *
  * It includes psnr_lockstep.c so that psnr_pair_send can be replaced by a function that drops a share of one side's datagrams
- * (the kit's own code is unchanged otherwise). Link psnr.c and psnr_pair.c, not psnr_lockstep.c. */
+ * (the kit's own code is unchanged otherwise). Link psnr.c, psnr_peer.c and psnr_pair.c, not psnr_lockstep.c. */
 #include "psnr_lockstep.h"
 
 #include <ctype.h>

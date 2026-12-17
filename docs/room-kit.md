@@ -1,0 +1,166 @@
+# The room kit: up to 8 players, datagrams to any member
+
+`client/psnr_room.h` and `client/psnr_room.c` are the [pair kit](pair-kit.md) for a whole room. One player hosts an invite-only
+room and shows its 8-character code, the others join by it, and every member gets **its own link to every other member**: a
+hello carrying a 32-byte compat key, UDP punching, a fall back to the server's relay, and a round-trip measurement. Then the
+game sends an unreliable datagram to one member (`psnr_room_send`) or to all (`psnr_room_broadcast`) and reads whatever
+arrives (`psnr_room_recv`), without caring which path each link uses. Members can join and leave at any time while the room
+exists. It is MIT, like the rest of the client, and it uses only the public API of [`psnr.h`](../client/psnr.h).
+
+It shares its transport code (the UDP socket layer, hello, ping, relay send, code parsing) with the pair kit in `psnr_peer.c`;
+the pair kit's API and behaviour are unchanged. For exactly two players the pair kit is simpler: no events, no member table.
+
+To build it: compile `psnr.c`, `psnr_peer.c` and `psnr_room.c` together, link `psnr::psnr` (the static library includes it), or
+with FetchContent link `psnr::room_sources` ([SDK](sdk.md#compile-the-client-with-fetchcontent)). A program that uses both kits
+links both targets, and the shared file is built once.
+
+## A minimal use
+
+```c
+psnr_room_config cfg;
+psnr_room_config_from_env(&cfg);    /* PSNR_SERVER, PSNR_TITLE, PSNR_ROOM, PSNR_PAIR_RELAY, PSNR_ROOM_MAX */
+snprintf(cfg.name, sizeof cfg.name, "%s", player_name);
+memcpy(cfg.compat_key, build_and_settings_hash, PSNR_ROOMKIT_KEY_LEN);
+psnr_room_kit* r = psnr_room_start(&cfg);              /* role: host unless PSNR_ROOM was set */
+
+while (psnr_room_step(r, 50) == PSNR_ROOM_CONNECTING_SERVER) {}
+if (psnr_room_state(r) == PSNR_ROOM_FAILED) { show_to_player(psnr_room_error_text(psnr_room_error(r))); return; }
+if (psnr_room_is_owner(r)) {                       /* the host: show the code to the others */
+    char code[PSNR_ROOMKIT_TEXT_MAX];
+    if (psnr_room_text(r, code, sizeof code)) show_to_player(code);
+}
+
+for (;;) {                                         /* every frame */
+    psnr_room_event ev;
+    while (psnr_room_next_event(r, &ev)) handle(&ev);   /* members joining, linking, leaving */
+
+    psnr_room_broadcast(r, &my_state, sizeof my_state);
+    uint8_t buf[PSNR_ROOMKIT_MAX_PAYLOAD];
+    uint16_t from;
+    int n;
+    while ((n = psnr_room_recv(r, &from, buf, sizeof buf, 0)) > 0) apply(from, buf, n);
+    if (n < 0) break;                              /* the room ended: psnr_room_error */
+}
+psnr_room_close(r);
+```
+
+A runnable version is [`client/examples/pair/room_chat.c`](../client/examples/pair/room_chat.c): up to four terminals, `room_chat host`
+prints an invite code, `room_chat join CODE` joins, a typed line goes to everyone, and `/who` shows each member's path and round
+trip. Build it with the line in its header.
+
+Nothing runs between calls: no threads, no callbacks. `psnr_room_recv` is what reads the socket (hellos, pings, the server's
+pushes and the members' datagrams), so call it every frame even when the game has nothing to read. Only one thread may use a
+room at a time. The room allocates once, in `psnr_room_start` (about 200 KB); nothing is allocated per packet.
+
+## Rooms and codes
+
+Hosting, codes and joining work as in the pair kit ([Rooms and codes](pair-kit.md#rooms-and-codes)): the room is invite-only
+by default, with an 8-character code (`psnr_room_text`, `psnr_room_code`; the kit never prints it), `public_room = 1` lists it
+and makes it joinable by ID, and `psnr_room_parse_text` reads what a player typed. `PSNR_ROOM` goes through the same parser and
+makes the role join. `max_members` (2 to 8, default 4; `PSNR_ROOM_MAX` in the environment, which is not the `PSNR_ROOM_MAX`
+C macro of `psnr.h`) is the capacity the host asks for, itself included.
+
+## Members and links
+
+`psnr_room_member_count` is the number of **other** members now in the room, and `psnr_room_member_info(r, index, &m)` describes
+one: its `member_id` (what `psnr_room_send` takes), `name`, `link`, `rtt_ms` (the round trip over that link, from the kit's own
+pings, -1 before the first answer) and `is_owner`. `psnr_room_my_id`, `psnr_room_owner_id` and `psnr_room_code` describe the room.
+A member is in the table from the moment it is noticed until it leaves.
+
+Each member's link is one of:
+
+| Link | Meaning |
+|---|---|
+| `PSNR_ROOM_LINK_CONNECTING` | Hello, punch and (after `fallback_ms`) relay are under way; no datagrams yet. |
+| `PSNR_ROOM_LINK_DIRECT` | Linked; datagrams go straight to the member. |
+| `PSNR_ROOM_LINK_RELAY` | Linked; datagrams go through the server. It becomes DIRECT if a punch works late. |
+| `PSNR_ROOM_LINK_INCOMPATIBLE` | The member's compat key differs. It is never linked and everything from it is ignored. |
+| `PSNR_ROOM_LINK_GONE` | The member left. Only the `MEMBER_LEFT` event reports it; the member is out of the table. |
+
+The links are independent: with four members one pair may be DIRECT while another is on the RELAY. A link comes up when each
+side has seen the other's hello, as in the pair kit. A link that cannot come up (direct only, with a failed punch) stays
+CONNECTING and keeps trying; the room itself does not fail for it.
+
+## Events
+
+Events are polled with `psnr_room_next_event`, in the order they happened, and stay readable after the room has FAILED. At most 128
+wait; if the game does not poll, the oldest are dropped. `psnr_room_step` returns early when one is waiting.
+
+| Event | When |
+|---|---|
+| `PSNR_ROOM_EV_MEMBER_JOINED` | A member is in the room (also for each member already there when this player joins). Its link is CONNECTING. |
+| `PSNR_ROOM_EV_MEMBER_LINKED` | The link came up; `path` is `PSNR_ROOM_LINK_DIRECT` or `_RELAY`. |
+| `PSNR_ROOM_EV_MEMBER_INCOMPATIBLE` | The member's build differs. `reason` is `PSNR_ROOM_WHY_KEY` (its hello's key differs) or `_REFUSED` (it told us so). |
+| `PSNR_ROOM_EV_MEMBER_LEFT` | The member left or was kicked. |
+| `PSNR_ROOM_EV_OWNER_CHANGED` | The owner changed (the old owner left): `member_id` is the new owner, maybe this player. |
+| `PSNR_ROOM_EV_ROOM_CLOSED` | This player is out of the room: the owner kicked it, or the server connection was lost. `reason` is a `PSNR_ROOM_E_*` code; the state is FAILED. |
+
+## Relay modes
+
+Set `cfg.relay` (or `PSNR_PAIR_RELAY=fallback|only|direct`, the pair kit's variable, so one setting forces a path for both kits).
+
+- **Fallback** (default): each link punches directly; after `fallback_ms` (6 s) without a direct hello it also sends through the
+  relay. The server must run `-relay` for that; without it a link that cannot punch never comes up.
+- **Relay only**: no punching; every datagram goes through the server. The room fails with `PSNR_ROOM_E_NO_RELAY` if the server
+  offers no relay.
+- **Direct only**: the relay is never used.
+
+## The compat key
+
+`cfg.compat_key` is 32 bytes that must match between members: a hash of the game build, region, mod list, patch set and anything
+else that makes two copies unable to play together. It is checked **per link**, in the hello. A member whose key differs is not
+linked: both sides raise `MEMBER_INCOMPATIBLE` for each other, ignore the other from then on, and the rest of the room is
+unaffected. The incompatible member stays in `psnr_room_member_count` (with link INCOMPATIBLE) until it leaves, so the game can
+say why a player does not show up. Do not put per-player things in the key (name, language). The server cannot check it for the
+room: only members compare.
+
+## Datagrams
+
+`psnr_room_send(r, member_id, data, len)` returns 1 sent, 0 dropped because the socket's buffer was full, -1 on an error (not in
+the room, bad length, no such member, link not up). `psnr_room_broadcast` sends to every linked member and returns how many it
+reached. `psnr_room_recv(r, &from, buf, cap, timeout_ms)` returns the length, 0 for nothing, -1 when the room has ended.
+
+- **Unreliable.** Nothing is queued, acknowledged, resent or ordered; a datagram can be lost, duplicated by the network, or arrive
+  late. Whole datagrams only: one `send` is one `recv`, or nothing.
+- **Size.** Up to `PSNR_ROOMKIT_MAX_PAYLOAD` (65489) bytes on either path; keep it far below the path MTU (about 1200 bytes) unless
+  you accept IP fragmentation. The framing is the pair kit's: one tag byte (hello `0xC1`, ping `0xC2`, pong `0xC3`, game datagram
+  `0xC4`), so a datagram grows by `PSNR_ROOMKIT_OVERHEAD_DIRECT` (1) byte direct and `PSNR_ROOMKIT_OVERHEAD_RELAY` (18) relayed.
+- **Who is believed.** A datagram is accepted only from a linked member's learned address, or relayed from the server and
+  unwrapped with `psnr_relay_unwrap_from` (which checks the server's address). Members behind one router share an IP, so the
+  first hello from an unknown address is matched to a member by its IP and name; later datagrams by IP and port.
+- **Bounded.** The room holds one received game datagram at a time and reads no more from the socket until `psnr_room_recv` takes
+  it, so a game that stops calling it loses datagrams in the kernel's buffer, not in memory.
+
+## Limits
+
+- Unreliable datagrams only: no streams, no reliability, no ordering, no fragmentation of its own.
+- At most 8 members, this player included. IPv4 only.
+- **The relay's per-address datagram rate.** Everything a source address sends to the server, its probes and every relayed
+  datagram, counts against `-max-udp-rate` (1000 a second by default) in total ("What the relay carries" in [Protocol](api.md)),
+  and players behind one router share it. In a relayed room a broadcast to 7 members is 7 datagrams from the sender; four members
+  at 60 datagrams a second to each other are about 720 a second from one household. Relayed bytes also count against the server's
+  `-relay-rate` caps. Send per-member only what that member needs.
+- One thread per room; call `psnr_room_recv` every frame.
+
+## Building a cellRudp or Signaling bridge on it
+
+A PS3 game that runs its session on `sceNpSignaling` and `cellRudp` (Ratchet & Clank: All 4 One, Full Frontal Assault) needs, per
+room member, an unreliable datagram channel with direct UDP when possible and a relay otherwise, and builds its own reliability
+above it. The room kit is that channel:
+
+- **Signaling contexts.** Map each `sceNpSignalingActivateConnection` of a peer to a member: keep a table from the game's peer
+  (its NP ID) to the `member_id` (the member's `name` is the online ID the game logged in with, so the table can be keyed on it).
+  `MEMBER_LINKED` is the "connection established" callback, with `path` for the connection info (direct or
+  relayed) and `rtt_ms` for the ping; `MEMBER_LEFT` and `MEMBER_INCOMPATIBLE` are "connection lost".
+- **Room membership.** `MEMBER_JOINED` and `MEMBER_LEFT` feed the game's room/lobby events, and `OWNER_CHANGED` its host
+  migration. Set the compat key from what the game checks before play, so a different patch never links.
+- **cellRudp.** Open one rudp context per member. Its send callback calls `psnr_room_send(r, member_id, ...)` with the packet cellRudp
+  built; what `psnr_room_recv` returns for that `from` is fed to the context. The kit does not retransmit: cellRudp's own
+  reliability does, so keep its timeouts above the relay's extra delay. A cellRudp packet is under about 1200 bytes, so it
+  fits the direct path's MTU.
+- **Thread.** Run all room calls on the bridge's one worker thread, with the loop above at a steady rate (at least every 25 ms
+  so hellos and pings keep up); queue game requests to it.
+
+This is a recipe, not tested against a game: the kit has been run only against the native test and the example.
+
+See also the [pair kit](pair-kit.md), the [SDK](sdk.md) and the [protocol](api.md).

@@ -75,9 +75,10 @@ another copy of `psnr.c` or `psnr::psnr` can duplicate the client. For the troph
 use the static library above.
 
 A ps3recomp port already compiles its own copy of `psnr.c`; do not add `psnr::sources` there.
-For the [pair kit](pair-kit.md), link `psnr::pair_sources` instead: it adds `psnr_pair.c` on top of `psnr::sources`.
+For the [pair kit](pair-kit.md), link `psnr::pair_sources` instead: it adds `psnr_pair.c` and the shared `psnr_peer.c` on top of `psnr::sources`.
 For input exchange with desync detection in a deterministic game, the [lockstep kit](lockstep-kit.md) sits on the pair kit:
 link `psnr::lockstep_sources`.
+For the [room kit](room-kit.md) (up to 8 members) link `psnr::room_sources` the same way.
 Winsock linking through `psnr::sources` has not been tested with MSVC on Windows.
 
 The [FetchContent example](../client/examples/fetchcontent/CMakeLists.txt) needs CMake 3.28 or newer so it can

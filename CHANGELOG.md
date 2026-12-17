@@ -32,6 +32,20 @@ All notable changes to this project are documented here. The format follows
   `psnr_member_data_parse`, `psnr_rooms_external_parse` with `psnr_room_external_next`, and `psnr_users_parse` with
   `psnr_user_next`. Docs: api.md, protocol.md (section 7.6) and a "Matching2 calls" note in integrating.md, which also says
   that ROOM_LIST entries are 30 bytes plus the external blob.
+- Client: the room kit, `client/psnr_room.h` and `psnr_room.c` (MIT, POSIX and Windows), the pair kit for up to 8 players, for
+  ports whose games move datagrams between room members (sceNpSignaling and cellRudp bridges). A host creates an invite-only room
+  (or a public one) for 2 to 8 members, the others join by its code, and every member gets its own link to every other member:
+  a hello with the 32-byte compat key (a member with another key is never linked, `PSNR_ROOM_EV_MEMBER_INCOMPATIBLE`), UDP
+  punching, relay fallback per link (or relay only, or direct only) and a round trip per member. Members join and leave at any time;
+  `psnr_room_next_event` reports MEMBER_JOINED, MEMBER_LINKED, MEMBER_INCOMPATIBLE, MEMBER_LEFT, OWNER_CHANGED and ROOM_CLOSED, and
+  `psnr_room_send`, `psnr_room_broadcast` and `psnr_room_recv` move unreliable whole datagrams with the pair kit's framing.
+  `psnr_room_config_from_env` reads `PSNR_SERVER`, `PSNR_TITLE`, `PSNR_ROOM`, `PSNR_PAIR_RELAY` and a new `PSNR_ROOM_MAX`.
+  The transport code the two kits share moved into `client/psnr_peer.c` (internal; the pair kit's API and behaviour are
+  unchanged, but a program that compiles `psnr_pair.c` itself now adds `psnr_peer.c` too; the static library and
+  `psnr::pair_sources` already do). New CMake target `psnr::room_sources`; `psnr::sources` stays `psnr.c` alone. See
+  `docs/room-kit.md` and `client/examples/pair/room_chat.c`; `client/test_room.c` runs four members through all links, 50
+  datagrams to each member and a broadcast, an incompatible fifth member, a leave and the owner's leave, in fallback and
+  relay-only mode against a real server from `go test`.
 - Client: the pair kit, `client/psnr_pair.h` and `psnr_pair.c` (MIT, POSIX and Windows), for a two-player session in a few
   calls. A host creates an invite-only room (SET_ROOM_ACCESS mode 1, so it is not in SEARCH_ROOMS or on the status page) and
   shows its 8-character code with `psnr_pair_room_text` or `psnr_pair_code`, a guest joins by it with JOIN_BY_CODE,

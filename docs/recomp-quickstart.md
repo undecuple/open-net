@@ -6,8 +6,8 @@ it with the right settings. Everything about ps3recomp below was read from its s
 [`e85647a3`](https://github.com/sp00nznet/ps3recomp/tree/e85647a3) (2026-11-22). That is source reading, not a game run:
 check your own revision, because later ones can differ. For other runtimes and direct use of the C client, see
 [Integrating re-psn into a recompiled game](integrating.md). A port that adds its own two-player mode, beside the NP
-modules, can use the [pair kit](pair-kit.md) (vendor `psnr_pair.c` next to the same `psnr.c`) and, for a deterministic
-game, the [lockstep kit](lockstep-kit.md) on top of it (`psnr_lockstep.c`).
+modules, can use the [pair kit](pair-kit.md) (vendor `psnr_pair.c` and `psnr_peer.c` next to the same `psnr.c`) and, for a deterministic
+game, the [lockstep kit](lockstep-kit.md) on top of it (`psnr_lockstep.c`), or the [room kit](room-kit.md) for up to 8 players.
 
 ## What you get, and what is not covered
 
