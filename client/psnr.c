@@ -1053,6 +1053,98 @@ int psnr_room_next(psnr_cursor* c, psnr_room* out)
     return 1;
 }
 
+int psnr_set_member_data(psnr_client* c, uint64_t room_id, const void* data, uint16_t len, int timeout_ms)
+{
+    uint8_t* body;
+    psnr_msg m;
+    int r, rc;
+    if (!c || (!data && len) || timeout_ms <= 0) return PSNR_AUTH_E_ARG;
+    if (c->dead) return PSNR_AUTH_E_IO;
+    body = (uint8_t*)malloc(10u + len);
+    if (!body) return PSNR_AUTH_E_NOMEM;
+    psnr_put64(body, room_id);
+    psnr_put16(body + 8, len);
+    if (len) memcpy(body + 10, data, len);
+    r = psnr_call(c, PSNR_SET_MEMBER_DATA, body, 10u + len, &m, timeout_ms);
+    free(body);
+    if (r == 0) return PSNR_AUTH_E_TIMEOUT;
+    if (r < 0) return PSNR_AUTH_E_IO;
+    if (m.type == PSNR_OK) {
+        rc = 0;
+    } else if (m.type == PSNR_ERROR && m.len >= 4 && psnr_get32(m.data) != 0 && psnr_get32(m.data) <= 0x7FFFFFFFu) {
+        rc = (int)psnr_get32(m.data);
+    } else {
+        rc = PSNR_AUTH_E_REPLY;
+    }
+    psnr_msg_free(&m);
+    return rc;
+}
+
+int psnr_member_data_parse(const psnr_msg* m, psnr_member_data* out)
+{
+    size_t used;
+    if (!m || !out || m->type != PSNR_MEMBER_DATA || m->len < 10) return 0;
+    if (!take_blob(m->data + 10, m->len - 10, &out->data, &out->data_len, &used)) return 0;
+    if (used != m->len - 10) return 0;
+    out->room_id = psnr_get64(m->data);
+    out->member_id = psnr_get16(m->data + 8);
+    return 1;
+}
+
+int psnr_rooms_external_parse(const psnr_msg* m, psnr_cursor* c)
+{
+    psnr_cursor probe;
+    psnr_room_external r;
+    if (!m || !c || m->type != PSNR_ROOMS_EXTERNAL || m->len < 1) return 0;
+    c->count = m->data[0];
+    c->p = m->data + 1;
+    c->left = m->len - 1;
+    probe = *c;
+    while (probe.count) if (!psnr_room_external_next(&probe, &r)) return 0;
+    return probe.left == 0;
+}
+
+int psnr_room_external_next(psnr_cursor* c, psnr_room_external* out)
+{
+    size_t b;
+    if (c->count == 0 || c->left < 9 || c->p[8] > 1) return 0;
+    memset(out, 0, sizeof *out);
+    out->room_id = psnr_get64(c->p);
+    out->found = c->p[8];
+    if (!out->found) {
+        c->p += 9; c->left -= 9; c->count--;
+        return 1;
+    }
+    if (c->left < 9 + 24) return 0;
+    if (!take_blob(c->p + 9 + 22, c->left - 9 - 22, &out->room.external, &out->room.external_len, &b)) return 0;
+    out->room.room_id = out->room_id;
+    copy_name(out->room.owner, c->p + 9);
+    out->room.cur = c->p[9 + 16];
+    out->room.max = c->p[9 + 17];
+    out->room.flags = psnr_get32(c->p + 9 + 18);
+    c->p += 9 + 22 + b; c->left -= 9 + 22 + b; c->count--;
+    return 1;
+}
+
+int psnr_users_parse(const psnr_msg* m, psnr_cursor* c)
+{
+    if (!m || !c || m->type != PSNR_USERS || m->len == 0 || m->len % 18 != 0) return 0;
+    c->count = (uint32_t)(m->len / 18);
+    c->p = m->data;
+    c->left = m->len;
+    return 1;
+}
+
+int psnr_user_next(psnr_cursor* c, psnr_user* out)
+{
+    if (c->count == 0 || c->left < 18 || c->p[16] > 1) return 0;
+    copy_name(out->online_id, c->p);
+    out->online = c->p[16];
+    out->in_room_count = c->p[17];
+    c->p += 18; c->left -= 18; c->count--;
+    return 1;
+}
+
 int psnr_ranking_parse(const psnr_msg* m, psnr_cursor* c, uint32_t* total)
 {
     psnr_cursor probe;
