@@ -4,6 +4,8 @@ import contextlib
 import io
 import os
 from pathlib import Path
+import shutil
+import subprocess
 import tempfile
 import unittest
 
@@ -211,6 +213,59 @@ class DesyncCompareTest(unittest.TestCase):
             with self.assertRaises(SystemExit) as error:
                 desync_compare.main(["only-one.log"])
         self.assertEqual(error.exception.code, 2)
+
+
+@unittest.skipUnless(os.name == "posix" and shutil.which("cc"), "needs a C compiler")
+class HashLogExampleTest(unittest.TestCase):
+    """client/examples/pair/hash_log.c writes logs the tool reads; its documented desync is found."""
+
+    def test_example_logs(self):
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as tmp:
+            program = Path(tmp) / "hash_log"
+            subprocess.run(["cc", "-std=c99", "-Wall", "-Wextra", "-pedantic", "-Werror",
+                            str(root / "client/examples/pair/hash_log.c"), "-o", str(program)], check=True)
+            logs = {}
+            for name, args in (("a", ["300"]), ("same", ["300"]), ("b", ["300", "170"]), ("short", ["200"])):
+                logs[name] = Path(tmp) / f"{name}.log"
+                with open(logs[name], "w", encoding="ascii") as f:
+                    subprocess.run([str(program)] + args, stdout=f, check=True)
+
+            def compare(x, y):
+                out = io.StringIO()
+                return desync_compare.main([str(logs[x]), str(logs[y])], out=out, err=out), out.getvalue()
+
+            status, out = compare("a", "same")
+            self.assertEqual((status, out.splitlines()[0]),
+                             (0, "match: 300 frames in common, all equal; last matching frame: 299"))
+            status, out = compare("a", "b")
+            self.assertEqual(status, 1)
+            self.assertIn("first difference at frame 170", out)
+            self.assertRegex(out, r"blocks that differ:\n +rng .*\nlast matching frame: 169\n$")
+            status, out = compare("a", "short")
+            self.assertEqual(status, 0)
+            self.assertIn("goes on for 100 more frames (to frame 299)", out)
+
+            # a desync at frame 0 can be shown, and arguments that are not numbers are refused
+            with open(Path(tmp) / "zero.log", "w", encoding="ascii") as f:
+                subprocess.run([str(program), "5", "0"], stdout=f, check=True)
+            logs["zero"] = Path(tmp) / "zero.log"
+            status, out = compare("a", "zero")
+            self.assertEqual(status, 1)
+            self.assertIn("first difference at frame 0", out)
+            for args in (["x"], ["5", "x"], ["5", "3x"], [""]):
+                run = subprocess.run([str(program)] + args, capture_output=True, text=True)
+                self.assertEqual((run.returncode, run.stdout), (2, ""), args)
+
+            # a run that stopped in the middle of a line is bad input, wherever the line was cut
+            whole = logs["a"].read_bytes()
+            last = whole.rindex(b"\n", 0, len(whole) - 1) + 1
+            for cut in (last + 2, last + 6, last + 25, len(whole) - 1):
+                (Path(tmp) / "cut.log").write_bytes(whole[:cut])
+                err = io.StringIO()
+                self.assertEqual(desync_compare.main([str(logs["a"]), str(Path(tmp) / "cut.log")],
+                                                     out=io.StringIO(), err=err), 2, cut - last)
+                self.assertIn("last line has no newline", err.getvalue())
 
 
 if __name__ == "__main__":

@@ -121,6 +121,44 @@ frames (only hash frames, say); the tool compares the frames both logs have. The
 hash says that the copies differ, the blocks say where. Pick a few blocks that split the state by subsystem, and use the same
 labels on both sides.
 
+### Writing the log from the frame loop
+
+The line for a frame is written after the frame is simulated and before `psnr_lockstep_end_frame`, while
+`psnr_lockstep_frame` still names that frame. This is the loop of [A minimal loop](#a-minimal-loop) with a log
+(`#include <inttypes.h>` for the `PRI` macros):
+
+```c
+FILE* hlog = NULL;
+const char* path = getenv("MYGAME_HASH_LOG");          /* a debug setting of the game; each side names its own file */
+if (path) hlog = fopen(path, "w");
+
+for (;;) {
+    /* ... add_local_input and frame_inputs as before ... */
+    simulate(&game, &p1, &p2);
+    uint32_t frame = psnr_lockstep_frame(ls);           /* the frame just simulated */
+    uint64_t h = psnr_lockstep_wants_hash(ls) || hlog ? hash_state(&game) : 0;
+    if (hlog) {
+        fprintf(hlog, "%" PRIu32 " %016" PRIx64 " pos=%016" PRIx64 " rng=%016" PRIx64 "\n",
+                frame, h, hash_positions(&game), hash_rng(&game));
+        fflush(hlog);                                   /* a crash still leaves whole lines */
+    }
+    psnr_lockstep_end_frame(ls, psnr_lockstep_wants_hash(ls) ? h : 0);
+    /* ... render, sleep ... */
+}
+if (hlog) fclose(hlog);
+```
+
+- Log the same `HASH` the kit gets on hash frames, so the log and a `PSNR_LS_EVENT_DESYNC` report agree.
+- Hash values, not the raw bytes of a struct (padding is not state), in a fixed byte order, so the hash does not depend on the
+  machine. Make the frame hash cover the blocks, or hash the blocks and then their hashes, as the example does.
+- Hashing every frame costs time; a port can log every frame only while debugging, or log only hash frames (and lower
+  `hash_every`). Writing the log must not change the simulation.
+- The tool refuses a log whose last frame line has no newline at its end (exit 2, "last line has no newline (cut off?)"), because a run that stopped in the middle of a write would otherwise show up as a false desync at its last frame. That is why the example writes a whole line and flushes it each frame. A log that ends in a blank or comment line without a newline is fine.
+
+A whole program is [`client/examples/pair/hash_log.c`](../client/examples/pair/hash_log.c) (C99, no network): a toy game that
+writes a log with three blocks, and with a second argument nudges its random generator at that frame so the tool has a desync
+to find. Build and run lines are in its header; the output below is from it.
+
 ### Comparing two logs
 
 ```text
