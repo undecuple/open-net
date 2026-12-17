@@ -43,6 +43,7 @@ type room struct {
 	nextMember uint16
 	created    time.Time
 	srv        *Server
+	meter      *roomMeter // the relay's byte count for the room; made by roomAdded, ended by roomRemoved (relay_meter.go)
 }
 
 type member struct {
@@ -640,6 +641,9 @@ func (s *Server) setRoomAccess(c *client, req uint32, rd *reader) (byte, []byte,
 	case mode == accessPublic && r.code != "":
 		delete(s.byCode, r.code)
 		r.code = ""
+	}
+	if r.meter != nil {
+		r.meter.private.Store(r.code != "")
 	}
 	s.log.Debug("room access", "room", r.id, "mode", mode)
 	return msgRoomAccess, accessReply(req, r), nil

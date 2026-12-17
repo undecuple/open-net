@@ -32,6 +32,29 @@ This packet limit does not cap bytes per second: a large datagram costs one toke
 not limit relay TCP streams. The application still reads incoming datagrams; a saturated network link or socket queue
 needs protection outside the process.
 
+## Relay byte caps and load
+
+The relay's bytes are capped separately from the packet rate above. All are bytes per second, `0` is no limit, a negative
+value stops startup, and each has a burst of one second's worth. A stream that goes over waits (TCP slows the sender); a
+datagram that goes over is dropped and counted as `relay_rate`.
+
+| Flag | Environment variable | Default | Holds |
+|---|---|---|---|
+| `-relay-rate` | `RE_PSN_RELAY_RATE` | `1048576` | each direction of one relay stream, and the datagrams one player sends through the relay |
+| `-relay-rate-room` | `RE_PSN_RELAY_RATE_ROOM` | `0` | one room: all its streams and datagrams, both directions, together |
+| `-relay-rate-total` | `RE_PSN_RELAY_RATE_TOTAL` | `0` | all relay traffic |
+
+`-relay-rate-room` is one bucket per room, charged before the total: a room that is over its own cap is held back (streams)
+or dropped (datagrams) without taking anything from the total, so one room cannot use the whole relay and the others keep
+their share. A packet counts for the room both its players are in; a stream keeps the room it was offered in, and its bytes
+after that room closes are held to the bucket it started with. A datagram dropped by the room's cap uses the existing
+`relay_rate` reason (no new one), so a watch on `udp_drops.relay_rate` sees it. There is no `PSNR_` name for the variable.
+The caps in force are in `limits` of `/api/stats` (`relay_rate`, `relay_rate_room`, `relay_rate_total`).
+
+To see how close the relay is to its cap, read `relay_load` in `/api/stats` (`rate_10s`, `rate_60s`, `cap`, `headroom_pct` and
+the busiest rooms) or `re_psn_relay_rate_bytes`, `re_psn_relay_cap_bytes` and `re_psn_relay_rooms_active` in `/metrics`; see
+[the HTTP API](api.md#relay-load).
+
 ## Bounded source state
 
 At most **4096 sources** are tracked. All addresses in one IPv6 /64 count as one source, so a single network cannot fill the table with different addresses or restart its allowance by changing address. Entries idle for **one minute** expire, with cleanup at most once per second
@@ -60,7 +83,7 @@ The rest of the status response still contains the usual room/player data and ne
 | `relay_no_pass` | `-require-pass relay` is on and the sender or the target of a RELAY datagram has no accepted, unexpired pass with the `relay` scope. A sender that has not completed AUTH under `-require-pass connect` is counted as `unauthorized`, not here. |
 | `unauthorized` | A missing client, bad token, unready target endpoint or missing shared room prevents acceptance. Also a player that has not completed AUTH under `-require-pass connect` (PROBE or RELAY with its id): it is not in the client list yet. |
 | `source_mismatch` | An otherwise authorized packet's source differs from the player's TCP source and `-udp-any-source` is off. |
-| `relay_rate` | An otherwise accepted RELAY datagram's payload is over `-relay-rate` for its sender or over `-relay-rate-total`. Its payload bytes are also added to `relay_dropped_bytes`. |
+| `relay_rate` | An otherwise accepted RELAY datagram's payload is over `-relay-rate` for its sender, over `-relay-rate-room` for its room or over `-relay-rate-total`. Its payload bytes are also added to `relay_dropped_bytes`. |
 | `discover_refused` | A LAN DISCOVER arrived from a source that is not private, carrier-grade NAT, link-local or loopback while `-discover` is on (never answered). |
 | `write_error` | Writing an otherwise accepted probe reply, DISCOVER reply or relay forward fails or is short. |
 
@@ -81,7 +104,7 @@ claimed; only loopback was exercised.
 
 The broader roadmap item is partial. TCP relay streams now close after `-relay-idle` seconds without traffic (600 by
 default) or a 30 s write stall. Relay bytes are capped by `-relay-rate` (per stream direction and per player's relayed
-datagrams, 1 MiB/s by default) and `-relay-rate-total` (all relay traffic, off by default); a datagram over a cap is
-dropped, never queued, so the UDP loop does not wait. The 65490-byte relay payload ceiling is checked only by the C client's
+datagrams, 1 MiB/s by default), `-relay-rate-room` (one room's traffic, off by default) and `-relay-rate-total` (all relay
+traffic, off by default); a datagram over a cap is dropped, never queued, so the UDP loop does not wait. The 65490-byte relay payload ceiling is checked only by the C client's
 `psnr_relay_wrap`; the server has no payload limit of its own. A server-side relay payload limit, repeated-failed-token blocking and a UDP fuzz target remain planned. A larger token would change
 the protocol and needs its own versioned change. This work introduces no protocol change or new dependency.

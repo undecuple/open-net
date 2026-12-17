@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+- Server: relay monitoring. The relay counts the bytes it carries per room (streams and datagrams, both directions; a
+  packet counts for the room both players are in, else outside rooms) and a once-a-second sampler keeps 10 s and 60 s
+  rates for the total and per room, with no lock taken per packet and a room's count ended when the room closes.
+  `/api/stats` gets a `relay_load` object (named so because `relay` is the on/off switch): `rate_10s`, `rate_60s`, `cap`
+  (`-relay-rate-total`), `headroom_pct` (null without a cap) and `top_rooms`, the five busiest public rooms by 60 s rate.
+  `/metrics` gets `re_psn_relay_rate_bytes{window="10s"|"60s"}`, `re_psn_relay_cap_bytes` and `re_psn_relay_rooms_active`,
+  with no room as a label. `relay_bytes` is unchanged.
+- Server: `-relay-rate-room` (`RE_PSN_RELAY_RATE_ROOM`, bytes per second, 0 for no limit and the default): one token bucket
+  per room, charged before `-relay-rate-total`, so one room cannot take the whole relay. A datagram it drops is counted as
+  `relay_rate`; the value is in `limits.relay_rate_room`. A negative value stops the server at start.
 - Fix: a room ID above 4294967295 was refused by the C client's `PSNR_ROOM` helpers, by the desktop app's Play and by the
   web UI's Play check, though the server's room IDs go up to 2^53-1 (one real room was 3988510895265004). Play now gives
   a game any room from 1 to 9007199254740991.

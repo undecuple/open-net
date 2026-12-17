@@ -16,6 +16,12 @@ package main
 //   - with no streams, datagrams get the whole rate (the share first, then the free bytes the share's charges leave);
 //   - with no datagrams, the streams get the whole rate.
 // A datagram larger than half of -relay-rate-total never fits the share, so it passes only when the total has free bytes.
+//
+// -relay-rate-room adds one more bucket per room, of the same kind and burst, shared by every stream direction and every
+// datagram in that room. It is charged before the total: a stream waits for the slower of its direction, its room and
+// the total, and a datagram must fit the player's bucket, then the room's, then the total. A room over its cap is held
+// back (streams) or dropped (datagrams, counted as relay_rate) without taking anything from the total, so the other
+// rooms keep their share. 0, the default, is no per-room cap.
 
 import (
 	"errors"
@@ -102,16 +108,23 @@ func (b *byteBucket) refund(n int) {
 	b.mu.Unlock()
 }
 
-// checkRelayRates refuses a negative -relay-rate or -relay-rate-total, as the other limits do.
-func checkRelayRates(perStream, total int) error {
+// checkRelayRates refuses a negative -relay-rate, -relay-rate-total or -relay-rate-room, as the other limits do.
+func checkRelayRates(perStream, total, perRoom int) error {
 	if perStream < 0 {
 		return errors.New("-relay-rate must not be negative")
 	}
 	if total < 0 {
 		return errors.New("-relay-rate-total must not be negative")
 	}
+	if perRoom < 0 {
+		return errors.New("-relay-rate-room must not be negative")
+	}
 	return nil
 }
+
+// setRelayRateRoom sets -relay-rate-room (bytes per second for one room, 0 for no limit). Call it before serving: a room
+// takes its bucket when it opens.
+func (s *Server) setRelayRateRoom(perRoom int) { s.relayRateRoom = perRoom }
 
 // setRelayRates sets -relay-rate and -relay-rate-total (bytes per second, 0 for no limit). Call it before serving.
 func (s *Server) setRelayRates(perStream, total int) {
@@ -123,10 +136,10 @@ func (s *Server) setRelayRates(perStream, total int) {
 	}
 }
 
-// relayChunk is the most a stream reads at once: no more than one second's worth under either cap, so one read never
+// relayChunk is the most a stream reads at once: no more than one second's worth under any cap, so one read never
 // takes more than a full bucket.
 func (s *Server) relayChunk(max int) int {
-	for _, r := range []int{s.relayRate, s.relayRateTotal} {
+	for _, r := range []int{s.relayRate, s.relayRateTotal, s.relayRateRoom} {
 		if r > 0 && r < max {
 			max = r
 		}
@@ -136,11 +149,15 @@ func (s *Server) relayChunk(max int) int {
 
 // relayWait holds n stream bytes until the caps let them through. It reports false if the stream was cut, the stream
 // ended (ended is closed when either leg of the splice stops), or the server stopped while waiting; the reservation is
-// then given back to dir and the total bucket, since those bytes are never sent. Bytes that had to wait are counted in
-// relayThrottled.
-func (s *Server) relayWait(dir *byteBucket, n int, quit, ended <-chan struct{}) bool {
+// then given back to dir, the room's bucket and the total bucket, since those bytes are never sent. Bytes that had to
+// wait are counted in relayThrottled. room is the stream's room bucket (-relay-rate-room), nil for none; it is charged
+// before the total, so a room that is over its own cap holds its streams back without spending the others' share.
+func (s *Server) relayWait(dir, room *byteBucket, n int, quit, ended <-chan struct{}) bool {
 	now := time.Now()
 	d := dir.reserve(n, now)
+	if r := room.reserve(n, now); r > d {
+		d = r
+	}
 	if t := s.relayTotal.reserve(n, now); t > d {
 		d = t
 	}
@@ -158,16 +175,23 @@ func (s *Server) relayWait(dir *byteBucket, n int, quit, ended <-chan struct{}) 
 	case <-s.stopped:
 	}
 	dir.refund(n)
+	room.refund(n)
 	s.relayTotal.refund(n)
 	return false
 }
 
-// relayAllowDatagram reports whether n payload bytes sent by a player (with its bucket, nil for none) fit under the caps
-// now. A datagram that does not fit is counted and dropped by the caller. Under -relay-rate-total it passes on the
-// datagram share, charged to the total, or else on free bytes in the total (see the top of this file).
-func (s *Server) relayAllowDatagram(player *byteBucket, n int) bool {
+// relayAllowDatagram reports whether n payload bytes sent by a player (with its bucket, nil for none) in a room (with
+// the room's bucket, nil for none) fit under the caps now. A datagram that does not fit is counted and dropped by the
+// caller. The player's and the room's buckets are charged first and given back if the total refuses. Under
+// -relay-rate-total it passes on the datagram share, charged to the total, or else on free bytes in the total (see the
+// top of this file).
+func (s *Server) relayAllowDatagram(player, room *byteBucket, n int) bool {
 	now := time.Now()
 	if !player.allow(n, now) {
+		return false
+	}
+	if !room.allow(n, now) {
+		player.refund(n)
 		return false
 	}
 	if s.relayTotal == nil {
@@ -179,6 +203,7 @@ func (s *Server) relayAllowDatagram(player *byteBucket, n int) bool {
 	}
 	if !s.relayTotal.allow(n, now) {
 		player.refund(n)
+		room.refund(n)
 		return false
 	}
 	return true

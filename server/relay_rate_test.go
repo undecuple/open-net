@@ -78,7 +78,7 @@ func splicedOn(t *testing.T, s *Server, quit chan struct{}) (net.Conn, net.Conn,
 	ca, sa := tcpPair(t)
 	cb, sb := tcpPair(t)
 	done := make(chan struct{})
-	go func() { s.splice(sa, sb, quit); close(done) }()
+	go func() { s.splice(sa, sb, quit, nil); close(done) }()
 	return ca, cb, done
 }
 
@@ -224,7 +224,7 @@ func TestRelayRateTotalFairShare(t *testing.T) {
 	start, before := time.Now(), streamed.Load()
 	var passed int
 	for time.Since(start) < 2*time.Second { // 20000 B/s offered, the whole total
-		if s.relayAllowDatagram(nil, 500) {
+		if s.relayAllowDatagram(nil, nil, 500) {
 			passed += 500
 		}
 		time.Sleep(25 * time.Millisecond)
@@ -314,7 +314,7 @@ func TestStatsRelayRate(t *testing.T) {
 	}
 }
 
-// A negative cap stops the server at start, from the command line or the environment.
+// A negative cap (including -relay-rate-room) stops the server at start, from the command line or the environment.
 func TestRelayRateFlagsRefuseNegative(t *testing.T) {
 	if testing.Short() {
 		t.Skip("starts the server in a subprocess")
@@ -324,6 +324,9 @@ func TestRelayRateFlagsRefuseNegative(t *testing.T) {
 		{"RE_PSN_TEST_ARGS=-relay-rate-total=-1", "-relay-rate-total must not be negative"},
 		{"RE_PSN_RELAY_RATE=-5", "-relay-rate must not be negative"},
 		{"RE_PSN_RELAY_RATE_TOTAL=lots", "RE_PSN_RELAY_RATE_TOTAL: not a number"},
+		{"RE_PSN_TEST_ARGS=-relay-rate-room=-1", "-relay-rate-room must not be negative"},
+		{"RE_PSN_RELAY_RATE_ROOM=-5", "-relay-rate-room must not be negative"},
+		{"RE_PSN_RELAY_RATE_ROOM=lots", "RE_PSN_RELAY_RATE_ROOM: not a number"},
 	} {
 		cmd := exec.Command(os.Args[0], "-test.run=^TestMainProcess$")
 		cmd.Env = append(cleanEnv(), "RE_PSN_TEST_MAIN=1", "RE_PSN_ADDR=127.0.0.1:0", c.env)

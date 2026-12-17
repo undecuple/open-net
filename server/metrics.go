@@ -8,6 +8,7 @@ package main
 
 import (
 	"bytes"
+	"math"
 	"net/http"
 	"strconv"
 )
@@ -17,6 +18,7 @@ const metricsContentType = "text/plain; version=0.0.4; charset=utf-8"
 // The label values /metrics may use, by label name. TestMetricsLabelsFromFixedLists checks every label against them.
 var (
 	metricsRoomVisibility = []string{"public", "invite_only"}
+	metricsRateWindows    = []string{"10s", "60s"} // the moving relay rate windows
 	metricsUDPReasons     = []string{"rate_limit", "source_capacity", "malformed", "unauthorized", "source_mismatch",
 		"relay_disabled", "write_error", "discover_refused", "relay_no_pass", "relay_rate"}
 	// The first three are tcp_refusals in /api/stats; the rest are counted for /metrics only (metricsCounts).
@@ -27,6 +29,7 @@ var (
 // metricsLabelValues maps each label name /metrics uses to the values it may take.
 var metricsLabelValues = map[string][]string{
 	"visibility": metricsRoomVisibility,
+	"window":     metricsRateWindows,
 	"reason":     append(append([]string{}, metricsTCPReasons...), metricsUDPReasons...),
 }
 
@@ -74,6 +77,13 @@ func metricsText(st statsJSON) []byte {
 	m.sample("re_psn_rooms", `visibility="public"`, count(len(st.Rooms)))
 	m.sample("re_psn_rooms", `visibility="invite_only"`, count(st.Unlisted))
 	m.one("re_psn_relay_streams", "gauge", "Relay streams from their offer to the end of their splice.", count(st.relayStreams))
+	load := st.RelayLoad
+	m.family("re_psn_relay_rate_bytes", "gauge", "Relay payload bytes per second, averaged over the last 10 s and the last 60 s (rate_10s and rate_60s in relay_load in /api/stats), as of the last once-a-second reading.")
+	for i, v := range []float64{load.Rate10s, load.Rate60s} {
+		m.sample("re_psn_relay_rate_bytes", `window="`+metricsRateWindows[i]+`"`, uint64(math.Round(v)))
+	}
+	m.one("re_psn_relay_cap_bytes", "gauge", "The -relay-rate-total cap in bytes per second, 0 for none.", count(load.Cap))
+	m.one("re_psn_relay_rooms_active", "gauge", "Rooms that carried relay traffic in the last 60 s; no room is named here, rooms are only counted.", count(load.roomsActive))
 
 	m.one("re_psn_connections_accepted_total", "counter", "TCP connections accepted on the game port since start (connections_total in /api/stats).", st.Connections)
 	m.family("re_psn_tcp_refusals_total", "counter", "TCP connections refused or closed since start, by reason: -max-conns, -max-conns-per-addr and -max-req-rate (tcp_refusals in /api/stats); a banned address (banned), no valid PROXY header from a trusted proxy (proxy_header), -pass-max-unauth-conns and -pass-max-unauth-per-addr, and no sign-in within the sign-in time under -require-pass connect (sign_in_timeout).")

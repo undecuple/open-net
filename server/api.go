@@ -93,6 +93,10 @@ type statsJSON struct {
 	Limits              limitsJSON   `json:"limits"`
 	TCPRefusals         refusalsJSON `json:"tcp_refusals"`
 
+	// RelayLoad is how fast the relay runs now: moving rates, the cap and the busiest rooms (relay_meter.go). It is not
+	// called relay because that name is the on/off switch above.
+	RelayLoad relayLoadJSON `json:"relay_load"`
+
 	roomsFeed []byte // the /api/rooms body, encoded once per snapshot; built only with -public-rooms
 
 	// For /metrics only (metrics.go), not in the JSON: aggregates read under the same lock as the fields above.
@@ -120,6 +124,7 @@ type limitsJSON struct {
 	MaxUDPRate      int `json:"max_udp_rate"`
 	RelayRate       int `json:"relay_rate"`       // bytes per second per relay stream direction and per player's relayed datagrams
 	RelayRateTotal  int `json:"relay_rate_total"` // bytes per second across all relay traffic
+	RelayRateRoom   int `json:"relay_rate_room"`  // bytes per second through the relay for one room
 
 	// With -title-rules: whether the file is loaded and the rules as written (peer, relay and the room limits apply; max_players is shown only).
 	TitleRulesState string          `json:"title_rules_state,omitempty"` // "loaded" or "reload_failed"
@@ -130,7 +135,7 @@ type limitsJSON struct {
 // limitsInForce is the limits part of /api/stats and the admin state, without the title rules. The caller holds s.mu.
 func (s *Server) limitsInForce() limitsJSON {
 	return limitsJSON{MaxRooms: s.maxRooms, MaxPlayerRooms: s.maxPlayerRooms, MaxConns: s.maxConns, MaxConnsPerAddr: s.maxPerAddr,
-		MaxReqRate: s.maxReqRate, MaxUDPRate: s.maxUDPRate, RelayRate: s.relayRate, RelayRateTotal: s.relayRateTotal}
+		MaxReqRate: s.maxReqRate, MaxUDPRate: s.maxUDPRate, RelayRate: s.relayRate, RelayRateTotal: s.relayRateTotal, RelayRateRoom: s.relayRateRoom}
 }
 
 // refusalsJSON counts TCP connections turned away since start.
@@ -230,6 +235,7 @@ func (s *Server) statusSnapshot() statsJSON {
 
 func (s *Server) snapshot() statsJSON {
 	boards := s.boardStats() // outside s.mu: the store has its own lock
+	load := s.relayLoad()    // likewise: the meters have theirs
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	st := statsJSON{
@@ -247,6 +253,7 @@ func (s *Server) snapshot() statsJSON {
 
 		RelayThrottledBytes: atomic.LoadUint64(&s.relayThrottled),
 		RelayDroppedBytes:   atomic.LoadUint64(&s.relayDropped),
+		RelayLoad:           load,
 
 		started:      s.started,
 		openConns:    s.openConns,

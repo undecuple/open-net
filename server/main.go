@@ -71,6 +71,7 @@ func main() {
 	relay := toggle("relay", false, "carry traffic between players who can't reach each other directly (uses this server's bandwidth)")
 	relayRate := num("relay-rate", defaultRelayRate, "with -relay, bytes per second each way through one relay stream, and through the relay from one player's datagrams; a burst of one second's worth, then a stream waits and a datagram is dropped (0 for no limit)")
 	relayRateTotal := num("relay-rate-total", 0, "with -relay, bytes per second through the relay in total, streams and datagrams together, with the same burst (0 for no limit)")
+	relayRateRoom := num("relay-rate-room", 0, "with -relay, bytes per second through the relay for one room, all its streams and datagrams together, with the same burst, charged before -relay-rate-total so one room cannot take the whole relay (0 for no limit)")
 	relayForce := toggle("relay-force", false, "send every stream through the relay, whether or not the players could connect directly (for testing the relay from one network; needs -relay; uses this server's bandwidth)")
 	lanPublic := flag.String("lan-public-addr", "", "IPv4 address to give players outside the LAN as the address of players who connected over a private, CGNAT or link-local address (the host must forward each such player's P2P port to them; off unless set)")
 	discover := toggle("discover", false, "answer LAN discovery broadcasts on the game UDP port, from private-network senders only (off by default)")
@@ -170,10 +171,11 @@ func main() {
 		fatal(errors.New("-relay-idle must not be negative"))
 	}
 	s.relayIdle = time.Duration(*relayIdle) * time.Second
-	if err := checkRelayRates(*relayRate, *relayRateTotal); err != nil {
+	if err := checkRelayRates(*relayRate, *relayRateTotal, *relayRateRoom); err != nil {
 		fatal(err)
 	}
 	s.setRelayRates(*relayRate, *relayRateTotal)
+	s.setRelayRateRoom(*relayRateRoom)
 	s.lanPublic = lanPublicIP
 	if lanPublicIP != ([4]byte{}) {
 		logger.Info("lan public address", "addr", ipString(lanPublicIP))
@@ -309,7 +311,8 @@ func main() {
 	go func() { errc <- s.ServeUDP(pc) }()
 	logger.Info("started", "version", version, "clients", ln.Addr().String(), "udp", pc.LocalAddr().String(), "relay", *relay)
 	if *relay {
-		logger.Info("relay rate caps", "per_stream_bytes_per_second", *relayRate, "total_bytes_per_second", *relayRateTotal)
+		logger.Info("relay rate caps", "per_stream_bytes_per_second", *relayRate, "total_bytes_per_second", *relayRateTotal, "per_room_bytes_per_second", *relayRateRoom)
+		go s.runRelaySampler()
 	}
 	var hs *http.Server
 	if *httpAddr != "" {

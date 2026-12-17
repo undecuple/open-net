@@ -69,6 +69,9 @@ type liveStream struct {
 	cut   bool          // closed by cutStream: a leg that arrives later is closed too
 	done  bool          // the splice ended
 	quit  chan struct{} // closed by cutStream, so a splice held back by a rate cap stops waiting
+	// meter is the room the stream's bytes are counted under, fixed when the stream is offered (relayRoomMeter); set before
+	// the stream is shared and not changed.
+	meter *roomMeter
 }
 
 // streamCutReason says why ls must end under p at now, or "" if it may go on; next is when the first pass at an end lapses
@@ -300,6 +303,7 @@ func (s *Server) streamLeg(conn net.Conn, t byte, p []byte) (handedOff bool) {
 			s.nextStream++
 			st = &stream{id: s.nextStream, from: from, to: to, accept: make(chan net.Conn, 1)}
 			ls.id, ls.st = st.id, st
+			ls.meter = s.relayRoomMeter(from, to)
 			s.live[ls] = struct{}{}
 			s.armStream(ls, next)
 		}
@@ -353,7 +357,7 @@ func (s *Server) streamLeg(conn net.Conn, t byte, p []byte) (handedOff bool) {
 	}
 	conn.SetDeadline(time.Time{})
 	other.SetDeadline(time.Time{})
-	s.splice(conn, other, ls.quit)
+	s.splice(conn, other, ls.quit, ls.meter)
 	return false
 }
 
@@ -386,8 +390,10 @@ const relayWriteTimeout = 30 * time.Second
 // s.relayIdle, a write stalls, or quit is closed; it then closes both, and a direction held back by a cap stops waiting.
 // Idle means no byte in either direction: traffic one way keeps the stream alive. s.relayIdle 0 leaves the stream
 // without an idle limit. Each direction is held to -relay-rate and all relay traffic to -relay-rate-total
-// (relay_rate.go): bytes over a cap wait, so TCP slows the sender.
-func (s *Server) splice(a, b net.Conn, quit <-chan struct{}) {
+// (relay_rate.go): bytes over a cap wait, so TCP slows the sender. m is the stream's room meter (nil: outside rooms): it
+// counts the bytes carried and holds the room's -relay-rate-room bucket, shared with the room's other streams.
+func (s *Server) splice(a, b net.Conn, quit <-chan struct{}, m *roomMeter) {
+	roomBucket := m.roomBucket()
 	var last atomic.Int64
 	last.Store(time.Now().UnixNano())
 	idle := s.relayIdle
@@ -404,13 +410,13 @@ func (s *Server) splice(a, b net.Conn, quit <-chan struct{}) {
 			n, err := src.Read(buf)
 			if n > 0 {
 				last.Store(time.Now().UnixNano())
-				if !s.relayWait(dir, n, quit, ended) {
+				if !s.relayWait(dir, roomBucket, n, quit, ended) {
 					return
 				}
 				last.Store(time.Now().UnixNano())
 				dst.SetWriteDeadline(time.Now().Add(relayWriteTimeout))
 				w, werr := dst.Write(buf[:n])
-				atomic.AddUint64(&s.relayed, uint64(w))
+				s.countRelayed(m, w)
 				if werr != nil {
 					return
 				}
@@ -456,7 +462,9 @@ func (s *Server) relayUDP(pc net.PacketConn, pkt []byte, sender *net.UDPAddr) {
 	}
 	var to *net.UDPAddr
 	var bucket *byteBucket
+	var meter *roomMeter
 	if ok && !mismatch {
+		meter = s.relayRoomMeter(src, dst)
 		to = &net.UDPAddr{IP: net.IP(append([]byte(nil), dst.udpIP[:]...)), Port: int(dst.udpPort)}
 		if src.relayBucket == nil {
 			src.relayBucket = newByteBucket(s.relayRate)
@@ -480,7 +488,7 @@ func (s *Server) relayUDP(pc net.PacketConn, pkt []byte, sender *net.UDPAddr) {
 		s.udpDrops.sourceMismatch.Add(1)
 		return
 	}
-	if size := len(pkt) - 17; !s.relayAllowDatagram(bucket, size) { // over a relay rate cap: dropped, never waited for
+	if size := len(pkt) - 17; !s.relayAllowDatagram(bucket, meter.roomBucket(), size) { // over a relay rate cap: dropped, never waited for
 		s.udpDrops.relayRate.Add(1)
 		atomic.AddUint64(&s.relayDropped, uint64(size))
 		return
@@ -494,6 +502,6 @@ func (s *Server) relayUDP(pc net.PacketConn, pkt []byte, sender *net.UDPAddr) {
 		s.udpDrops.writeError.Add(1)
 		return
 	}
-	atomic.AddUint64(&s.relayed, uint64(len(pkt)-17))
+	s.countRelayed(meter, len(pkt)-17)
 	s.relayedDatagrams.Add(1)
 }

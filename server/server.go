@@ -65,6 +65,8 @@ type Server struct {
 	relayIdle          time.Duration              // -relay-idle: close a relay stream with no bytes either way for this long (0: never)
 	relayRate          int                        // -relay-rate: bytes per second per stream direction, and per player's relayed datagrams (0: no limit; relay_rate.go)
 	relayRateTotal     int                        // -relay-rate-total: bytes per second across all relay traffic (0: no limit)
+	relayRateRoom      int                        // -relay-rate-room: bytes per second through the relay for one room, all its streams and datagrams (0: no limit)
+	meters             *relayMeters               // relayed bytes per room, and the rates sampled from them (relay_meter.go)
 	relayTotal         *byteBucket                // the -relay-rate-total bucket; nil for no limit
 	relayDatagramShare *byteBucket                // datagrams' share of -relay-rate-total, half of it; nil for no limit
 	lanPublic          [4]byte                    // -lan-public-addr: address announced for LAN members to viewers outside the LAN (zero: off)
@@ -214,6 +216,7 @@ func NewServer(maxRooms int, verbose bool) *Server {
 		scores:   store.NewMemory(),
 		streams:  map[uint32]*stream{},
 		live:     map[*liveStream]struct{}{},
+		meters:   newRelayMeters(),
 		subConns: map[string]int{},
 		maxRooms: maxRooms,
 
