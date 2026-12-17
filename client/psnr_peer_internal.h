@@ -42,6 +42,17 @@
 extern "C" {
 #endif
 
+/* Milliseconds from t to now, 0 if t is later. A stamp can be later than a caller's earlier now_ms(): pump() handles
+ * replies and pushes after advance() read the clock, and those set t_punch and t_phase with a fresh now_ms(). Plain
+ * unsigned now - t then wrapped to a huge value, so the punch window, the relay fallback and the phase wait looked
+ * long over at once (direct-only failed with PSNR_PAIR_E_PUNCH, the host with PSNR_PAIR_E_SERVER before its room).
+ * Shared by the pair kit and the room kit, which have the same timers. */
+static inline uint64_t since(uint64_t now, uint64_t t)
+{
+    return now > t ? now - t : 0;
+}
+
+
 /* Framing: every datagram on a kit channel starts with one of these tag bytes (none is 'P'). */
 #define PSNR_PEER_TAG_HELLO 0xC1
 #define PSNR_PEER_TAG_PING  0xC2

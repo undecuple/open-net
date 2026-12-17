@@ -178,15 +178,6 @@ static int send_to(psnr_pair* p, const uint8_t ip[4], uint16_t port, const uint8
     return psnr_peer_sendto(p->s, ip, port, buf, n);
 }
 
-/* Milliseconds from t to now, 0 if t is later. A stamp can be later than a caller's earlier now_ms(): pump() handles
- * replies and pushes after advance() read the clock, and those set t_punch and t_phase with a fresh now_ms(). Plain
- * unsigned now - t then wrapped to a huge value, so the punch window, the relay fallback and the phase wait looked
- * long over at once (direct-only failed with PSNR_PAIR_E_PUNCH, the host with PSNR_PAIR_E_SERVER before its room). */
-static uint64_t since(uint64_t now, uint64_t t)
-{
-    return now > t ? now - t : 0;
-}
-
 static int peer_addr_ok(const psnr_pair* p)
 {
     return p->peer_known && p->peer_port != 0 && (p->peer_ip[0] | p->peer_ip[1] | p->peer_ip[2] | p->peer_ip[3]) != 0;

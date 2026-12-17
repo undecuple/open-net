@@ -16,7 +16,7 @@ import (
 func TestCClientPairCore(t *testing.T) {
 	cc := nativeCC(t, "client/test_pair_core.c")
 	exe := filepath.Join(t.TempDir(), "test_pair_core")
-	args := []string{"-std=gnu11", "-Wall", "-Wextra", "../client/psnr.c", "../client/test_pair_core.c", "-o", exe}
+	args := []string{"-std=gnu11", "-Wall", "-Wextra", "../client/psnr.c", "../client/psnr_peer.c", "../client/test_pair_core.c", "-o", exe}
 	if out, err := exec.Command(cc, args...).CombinedOutput(); err != nil {
 		t.Fatalf("build native pair core test: %v\n%s", err, out)
 	}

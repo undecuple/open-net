@@ -11,6 +11,23 @@ import (
 	"time"
 )
 
+// TestCClientRoomCore runs client/test_room_core.c: the room kit's elapsed-time helper with no network. A time stamped
+// after the caller read the clock counts as no time passed, never as a wrapped huge value.
+func TestCClientRoomCore(t *testing.T) {
+	cc := nativeCC(t, "client/test_room_core.c")
+	exe := filepath.Join(t.TempDir(), "test_room_core")
+	args := []string{"-std=gnu11", "-Wall", "-Wextra", "../client/psnr.c", "../client/psnr_peer.c", "../client/test_room_core.c", "-o", exe}
+	if out, err := exec.Command(cc, args...).CombinedOutput(); err != nil {
+		t.Fatalf("build native room core test: %v\n%s", err, out)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, exe).CombinedOutput()
+	if err != nil || !strings.Contains(string(out), "native room core passed") {
+		t.Fatalf("native room core: %v (context %v)\n%s", err, ctx.Err(), out)
+	}
+}
+
 // TestCClientRoom runs client/test_room.c: four room-kit handles on threads of one native process, against this in-process
 // server with its relay on, in two modes (fallback, which is direct on loopback, and relay only). Per mode it checks that one
 // member hosts and three join by the invite code, that all 12 directed links come up on the expected path, that every member

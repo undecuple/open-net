@@ -261,7 +261,7 @@ static void fail(psnr_room_kit* r, int error)
 static int relay_active(const psnr_room_kit* r, const member* m, uint64_t now)
 {
     if (r->cfg.relay == PSNR_ROOM_DIRECT_ONLY || !r->relay_avail) return 0;
-    return r->cfg.relay == PSNR_ROOM_RELAY_ONLY || now - m->t_punch >= (uint64_t)r->cfg.fallback_ms;
+    return r->cfg.relay == PSNR_ROOM_RELAY_ONLY || since(now, m->t_punch) >= (uint64_t)r->cfg.fallback_ms;
 }
 
 static void send_hello(psnr_room_kit* r, member* m, unsigned flags, int direct, int relay)
@@ -324,7 +324,7 @@ static void on_hello(psnr_room_kit* r, member* m, const uint8_t* pkt, size_t len
     if (!via_relay) set_direct_seen(m);
     m->got_hello = 1;
     if (flags & (PSNR_PEER_HF_ACK | PSNR_PEER_HF_READY)) m->peer_acked = 1;
-    if (!(flags & PSNR_PEER_HF_READY) && now_ms() - m->last_hello >= HELLO_REPLY_MIN_MS)
+    if (!(flags & PSNR_PEER_HF_READY) && since(now_ms(), m->last_hello) >= HELLO_REPLY_MIN_MS)
         send_hello(r, m, 0, via_relay ? 0 : 1, via_relay ? 1 : 0);   /* answer on the path it came by */
     maybe_ready(r, m);
 }
@@ -350,7 +350,7 @@ static void on_kit(psnr_room_kit* r, member* m, const uint8_t* pkt, size_t len, 
             send_on(r, m, via_relay ? PSNR_ROOM_LINK_RELAY : PSNR_ROOM_LINK_DIRECT, pong, sizeof(pong));
         } else if (pkt[0] == PSNR_PEER_TAG_PONG && len == PSNR_PEER_PING_LEN) {
             if (m->ping_id && psnr_get32(pkt + 1) == m->ping_id) {
-                uint64_t d = now_ms() - m->ping_t;
+                uint64_t d = since(now_ms(), m->ping_t);
                 m->rtt = d > 60000u ? 60000 : (int)d;
                 m->ping_id = 0;
             }
@@ -537,7 +537,7 @@ static void on_push(psnr_room_kit* r, const psnr_msg* m)
 static void pump(psnr_room_kit* r, uint64_t now)
 {
     int i;
-    if (!r->c || r->server_lost || now - r->last_pump < PUMP_EVERY_MS) return;
+    if (!r->c || r->server_lost || since(now, r->last_pump) < PUMP_EVERY_MS) return;
     r->last_pump = now;
     for (i = 0; i < 64; i++) {   /* a flood of pushes cannot hold the caller here */
         psnr_msg m;
@@ -563,7 +563,7 @@ static void do_connect(psnr_room_kit* r, uint64_t now, int cap)
     int full = r->cfg.connect_ms > 0 ? r->cfg.connect_ms : DEFAULT_CONNECT_MS;
     int budget = full;
     int soft = 0;
-    uint64_t left = (uint64_t)r->cfg.timeout_ms - (now - r->t_start);   /* positive: the overall check ran */
+    uint64_t left = (uint64_t)r->cfg.timeout_ms - since(now, r->t_start);   /* positive: the overall check ran */
     if (cap >= 0 && cap < budget) { budget = cap; soft = 1; }
     if ((uint64_t)budget > left) { budget = (int)left; soft = 0; }
     if (budget < 1) budget = 1;
@@ -641,7 +641,7 @@ static void advance(psnr_room_kit* r, int cap)
     uint64_t now;
     if (r->state == PSNR_ROOM_FAILED) return;
     now = now_ms();
-    if (r->phase != PH_LIVE && now - r->t_start >= (uint64_t)r->cfg.timeout_ms) {
+    if (r->phase != PH_LIVE && since(now, r->t_start) >= (uint64_t)r->cfg.timeout_ms) {
         fail(r, r->phase <= PH_PROBE ? PSNR_ROOM_E_SERVER : PSNR_ROOM_E_TIMEOUT);
         return;
     }
@@ -653,15 +653,16 @@ static void advance(psnr_room_kit* r, int cap)
     if (r->state == PSNR_ROOM_FAILED) return;
     pump(r, now);
     if (r->state == PSNR_ROOM_FAILED) return;
+    now = now_ms();   /* pump may have stamped a link's t_punch or t_phase after the read above */
     switch (r->phase) {
     case PH_PROBE:
         if (r->probed) { send_room_request(r, now); break; }
-        if (now - r->t_phase >= PHASE_WAIT_MS) { fail(r, PSNR_ROOM_E_SERVER); break; }
+        if (since(now, r->t_phase) >= PHASE_WAIT_MS) { fail(r, PSNR_ROOM_E_SERVER); break; }
         if (now >= r->next_probe) { send_probe(r); r->next_probe = now + PROBE_RETRY_MS; }
         break;
     case PH_ROOM:
     case PH_ACCESS:
-        if (now - r->t_phase >= PHASE_WAIT_MS) fail(r, PSNR_ROOM_E_SERVER);
+        if (since(now, r->t_phase) >= PHASE_WAIT_MS) fail(r, PSNR_ROOM_E_SERVER);
         break;
     case PH_LIVE:
         live_tick(r, now);
