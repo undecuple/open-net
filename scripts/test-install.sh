@@ -246,7 +246,7 @@ check "--app: says how to start it" has "Start the app:"
 check "--app: no server hints" test "$(grep -c 'status page' "$T/out")" = 0
 check "--app: temporary directory removed" empty "$T/tmp"
 desk="$T/home/.local/share/applications/open-net.desktop"
-check "--app: desktop entry handles open-net links" grep -qx 'MimeType=x-scheme-handler/open-net;' "$desk"
+check "--app: desktop entry handles open-net links" grep -qx 'MimeType=x-scheme-handler/open-net;x-scheme-handler/re-psn;' "$desk"
 check "--app: desktop entry runs the installed app with the link" grep -qxF "Exec=\"$bin/open-net-app\" %u" "$desk"
 check "--app: desktop entry only, no partial file" test "$(names "$T/home/.local/share/applications")" = "open-net.desktop "
 check "--app: says how to make it the link handler" has "xdg-mime default open-net.desktop x-scheme-handler/open-net"

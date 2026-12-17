@@ -13,7 +13,7 @@ func TestParseJoinAcceptsGoodLinks(t *testing.T) {
 		{"open-net://join?server=play.example.org&title=NPWR00860_00&room=7", Join{"play.example.org:36100", "NPWR00860_00", "7"}},
 		{"open-net://join?server=play.example.org:36101&title=npwr00860_00&room=1", Join{"play.example.org:36101", "NPWR00860_00", "1"}},
 		{"open-net://join?server=play.example.org%3A36101&title=SYNTHETIC&room=42", Join{"play.example.org:36101", "SYNTHETIC", "42"}},
-		{"RE-PSN://JOIN/?room=18446744073709551615&title=a-b_C&server=Play.Example.ORG.", Join{"play.example.org:36100", "A-B_C", "18446744073709551615"}},
+		{"OPEN-NET://JOIN/?room=18446744073709551615&title=a-b_C&server=Play.Example.ORG.", Join{"play.example.org:36100", "A-B_C", "18446744073709551615"}},
 		{"open-net://join?server=192.0.2.10:1&title=T&room=9", Join{"192.0.2.10:1", "T", "9"}},
 		{"open-net://join?server=%5B2001:db8::1%5D:65535&title=T&room=9", Join{"[2001:db8::1]:65535", "T", "9"}},
 		{"open-net://join?server=%5B2001:db8::1%5D&title=T&room=9", Join{"[2001:db8::1]:36100", "T", "9"}},

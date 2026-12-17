@@ -7,4 +7,4 @@ Icon=open-net
 Terminal=false
 Categories=Game;Network;
 StartupNotify=false
-MimeType=x-scheme-handler/open-net;
+MimeType=x-scheme-handler/open-net;x-scheme-handler/re-psn;

@@ -14,7 +14,7 @@ func TestParseAcceptsGoodLinks(t *testing.T) {
 		{"open-net://add?server=play.example.org&port=36100", Offer{"play.example.org:36100", ""}},
 		{"open-net://add?server=play.example.org&port=1&name=Friends", Offer{"play.example.org:1", "Friends"}},
 		{"open-net://add/?server=play.example.org&port=65535", Offer{"play.example.org:65535", ""}},
-		{"RE-PSN://ADD?server=Play.Example.ORG.", Offer{"play.example.org:36100", ""}},
+		{"OPEN-NET://ADD?server=Play.Example.ORG.", Offer{"play.example.org:36100", ""}},
 		{"open-net://add?name=Friends%27+server&server=play.example.org", Offer{"play.example.org:36100", "Friends' server"}},
 		{"open-net://add?server=play.example.org&name=%20%20Caf%C3%A9%20", Offer{"play.example.org:36100", "Café"}},
 		{"open-net://add?server=play.example.org&name=", Offer{"play.example.org:36100", ""}},
@@ -136,7 +136,7 @@ func TestParseRefusesHostileLinks(t *testing.T) {
 }
 
 func TestIsLinkAndCheck(t *testing.T) {
-	for s, want := range map[string]bool{"open-net://add?server=x.example": true, "RE-PSN:x": true, "open-net": false, "open-net-app": false, "--browser": false, "ui": false} {
+	for s, want := range map[string]bool{"open-net://add?server=x.example": true, "OPEN-NET:x": true, "RE-PSN:x": true, "open-net": false, "open-net-app": false, "--browser": false, "ui": false} {
 		if IsLink(s) != want {
 			t.Errorf("IsLink(%q) != %v", s, want)
 		}
@@ -148,5 +148,18 @@ func TestIsLinkAndCheck(t *testing.T) {
 	}
 	if err := Check(Offer{"[::1]:36100", "Local"}); err != nil {
 		t.Errorf("Check of a normal IPv6 offer: %v", err)
+	}
+}
+
+// TestOldSchemeStillReads: links posted before the open-net rename use re-psn://; they still read, until 1.0.
+func TestOldSchemeStillReads(t *testing.T) {
+	if got, err := Parse("re-psn://add?server=Play.Example.ORG."); err != nil || got != (Offer{"play.example.org:36100", ""}) {
+		t.Fatalf("old add link: %+v %v", got, err)
+	}
+	if got, err := ParseJoin("RE-PSN://join?server=play.example.org&title=NPWR00860_00&room=7"); err != nil || got.Room != "7" {
+		t.Fatalf("old join link: %+v %v", got, err)
+	}
+	if !IsLink("re-psn:x") || !IsLink("open-net:x") || IsLink("re-psnx:") {
+		t.Fatal("IsLink")
 	}
 }

@@ -123,7 +123,7 @@ function Get-ExpectedHash([string]$sumsFile, [string]$name) {
         $f = $line.Trim() -split '\s+', 2
         if ($f.Count -eq 2 -and ($f[1] -eq $name -or $f[1] -eq "*$name")) { $found += $f[0] }
     }
-    if ($found.Count -eq 0) { throw "SHA256SUMS has no line for $name; nothing was installed." }
+    if ($found.Count -eq 0) { throw "SHA256SUMS has no line for $name; nothing was installed. (Releases before v0.18.0 use the old re-psn file names: use the install.ps1 from that release.)" }
     if ($found.Count -gt 1 -or $found[0] -notmatch '^[0-9a-fA-F]{64}$') {
         throw "SHA256SUMS has more than one line, or a malformed one, for $name; nothing was installed."
     }
@@ -211,6 +211,8 @@ function Install-AppPair([string]$AppSource, [string]$HostSource, [string]$Dir, 
 
 # The registry key for open-net:// links, per user. The tests replace Set-LinkHandler and Remove-LinkHandler.
 $LinkKey = 'HKCU:\Software\Classes\open-net'
+# The scheme from before the open-net rename: links with it are already posted, so it is registered too, until 1.0.
+$OldLinkKey = 'HKCU:\Software\Classes\re-psn'
 
 # The command Windows runs for a link: the quoted app path, the open-url command and the quoted link. The app reads
 # exactly one link after open-url and refuses anything else. A path with a quote or a % (which Windows would expand
@@ -226,14 +228,18 @@ function Test-LinkPath([string]$AppPath) { return -not ($AppPath.Contains('"') -
 
 function Set-LinkHandler([string]$AppPath) {
     $command = Get-LinkCommand $AppPath
-    New-Item -Path "$LinkKey\shell\open\command" -Force | Out-Null
-    Set-Item -LiteralPath $LinkKey -Value 'URL:open-net link'
-    New-ItemProperty -LiteralPath $LinkKey -Name 'URL Protocol' -Value '' -PropertyType String -Force | Out-Null
-    Set-Item -LiteralPath "$LinkKey\shell\open\command" -Value $command
+    foreach ($key in @($LinkKey, $OldLinkKey)) {
+        New-Item -Path "$key\shell\open\command" -Force | Out-Null
+        Set-Item -LiteralPath $key -Value 'URL:open-net link'
+        New-ItemProperty -LiteralPath $key -Name 'URL Protocol' -Value '' -PropertyType String -Force | Out-Null
+        Set-Item -LiteralPath "$key\shell\open\command" -Value $command
+    }
 }
 
 function Remove-LinkHandler {
-    if (Test-Path -LiteralPath $LinkKey) { Remove-Item -LiteralPath $LinkKey -Recurse -Force }
+    foreach ($key in @($LinkKey, $OldLinkKey)) {
+        if (Test-Path -LiteralPath $key) { Remove-Item -LiteralPath $key -Recurse -Force }
+    }
 }
 
 function Install-RePsn([string]$Version, [string]$Dir, [bool]$AddToPath, [bool]$DryRun, [bool]$App = $false, [bool]$NoLinks = $false) {
@@ -293,7 +299,7 @@ function Install-RePsn([string]$Version, [string]$Dir, [bool]$AddToPath, [bool]$
         try { Get-Https "$Dl/$tag/SHA256SUMS" $sums } catch { throw "could not download SHA256SUMS for ${tag}: $($_.Exception.Message)" }
         try { Get-Https "$Dl/$tag/$zip" $zipPath } catch {
             $hint = if ($App) { ' (the app archives start after v0.4.0)' } else { '' }
-            throw "could not download ${zip}${hint}: $($_.Exception.Message)"
+            throw "could not download ${zip}${hint}: $($_.Exception.Message) (releases before v0.18.0 use the old re-psn file names: install them with the install.ps1 from that release)"
         }
 
         $want = Get-ExpectedHash $sums $zip

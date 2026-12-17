@@ -245,12 +245,12 @@ else asset="$pkg-$version-linux-$arch.tar.gz"; target=$pkg; fi
 # 3. The download.
 say "Downloading $dl/$version/$asset"
 fetch "$tmp/SHA256SUMS" "$dl/$version/SHA256SUMS" || die "could not download SHA256SUMS for $version"
-fetch "$tmp/$asset" "$dl/$version/$asset" || die "could not download $asset (is $version a release with ${app:+app }Linux builds?${app:+ The app archives start after v0.4.0.})"
+fetch "$tmp/$asset" "$dl/$version/$asset" || die "could not download $asset (is $version a release with ${app:+app }Linux builds?${app:+ The app archives start after v0.4.0.} Releases before v0.18.0 use the old re-psn file names: install them with the install.sh from that release.)"
 
 # 4. The check.
 want="$(awk -v n="$asset" '$2 == n || $2 == "*" n { print $1 }' "$tmp/SHA256SUMS")"
 case "$want" in
-  '') die "SHA256SUMS has no line for $asset; nothing was installed." ;;
+  '') die "SHA256SUMS has no line for $asset; nothing was installed. (Releases before v0.18.0 use the old re-psn file names: use the install.sh from that release.)" ;;
   *[!0-9a-fA-F]*) die "SHA256SUMS has more than one line, or a malformed one, for $asset; nothing was installed." ;;
 esac
 [ "${#want}" = 64 ] || die "SHA256SUMS has a malformed line for $asset; nothing was installed."
@@ -371,7 +371,7 @@ if [ "$app" = 1 ] && [ -n "$data" ]; then
       # Without links the entry takes no %u, so a link handler default left from an earlier install opens only the app.
       if [ "$links" = 0 ]; then printf 'Exec="%s/open-net-app"\n' "$dir"; else printf 'Exec="%s/open-net-app" %%u\n' "$dir"; fi
       printf 'Icon=open-net\nTerminal=false\nCategories=Game;Network;\nStartupNotify=false\n'
-      [ "$links" = 0 ] || printf 'MimeType=x-scheme-handler/open-net;\n'
+      [ "$links" = 0 ] || printf 'MimeType=x-scheme-handler/open-net;x-scheme-handler/re-psn;\n'
     } > "$part"
     mv -f "$part" "$apps/open-net.desktop"
     part=''
