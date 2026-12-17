@@ -103,7 +103,7 @@ sits behind one mutex (`Server.mu`, `server/server.go:90`); the score store has 
 | Pair kit (C) | `client/psnr_pair.c`, `client/psnr_pair.h`: two players, a room code, punching with relay fallback, a build check ([Pair kit](pair-kit.md)). Example `client/examples/pair/pair_chat.c`; test `client/test_pair.c` run by `server/client_pair_test.go` |
 | C typed decoders | `psnr_room_access_parse`, `psnr_score_recorded_parse`, `psnr_stream_ready_parse`, `psnr_member_joined_parse`, `psnr_member_left_parse`, `psnr_room_data_parse`, `psnr_room_msg_parse`, `psnr_kicked_parse`, `psnr_route_parse`, `psnr_peer_key_parse` and `psnr_stream_offer_parse` in `client/psnr.c` and `client/psnr.h`; tests `client/test_decoders.c`, run by `TestCClientDecoders` and `TestCClientDecodesLiveFrames` in `server/client_decoders_test.go`; fuzzed in `client/fuzz_wire.c` |
 | C client fuzzers | `client/fuzz_common.h` (mutation engine), `client/fuzz_wire.c`, `client/fuzz_peer.c`, `client/fuzz_room.c`, `client/fuzz_lockstep.c`, run under sanitizers by `server/client_fuzz_test.go` ([Testing](testing.md#fuzzing-the-c-client)) |
-| Lockstep kit (C) | `client/psnr_lockstep.c`, `client/psnr_lockstep.h`: delay-based input exchange over the pair kit with resends and desync detection, rollback-ready ([Lockstep kit](lockstep-kit.md)). Example `client/examples/pair/lockstep_demo.c`; tests `client/test_lockstep_core.c` and `client/test_lockstep.c` run by `server/client_lockstep_test.go` |
+| Lockstep kit (C) | `client/psnr_lockstep.c`, `client/psnr_lockstep.h`: delay-based input exchange over the pair kit with resends and desync detection, rollback-ready ([Lockstep kit](lockstep-kit.md)). Example `client/examples/pair/lockstep_demo.c`; tests `client/test_lockstep_core.c` and `client/test_lockstep.c` run by `server/client_lockstep_test.go`. Hash logs are compared by `tools/desync_compare.py` |
 | FetchContent example | `client/examples/fetchcontent/CMakeLists.txt` builds `minimal.c` with `psnr::sources`. `tools/test_client_cmake.py` tests the offline build on POSIX with CMake 3.28+, make and a C compiler |
 
 ## Desktop app (`app/`)
@@ -144,7 +144,8 @@ sits behind one mutex (`Server.mu`, `server/server.go:90`); the score store has 
   `favicon.svg`); the pages and `site/data.json` are generated.
 - Checkers: `tools/repo_check.py` (tracked layout, links, and the old-name rule: the pre-rename project name, `OLD_NAME`, only where
   `OLD_NAME_ALLOWED` lists it; policy in `tools/repo_layout.json`),
-  `tools/check_conformance.py` (requires named Go tests to pass), `tools/loopback.py`, `tools/check_fail2ban.py`.
+  `tools/check_conformance.py` (requires named Go tests to pass), `tools/loopback.py`, `tools/check_fail2ban.py`,
+  `tools/desync_compare.py` (the first differing frame of two lockstep hash logs; tested by `tools/test_desync_compare.py`).
 - `scripts/`: `bump-version.sh`, `check-release.sh`, `release-build.sh`, `release-notes.sh`, `build-appimage.sh`,
   `check-deploy.sh`, `install.sh`/`install.ps1` with their tests, `test-shell-window.sh`, `build-docs.sh` (the C API
   reference with `docs/Doxyfile` into a given folder; tested by `tools/test_build_docs.py`), `appimage/`.

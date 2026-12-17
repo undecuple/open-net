@@ -93,6 +93,59 @@ real divergence: if the states first differ in frame 300 and hashes are every 40
 narrow it down, lower `hash_every` while debugging. Play continues after a report; whether to carry on, show a message or end
 the session is the game's decision. The kit does not repair a desync.
 
+## Hash logs: where two runs drifted
+
+A desync report gives one frame and two numbers. To see where the copies first drifted and which part of the state did, each
+side writes a hash log, a plain-text file with one line per frame, and `tools/desync_compare.py` compares two of them. The kit
+does not write the log; the game does, from its frame loop. The same tool compares any two runs of the same build: the
+two players of a session, or a run and its replay from the same inputs.
+
+### The format
+
+```text
+# comment lines and blank lines are ignored
+0 7fa3a382b017fd65 pos=9d1ec924524a7da3 rng=0f78117bbc14a6be score=47fe0d7eaf8e51e3
+1 6167ec6e7f813e09 pos=4e20b35c3f356562 rng=99fa25989266d9fa score=29034675a49f07c2
+```
+
+Each line is `FRAME HASH [LABEL=HEX ...]`, fields separated by spaces or tabs:
+
+| Field | What it is |
+| --- | --- |
+| `FRAME` | the frame number in decimal, 0 to 2^32 - 1, as `psnr_lockstep_frame` gives it; frames increase from line to line |
+| `HASH` | the state hash after that frame was simulated, 1 to 16 hex digits (`printf("%016" PRIx64, hash)` writes it); the value `end_frame` gets on hash frames |
+| `LABEL=HEX` | optional named blocks: a hash of one part of the state (positions, the random generator, a player's inventory). A label starts with a letter or `_` and holds letters, digits, `_`, `.` and `-`; each label once per line; the value is 1 to 16 hex digits |
+
+Hex is compared by value, upper or lower case, with or without leading zeros. Windows line endings are fine, and so is a UTF-8 byte order mark at the start. Only spaces and tabs separate fields; other white space (a form feed, a no-break space) is an error. Every frame line, the last one too, ends with a newline. A log may skip
+frames (only hash frames, say); the tool compares the frames both logs have. The blocks are what makes a log useful: a frame
+hash says that the copies differ, the blocks say where. Pick a few blocks that split the state by subsystem, and use the same
+labels on both sides.
+
+### Comparing two logs
+
+```text
+$ python3 tools/desync_compare.py host.log guest.log
+first difference at frame 170 (host.log line 172, guest.log line 172)
+  hash: host.log  a7ba779009713312
+        guest.log 450b4b350b0b297d
+  blocks that differ:
+    rng  host.log d13633a07b289f7a  guest.log 833bdf9a969d986f
+last matching frame: 169
+```
+
+- It prints the first frame both logs have that differs, the blocks that differ at that frame, and the last frame before it
+  that matched. A frame differs when its hash differs or a block both lines name differs (so a block outside the frame hash
+  still counts). A block only one line names is listed under "blocks only in" but is not a difference by itself.
+- When all frames in common match it says so, and says if one log goes on after the other ends (a run that stopped early) or
+  has frames the other lacks; those frames are not compared.
+- Exit status: **0** every frame in common matches, **1** a difference, **2** bad input: a missing or unreadable file, a
+  malformed line (the message names the file and line), frames that do not increase, a log with no frames, or no frame in
+  common. The tool uses the Python standard library only.
+
+The first differing frame of the log is the frame the bug ran in when the game logs every frame; with only hash frames it is
+the first logged frame at or after it, as with the kit's own report. The blocks that differ there point at the subsystem; the
+inputs of that frame (the same on both sides, since the kit delivered them) and the code that ran in it are where to look.
+
 ## The status struct
 
 ```c
