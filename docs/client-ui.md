@@ -117,7 +117,7 @@ needs no extra step to open.
 
 See [Servers you can try](servers.md) for addresses you can copy and add by hand.
 
-A website can also offer a `open-net://add?server=...` link. Clicking it opens the app on Play with the **Add server** form
+A website can also offer an `open-net://add?server=...` link. Clicking it opens the app on Play with the **Add server** form
 filled in and a note saying so (in a Host only workspace, or on first run before you choose one, it only says where Saved
 servers are; choose Play or Both and open the link again). No server or setting is saved, and nothing contacts the link's server,
 until you press **Add server**; starting the app still does its usual refresh of the servers you chose to watch. **Cancel**
@@ -125,7 +125,7 @@ clears the form.
 Links can only fill in this form. How they are checked, registered and turned off:
 [Add-server links](../app/README.md#add-server-links).
 
-A room list can offer a `open-net://join?server=...&title=...&room=...` link. It opens Play with the Game server box and the
+A room list can offer an `open-net://join?server=...&title=...&room=...` link. It opens Play with the Game server box and the
 title communication ID preselected, the Public rooms table set to show only that room ID once a check of the link's server
 has listed rooms ("Room N will be shown after Save & check server" until then, with no rows; "Showing room N from a link",
 with **Show all rooms**, after; the typed filter is left alone), and a **Join a room from a link** panel that says what the

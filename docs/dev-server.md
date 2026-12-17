@@ -56,7 +56,7 @@ Press Ctrl-C to stop. The server closes cleanly. It wrote nothing to disk and ev
 | Sign-in | none: no pass, no admin API, no token |
 | Limits | the normal ones |
 
-It does not read settings from the environment, and it refuses to start if one is set: a `OPEN_NET_` variable (such as
+It does not read settings from the environment, and it refuses to start if one is set: an `OPEN_NET_` variable (such as
 `OPEN_NET_HTTP_TOKEN`) in the environment looks like a production server's settings, and starting a test server on top of them
 is an accident waiting to happen. It names the variables, never their values. Unset them, or add `-ignore-env` if you know
 why they are there. The game's own `PSNR_SERVER`, `PSNR_TITLE` and `PSNR_ROOM` are not settings of the server and are never
