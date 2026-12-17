@@ -15,6 +15,8 @@ Nothing about the protocol changes: games, ports and servers from before the ren
 | `re_psn_*` metrics on `/metrics` | `open_net_*` | served alongside in 0.18.x only; move dashboards and alerts now |
 | `ghcr.io/undecuple/re-psn` image | `ghcr.io/undecuple/open-net` | tagged with each 0.18.x release only |
 | App settings `re-psn/re-psn.ini` | `open-net/open-net.ini` | moved automatically on the app's first start |
+| systemd unit `re-psn.service`, settings `/etc/re-psn/re-psn.env` | `open-net.service`, `/etc/open-net/open-net.env` | the new unit still reads the old env file (before the new one), until 1.0; stop and disable the old unit first |
+| Docker Compose public settings `docker/re-psn.public.env` | `docker/open-net.public.env` | rename the file when you update the compose file; Compose stops with an error if it is missing |
 | `github.com/undecuple/re-psn` | `github.com/undecuple/open-net` | GitHub redirects the repository, clones and links |
 | Project site `undecuple.github.io/re-psn/` | `undecuple.github.io/open-net/` | not redirected: update bookmarks |
 

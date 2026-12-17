@@ -12,6 +12,10 @@ All notable changes to this project are documented here. The format follows
   for 0.18.x. The app moves its settings folder on first start. The game side (`PSNR_*` game variables, the `psnr_*` C
   API, the wire protocol and the grant file header) is unchanged. See [Renamed from re-psn](docs/renamed.md). Older
   entries below keep the old name.
+- Fix after the rename: `open-net.service` reads `/etc/re-psn/re-psn.env` again (after `/etc/psnr/psnr.env`, before
+  `/etc/open-net/open-net.env`), so an existing install keeps its settings when it switches units. `.gitignore` and the
+  Docker build's ignore file list the old `re-psn.env`, `docker/re-psn.public.env` and old build outputs again, so an
+  existing settings file with a token can't be committed or sent into an image build.
 - Client: the pair kit could fail a healthy connection at once. A reply or push handled during a step set the punch or
   phase start time after that step had read the clock, and the unsigned elapsed-time check then wrapped around. Direct-only
   pairs failed with `PSNR_PAIR_E_PUNCH`, a host could fail with `PSNR_PAIR_E_SERVER` before its room code arrived, and

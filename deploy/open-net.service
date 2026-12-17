@@ -1,9 +1,9 @@
 # systemd unit for open-net. Copy the binary to /usr/local/bin/open-net and this file to /etc/systemd/system/open-net.service,
 # put your settings in /etc/open-net/open-net.env (start from open-net.env.example next to this file), then:
 #   systemctl daemon-reload && systemctl enable --now open-net
-# Coming from psnr.service: systemctl disable --now psnr first (both units use the same ports). Your old
-# /etc/psnr/psnr.env is still read: it is loaded first and /etc/open-net/open-net.env second, so a value in the new file wins.
-# Both files are optional. The state directory keeps its old name, /var/lib/psnr, so an existing log file stays put.
+# Coming from re-psn.service (or the older psnr.service): systemctl disable --now re-psn (or psnr) first; the units use
+# the same ports. Your old env files are still read, oldest first: /etc/psnr/psnr.env, then /etc/re-psn/re-psn.env, then
+# /etc/open-net/open-net.env, so a value in a newer file wins. All three are optional. The state directory keeps its old name, /var/lib/psnr, so an existing log file stays put.
 # If you change a port, change it in your firewall too.
 [Unit]
 Description=open-net matchmaking server
@@ -13,6 +13,7 @@ Wants=network-online.target
 [Service]
 ExecStart=/usr/local/bin/open-net
 EnvironmentFile=-/etc/psnr/psnr.env
+EnvironmentFile=-/etc/re-psn/re-psn.env
 EnvironmentFile=-/etc/open-net/open-net.env
 Restart=on-failure
 RestartSec=2
