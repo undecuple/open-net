@@ -1,0 +1,66 @@
+package main
+
+import (
+	"context"
+	"net"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+	"time"
+)
+
+// TestCClientPair runs client/test_pair.c: two pair-kit handles on threads of one native process, against this
+// in-process server with its relay on. It checks the three relay modes (direct on loopback, relay only, direct only), 100
+// datagrams each way in each, a compat key mismatch refused on both sides, and a guest joining a room that is not there.
+func TestCClientPair(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the native pair fixture uses POSIX threads")
+	}
+	cc := ""
+	for _, name := range []string{"cc", "gcc", "clang"} {
+		if path, err := exec.LookPath(name); err == nil {
+			cc = path
+			break
+		}
+	}
+	if cc == "" {
+		t.Skip("no C compiler on PATH; client/test_pair.c not run")
+	}
+	exe := filepath.Join(t.TempDir(), "test_pair")
+	args := []string{"-std=gnu11", "-Wall", "-Wextra", "-pthread", "../client/psnr.c", "../client/psnr_pair.c", "../client/test_pair.c", "-o", exe}
+	if out, err := exec.Command(cc, args...).CombinedOutput(); err != nil {
+		t.Fatalf("build native pair test: %v\n%s", err, out)
+	}
+	s, addr := startRelay(t, true)
+	_, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, exe, port).CombinedOutput()
+	if err != nil || !strings.Contains(string(out), "native pair passed") {
+		t.Fatalf("native pair: %v (context %v)\n%s", err, ctx.Err(), out)
+	}
+	for _, want := range []string{"fallback: ready, path direct", "relay only: ready, path relay", "direct only: ready, path direct", "incompatible: both sides refused", "missing room:"} {
+		if !strings.Contains(string(out), want) {
+			t.Errorf("output lacks %q:\n%s", want, out)
+		}
+	}
+	// Closing a pair leaves its room, and the process exit closes the rest: nothing may remain on the server.
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		s.mu.Lock()
+		clean := len(s.clients) == 0 && len(s.rooms) == 0
+		s.mu.Unlock()
+		if clean {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("native pair clients or rooms remained on the server after the test process exited")
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
