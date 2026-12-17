@@ -161,6 +161,41 @@ func TestRelayRateNoOldName(t *testing.T) {
 	}
 }
 
+// TestRePSNAliases: after the open-net rename, RE_PSN_<FLAG> works for every flag (new-only ones too) when
+// OPEN_NET_<FLAG> is not set, with a notice that names both variables and no value; OPEN_NET_ wins when both are set;
+// RE_PSN_ is tried before PSNR_.
+func TestRePSNAliases(t *testing.T) {
+	t.Cleanup(func() { envNotices = nil })
+	if got := rePSNEnvName("max-rooms"); got != "RE_PSN_MAX_ROOMS" {
+		t.Fatal(got)
+	}
+	for _, flag := range []string{"max-rooms", "relay-rate-room"} { // an old flag and a new-only one
+		envNotices = nil
+		t.Setenv(rePSNEnvName(flag), "9")
+		if got, err := envInt(flag, 1); err != nil || got != 9 {
+			t.Fatalf("%s: got %d, %v from %s", flag, got, err, rePSNEnvName(flag))
+		}
+		if len(envNotices) != 1 || envNotices[0].old != rePSNEnvName(flag) || envNotices[0].new != envName(flag) ||
+			!strings.Contains(envNotices[0].msg, "until 1.0") {
+			t.Fatalf("%s: notices %+v", flag, envNotices)
+		}
+		envNotices = nil
+		t.Setenv(envName(flag), "4")
+		if got, err := envInt(flag, 1); err != nil || got != 4 {
+			t.Fatalf("%s: new name lost to the alias: %d %v", flag, got, err)
+		}
+		if len(envNotices) != 1 || !strings.Contains(envNotices[0].msg, "differ") {
+			t.Fatalf("%s: differing notice %+v", flag, envNotices)
+		}
+	}
+	envNotices = nil
+	t.Setenv("RE_PSN_MAX_CONNS", "7")
+	t.Setenv("PSNR_MAX_CONNS", "8")
+	if got, err := envInt("max-conns", 1); err != nil || got != 7 {
+		t.Fatalf("RE_PSN_ before PSNR_: got %d %v", got, err)
+	}
+}
+
 // TestNewOnlyEnvLists: scripts/check-deploy.sh leaves the same flags out of the
 // example's deprecated names as newOnlyEnv leaves out of lookupEnv.
 func TestNewOnlyEnvLists(t *testing.T) {
