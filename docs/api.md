@@ -650,8 +650,8 @@ has no request-rate limiter. Apply a request-rate limit at your reverse proxy if
 `/api/stats` is, and `-public-rooms` does not open it. When it is off, `/metrics` behaves like an unknown path and returns 404
 after the usual token check. Values are read into the same one-second snapshot as `/api/stats`, so a value both report is
 the same in both. Some metrics have no `/api/stats` field: `re_psn_connections_open`, `re_psn_relay_streams`,
-`re_psn_requests_refused_before_sign_in_total`, `re_psn_udp_probes_accepted_total`, `re_psn_relay_datagrams_total`, and
-the `re_psn_tcp_refusals_total` reasons other than the first three.
+`re_psn_requests_refused_before_sign_in_total`, `re_psn_udp_probes_accepted_total`, `re_psn_relay_datagrams_total`,
+`re_psn_relay_rooms_active`, and the `re_psn_tcp_refusals_total` reasons other than the first three.
 
 Every family has `# HELP` and `# TYPE` lines. Counters count since start and reset when the server restarts. Labels take
 only the fixed values listed here; no online ID, address, room ID or code, title, communication ID or token is ever a label
@@ -675,6 +675,9 @@ or a value.
 | `re_psn_relay_datagrams_total` | counter | | not in `/api/stats`: datagrams the relay forwarded; their payload is in `re_psn_relay_bytes_total`, which also counts stream bytes |
 | `re_psn_relay_throttled_bytes_total` | counter | | `relay_throttled_bytes` |
 | `re_psn_relay_dropped_bytes_total` | counter | | `relay_dropped_bytes` |
+| `re_psn_relay_rate_bytes` | gauge | `window`: `10s`, `60s` | `relay_load.rate_10s` and `relay_load.rate_60s`, rounded to whole bytes per second |
+| `re_psn_relay_cap_bytes` | gauge | | `relay_load.cap`, the `-relay-rate-total` value in bytes per second, 0 for none |
+| `re_psn_relay_rooms_active` | gauge | | the number of rooms with relay traffic in the last 60 s (the rooms `relay_load.top_rooms` is taken from); only the count, never a room |
 
 `re_psn_udp_probes_accepted_total` counts every accepted probe, so a player who probes again is counted again;
 `re_psn_players_udp_verified` counts the players connected now with an accepted probe. Relay streams carry bytes, not
@@ -687,7 +690,7 @@ scraper ignores ones it does not know.
 relay has carried since start; not interface traffic, so it is not a bandwidth figure), `relay_throttled_bytes` (stream bytes a relay
 rate cap held back before passing them on; they are in `relay_bytes` too) and `relay_dropped_bytes` (relayed datagram payload dropped by a
 cap, also counted under `udp_drops.relay_rate`), `limits` (`max_rooms`, `max_player_rooms`,
-`max_conns`, `max_conns_per_addr`, `max_req_rate`, `max_udp_rate`, `relay_rate`, `relay_rate_total`; 0 means no limit, except for `max_rooms`, where 0 allows no rooms; with `-title-rules` also `title_rules_state`,
+`max_conns`, `max_conns_per_addr`, `max_req_rate`, `max_udp_rate`, `relay_rate`, `relay_rate_total`, `relay_rate_room`; 0 means no limit, except for `max_rooms`, where 0 allows no rooms; with `-title-rules` also `title_rules_state`,
 `loaded` or `reload_failed`, `title_rules`, the rules as written, one entry per title plus one marked `defaults`, and
 `title_rules_shown_only`, the rule fields read and shown but not applied, now `["max_players"]`) and `tcp_refusals` (`conns`, connections turned
 away because `-max-conns` were already open; `conns_per_addr`, connections turned
@@ -695,6 +698,33 @@ away for too many from one address; `req_rate`, connections closed for sending r
 when the server restarts. They are aggregate: no address and no player appears in these fields. Servers before this change do not
 send them, so a reader treats a missing field as "not reported". The page's access rules are unchanged: protected by `-http-token`
 when set.
+
+### Relay load
+
+`relay_bytes` only counts up. `relay_load` says how fast the relay runs now, against what cap, and which rooms use it. It is
+named `relay_load` because `relay` is the on/off switch above, and it is always present (all zero with `-relay` off):
+
+```json
+"relay_load": {
+  "rate_10s": 412000.0, "rate_60s": 388500.5,
+  "cap": 1000000, "headroom_pct": 61.1,
+  "top_rooms": [{"id": 4611686018427, "title": "NPWR00123_00", "rate_60s": 301000.0}]
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `rate_10s`, `rate_60s` | relay payload bytes per second, averaged over the last 10 s and the last 60 s, streams and datagrams, both directions; the bytes of the window over the window, so the first minute after start counts the seconds not lived yet as quiet |
+| `cap` | the `-relay-rate-total` value in bytes per second, 0 for none |
+| `headroom_pct` | 100 × (1 − `rate_60s` / `cap`), or `null` without a cap; it is below 0 if the minute's average went over the cap |
+| `top_rooms` | up to 5 rooms with the highest `rate_60s`, highest first (equal rates by room ID); `id` and `title` are the room's `id` and communication ID as `rooms` shows them, `rate_60s` its own 60 s average. Rooms with no relay traffic in the last minute are left out, and so are invite-only rooms (`rooms` does not list them either; their traffic is still in the rates and in `re_psn_relay_rooms_active`); `[]` when none |
+
+The rates are payload bytes the relay carried (`relay_bytes`), not interface traffic, and are read once a second by a sampler that runs
+with `-relay`, so they move in steps of a second. A relayed packet counts for the room both its players are in (the oldest, if
+they share several). A stream is attached to its room when it is offered: bytes it carries after that room has closed count in no room
+(they are in the total), and so does anything between two players who share no open room. A room's count ends when the room closes.
+`top_rooms` carries the IDs and titles of public rooms, which `/api/stats` already shows to a holder of the token; `/metrics` never
+has them, only `re_psn_relay_rooms_active`.
 
 ### Verified players
 
