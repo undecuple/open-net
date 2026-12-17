@@ -8,11 +8,11 @@ CC      ?= cc
 AR      ?= ar
 CFLAGS  ?= -O2
 VERSION := $(shell cat ../VERSION 2>/dev/null || echo 0)
-OBJS    := psnr.o psnr_app.o psnr_pair.o psnr_lockstep.o
+OBJS    := psnr.o psnr_app.o psnr_peer.o psnr_pair.o psnr_lockstep.o
 
 all: libpsnr.a psnr.pc
 
-%.o: %.c psnr.h psnr_app.h psnr_pair.h psnr_lockstep.h
+%.o: %.c psnr.h psnr_app.h psnr_peer_internal.h psnr_pair.h psnr_lockstep.h
 	$(CC) -std=gnu11 -Wall -Wextra $(CFLAGS) -c $< -o $@
 
 libpsnr.a: $(OBJS)

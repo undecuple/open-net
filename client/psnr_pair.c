@@ -20,54 +20,19 @@
 #include <string.h>
 #include <time.h>
 
-#ifdef _WIN32
-#  if !defined(_WIN32_WINNT) || _WIN32_WINNT < 0x0600
-#    undef _WIN32_WINNT
-#    define _WIN32_WINNT 0x0600   /* WSAPoll, GetTickCount64 */
-#  endif
-#  define WIN32_LEAN_AND_MEAN
-#  include <winsock2.h>
-#  include <ws2tcpip.h>
-#  ifdef _MSC_VER
-#    pragma comment(lib, "ws2_32.lib")
-#  endif
-   typedef SOCKET sock_t;
-   typedef int sa_len_t;
-#  define BAD_SOCK INVALID_SOCKET
-#  define sock_close closesocket
-#  define WOULD_BLOCK() (WSAGetLastError() == WSAEWOULDBLOCK)
-#  define poll WSAPoll
-   typedef WSAPOLLFD pollfd_t;
-#  ifndef SIO_UDP_CONNRESET
-#    define SIO_UDP_CONNRESET _WSAIOW(IOC_VENDOR, 12)
-#  endif
-#else
-#  include <sys/types.h>
-#  include <sys/socket.h>
-#  include <netinet/in.h>
-#  include <fcntl.h>
-#  include <unistd.h>
-#  include <errno.h>
-#  include <poll.h>
-   typedef int sock_t;
-   typedef socklen_t sa_len_t;
-#  define BAD_SOCK (-1)
-#  define sock_close close
-#  define WOULD_BLOCK() (errno == EAGAIN || errno == EWOULDBLOCK)
-   typedef struct pollfd pollfd_t;
-#endif
+#include "psnr_peer_internal.h"   /* the socket layer, framing and hello shared with the room kit */
 
-#define TAG_HELLO 0xC1
-#define TAG_PING  0xC2
-#define TAG_PONG  0xC3
-#define TAG_DATA  0xC4
+#define TAG_HELLO PSNR_PEER_TAG_HELLO
+#define TAG_PING  PSNR_PEER_TAG_PING
+#define TAG_PONG  PSNR_PEER_TAG_PONG
+#define TAG_DATA  PSNR_PEER_TAG_DATA
 
-#define PAIR_VERSION 1
-#define HELLO_LEN (5 + PSNR_PAIR_KEY_LEN + PSNR_ONLINE_ID_MAX) /* tag, "PK", version, flags, key, name */
-#define HF_HOST   1u   /* the sender is the host */
-#define HF_ACK    2u   /* the sender has seen the receiver's hello */
-#define HF_READY  4u   /* the sender is READY */
-#define HF_REJECT 8u   /* the sender found the keys different */
+#define PAIR_VERSION PSNR_PEER_VERSION
+#define HELLO_LEN PSNR_PEER_HELLO_LEN
+#define HF_HOST   PSNR_PEER_HF_HOST
+#define HF_ACK    PSNR_PEER_HF_ACK
+#define HF_READY  PSNR_PEER_HF_READY
+#define HF_REJECT PSNR_PEER_HF_REJECT
 
 #define BUF_SIZE 65536
 #define HELLO_EVERY_MS 250
@@ -85,9 +50,6 @@
 
 /* PH_ACCESS: the host's room exists and SET_ROOM_ACCESS is out. */
 enum { PH_CONNECT, PH_PROBE, PH_ROOM, PH_ACCESS, PH_PEER };
-
-/* The server's code symbols (docs/api.md, "Invite-only rooms"). */
-#define CODE_SYMBOLS "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 
 struct psnr_pair {
     psnr_pair_config cfg;
@@ -126,16 +88,7 @@ struct psnr_pair {
     uint8_t wrap[BUF_SIZE];
 };
 
-static uint64_t now_ms(void)
-{
-#ifdef _WIN32
-    return GetTickCount64();
-#else
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (uint64_t)ts.tv_sec * 1000u + (uint64_t)ts.tv_nsec / 1000000u;
-#endif
-}
+#define now_ms psnr_peer_now_ms
 
 const char* psnr_pair_error_text(int error)
 {
@@ -195,47 +148,11 @@ int psnr_pair_config_from_env(psnr_pair_config* cfg)
     return server == 1 ? 1 : 0;
 }
 
-/* Exactly 8 code symbols, any case, O as 0, I and L as 1, into out (upper case, NUL). 1 if text[0..len) is one. */
-static int code_normalise(const char* text, size_t len, char out[PSNR_PAIR_CODE_LEN + 1])
-{
-    char tmp[PSNR_PAIR_CODE_LEN + 1];
-    size_t i;
-    if (len != PSNR_PAIR_CODE_LEN) return 0;
-    for (i = 0; i < len; i++) {
-        char ch = text[i];
-        if (ch >= 'a' && ch <= 'z') ch = (char)(ch - 'a' + 'A');
-        if (ch == 'O') ch = '0';
-        else if (ch == 'I' || ch == 'L') ch = '1';
-        if (ch == 0 || strchr(CODE_SYMBOLS, ch) == NULL) return 0;
-        tmp[i] = ch;
-    }
-    tmp[len] = 0;
-    memcpy(out, tmp, sizeof(tmp));
-    return 1;
-}
+#define code_normalise psnr_peer_code_normalise
 
 int psnr_pair_parse_room(const char* text, uint64_t* room, char code[PSNR_PAIR_CODE_LEN + 1])
 {
-    uint64_t id = 0;
-    char norm[PSNR_PAIR_CODE_LEN + 1];
-    size_t i, len;
-    int digits, id_ok;
-    if (room) *room = 0;
-    if (code) code[0] = 0;
-    if (!text || !text[0]) return PSNR_PAIR_ROOM_INVALID;
-    len = strlen(text);
-    for (i = 0, digits = 1; i < len; i++) if (text[i] < '0' || text[i] > '9') { digits = 0; break; }
-    id_ok = digits && psnr_room_parse64(text, &id) == 1 && id >= 1 && id <= PSNR_ROOM_MAX;
-    if (code_normalise(text, len, norm)) {
-        if (code) memcpy(code, norm, sizeof(norm));
-        if (room && id_ok) *room = id;   /* 8 digits: a room ID as well; see the header */
-        return PSNR_PAIR_ROOM_CODE;
-    }
-    if (id_ok) {
-        if (room) *room = id;
-        return PSNR_PAIR_ROOM_ID;
-    }
-    return PSNR_PAIR_ROOM_INVALID;
+    return psnr_peer_parse_room(text, room, code);   /* PSNR_PEER_ROOM_* equal PSNR_PAIR_ROOM_*; see the header */
 }
 
 const char* psnr_pair_code(const psnr_pair* p)
@@ -245,73 +162,20 @@ const char* psnr_pair_code(const psnr_pair* p)
 
 size_t psnr_pair_room_text(const psnr_pair* p, char* buf, size_t size)
 {
-    char tmp[PSNR_PAIR_ROOM_TEXT_MAX];
-    uint64_t room;
-    size_t n = 0, i;
-    if (!buf || size == 0) return 0;
-    if (p && p->code[0]) {
-        if (size < PSNR_PAIR_CODE_LEN + 1) return 0;
-        memcpy(buf, p->code, PSNR_PAIR_CODE_LEN + 1);
-        return PSNR_PAIR_CODE_LEN;
-    }
-    room = psnr_pair_room(p);
-    if (room == 0) { buf[0] = 0; return 0; }
-    do { tmp[n++] = (char)('0' + (int)(room % 10u)); room /= 10u; } while (room && n < sizeof(tmp) - 1);
-    if (n + 1 > size) return 0;
-    for (i = 0; i < n; i++) buf[i] = tmp[n - 1 - i];
-    buf[n] = 0;
-    return n;
+    return psnr_peer_room_text(p ? p->code : "", psnr_pair_room(p), buf, size);
 }
 
 /* ---- socket ---------------------------------------------------------------------------------------------------- */
 
 static int open_socket(psnr_pair* p)
 {
-    struct sockaddr_in sa;
-    sa_len_t len = (sa_len_t)sizeof(sa);
-    int rcvbuf = 1 << 20;
-#ifdef _WIN32
-    WSADATA wsa;
-    u_long on = 1;
-    BOOL off = FALSE;
-    DWORD ret = 0;
-    if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) return -1;
-#endif
-    p->s = socket(AF_INET, SOCK_DGRAM, 0);
-    if (p->s == BAD_SOCK) return -1;
-#ifdef _WIN32
-    if (ioctlsocket(p->s, FIONBIO, &on) != 0) return -1;
-    WSAIoctl(p->s, SIO_UDP_CONNRESET, &off, sizeof(off), NULL, 0, &ret, NULL, NULL); /* an ICMP error is not a read error */
-#else
-    {
-        int fl = fcntl(p->s, F_GETFL, 0);
-        if (fl < 0 || fcntl(p->s, F_SETFL, fl | O_NONBLOCK) < 0) return -1;
-    }
-#endif
-    setsockopt(p->s, SOL_SOCKET, SO_RCVBUF, (const char*)&rcvbuf, (int)sizeof(rcvbuf)); /* best effort */
-    memset(&sa, 0, sizeof(sa));
-    sa.sin_family = AF_INET;
-    sa.sin_addr.s_addr = htonl(INADDR_ANY);
-    sa.sin_port = 0;
-    if (bind(p->s, (struct sockaddr*)&sa, (int)sizeof(sa)) != 0) return -1;
-    if (getsockname(p->s, (struct sockaddr*)&sa, &len) != 0) return -1;
-    p->local_port = ntohs(sa.sin_port);
-    return 0;
+    return psnr_peer_open_socket(&p->s, &p->local_port);
 }
 
 /* 1 sent, 0 would block, -1 error */
 static int send_to(psnr_pair* p, const uint8_t ip[4], uint16_t port, const uint8_t* buf, size_t n)
 {
-    struct sockaddr_in sa;
-    int k;
-    if (p->s == BAD_SOCK) return -1;
-    memset(&sa, 0, sizeof(sa));
-    sa.sin_family = AF_INET;
-    memcpy(&sa.sin_addr, ip, 4);
-    sa.sin_port = htons(port);
-    k = (int)sendto(p->s, (const char*)buf, (int)n, 0, (struct sockaddr*)&sa, (int)sizeof(sa));
-    if (k >= 0) return 1;
-    return WOULD_BLOCK() ? 0 : -1;
+    return psnr_peer_sendto(p->s, ip, port, buf, n);
 }
 
 /* Milliseconds from t to now, 0 if t is later. A stamp can be later than a caller's earlier now_ms(): pump() handles
@@ -336,11 +200,8 @@ static int send_direct(psnr_pair* p, const uint8_t* buf, size_t n)
 
 static int send_relay(psnr_pair* p, const uint8_t* buf, size_t n)
 {
-    size_t w;
-    if (!p->c || !p->relay_avail || !p->peer_user) return -1;
-    w = psnr_relay_wrap(p->c, p->peer_user, buf, n, p->wrap, sizeof(p->wrap));
-    if (!w) return -1;
-    return send_to(p, p->server_ip, p->server_port, p->wrap, w);
+    if (!p->relay_avail) return -1;
+    return psnr_peer_send_relay(p->c, p->s, p->server_ip, p->server_port, p->peer_user, buf, n, p->wrap, sizeof(p->wrap));
 }
 
 static int send_on(psnr_pair* p, int path, const uint8_t* buf, size_t n)
@@ -378,13 +239,8 @@ static void begin_peer(psnr_pair* p, uint32_t user, uint16_t member, const uint8
 static void send_hello(psnr_pair* p, unsigned flags, int direct, int relay)
 {
     uint8_t h[HELLO_LEN];
-    size_t i;
-    h[0] = TAG_HELLO; h[1] = 'P'; h[2] = 'K'; h[3] = PAIR_VERSION;
-    h[4] = (uint8_t)(flags | (p->host ? HF_HOST : 0u) | (p->got_hello ? HF_ACK : 0u) |
-                     (p->state == PSNR_PAIR_READY ? HF_READY : 0u));
-    memcpy(h + 5, p->cfg.compat_key, PSNR_PAIR_KEY_LEN);
-    memset(h + 5 + PSNR_PAIR_KEY_LEN, 0, PSNR_ONLINE_ID_MAX);
-    for (i = 0; i < PSNR_ONLINE_ID_MAX && p->cfg.name[i]; i++) h[5 + PSNR_PAIR_KEY_LEN + i] = (uint8_t)p->cfg.name[i];
+    psnr_peer_hello_build(h, flags | (p->host ? HF_HOST : 0u) | (p->got_hello ? HF_ACK : 0u) |
+                             (p->state == PSNR_PAIR_READY ? HF_READY : 0u), p->cfg.compat_key, p->cfg.name);
     if (direct) send_direct(p, h, sizeof(h));
     if (relay) send_relay(p, h, sizeof(h));
     p->last_hello = now_ms();
@@ -418,9 +274,10 @@ static void incompatible(psnr_pair* p, int tell)
 static void on_hello(psnr_pair* p, const uint8_t* pkt, size_t len, int via_relay, uint16_t src_port)
 {
     unsigned flags;
-    if (len != HELLO_LEN || pkt[1] != 'P' || pkt[2] != 'K') return;
-    flags = pkt[4];
-    if (pkt[3] != PAIR_VERSION || (flags & HF_REJECT) || memcmp(pkt + 5, p->cfg.compat_key, PSNR_PAIR_KEY_LEN) != 0) {
+    psnr_peer_hello hello;
+    if (!psnr_peer_hello_parse(pkt, len, &hello)) return;
+    flags = hello.flags;
+    if (hello.version != PAIR_VERSION || (flags & HF_REJECT) || memcmp(hello.key, p->cfg.compat_key, PSNR_PAIR_KEY_LEN) != 0) {
         incompatible(p, !(flags & HF_REJECT));
         return;
     }
@@ -430,13 +287,7 @@ static void on_hello(psnr_pair* p, const uint8_t* pkt, size_t len, int via_relay
         if (p->path == PSNR_PAIR_PATH_RELAY) p->path = PSNR_PAIR_PATH_DIRECT;
     }
     if (!p->got_hello) {
-        size_t i;
-        for (i = 0; i < PSNR_ONLINE_ID_MAX; i++) {
-            uint8_t ch = pkt[5 + PSNR_PAIR_KEY_LEN + i];
-            if (ch == 0) break;
-            p->peer_name[i] = (ch >= 0x20 && ch < 0x7F) ? (char)ch : '?';
-        }
-        p->peer_name[i] = 0;
+        memcpy(p->peer_name, hello.name, sizeof(p->peer_name));
         p->got_hello = 1;
     }
     if (flags & (HF_ACK | HF_READY)) p->peer_acked = 1;
@@ -465,9 +316,8 @@ static void on_kit(psnr_pair* p, const uint8_t* pkt, size_t len, int via_relay, 
         p->peer_acked = 1;   /* only a READY peer sends these */
         maybe_ready(p);
         if (pkt[0] == TAG_PING && len == 5) {
-            uint8_t pong[5];
-            memcpy(pong, pkt, 5);
-            pong[0] = TAG_PONG;
+            uint8_t pong[PSNR_PEER_PING_LEN];
+            psnr_peer_pong_from_ping(pong, pkt);
             send_on(p, via_relay ? PSNR_PAIR_PATH_RELAY : PSNR_PAIR_PATH_DIRECT, pong, sizeof(pong));
         } else if (pkt[0] == TAG_PONG && len == 5) {
             if (psnr_get32(pkt + 1) == p->ping_id && p->ping_id) {
@@ -514,23 +364,12 @@ static void io_once(psnr_pair* p, int wait_ms)
     int polled = 0, budget = 64;
     if (p->s == BAD_SOCK) return;
     while (!p->pend_len && budget-- > 0 && p->state != PSNR_PAIR_FAILED) {
-        struct sockaddr_in sa;
-        sa_len_t sl = (sa_len_t)sizeof(sa);
-        int n = (int)recvfrom(p->s, (char*)p->rx, (int)sizeof(p->rx), 0, (struct sockaddr*)&sa, &sl);
-        if (n < 0) {
-            pollfd_t pf;
-            if (polled || wait_ms <= 0 || !WOULD_BLOCK()) return;
-            pf.fd = p->s; pf.events = POLLIN; pf.revents = 0;
-            poll(&pf, 1, wait_ms);
-            polled = 1;
-            continue;
-        }
+        uint8_t ip[4];
+        uint16_t port;
+        int n = psnr_peer_recvfrom(p->s, p->rx, sizeof(p->rx), ip, &port, polled ? 0 : wait_ms);   /* waits once, for the first */
+        if (n < 0) return;
         polled = 1;
-        if (n > 0) {
-            uint8_t ip[4];
-            memcpy(ip, &sa.sin_addr, 4);
-            on_datagram(p, ip, ntohs(sa.sin_port), (size_t)n);
-        }
+        if (n > 0) on_datagram(p, ip, port, (size_t)n);
     }
 }
 
@@ -696,13 +535,12 @@ static void peer_tick(psnr_pair* p, uint64_t now)
     if (now >= p->next_probe) { send_probe(p); p->next_probe = now + PROBE_EVERY_MS; }
     if (p->state == PSNR_PAIR_READY) {
         if (now >= p->next_ping) {
-            uint8_t ping[5];
+            uint8_t ping[PSNR_PEER_PING_LEN];
             p->next_ping = now + PING_EVERY_MS;
             p->ping_id++;
             if (!p->ping_id) p->ping_id = 1;
             p->ping_t = now;
-            ping[0] = TAG_PING;
-            psnr_put32(ping + 1, p->ping_id);
+            psnr_peer_ping_build(ping, p->ping_id);
             send_on(p, p->path, ping, sizeof(ping));
         }
         return;

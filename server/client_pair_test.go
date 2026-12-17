@@ -50,7 +50,7 @@ func TestCClientPair(t *testing.T) {
 		t.Skip("no C compiler on PATH; client/test_pair.c not run")
 	}
 	exe := filepath.Join(t.TempDir(), "test_pair")
-	args := []string{"-std=gnu11", "-Wall", "-Wextra", "-pthread", "../client/psnr.c", "../client/psnr_pair.c", "../client/test_pair.c", "-o", exe}
+	args := []string{"-std=gnu11", "-Wall", "-Wextra", "-pthread", "../client/psnr.c", "../client/psnr_peer.c", "../client/psnr_pair.c", "../client/test_pair.c", "-o", exe}
 	if out, err := exec.Command(cc, args...).CombinedOutput(); err != nil {
 		t.Fatalf("build native pair test: %v\n%s", err, out)
 	}
