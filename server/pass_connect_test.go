@@ -1177,7 +1177,7 @@ func TestConnectFlags(t *testing.T) {
 		}
 	})
 	for name, env := range map[string][]string{
-		"RE_PSN names": {"OPEN_NET_PASS_MAX_UNAUTH_CONNS=7", "OPEN_NET_PASS_MAX_UNAUTH_PER_ADDR=3"},
+		"OPEN_NET names": {"OPEN_NET_PASS_MAX_UNAUTH_CONNS=7", "OPEN_NET_PASS_MAX_UNAUTH_PER_ADDR=3"},
 		"PSNR names":   {"PSNR_PASS_MAX_UNAUTH_CONNS=7", "PSNR_PASS_MAX_UNAUTH_PER_ADDR=3"},
 	} {
 		t.Run(name, func(t *testing.T) {

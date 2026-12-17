@@ -86,7 +86,7 @@ exclude the static library from the default build and install. Try it offline fr
 server running as above:
 
 ```sh
-cmake -S client/examples/fetchcontent -B build/example -DFETCHCONTENT_SOURCE_DIR_RE_PSN="$PWD"
+cmake -S client/examples/fetchcontent -B build/example -DFETCHCONTENT_SOURCE_DIR_OPEN_NET="$PWD"
 cmake --build build/example
 ./build/example/psnr_minimal 127.0.0.1 36100 demo_one
 ```
@@ -94,7 +94,7 @@ cmake --build build/example
 Expect `HELLO` followed by `ROOM_LIST`. To fetch with Git instead, use a fresh build directory and replace the
 source override with `-DOPEN_NET_REVISION=<full-commit-sha>` for a reviewed commit that provides `psnr::sources`.
 
-For your own port, copy the example through `FetchContent_MakeAvailable(re_psn)`, enable C in your project
+For your own port, copy the example through `FetchContent_MakeAvailable(open_net)`, enable C in your project
 (`LANGUAGES C CXX` for a C++ port), then use your existing executable target:
 
 ```cmake
