@@ -6,7 +6,7 @@
     "flake.nix", "go.mod", "setup.sh"
   ],
   "top_directories": [
-    ".github", "app", "client", "deploy", "docker", "docs", "lab", "scripts",
+    ".devin", ".github", "app", "client", "deploy", "docker", "docs", "lab", "scripts",
     "server", "site", "tools"
   ]
 }
