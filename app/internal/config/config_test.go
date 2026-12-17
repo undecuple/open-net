@@ -224,3 +224,56 @@ func TestSetupDoneKeepsUnknownLines(t *testing.T) {
 		t.Fatalf("got:\n%s\nwant:\n%s", b, want)
 	}
 }
+
+// TestMigrateFromRePSN: the first run after the open-net rename moves the old re-psn folder (settings, profile, saved
+// servers) to open-net and renames re-psn.ini; a second run, a new install and an existing new folder change nothing.
+func TestMigrateFromRePSN(t *testing.T) {
+	root := t.TempDir()
+	old := filepath.Join(root, "re-psn")
+	if err := os.MkdirAll(filepath.Join(old, "profile"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for name, body := range map[string]string{"re-psn.ini": "[play]\nserver = a:1\n", "servers.json": "[]", "profile/id": "k"} {
+		if err := os.WriteFile(filepath.Join(old, name), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	p := filepath.Join(root, "open-net", FileName)
+	if got := migrateFromRePSN(p); got != p {
+		t.Fatalf("path %q, want %q", got, p)
+	}
+	if b, err := os.ReadFile(p); err != nil || string(b) != "[play]\nserver = a:1\n" {
+		t.Fatalf("settings not moved: %q %v", b, err)
+	}
+	for _, name := range []string{"servers.json", "profile/id"} {
+		if _, err := os.Stat(filepath.Join(root, "open-net", name)); err != nil {
+			t.Fatalf("%s not moved: %v", name, err)
+		}
+	}
+	if _, err := os.Stat(old); !os.IsNotExist(err) {
+		t.Fatalf("old folder still there: %v", err)
+	}
+	if got := migrateFromRePSN(p); got != p { // second run: nothing to do
+		t.Fatalf("second run %q", got)
+	}
+	fresh := filepath.Join(t.TempDir(), "open-net", FileName)
+	if got := migrateFromRePSN(fresh); got != fresh { // new install
+		t.Fatalf("new install %q", got)
+	}
+	if _, err := os.Stat(filepath.Dir(fresh)); !os.IsNotExist(err) {
+		t.Fatalf("a new install must not create the folder here: %v", err)
+	}
+	both := t.TempDir() // both folders exist: the new one wins, the old one is left alone
+	for _, d := range []string{"re-psn", "open-net"} {
+		if err := os.MkdirAll(filepath.Join(both, d), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	bp := filepath.Join(both, "open-net", FileName)
+	if got := migrateFromRePSN(bp); got != bp {
+		t.Fatalf("both exist: %q", got)
+	}
+	if _, err := os.Stat(filepath.Join(both, "re-psn")); err != nil {
+		t.Fatalf("the old folder must be left when the new one exists: %v", err)
+	}
+}
