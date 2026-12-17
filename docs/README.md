@@ -48,6 +48,7 @@ Words such as title, online ID, room, push, PROBE, PUNCH, relay and pass are exp
 Start guides, one page per toolkit: what open-net gives it today, five steps to two players in a room, and where to ask.
 
 - [Start guide: ps3recomp ports](guides/ps3recomp.md): the NP bridge already in ps3recomp, `open-net dev` and two instances.
+- [Start guide: N64Recomp ports](guides/n64recomp.md): no adapter yet; the lockstep kit on the pair kit in the port's own code.
 
 The pages for every kind of port:
 
