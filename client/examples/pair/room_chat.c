@@ -28,7 +28,7 @@ static const char* link_name(int link)
     }
 }
 
-static void who(const psnr_room* r)
+static void who(const psnr_room_kit* r)
 {
     psnr_room_member m;
     int i;
@@ -55,7 +55,7 @@ static void show_event(const psnr_room_event* ev)
 int main(int argc, char** argv)
 {
     psnr_room_config cfg;
-    psnr_room* r;
+    psnr_room_kit* r;
     int state, shown_room = 0;
     char text[PSNR_ROOMKIT_TEXT_MAX];
     psnr_room_event ev;

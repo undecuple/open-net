@@ -21,7 +21,7 @@ psnr_room_config cfg;
 psnr_room_config_from_env(&cfg);    /* PSNR_SERVER, PSNR_TITLE, PSNR_ROOM, PSNR_PAIR_RELAY, PSNR_ROOM_MAX */
 snprintf(cfg.name, sizeof cfg.name, "%s", player_name);
 memcpy(cfg.compat_key, build_and_settings_hash, PSNR_ROOMKIT_KEY_LEN);
-psnr_room* r = psnr_room_start(&cfg);              /* role: host unless PSNR_ROOM was set */
+psnr_room_kit* r = psnr_room_start(&cfg);              /* role: host unless PSNR_ROOM was set */
 
 while (psnr_room_step(r, 50) == PSNR_ROOM_CONNECTING_SERVER) {}
 if (psnr_room_state(r) == PSNR_ROOM_FAILED) { show_to_player(psnr_room_error_text(psnr_room_error(r))); return; }

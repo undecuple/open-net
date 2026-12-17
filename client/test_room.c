@@ -25,7 +25,7 @@ enum { S_START, S_LINK, S_EXCH, S_LEAVE, S_OWNER, S_FINISH };
 typedef struct {
     int idx;
     const char* name;
-    psnr_room* room;
+    psnr_room_kit* room;
     int linked, leave_stage, left_room;
     int got[4];                       /* datagrams accepted per epoch */
     unsigned char seen[4][PLAYERS + 1][N_DIR + 1];   /* epoch, sender slot, seq (N_DIR = the broadcast) */
@@ -368,7 +368,7 @@ static void run_mode(const char* label, int relay)
 static void unit_checks(void)
 {
     psnr_room_config cfg;
-    psnr_room* r;
+    psnr_room_kit* r;
     uint64_t room = 0;
     char code[PSNR_ROOMKIT_CODE_LEN + 1];
     char text[PSNR_ROOMKIT_TEXT_MAX];
@@ -421,7 +421,7 @@ static void unit_checks(void)
 static void missing_room(void)
 {
     psnr_room_config cfg;
-    psnr_room* r;
+    psnr_room_kit* r;
     char text[16];
     psnr_room_config_init(&cfg);
     snprintf(cfg.host, sizeof(cfg.host), "127.0.0.1");

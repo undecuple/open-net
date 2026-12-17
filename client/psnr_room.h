@@ -15,7 +15,7 @@
  * regularly even when the game has nothing to read. Both psnr_room_step and psnr_room_recv leave a received game datagram
  * for the next psnr_room_recv and read no further until it is taken.
  *
- * Not thread-safe: one thread per psnr_room at a time. IPv4 only, whole datagrams only, no reliability, no ordering.
+ * Not thread-safe: one thread per psnr_room_kit at a time. IPv4 only, whole datagrams only, no reliability, no ordering.
  *
  * Framing: the same as the pair kit's. Every datagram on the channel starts with one tag byte the game never sees:
  * 0xC1 hello, 0xC2 ping, 0xC3 pong, 0xC4 game datagram. A game datagram grows by 1 byte direct
@@ -41,7 +41,7 @@ extern "C" {
 #endif
 
 /**
- * @defgroup psnr_room Room kit
+ * @defgroup psnr_room_kit Room kit
  * @brief Up to 8 players: rooms, per-member punching with relay fallback, a build check and datagrams.
  * @{
  */
@@ -154,7 +154,7 @@ typedef struct psnr_room_config {
 } psnr_room_config;
 
 /** @brief A room (opaque); made by psnr_room_start, freed by psnr_room_close. */
-typedef struct psnr_room psnr_room;
+typedef struct psnr_room_kit psnr_room_kit;
 
 /** @brief One member as psnr_room_member_info reports it. */
 typedef struct psnr_room_member {
@@ -213,7 +213,7 @@ int psnr_room_parse_text(const char* text, uint64_t* room, char code[PSNR_ROOMKI
  * @param cfg The config; copied.
  * @return The room, or NULL if cfg is NULL or memory ran out.
  */
-psnr_room* psnr_room_start(const psnr_room_config* cfg);
+psnr_room_kit* psnr_room_start(const psnr_room_config* cfg);
 
 /**
  * @brief Moves the room on and returns its state; waits at most timeout_ms.
@@ -226,38 +226,38 @@ psnr_room* psnr_room_start(const psnr_room_config* cfg);
  * @param timeout_ms The longest to wait, in milliseconds; 0 or less does not wait.
  * @return A PSNR_ROOM_* state; PSNR_ROOM_FAILED for a NULL room.
  */
-int psnr_room_step(psnr_room* r, int timeout_ms);
+int psnr_room_step(psnr_room_kit* r, int timeout_ms);
 
 /** @brief Steps until IN_ROOM or FAILED, or until timeout_ms has passed (the connect is capped at that too). */
-int psnr_room_wait(psnr_room* r, int timeout_ms);
+int psnr_room_wait(psnr_room_kit* r, int timeout_ms);
 
 /** @brief The current state, as psnr_room_step returned it. */
-int psnr_room_state(const psnr_room* r);
+int psnr_room_state(const psnr_room_kit* r);
 
 /** @brief The room's ID; 0 until IN_ROOM (for an invite-only room, until its code has arrived) and for a NULL room. */
-uint64_t psnr_room_id(const psnr_room* r);
+uint64_t psnr_room_id(const psnr_room_kit* r);
 
 /** @brief The invite code (8 upper-case characters), or "" without one. A joiner gets the code it joined with. Valid until psnr_room_close. The kit never prints it. */
-const char* psnr_room_code(const psnr_room* r);
+const char* psnr_room_code(const psnr_room_kit* r);
 
 /**
  * @brief Writes what the host shows the others: the code when there is one, else the room ID in decimal digits.
  *
  * @return The length written without the NUL. 0 with buf "" if there is no room yet; 0 with buf untouched if it does not fit.
  */
-size_t psnr_room_text(const psnr_room* r, char* buf, size_t size);
+size_t psnr_room_text(const psnr_room_kit* r, char* buf, size_t size);
 
 /** @brief This player's member id in the room; 0 until IN_ROOM. */
-uint16_t psnr_room_my_id(const psnr_room* r);
+uint16_t psnr_room_my_id(const psnr_room_kit* r);
 
 /** @brief The owner's member id (this player's own if it owns the room); 0 until IN_ROOM. Changes with PSNR_ROOM_EV_OWNER_CHANGED. */
-uint16_t psnr_room_owner_id(const psnr_room* r);
+uint16_t psnr_room_owner_id(const psnr_room_kit* r);
 
 /** @brief Nonzero if this player is the owner. */
-int psnr_room_is_owner(const psnr_room* r);
+int psnr_room_is_owner(const psnr_room_kit* r);
 
 /** @brief How many OTHER members are in the room now (not this player; not members that left). Their links may be in any state. */
-int psnr_room_member_count(const psnr_room* r);
+int psnr_room_member_count(const psnr_room_kit* r);
 
 /**
  * @brief Describes the other member at index, 0 to psnr_room_member_count - 1, in the order they were noticed.
@@ -266,10 +266,10 @@ int psnr_room_member_count(const psnr_room* r);
  *
  * @return 1 and *info filled, or 0 if index is out of range.
  */
-int psnr_room_member_info(const psnr_room* r, int index, psnr_room_member* info);
+int psnr_room_member_info(const psnr_room_kit* r, int index, psnr_room_member* info);
 
 /** @brief The same, by member id: 1 and *info filled, or 0 if no such member is in the room. */
-int psnr_room_member_info_by_id(const psnr_room* r, uint16_t member_id, psnr_room_member* info);
+int psnr_room_member_info_by_id(const psnr_room_kit* r, uint16_t member_id, psnr_room_member* info);
 
 /**
  * @brief Takes the oldest event, if any. Events stay readable after FAILED. At most 128 wait; if the caller does not poll,
@@ -277,7 +277,7 @@ int psnr_room_member_info_by_id(const psnr_room* r, uint16_t member_id, psnr_roo
  *
  * @return 1 and *ev filled, or 0 if there is none.
  */
-int psnr_room_next_event(psnr_room* r, psnr_room_event* ev);
+int psnr_room_next_event(psnr_room_kit* r, psnr_room_event* ev);
 
 /**
  * @brief Sends one game datagram to a linked member, direct or relayed as its link says. UDP semantics: nothing is queued,
@@ -290,14 +290,14 @@ int psnr_room_next_event(psnr_room* r, psnr_room_event* ev);
  * @return 1 sent, 0 dropped because the socket's buffer was full, -1 on an error (not IN_ROOM, bad length, no such member,
  *         link not up, a lost relay).
  */
-int psnr_room_send(psnr_room* r, uint16_t member_id, const void* data, size_t len);
+int psnr_room_send(psnr_room_kit* r, uint16_t member_id, const void* data, size_t len);
 
 /**
  * @brief Sends one game datagram to every linked member.
  *
  * @return How many members it was sent to (0 when none is linked, which is not an error), -1 on an error (not IN_ROOM, bad length).
  */
-int psnr_room_broadcast(psnr_room* r, const void* data, size_t len);
+int psnr_room_broadcast(psnr_room_kit* r, const void* data, size_t len);
 
 /**
  * @brief Receives the next game datagram from any linked member, waiting at most timeout_ms.
@@ -313,16 +313,16 @@ int psnr_room_broadcast(psnr_room* r, const void* data, size_t len);
  * @param timeout_ms  The longest to wait, in milliseconds; 0 or less does not wait.
  * @return The datagram's length (1 or more), 0 if none arrived in time, -1 on an error (not IN_ROOM, or the room FAILED since).
  */
-int psnr_room_recv(psnr_room* r, uint16_t* from_member, void* buf, size_t cap, int timeout_ms);
+int psnr_room_recv(psnr_room_kit* r, uint16_t* from_member, void* buf, size_t cap, int timeout_ms);
 
 /** @brief The reason the room FAILED (a PSNR_ROOM_E_* code); PSNR_ROOM_E_NONE otherwise. */
-int psnr_room_error(const psnr_room* r);
+int psnr_room_error(const psnr_room_kit* r);
 
 /** @brief A short sentence for an error code, a static string, never NULL. */
 const char* psnr_room_error_text(int error);
 
 /** @brief Leaves the room, closes the server connection and the UDP socket, and frees the room. NULL does nothing. */
-void psnr_room_close(psnr_room* r);
+void psnr_room_close(psnr_room_kit* r);
 
 /** @} */
 

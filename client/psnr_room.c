@@ -61,7 +61,7 @@ typedef struct {
     uint64_t ping_t, next_ping, next_hello, last_hello, t_punch;
 } member;
 
-struct psnr_room {
+struct psnr_room_kit {
     psnr_room_config cfg;
     int state, error, phase;
     int host;
@@ -165,7 +165,7 @@ int psnr_room_config_from_env(psnr_room_config* cfg)
 
 /* ---- events and members ---------------------------------------------------------------------------------------- */
 
-static void push_event(psnr_room* r, int type, uint16_t id, const char* name, int path, int reason)
+static void push_event(psnr_room_kit* r, int type, uint16_t id, const char* name, int path, int reason)
 {
     psnr_room_event* e;
     if (r->ev_count == EV_MAX) { r->ev_head = (r->ev_head + 1) % EV_MAX; r->ev_count--; }   /* drop the oldest */
@@ -179,7 +179,7 @@ static void push_event(psnr_room* r, int type, uint16_t id, const char* name, in
     e->reason = reason;
 }
 
-int psnr_room_next_event(psnr_room* r, psnr_room_event* ev)
+int psnr_room_next_event(psnr_room_kit* r, psnr_room_event* ev)
 {
     if (!r || !ev || r->ev_count == 0) return 0;
     *ev = r->ev[r->ev_head];
@@ -188,21 +188,21 @@ int psnr_room_next_event(psnr_room* r, psnr_room_event* ev)
     return 1;
 }
 
-static member* find_id(psnr_room* r, uint16_t id)
+static member* find_id(psnr_room_kit* r, uint16_t id)
 {
     int i;
     for (i = 0; i < PSNR_ROOMKIT_MAX_MEMBERS; i++) if (r->m[i].used && r->m[i].id == id) return &r->m[i];
     return NULL;
 }
 
-static member* find_user(psnr_room* r, uint32_t user)
+static member* find_user(psnr_room_kit* r, uint32_t user)
 {
     int i;
     for (i = 0; i < PSNR_ROOMKIT_MAX_MEMBERS; i++) if (r->m[i].used && r->m[i].user == user) return &r->m[i];
     return NULL;
 }
 
-static void add_member(psnr_room* r, const psnr_member* mb)
+static void add_member(psnr_room_kit* r, const psnr_member* mb)
 {
     member* m;
     int i;
@@ -231,26 +231,26 @@ static int addr_ok(const member* m)
     return m->port != 0 && (m->ip[0] | m->ip[1] | m->ip[2] | m->ip[3]) != 0;
 }
 
-static int send_direct(psnr_room* r, const member* m, const uint8_t* buf, size_t n)
+static int send_direct(psnr_room_kit* r, const member* m, const uint8_t* buf, size_t n)
 {
     if (!addr_ok(m)) return -1;
     return psnr_peer_sendto(r->s, m->ip, m->port, buf, n);
 }
 
-static int send_relay(psnr_room* r, const member* m, const uint8_t* buf, size_t n)
+static int send_relay(psnr_room_kit* r, const member* m, const uint8_t* buf, size_t n)
 {
     if (!r->relay_avail) return -1;
     return psnr_peer_send_relay(r->c, r->s, r->server_ip, r->server_port, m->user, buf, n, r->wrap, sizeof(r->wrap));
 }
 
-static int send_on(psnr_room* r, const member* m, int path, const uint8_t* buf, size_t n)
+static int send_on(psnr_room_kit* r, const member* m, int path, const uint8_t* buf, size_t n)
 {
     return path == PSNR_ROOM_LINK_RELAY ? send_relay(r, m, buf, n) : send_direct(r, m, buf, n);
 }
 
 /* ---- state ----------------------------------------------------------------------------------------------------- */
 
-static void fail(psnr_room* r, int error)
+static void fail(psnr_room_kit* r, int error)
 {
     if (r->state == PSNR_ROOM_FAILED) return;
     if (r->phase == PH_LIVE) push_event(r, PSNR_ROOM_EV_ROOM_CLOSED, 0, NULL, 0, error);
@@ -258,13 +258,13 @@ static void fail(psnr_room* r, int error)
     r->error = error;
 }
 
-static int relay_active(const psnr_room* r, const member* m, uint64_t now)
+static int relay_active(const psnr_room_kit* r, const member* m, uint64_t now)
 {
     if (r->cfg.relay == PSNR_ROOM_DIRECT_ONLY || !r->relay_avail) return 0;
     return r->cfg.relay == PSNR_ROOM_RELAY_ONLY || now - m->t_punch >= (uint64_t)r->cfg.fallback_ms;
 }
 
-static void send_hello(psnr_room* r, member* m, unsigned flags, int direct, int relay)
+static void send_hello(psnr_room_kit* r, member* m, unsigned flags, int direct, int relay)
 {
     uint8_t h[PSNR_PEER_HELLO_LEN];
     psnr_peer_hello_build(h, flags | (m->got_hello ? PSNR_PEER_HF_ACK : 0u) | (m->ready ? PSNR_PEER_HF_READY : 0u),
@@ -275,12 +275,12 @@ static void send_hello(psnr_room* r, member* m, unsigned flags, int direct, int 
 }
 
 /* every path that is allowed right now */
-static void send_hello_all(psnr_room* r, member* m, unsigned flags)
+static void send_hello_all(psnr_room_kit* r, member* m, unsigned flags)
 {
     send_hello(r, m, flags, r->cfg.relay != PSNR_ROOM_RELAY_ONLY, relay_active(r, m, now_ms()));
 }
 
-static void maybe_ready(psnr_room* r, member* m)
+static void maybe_ready(psnr_room_kit* r, member* m)
 {
     if (m->ready || m->link == PSNR_ROOM_LINK_INCOMPATIBLE) return;
     if (!m->got_hello || !m->peer_acked) return;
@@ -292,7 +292,7 @@ static void maybe_ready(psnr_room* r, member* m)
     send_hello_all(r, m, 0);   /* carries READY: the member needs no more from us */
 }
 
-static void incompatible(psnr_room* r, member* m, int why, int tell)
+static void incompatible(psnr_room_kit* r, member* m, int why, int tell)
 {
     int i;
     if (m->link == PSNR_ROOM_LINK_INCOMPATIBLE) return;
@@ -310,7 +310,7 @@ static void set_direct_seen(member* m)
 
 /* ---- incoming datagrams ----------------------------------------------------------------------------------------- */
 
-static void on_hello(psnr_room* r, member* m, const uint8_t* pkt, size_t len, int via_relay)
+static void on_hello(psnr_room_kit* r, member* m, const uint8_t* pkt, size_t len, int via_relay)
 {
     psnr_peer_hello hello;
     unsigned flags;
@@ -330,7 +330,7 @@ static void on_hello(psnr_room* r, member* m, const uint8_t* pkt, size_t len, in
 }
 
 /* pkt points into r->rx. */
-static void on_kit(psnr_room* r, member* m, const uint8_t* pkt, size_t len, int via_relay)
+static void on_kit(psnr_room_kit* r, member* m, const uint8_t* pkt, size_t len, int via_relay)
 {
     if (len < 1 || m->link == PSNR_ROOM_LINK_INCOMPATIBLE) return;
     switch (pkt[0]) {
@@ -366,7 +366,7 @@ static void on_kit(psnr_room* r, member* m, const uint8_t* pkt, size_t len, int 
 }
 
 /* The first hello from an address no member has learned: the member that owns it, or NULL. */
-static member* learn_source(psnr_room* r, const uint8_t ip[4], uint16_t port, const uint8_t* pkt, size_t len)
+static member* learn_source(psnr_room_kit* r, const uint8_t ip[4], uint16_t port, const uint8_t* pkt, size_t len)
 {
     psnr_peer_hello hello;
     member* by_name = NULL;
@@ -387,7 +387,7 @@ static member* learn_source(psnr_room* r, const uint8_t ip[4], uint16_t port, co
     return by_name;
 }
 
-static void on_datagram(psnr_room* r, const uint8_t ip[4], uint16_t port, size_t n)
+static void on_datagram(psnr_room_kit* r, const uint8_t ip[4], uint16_t port, size_t n)
 {
     int i;
     if (!r->c) return;
@@ -418,7 +418,7 @@ static void on_datagram(psnr_room* r, const uint8_t ip[4], uint16_t port, size_t
 }
 
 /* Reads what is waiting; waits for the first datagram up to wait_ms. Stops at a game datagram (left in r->pend_*). */
-static void io_once(psnr_room* r, int wait_ms)
+static void io_once(psnr_room_kit* r, int wait_ms)
 {
     int polled = 0, budget = 64;
     if (r->s == BAD_SOCK) return;
@@ -445,16 +445,16 @@ static int map_error(uint32_t code)
     }
 }
 
-static void send_room_request(psnr_room* r, uint64_t now);
+static void send_room_request(psnr_room_kit* r, uint64_t now);
 
-static void enter_live(psnr_room* r)
+static void enter_live(psnr_room_kit* r)
 {
     r->phase = PH_LIVE;
     r->state = PSNR_ROOM_IN_ROOM;
 }
 
 /* The host's room exists: ask for an invite-only room. */
-static void send_access_request(psnr_room* r, uint64_t now)
+static void send_access_request(psnr_room_kit* r, uint64_t now)
 {
     uint8_t body[9];
     psnr_put64(body, r->room);
@@ -466,7 +466,7 @@ static void send_access_request(psnr_room* r, uint64_t now)
 }
 
 /* ROOM_ACCESS: mode u8, code [8]. */
-static void on_access_reply(psnr_room* r, const psnr_msg* m)
+static void on_access_reply(psnr_room_kit* r, const psnr_msg* m)
 {
     if (m->type == PSNR_ERROR) {
         uint32_t e = m->len >= 4 ? psnr_get32(m->data) : 0;
@@ -482,7 +482,7 @@ static void on_access_reply(psnr_room* r, const psnr_msg* m)
     enter_live(r);
 }
 
-static void on_room_reply(psnr_room* r, const psnr_msg* m)
+static void on_room_reply(psnr_room_kit* r, const psnr_msg* m)
 {
     psnr_room_joined rj;
     if (m->type == PSNR_ERROR) {
@@ -508,7 +508,7 @@ static void on_room_reply(psnr_room* r, const psnr_msg* m)
     }
 }
 
-static void on_push(psnr_room* r, const psnr_msg* m)
+static void on_push(psnr_room_kit* r, const psnr_msg* m)
 {
     if (r->phase != PH_LIVE && r->phase != PH_ACCESS) return;
     if (m->type == PSNR_MEMBER_JOINED && m->len > 8) {
@@ -534,7 +534,7 @@ static void on_push(psnr_room* r, const psnr_msg* m)
     }
 }
 
-static void pump(psnr_room* r, uint64_t now)
+static void pump(psnr_room_kit* r, uint64_t now)
 {
     int i;
     if (!r->c || r->server_lost || now - r->last_pump < PUMP_EVERY_MS) return;
@@ -557,7 +557,7 @@ static void pump(psnr_room* r, uint64_t now)
 }
 
 /* One blocking call: the TCP connect and HELLO. cap >= 0 is the caller's own budget (psnr_room_wait). */
-static void do_connect(psnr_room* r, uint64_t now, int cap)
+static void do_connect(psnr_room_kit* r, uint64_t now, int cap)
 {
     uint8_t pub[4];
     int full = r->cfg.connect_ms > 0 ? r->cfg.connect_ms : DEFAULT_CONNECT_MS;
@@ -584,14 +584,14 @@ static void do_connect(psnr_room* r, uint64_t now, int cap)
     r->next_probe = 0;
 }
 
-static void send_probe(psnr_room* r)
+static void send_probe(psnr_room_kit* r)
 {
     uint8_t pkt[PSNR_UDP_PROBE_LEN];
     psnr_probe_packet(r->c, pkt);
     psnr_peer_sendto(r->s, r->server_ip, r->server_port, pkt, sizeof(pkt));
 }
 
-static void send_room_request(psnr_room* r, uint64_t now)
+static void send_room_request(psnr_room_kit* r, uint64_t now)
 {
     uint8_t body[11];
     uint32_t len;
@@ -608,7 +608,7 @@ static void send_room_request(psnr_room* r, uint64_t now)
     r->t_phase = now;
 }
 
-static void live_tick(psnr_room* r, uint64_t now)
+static void live_tick(psnr_room_kit* r, uint64_t now)
 {
     int i;
     if (now >= r->next_probe) { send_probe(r); r->next_probe = now + PROBE_EVERY_MS; }
@@ -636,7 +636,7 @@ static void live_tick(psnr_room* r, uint64_t now)
 }
 
 /* The timed work: nothing here waits, except the one connect. */
-static void advance(psnr_room* r, int cap)
+static void advance(psnr_room_kit* r, int cap)
 {
     uint64_t now;
     if (r->state == PSNR_ROOM_FAILED) return;
@@ -672,7 +672,7 @@ static void advance(psnr_room* r, int cap)
 }
 
 /* live: once IN_ROOM, keep going until the time is up, an event is waiting or a game datagram has arrived. */
-static int step_impl(psnr_room* r, int timeout_ms, int cap, int live)
+static int step_impl(psnr_room_kit* r, int timeout_ms, int cap, int live)
 {
     uint64_t end;
     if (!r) return PSNR_ROOM_FAILED;
@@ -694,12 +694,12 @@ static int step_impl(psnr_room* r, int timeout_ms, int cap, int live)
 
 /* ---- public ---------------------------------------------------------------------------------------------------- */
 
-psnr_room* psnr_room_start(const psnr_room_config* cfg)
+psnr_room_kit* psnr_room_start(const psnr_room_config* cfg)
 {
-    psnr_room* r;
+    psnr_room_kit* r;
     size_t i;
     if (!cfg) return NULL;
-    r = (psnr_room*)calloc(1, sizeof(*r));
+    r = (psnr_room_kit*)calloc(1, sizeof(*r));
     if (!r) return NULL;
     r->cfg = *cfg;
     r->cfg.host[sizeof(r->cfg.host) - 1] = 0;
@@ -733,30 +733,30 @@ psnr_room* psnr_room_start(const psnr_room_config* cfg)
     return r;
 }
 
-int psnr_room_step(psnr_room* r, int timeout_ms)
+int psnr_room_step(psnr_room_kit* r, int timeout_ms)
 {
     return step_impl(r, timeout_ms, -1, r && r->state == PSNR_ROOM_IN_ROOM);
 }
 
-int psnr_room_wait(psnr_room* r, int timeout_ms)
+int psnr_room_wait(psnr_room_kit* r, int timeout_ms)
 {
     return step_impl(r, timeout_ms, timeout_ms > 0 ? timeout_ms : 0, 0);
 }
 
-int psnr_room_state(const psnr_room* r) { return r ? r->state : PSNR_ROOM_FAILED; }
-uint64_t psnr_room_id(const psnr_room* r) { return r && r->phase == PH_LIVE ? r->room : 0; }
-const char* psnr_room_code(const psnr_room* r) { return r && r->phase == PH_LIVE ? r->code : ""; }
-uint16_t psnr_room_my_id(const psnr_room* r) { return r && r->phase == PH_LIVE ? r->my_id : 0; }
-uint16_t psnr_room_owner_id(const psnr_room* r) { return r && r->phase == PH_LIVE ? r->owner_id : 0; }
-int psnr_room_is_owner(const psnr_room* r) { return r && r->phase == PH_LIVE && r->owner_id == r->my_id; }
-int psnr_room_error(const psnr_room* r) { return r ? r->error : PSNR_ROOM_E_NONE; }
+int psnr_room_state(const psnr_room_kit* r) { return r ? r->state : PSNR_ROOM_FAILED; }
+uint64_t psnr_room_id(const psnr_room_kit* r) { return r && r->phase == PH_LIVE ? r->room : 0; }
+const char* psnr_room_code(const psnr_room_kit* r) { return r && r->phase == PH_LIVE ? r->code : ""; }
+uint16_t psnr_room_my_id(const psnr_room_kit* r) { return r && r->phase == PH_LIVE ? r->my_id : 0; }
+uint16_t psnr_room_owner_id(const psnr_room_kit* r) { return r && r->phase == PH_LIVE ? r->owner_id : 0; }
+int psnr_room_is_owner(const psnr_room_kit* r) { return r && r->phase == PH_LIVE && r->owner_id == r->my_id; }
+int psnr_room_error(const psnr_room_kit* r) { return r ? r->error : PSNR_ROOM_E_NONE; }
 
-size_t psnr_room_text(const psnr_room* r, char* buf, size_t size)
+size_t psnr_room_text(const psnr_room_kit* r, char* buf, size_t size)
 {
     return psnr_peer_room_text(r ? psnr_room_code(r) : "", psnr_room_id(r), buf, size);
 }
 
-int psnr_room_member_count(const psnr_room* r)
+int psnr_room_member_count(const psnr_room_kit* r)
 {
     int i, n = 0;
     if (!r) return 0;
@@ -764,7 +764,7 @@ int psnr_room_member_count(const psnr_room* r)
     return n;
 }
 
-static void fill_info(const psnr_room* r, const member* m, psnr_room_member* info)
+static void fill_info(const psnr_room_kit* r, const member* m, psnr_room_member* info)
 {
     memset(info, 0, sizeof(*info));
     info->member_id = m->id;
@@ -774,7 +774,7 @@ static void fill_info(const psnr_room* r, const member* m, psnr_room_member* inf
     info->is_owner = m->id == r->owner_id;
 }
 
-int psnr_room_member_info(const psnr_room* r, int index, psnr_room_member* info)
+int psnr_room_member_info(const psnr_room_kit* r, int index, psnr_room_member* info)
 {
     int i, n = 0;
     if (!r || !info || index < 0) return 0;
@@ -785,7 +785,7 @@ int psnr_room_member_info(const psnr_room* r, int index, psnr_room_member* info)
     return 0;
 }
 
-int psnr_room_member_info_by_id(const psnr_room* r, uint16_t member_id, psnr_room_member* info)
+int psnr_room_member_info_by_id(const psnr_room_kit* r, uint16_t member_id, psnr_room_member* info)
 {
     int i;
     if (!r || !info) return 0;
@@ -795,7 +795,7 @@ int psnr_room_member_info_by_id(const psnr_room* r, uint16_t member_id, psnr_roo
     return 0;
 }
 
-int psnr_room_send(psnr_room* r, uint16_t member_id, const void* data, size_t len)
+int psnr_room_send(psnr_room_kit* r, uint16_t member_id, const void* data, size_t len)
 {
     member* m;
     if (!r || r->state != PSNR_ROOM_IN_ROOM || !data || len == 0 || len > PSNR_ROOMKIT_MAX_PAYLOAD) return -1;
@@ -808,7 +808,7 @@ int psnr_room_send(psnr_room* r, uint16_t member_id, const void* data, size_t le
     return send_on(r, m, m->path, r->tx, len + 1);
 }
 
-int psnr_room_broadcast(psnr_room* r, const void* data, size_t len)
+int psnr_room_broadcast(psnr_room_kit* r, const void* data, size_t len)
 {
     int i, sent = 0;
     if (!r || r->state != PSNR_ROOM_IN_ROOM || !data || len == 0 || len > PSNR_ROOMKIT_MAX_PAYLOAD) return -1;
@@ -823,7 +823,7 @@ int psnr_room_broadcast(psnr_room* r, const void* data, size_t len)
     return sent;
 }
 
-int psnr_room_recv(psnr_room* r, uint16_t* from_member, void* buf, size_t cap, int timeout_ms)
+int psnr_room_recv(psnr_room_kit* r, uint16_t* from_member, void* buf, size_t cap, int timeout_ms)
 {
     uint64_t end;
     if (!r || r->state != PSNR_ROOM_IN_ROOM || !buf) return -1;
@@ -853,7 +853,7 @@ int psnr_room_recv(psnr_room* r, uint16_t* from_member, void* buf, size_t cap, i
     }
 }
 
-void psnr_room_close(psnr_room* r)
+void psnr_room_close(psnr_room_kit* r)
 {
     if (!r) return;
     if (r->c) {

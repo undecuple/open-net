@@ -32,6 +32,7 @@
 #  include <sys/types.h>
 #  include <sys/socket.h>
 #  include <netinet/in.h>
+#  include <unistd.h>
    typedef int sock_t;
 #  define BAD_SOCK (-1)
 #  define sock_close close
