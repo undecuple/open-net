@@ -81,11 +81,12 @@ wait_for() {
 	done
 	close_pid=""
 }
-# shell_window PID: the id of an open-net window that process PID owns (the last one listed if it has several), empty if none yet
+# shell_window PID: the id (0x...) of an open-net window that process PID owns and the window manager manages, as wmctrl -lp
+# lists it (the last one if it has several), empty if none yet. Not xdotool search --pid: that also finds the unmapped
+# helper windows GTK and WebKit create with the same title, which the window manager never manages, so a close sent to
+# one of them does nothing.
 shell_window() {
-	for id in $(xdotool search --pid "$1" 2>/dev/null); do
-		case "$(xdotool getwindowname "$id" 2>/dev/null)" in *open-net*) echo "$id" ;; esac
-	done | tail -1
+	wmctrl -lp 2>/dev/null | awk -v p="$1" '$3 == p && tolower($0) ~ /open-net/ { id = $1 } END { if (id != "") print id }'
 }
 has_shell_window() { [ -n "$(shell_window "$1")" ]; }
 has_window() { [ "$(windows)" -ge "$1" ]; }
@@ -117,7 +118,7 @@ echo "3. closing the second window leaves the app and the first shell"
 # The window of the second shell itself: the last window the name search lists is not always the second shell's.
 wait_for "the second shell's own window" has_shell_window "$s2"
 w2="$(shell_window "$s2")"
-close_window "$s2" "$(printf '0x%08x' "$w2")"
+close_window "$s2" "$w2"
 wait_for "the second shell to end" shell_gone "$s2"
 sleep 1
 [ "$(apps)" -eq 1 ] || fail "closing the second window stopped the app"
