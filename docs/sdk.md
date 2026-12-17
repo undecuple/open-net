@@ -75,6 +75,7 @@ another copy of `psnr.c` or `psnr::psnr` can duplicate the client. For the troph
 use the static library above.
 
 A ps3recomp port already compiles its own copy of `psnr.c`; do not add `psnr::sources` there.
+For the [pair kit](pair-kit.md), link `psnr::pair_sources` instead: it adds `psnr_pair.c` on top of `psnr::sources`.
 Winsock linking through `psnr::sources` has not been tested with MSVC on Windows.
 
 The [FetchContent example](../client/examples/fetchcontent/CMakeLists.txt) needs CMake 3.28 or newer so it can

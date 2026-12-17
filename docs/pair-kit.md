@@ -9,6 +9,9 @@ clear reason. It is MIT, like the rest of the client, and it uses only the publi
 This is the layer above the [C client](sdk.md). If you need rooms with more than two players, room lists, scores or your own
 transport, use the client directly ([Integrating](integrating.md), [Protocol](api.md)).
 
+To build it: compile `psnr.c` and `psnr_pair.c` together, link `psnr::psnr` (the static library includes the kit), or with
+FetchContent link `psnr::pair_sources`, which adds the kit on top of `psnr::sources` ([SDK](sdk.md#compile-the-client-with-fetchcontent)).
+
 ## A minimal use
 
 ```c

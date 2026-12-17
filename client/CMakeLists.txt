@@ -22,9 +22,15 @@ target_include_directories(psnr PUBLIC
 # Build-tree only. Compile the networking client with the consumer's flags.
 add_library(psnr_sources INTERFACE)
 add_library(psnr::sources ALIAS psnr_sources)
-target_sources(psnr_sources INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/psnr.c" "${CMAKE_CURRENT_SOURCE_DIR}/psnr_pair.c")
+target_sources(psnr_sources INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/psnr.c")
 target_include_directories(psnr_sources INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_features(psnr_sources INTERFACE c_std_11)
+
+# Build-tree only, opt in: the pair kit on top of psnr::sources (docs/pair-kit.md).
+add_library(psnr_pair_sources INTERFACE)
+add_library(psnr::pair_sources ALIAS psnr_pair_sources)
+target_sources(psnr_pair_sources INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/psnr_pair.c")
+target_link_libraries(psnr_pair_sources INTERFACE psnr_sources)
 
 if(WIN32)
   target_link_libraries(psnr PUBLIC ws2_32)
