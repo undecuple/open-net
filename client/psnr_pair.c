@@ -83,7 +83,11 @@
 #define DEFAULT_GUEST_TIMEOUT_MS 30000
 #define DEFAULT_TITLE "PAIR00000_00"
 
-enum { PH_CONNECT, PH_PROBE, PH_ROOM, PH_PEER };
+/* PH_ACCESS: the host's room exists and SET_ROOM_ACCESS is out. */
+enum { PH_CONNECT, PH_PROBE, PH_ROOM, PH_ACCESS, PH_PEER };
+
+/* The server's code symbols (docs/api.md, "Invite-only rooms"). */
+#define CODE_SYMBOLS "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 
 struct psnr_pair {
     psnr_pair_config cfg;
@@ -98,6 +102,8 @@ struct psnr_pair {
     uint8_t server_ip[4];
     uint16_t server_port;
     uint64_t room;
+    char code[PSNR_PAIR_CODE_LEN + 1];   /* the invite code, "" for none; only psnr_pair_code and room_text give it out */
+    int id_tried;                        /* guest: the room ID was tried after the code missed */
     uint32_t room_req;
     int probed;
     int peer_known, peer_learned;
@@ -166,17 +172,19 @@ void psnr_pair_config_init(psnr_pair_config* cfg)
 int psnr_pair_config_from_env(psnr_pair_config* cfg)
 {
     const char* mode;
-    uint64_t room = 0;
-    int server, title, found_room;
+    const char* room_text;
+    int server, title;
     if (!cfg) return -1;
     psnr_pair_config_init(cfg);
     server = psnr_env_server(cfg->host, sizeof(cfg->host), &cfg->port);
     if (server < 0) return -1;
     title = psnr_env_title(cfg->title);
     if (title < 0) return -1;
-    found_room = psnr_env_room64(&room);
-    if (found_room < 0) return -1;
-    if (found_room == 1) { cfg->role = PSNR_PAIR_GUEST; cfg->room = room; }
+    room_text = getenv("PSNR_ROOM");
+    if (room_text && *room_text) {
+        if (psnr_pair_parse_room(room_text, &cfg->room, cfg->code) == PSNR_PAIR_ROOM_INVALID) return -1;
+        cfg->role = PSNR_PAIR_GUEST;
+    }
     mode = getenv("PSNR_PAIR_RELAY");
     if (mode && *mode) {
         if (strcmp(mode, "only") == 0) cfg->relay = PSNR_PAIR_RELAY_ONLY;
@@ -187,11 +195,67 @@ int psnr_pair_config_from_env(psnr_pair_config* cfg)
     return server == 1 ? 1 : 0;
 }
 
-size_t psnr_pair_room_text(uint64_t room, char* buf, size_t size)
+/* Exactly 8 code symbols, any case, O as 0, I and L as 1, into out (upper case, NUL). 1 if text[0..len) is one. */
+static int code_normalise(const char* text, size_t len, char out[PSNR_PAIR_CODE_LEN + 1])
+{
+    char tmp[PSNR_PAIR_CODE_LEN + 1];
+    size_t i;
+    if (len != PSNR_PAIR_CODE_LEN) return 0;
+    for (i = 0; i < len; i++) {
+        char ch = text[i];
+        if (ch >= 'a' && ch <= 'z') ch = (char)(ch - 'a' + 'A');
+        if (ch == 'O') ch = '0';
+        else if (ch == 'I' || ch == 'L') ch = '1';
+        if (ch == 0 || strchr(CODE_SYMBOLS, ch) == NULL) return 0;
+        tmp[i] = ch;
+    }
+    tmp[len] = 0;
+    memcpy(out, tmp, sizeof(tmp));
+    return 1;
+}
+
+int psnr_pair_parse_room(const char* text, uint64_t* room, char code[PSNR_PAIR_CODE_LEN + 1])
+{
+    uint64_t id = 0;
+    char norm[PSNR_PAIR_CODE_LEN + 1];
+    size_t i, len;
+    int digits, id_ok;
+    if (room) *room = 0;
+    if (code) code[0] = 0;
+    if (!text || !text[0]) return PSNR_PAIR_ROOM_INVALID;
+    len = strlen(text);
+    for (i = 0, digits = 1; i < len; i++) if (text[i] < '0' || text[i] > '9') { digits = 0; break; }
+    id_ok = digits && psnr_room_parse64(text, &id) == 1 && id >= 1 && id <= PSNR_ROOM_MAX;
+    if (code_normalise(text, len, norm)) {
+        if (code) memcpy(code, norm, sizeof(norm));
+        if (room && id_ok) *room = id;   /* 8 digits: a room ID as well; see the header */
+        return PSNR_PAIR_ROOM_CODE;
+    }
+    if (id_ok) {
+        if (room) *room = id;
+        return PSNR_PAIR_ROOM_ID;
+    }
+    return PSNR_PAIR_ROOM_INVALID;
+}
+
+const char* psnr_pair_code(const psnr_pair* p)
+{
+    return p ? p->code : "";
+}
+
+size_t psnr_pair_room_text(const psnr_pair* p, char* buf, size_t size)
 {
     char tmp[PSNR_PAIR_ROOM_TEXT_MAX];
+    uint64_t room;
     size_t n = 0, i;
     if (!buf || size == 0) return 0;
+    if (p && p->code[0]) {
+        if (size < PSNR_PAIR_CODE_LEN + 1) return 0;
+        memcpy(buf, p->code, PSNR_PAIR_CODE_LEN + 1);
+        return PSNR_PAIR_CODE_LEN;
+    }
+    room = psnr_pair_room(p);
+    if (room == 0) { buf[0] = 0; return 0; }
     do { tmp[n++] = (char)('0' + (int)(room % 10u)); room /= 10u; } while (room && n < sizeof(tmp) - 1);
     if (n + 1 > size) return 0;
     for (i = 0; i < n; i++) buf[i] = tmp[n - 1 - i];
@@ -474,15 +538,53 @@ static int map_error(uint32_t code)
     }
 }
 
+static void send_room_request(psnr_pair* p, uint64_t now);
+
+/* The host's room exists: ask for an invite-only room. */
+static void send_access_request(psnr_pair* p, uint64_t now)
+{
+    uint8_t body[9];
+    psnr_put64(body, p->room);
+    body[8] = 1;   /* mode 1: invite-only */
+    p->room_req = psnr_send(p->c, PSNR_SET_ROOM_ACCESS, body, sizeof(body));
+    if (!p->room_req) { fail(p, PSNR_PAIR_E_SERVER); return; }
+    p->phase = PH_ACCESS;
+    p->t_phase = now;
+}
+
+/* ROOM_ACCESS: mode u8, code [8]. */
+static void on_access_reply(psnr_pair* p, const psnr_msg* m)
+{
+    if (m->type == PSNR_ERROR) {
+        uint32_t e = m->len >= 4 ? psnr_get32(m->data) : 0;
+        if (e == PSNR_E_BAD_REQUEST) { p->phase = PH_PEER; return; }   /* a server without invite-only rooms: stay public */
+        fail(p, map_error(e));
+        return;
+    }
+    if (m->type != PSNR_ROOM_ACCESS || m->len != 1 + PSNR_PAIR_CODE_LEN || m->data[0] != 1 ||
+        !code_normalise((const char*)m->data + 1, PSNR_PAIR_CODE_LEN, p->code)) {
+        fail(p, PSNR_PAIR_E_SERVER);
+        return;
+    }
+    p->phase = PH_PEER;
+}
+
 static void on_room_reply(psnr_pair* p, const psnr_msg* m)
 {
     psnr_room_joined rj;
     if (m->type == PSNR_ERROR) {
-        fail(p, map_error(m->len >= 4 ? psnr_get32(m->data) : 0));
+        uint32_t e = m->len >= 4 ? psnr_get32(m->data) : 0;
+        if (!p->host && p->cfg.code[0] && !p->id_tried && e == PSNR_E_NOT_FOUND && p->cfg.room != 0) {
+            p->id_tried = 1;   /* an 8-digit text can be a room ID rather than a code */
+            send_room_request(p, now_ms());
+            return;
+        }
+        fail(p, map_error(e));
         return;
     }
     if (!psnr_room_joined_parse(m, &rj)) { fail(p, PSNR_PAIR_E_SERVER); return; }
     p->room = rj.room_id;
+    if (p->host && !p->cfg.public_room) { send_access_request(p, now_ms()); return; }
     if (!p->host) {
         psnr_cursor cur = rj.members;
         psnr_member mb;
@@ -498,7 +600,7 @@ static void on_room_reply(psnr_pair* p, const psnr_msg* m)
 
 static void on_push(psnr_pair* p, const psnr_msg* m)
 {
-    if (m->type == PSNR_MEMBER_JOINED && p->host && !p->peer_known && p->phase == PH_PEER && m->len > 8) {
+    if (m->type == PSNR_MEMBER_JOINED && p->host && !p->peer_known && (p->phase == PH_PEER || p->phase == PH_ACCESS) && m->len > 8) {
         psnr_member mb;
         if (psnr_get64(m->data) == p->room && psnr_member_parse(m->data + 8, m->len - 8, &mb, NULL) && mb.user_id != p->user)
             begin_peer(p, mb.user_id, mb.member_id, mb.ip, mb.p2p_port, mb.online_id);
@@ -522,6 +624,7 @@ static void pump(psnr_pair* p, uint64_t now)
             return;
         }
         if (p->phase == PH_ROOM && m.req == p->room_req && m.req != 0) on_room_reply(p, &m);
+        else if (p->phase == PH_ACCESS && m.req == p->room_req && m.req != 0) on_access_reply(p, &m);
         else on_push(p, &m);
         psnr_msg_free(&m);
     }
@@ -569,7 +672,10 @@ static void send_room_request(psnr_pair* p, uint64_t now)
     uint8_t type;
     memset(body, 0, sizeof(body));
     if (p->host) { body[0] = 2; len = 11; type = PSNR_CREATE_ROOM; }   /* two players, flags 0, empty blobs */
-    else { psnr_put64(body, p->cfg.room); len = 10; type = PSNR_JOIN_ROOM; }
+    else if (p->cfg.code[0] && !p->id_tried) {   /* code [8], empty member_data blob */
+        memcpy(body, p->cfg.code, PSNR_PAIR_CODE_LEN);
+        len = 10; type = PSNR_JOIN_BY_CODE;
+    } else { psnr_put64(body, p->cfg.room); len = 10; type = PSNR_JOIN_ROOM; }   /* room_id u64, empty member_data blob */
     p->room_req = psnr_send(p->c, type, body, len);
     if (!p->room_req) { fail(p, PSNR_PAIR_E_SERVER); return; }
     p->phase = PH_ROOM;
@@ -638,6 +744,7 @@ static void advance(psnr_pair* p, int cap)
         if (now >= p->next_probe) { send_probe(p); p->next_probe = now + PROBE_RETRY_MS; }
         break;
     case PH_ROOM:
+    case PH_ACCESS:
         if (now - p->t_phase >= PHASE_WAIT_MS) fail(p, PSNR_PAIR_E_SERVER);
         break;
     case PH_PEER:
@@ -691,7 +798,14 @@ psnr_pair* psnr_pair_start(const psnr_pair_config* cfg)
     if (p->cfg.timeout_ms <= 0) p->cfg.timeout_ms = p->host ? DEFAULT_HOST_TIMEOUT_MS : DEFAULT_GUEST_TIMEOUT_MS;
     if (p->cfg.relay != PSNR_PAIR_RELAY_ONLY && p->cfg.relay != PSNR_PAIR_DIRECT_ONLY) p->cfg.relay = PSNR_PAIR_RELAY_FALLBACK;
     for (i = 0; i < sizeof(p->cfg.name) - 1 && p->cfg.name[i]; i++) {}
-    if (!p->cfg.host[0] || i == 0 || (!p->host && (p->cfg.room == 0 || p->cfg.room > PSNR_ROOM_MAX))) {
+    p->cfg.code[sizeof(p->cfg.code) - 1] = 0;
+    p->cfg.public_room = p->cfg.public_room != 0;
+    if (!p->host && p->cfg.code[0]) {
+        if (code_normalise(p->cfg.code, strlen(p->cfg.code), p->cfg.code)) memcpy(p->code, p->cfg.code, sizeof(p->code));
+        else { p->cfg.code[0] = 0; p->cfg.room = 0; }   /* not a code: no room either, so the check below fails */
+        if (p->cfg.room > PSNR_ROOM_MAX) p->cfg.room = 0;   /* only a fallback after the code: ignore a bad one */
+    }
+    if (!p->cfg.host[0] || i == 0 || (!p->host && !p->cfg.code[0] && (p->cfg.room == 0 || p->cfg.room > PSNR_ROOM_MAX))) {
         fail(p, PSNR_PAIR_E_ARG);
         return p;
     }
@@ -713,7 +827,7 @@ int psnr_pair_wait(psnr_pair* p, int timeout_ms)
 }
 
 int psnr_pair_state(const psnr_pair* p) { return p ? p->state : PSNR_PAIR_FAILED; }
-uint64_t psnr_pair_room(const psnr_pair* p) { return p ? p->room : 0; }
+uint64_t psnr_pair_room(const psnr_pair* p) { return p && p->phase == PH_PEER ? p->room : 0; }
 int psnr_pair_path(const psnr_pair* p) { return p && p->state == PSNR_PAIR_READY ? p->path : PSNR_PAIR_PATH_NONE; }
 int psnr_pair_rtt_ms(const psnr_pair* p) { return p ? p->rtt : -1; }
 int psnr_pair_is_host(const psnr_pair* p) { return p ? p->host : 0; }

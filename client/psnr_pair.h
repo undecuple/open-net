@@ -52,13 +52,22 @@ extern "C" {
 #define PSNR_PAIR_OVERHEAD_RELAY 18
 /** @brief Largest datagram psnr_pair_send takes, in bytes: what the relay carries less the tag byte. */
 #define PSNR_PAIR_MAX_PAYLOAD (PSNR_RELAY_MAX_PAYLOAD - 1)
-/** @brief Size of the buffer psnr_pair_room_text needs for any room code: 16 digits and the NUL. */
+/** @brief Size of the buffer psnr_pair_room_text needs: the 8-character code or up to 16 digits of a room ID, and the NUL. */
 #define PSNR_PAIR_ROOM_TEXT_MAX 17
+/** @brief Length of an invite code in characters, without the NUL (psnr_pair_config::code has one more byte for it). */
+#define PSNR_PAIR_CODE_LEN 8
+
+/** @brief What psnr_pair_parse_room found in a room text. */
+enum {
+    PSNR_PAIR_ROOM_INVALID = 0, /**< neither a room ID nor an invite code */
+    PSNR_PAIR_ROOM_ID = 1,      /**< decimal digits: a room ID, 1 to PSNR_ROOM_MAX */
+    PSNR_PAIR_ROOM_CODE = 2     /**< an 8-character invite code (normalised to upper case) */
+};
 
 /** @brief Which side of the pair this player is (psnr_pair_config::role). */
 enum {
-    PSNR_PAIR_HOST = 0,  /**< creates a room and waits; show psnr_pair_room() to the other player (the default) */
-    PSNR_PAIR_GUEST = 1  /**< joins the room named by psnr_pair_config::room */
+    PSNR_PAIR_HOST = 0,  /**< creates an invite-only room and waits; show psnr_pair_room_text() to the other player (the default) */
+    PSNR_PAIR_GUEST = 1  /**< joins the room named by psnr_pair_config::code, else psnr_pair_config::room */
 };
 
 /** @brief How the peers reach each other (psnr_pair_config::relay). */
@@ -106,8 +115,8 @@ enum {
 /**
  * @brief What psnr_pair_start needs. Zero it, or call psnr_pair_config_init / psnr_pair_config_from_env.
  *
- * A zeroed struct is valid apart from host, port, name and (for a guest) room: role 0 is host, relay 0 is fallback and a
- * zero timeout or fallback_ms means the default.
+ * A zeroed struct is valid apart from host, port, name and (for a guest) code or room: role 0 is host, relay 0 is fallback,
+ * public_room 0 is an invite-only room, and a zero timeout or fallback_ms means the default.
  */
 typedef struct psnr_pair_config {
     char     host[PSNR_HOST_MAX + 1];            /**< server host name or IPv4 address */
@@ -115,7 +124,9 @@ typedef struct psnr_pair_config {
     char     title[PSNR_TITLE_ID_LEN + 1];       /**< title ID (comm_id); empty means "PAIR00000_00" */
     char     name[PSNR_ONLINE_ID_MAX + 1];       /**< this player's name, 1 to 16 bytes; the server needs it unique */
     int      role;                               /**< PSNR_PAIR_HOST or PSNR_PAIR_GUEST */
-    uint64_t room;                               /**< guest: the room to join, 1 to PSNR_ROOM_MAX (the host's code) */
+    uint64_t room;                               /**< guest: the room ID to join, 1 to PSNR_ROOM_MAX; used when code is empty (a public room) */
+    char     code[PSNR_PAIR_CODE_LEN + 1];       /**< guest: the invite code to join with (JOIN_BY_CODE), 8 characters, any case; empty: use room */
+    int      public_room;                        /**< host: 1 keeps the room public (listed, joined by ID); 0 makes it invite-only (default) */
     uint8_t  compat_key[PSNR_PAIR_KEY_LEN];      /**< the game's build and settings hash; both sides must match exactly */
     int      relay;                              /**< PSNR_PAIR_RELAY_FALLBACK, _ONLY or PSNR_PAIR_DIRECT_ONLY */
     int      fallback_ms;                        /**< fallback: punch this long before relaying; direct only: before giving up; 0 = 6000 */
@@ -138,7 +149,8 @@ void psnr_pair_config_init(psnr_pair_config* cfg);
  * @brief psnr_pair_config_init, then PSNR_SERVER, PSNR_TITLE, PSNR_ROOM and PSNR_PAIR_RELAY from the environment.
  *
  * PSNR_SERVER, PSNR_TITLE and PSNR_ROOM are the variables the desktop app's Play sets (see psnr_env_server); a valid
- * PSNR_ROOM makes the role PSNR_PAIR_GUEST, otherwise it stays host. PSNR_PAIR_RELAY is "fallback", "only" or "direct"
+ * PSNR_ROOM makes the role PSNR_PAIR_GUEST, otherwise it stays host. PSNR_ROOM goes through psnr_pair_parse_room: an invite
+ * code fills code, decimal digits (the desktop app's Play) fill room. PSNR_PAIR_RELAY is "fallback", "only" or "direct"
  * (lower case, nothing else), for a player or a test that wants to force a path. The name and the compat key are the
  * game's to set. getenv is not thread-safe: call it before starting threads.
  *
@@ -147,6 +159,20 @@ void psnr_pair_config_init(psnr_pair_config* cfg);
  *         still filled in); -1 if a variable is set but invalid, or cfg is NULL.
  */
 int psnr_pair_config_from_env(psnr_pair_config* cfg);
+
+/**
+ * @brief Reads what a player typed (or PSNR_ROOM held) as a room ID or an invite code.
+ *
+ * A code is exactly 8 characters from `0123456789ABCDEFGHJKMNPQRSTVWXYZ`, read case-insensitively with O as 0 and I or L as 1,
+ * as the server does. All decimal digits are a room ID (1 to PSNR_ROOM_MAX). An 8-digit text is both: it is returned as a code
+ * and room is also set to the ID if it is a valid one, so a guest tries the code first and the ID after a miss (psnr_pair_start).
+ *
+ * @param text The text; NULL or anything else gives PSNR_PAIR_ROOM_INVALID.
+ * @param room Receives the ID for PSNR_PAIR_ROOM_ID (and for the 8-digit case), else 0; may be NULL.
+ * @param code Receives the normalised upper-case code and a NUL for PSNR_PAIR_ROOM_CODE, else ""; may be NULL.
+ * @return PSNR_PAIR_ROOM_ID, PSNR_PAIR_ROOM_CODE or PSNR_PAIR_ROOM_INVALID.
+ */
+int psnr_pair_parse_room(const char* text, uint64_t* room, char code[PSNR_PAIR_CODE_LEN + 1]);
 
 /**
  * @brief Starts a pair: opens the UDP socket and makes the first state, without waiting for anything.
@@ -189,7 +215,10 @@ int psnr_pair_wait(psnr_pair* p, int timeout_ms);
 int psnr_pair_state(const psnr_pair* p);
 
 /**
- * @brief The room's number: the code the host shows to the guest. 0 until the room exists (and for a NULL pair).
+ * @brief The room's ID. 0 until the room is set up (for an invite-only room that is after its code has arrived, so the ID
+ * is never there before the code) and for a NULL pair.
+ *
+ * The ID alone does not open an invite-only room; the guest needs the code (psnr_pair_code).
  *
  * @param p The pair.
  * @return The room, 1 to PSNR_ROOM_MAX.
@@ -197,14 +226,24 @@ int psnr_pair_state(const psnr_pair* p);
 uint64_t psnr_pair_room(const psnr_pair* p);
 
 /**
- * @brief Writes a room as decimal digits, the form psnr_room_parse64 reads back.
+ * @brief The invite code: 8 upper-case characters, or "" without one (a public room, a server without invite-only rooms,
+ * a room not set up yet, a NULL pair). A guest gets the code it joined with. Valid until psnr_pair_close.
  *
- * @param room The room (psnr_pair_room).
+ * The kit never prints or logs it: this is the one way it leaves the kit.
+ */
+const char* psnr_pair_code(const psnr_pair* p);
+
+/**
+ * @brief Writes what the host shows the other player: the 8-character code when there is one, else the room ID in decimal
+ * digits (the form psnr_room_parse64 and psnr_pair_parse_room read back).
+ *
+ * @param p    The pair.
  * @param buf  Receives the text and a NUL; PSNR_PAIR_ROOM_TEXT_MAX bytes always fit.
  * @param size Size of buf in bytes.
- * @return The length written without the NUL, or 0 (and buf untouched if size is 0) if it does not fit.
+ * @return The length written without the NUL. 0 with buf set to "" if there is no room yet (or p is NULL); 0 with buf
+ *         untouched if it does not fit (or size is 0).
  */
-size_t psnr_pair_room_text(uint64_t room, char* buf, size_t size);
+size_t psnr_pair_room_text(const psnr_pair* p, char* buf, size_t size);
 
 /**
  * @brief Sends one game datagram to the peer, direct or through the relay (see psnr_pair_path).
