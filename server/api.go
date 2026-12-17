@@ -268,7 +268,7 @@ func (s *Server) snapshot() statsJSON {
 		RelayLoad:           load,
 		XLive:               xliveJSON{Connections: s.xliveConns},
 
-		started:     s.started,
+		started:      s.started,
 		openConns:    s.openConns,
 		relayStreams: len(s.live),
 		extra: metricsCounts{
