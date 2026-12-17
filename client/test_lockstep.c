@@ -169,7 +169,7 @@ static void play(player* pl, psnr_pair* pair)
         CHECK(psnr_lockstep_wants_hash(ls) == (f != 0 && f % (uint32_t)sc.every == 0));
         psnr_lockstep_end_frame(ls, psnr_lockstep_wants_hash(ls) ? state : 0);
         pl->frames_done = (int)f + 1;
-        usleep(2000);   /* about 500 frames a second: well inside the server's datagram limits */
+        usleep(5000);   /* about 200 frames a second: both players share one source IP, and the server admits 1000 datagrams a second per IP */
     }
 out:
     psnr_lockstep_status(ls, &pl->st);
