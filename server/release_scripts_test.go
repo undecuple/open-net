@@ -17,8 +17,8 @@ import (
 
 // A small tree with every file scripts/bump-version.sh touches, at version 0.3.1.
 var fixtureTree = map[string]string{
-	"VERSION":                    "0.3.1\n",
-	"server/main.go":             "package main\n\nvar version = \"0.3.1\"\n",
+	"VERSION":                      "0.3.1\n",
+	"server/main.go":               "package main\n\nvar version = \"0.3.1\"\n",
 	"app/cmd/open-net-app/main.go": "package main\n\nvar version = \"0.3.1\"\n",
 	"README.md": "# x\n\n**<!-- version -->v0.3.1<!-- /version -->, alpha.** Get " +
 		"<!-- version -->[0.3.1](https://example.invalid/r/releases/tag/v0.3.1)<!-- /version -->.\n\nLog: version=0.3.1\n",
