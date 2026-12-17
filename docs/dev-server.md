@@ -11,6 +11,7 @@ for other people: for that see [Running the server](running.md).
 - [Flags](#flags)
 - [Two PCs on one network](#two-pcs-on-one-network)
 - [Development titles](#development-titles)
+- [Testing on a bad network](#testing-on-a-bad-network)
 - [Moving to a real title](#moving-to-a-real-title)
 - [Kits that use it](#kits-that-use-it)
 
@@ -96,6 +97,73 @@ one, with different IDs never see each other's rooms or scores. No request and n
   ([protocol](protocol.md#11-errors)).
 - **Marked.** `/api/stats` and `/api/rooms` mark a room of a development title `"dev": true`, and `/api/stats` marks its
   boards the same way.
+
+## Testing on a bad network
+
+Two copies of a game on one PC see a perfect network: no delay and no loss, so lag and loss bugs hide. `open-net netem` is a
+small UDP proxy that puts them back. It holds each datagram back for a delay with a random jitter around it, and drops a share
+of them, in both directions. It needs no root and no settings, and listens on `127.0.0.1` only unless `-lan` is given.
+
+```sh
+open-net netem -listen 127.0.0.1:36200 -to 127.0.0.1:36100 -delay 80ms -jitter 20ms -loss 2%
+```
+
+It prints its settings and runs until Ctrl-C, then prints how many datagrams it passed and dropped each way.
+
+### Between two game copies and `open-net dev`
+
+The game sends its UDP to the server's port, the same port as its TCP connection, so netem takes the server's place: it
+listens on its own port, passes UDP on to `open-net dev` with the delay and loss, and passes TCP on the same port through
+unchanged. Peer traffic goes through the server only on the relay path, so force it:
+
+1. Start the server: `open-net dev` (port 36100).
+2. Start the proxy in a second terminal. Its defaults are `-listen 127.0.0.1:36200 -to 127.0.0.1:36100`, so with `open-net dev`
+   on its default port only the impairment is needed:
+
+   ```sh
+   open-net netem -delay 80ms -jitter 20ms -loss 2%
+   ```
+
+3. Run both copies against the proxy's port, with the relay forced
+   ([pair kit](pair-kit.md) and [room kit](room-kit.md): `PSNR_PAIR_RELAY=only`):
+
+   ```sh
+   PSNR_SERVER=127.0.0.1:36200 PSNR_TITLE=DEVL00001_00 PSNR_PAIR_RELAY=only ./your-game
+   PSNR_SERVER=127.0.0.1:36200 PSNR_TITLE=DEVL00001_00 PSNR_PAIR_RELAY=only PSNR_ROOM=<room code> ./your-game
+   ```
+
+Every datagram between the copies now crosses the proxy twice (game to server, server to the other game), so with
+`-delay 80ms` a one-way trip takes about 160 ms and a round trip about 320 ms, and `-loss 2%` loses about 4% of them. To give
+the two copies different networks, run two proxies on two ports, both with `-to 127.0.0.1:36100`, and point one copy at each.
+
+Without `PSNR_PAIR_RELAY=only`, two copies on one PC punch straight to each other's `127.0.0.1` port and their game traffic goes
+around the proxy; only their traffic with the server (UDP probes) is affected. The TCP connection is never delayed or dropped:
+TCP resends lost data itself, and the game's server calls are not what this tests.
+
+### Flags
+
+| Flag | Default | What it does |
+|---|---|---|
+| `-listen ADDR` | `127.0.0.1:36200` | Where the game sends. UDP, and TCP on the same port unless `-tcp=false`. Port 0 picks a free port (the banner names it). |
+| `-to ADDR` | `127.0.0.1:36100` | Where datagrams are passed on to: `open-net dev`'s default port. |
+| `-delay D` | 0 | How long each datagram is held back, each way, such as `80ms`. At most `10s`. |
+| `-jitter D` | 0 | A random change to the delay, up to this much either way, such as `20ms`: each datagram is held from delay minus jitter to delay plus jitter, so datagrams can arrive out of order. At most `-delay`. |
+| `-loss P%` | 0% | The share of datagrams dropped, each way, from `0%` to `100%` (`2` and `2%` are the same). |
+| `-seed N` | 1 | The seed of the random generator. The same seed and the same traffic drop and delay the same datagrams, so a run can be repeated; change it for another pattern. |
+| `-lan` | off | Allow `-listen` and `-to` addresses that are not loopback. Without it netem refuses to start on one, such as `0.0.0.0` or an empty host. With it anyone who can reach the port can send through the proxy; the banner warns. |
+| `-tcp` | on | Pass TCP on the `-listen` port to `-to` unchanged. `-tcp=false` leaves TCP alone, for two programs that only talk UDP. |
+
+Addresses are IP addresses (or `localhost`) and a port; IPv6 is written `[::1]:36200`.
+
+**How it works.** Each game socket that sends to the proxy gets a socket of its own towards `-to`, so the server sees one
+address per game socket, as it would behind a router, and its replies come back to the game from the `-listen` address. A game
+socket with no traffic in either direction for two minutes is forgotten; if it sends again it gets a new socket towards `-to`, so
+the server sees a new source address. At most 256 game sockets are served at once, and at most 4096 datagrams are held back per
+direction of each (the limit counts datagrams, not bytes: with `-lan` and a long `-delay`, a sender can make the proxy hold a lot
+of memory); more are dropped and counted. Each direction of each game socket draws from its own stream of the seeded generator,
+numbered in the order the game sockets were first seen, so the same seed, the same traffic and the same order of first datagrams
+repeat the pattern. A game socket forgotten and seen again takes a new number.
+The code is `server/netem.go`.
 
 ## Moving to a real title
 

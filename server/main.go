@@ -28,6 +28,9 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == "dev" { // open-net dev: a throwaway server for game developers (dev.go)
 		os.Exit(runDev(os.Args[2:]))
 	}
+	if len(os.Args) > 1 && os.Args[1] == "netem" { // open-net netem: a bad-network UDP proxy for local testing (netem.go)
+		os.Exit(runNetem(os.Args[2:]))
+	}
 	var bad error
 	num := func(name string, def int, usage string) *int {
 		n, err := envInt(name, def)
