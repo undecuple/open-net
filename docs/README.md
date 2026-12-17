@@ -50,6 +50,7 @@ Start guides, one page per toolkit: what open-net gives it today, five steps to 
 - [Start guide: ps3recomp ports](guides/ps3recomp.md): the NP bridge already in ps3recomp, `open-net dev` and two instances.
 - [Start guide: N64Recomp ports](guides/n64recomp.md): no adapter yet; the lockstep kit on the pair kit in the port's own code.
 - [Start guide: Xbox 360 recompilations](guides/xbox360.md): no adapter yet; the kits in the port's own code, or session discovery through the xlive listener.
+- [Start guide: PC ports](guides/pc-ports.md): hand decompilations, other recompilers and PC games: which kit to use, `open-net dev` and the `PSNR_` lines.
 
 The pages for every kind of port:
 
