@@ -565,20 +565,66 @@ class RealTreeTest(unittest.TestCase):
         self.tracked()
         self.assertEqual(self.old_name_errors(self.ROOT), [])
 
-    def test_no_allowlist_entry_is_dead(self):
-        files = self.tracked()
+    # main before the rename (#386): the tree the rule has to refuse.
+    BEFORE_RENAME = "d6b38606b67c"
+
+    def test_rule_fails_on_the_tree_before_the_rename(self):
+        self.tracked()
+        have = subprocess.run(["git", "-C", str(self.ROOT), "cat-file", "-e", self.BEFORE_RENAME + "^{commit}"], capture_output=True)
+        if have.returncode:
+            self.skipTest(f"{self.BEFORE_RENAME} is not in this clone (a shallow clone has no history)")
+        with tempfile.TemporaryDirectory() as tmp:
+            old = Path(tmp) / "old"
+            old.mkdir()
+            archive = subprocess.run(["git", "-C", str(self.ROOT), "archive", "--format=tar", self.BEFORE_RENAME], check=True, capture_output=True).stdout
+            with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
+                tar.extractall(old, filter="data") if hasattr(tarfile, "data_filter") else tar.extractall(old)
+            for args in (("init", "--quiet"), ("add", "--all")):
+                subprocess.run(["git", "-C", str(old), *args], check=True, capture_output=True)
+            errors = self.old_name_errors(old)
+        self.assertGreater(len(errors), 50, "the tree before the rename is full of the old name")
+        self.assertTrue(any(e.startswith("README.md:") for e in errors))
+        self.assertTrue(any(e.startswith("server/") for e in errors))
+
+    # tools/repo_check.py and its tests spell every unscoped entry themselves, so they cannot count as the place an
+    # unscoped (None) entry is used.
+    OWN_FILES = ("tools/repo_check.py", "tools/test_repo_check.py")
+
+    def texts(self):
         texts = {}
-        for name in files:
+        for name in self.tracked():
             try:
                 texts[name] = (self.ROOT / name).read_bytes().decode("utf-8")
             except (OSError, UnicodeDecodeError):
                 pass
-        for where, pattern, reason in repo_check.OLD_NAME_ALLOWED:
-            with self.subTest(where=where, pattern=pattern):
-                scope = [n for n in texts if where is None or n == where or (where.endswith("/") and n.startswith(where))]
-                self.assertTrue(scope, f"no tracked file matches {where!r}: remove the entry ({reason})")
-                if pattern is not None:
-                    self.assertTrue(any(re.search(pattern, texts[n]) for n in scope), f"{pattern!r} matches nothing in {where!r}: remove the entry ({reason})")
+        return texts
+
+    def dead_entries(self, entries, texts):
+        """Entries that match no tracked file, or no text in the files they cover."""
+        dead = []
+        for where, pattern, reason in entries:
+            scope = [n for n in texts if where is None or n == where or (where.endswith("/") and n.startswith(where))]
+            if where is None:
+                scope = [n for n in scope if n not in self.OWN_FILES]
+            if not scope:
+                dead.append(f"no tracked file matches {where!r} ({reason})")
+            elif pattern is not None and not any(re.search(pattern, texts[n]) for n in scope):
+                dead.append(f"{pattern!r} matches nothing in {where!r} ({reason})")
+        return dead
+
+    def test_no_allowlist_entry_is_dead(self):
+        self.assertEqual(self.dead_entries(repo_check.OLD_NAME_ALLOWED, self.texts()), [])
+
+    def test_a_planted_dead_entry_is_caught(self):
+        texts = self.texts()
+        planted = [
+            (None, re.escape("zzzz-nomatch"), "an unscoped literal nothing uses"),
+            ("README.md", re.escape("zzzz-nomatch"), "a line pattern nothing uses"),
+            ("docs/no-such-page.md", None, "a file that is not tracked"),
+        ]
+        for entry in planted:
+            with self.subTest(entry=entry):
+                self.assertEqual(len(self.dead_entries(list(repo_check.OLD_NAME_ALLOWED) + [entry], texts)), 1)
 
 
 if __name__ == "__main__":
