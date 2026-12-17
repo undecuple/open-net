@@ -275,7 +275,7 @@ func TestMetricsFormat(t *testing.T) {
 		"re_psn_relay_bytes_total": "counter", "re_psn_relay_throttled_bytes_total": "counter", "re_psn_relay_dropped_bytes_total": "counter",
 		"re_psn_requests_refused_before_sign_in_total": "counter", "re_psn_udp_probes_accepted_total": "counter",
 		"re_psn_relay_datagrams_total": "counter",
-		"re_psn_relay_rate_bytes": "gauge", "re_psn_relay_cap_bytes": "gauge", "re_psn_relay_rooms_active": "gauge",
+		"re_psn_relay_rate_bytes":      "gauge", "re_psn_relay_cap_bytes": "gauge", "re_psn_relay_rooms_active": "gauge",
 	}
 	if len(types) != len(want) {
 		t.Errorf("families %v, want %v", types, want)

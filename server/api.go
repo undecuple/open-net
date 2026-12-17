@@ -255,7 +255,7 @@ func (s *Server) snapshot() statsJSON {
 		RelayDroppedBytes:   atomic.LoadUint64(&s.relayDropped),
 		RelayLoad:           load,
 
-		started:     s.started,
+		started:      s.started,
 		openConns:    s.openConns,
 		relayStreams: len(s.live),
 		extra: metricsCounts{
