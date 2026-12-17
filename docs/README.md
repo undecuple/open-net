@@ -14,6 +14,7 @@ no account of its own. Players and operators choose which servers to use; the pr
 | Run a server open to the internet | [Running a server that the internet can reach](public-server.md) | [Operating a public server](operating.md) |
 | Add online play to a ps3recomp port | [Add open-net to a ps3recomp port](recomp-quickstart.md) (one page) | [Integrating](integrating.md#acceptance-checks-before-claiming-a-title-works) for the checks before you call it working |
 | Add online play to another port | [Integrating](integrating.md) (choose a path), then [Write your own runtime adapter](runtime-adapter.md) | The [SDK guide](sdk-guide.md) as a reference, chapter by chapter |
+| See what open-net gives your toolkit (ps3recomp, N64Recomp, Xbox 360, PC) | The start guide for it: [ps3recomp](guides/ps3recomp.md), [N64Recomp](guides/n64recomp.md), [Xbox 360](guides/xbox360.md), [PC ports](guides/pc-ports.md) | [Features](features.md) for the status of each part |
 | Write a client in another language | [Protocol guide](api.md) | [Protocol specification](protocol.md) |
 | Change open-net itself | [Developer guide](developers.md) (set up in 10 minutes) | [Code map](code-map.md) to find the code |
 
