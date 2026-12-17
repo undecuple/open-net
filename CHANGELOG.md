@@ -27,8 +27,9 @@ All notable changes to this project are documented here. The format follows
   on either path (1 byte of overhead direct, 18 relayed) with the kit's own round trip in `psnr_pair_rtt_ms`.
   `psnr_pair_config_from_env` reads `PSNR_SERVER`, `PSNR_TITLE`, `PSNR_ROOM` and a new `PSNR_PAIR_RELAY=only|direct|fallback`.
   See `docs/pair-kit.md` and the `client/examples/pair/pair_chat.c` example; `client/test_pair.c` runs the three modes with
-  codes, a public room, an unlisted room, a wrong code, a key mismatch and a missing room against a real server from `go test`. The CMake `psnr` library, the `psnr::sources` target and
-  `client/Makefile` include it, and the header is installed.
+  codes, a public room, an unlisted room, a wrong code, a key mismatch and a missing room against a real server from `go test`. The CMake `psnr` library and
+  `client/Makefile` include it, the opt-in `psnr::pair_sources` target adds it on top of `psnr::sources` (which stays
+  `psnr.c` only), and the header is installed.
 - Server: an optional xlive listener, `-xlive ADDR` (`RE_PSN_XLIVE`, off unless set; the protocol's port is 36000), so
   Xbox 360 recomps built for the xlive session protocol find and join sessions through re-psn. It is compatible with the
   session protocol of [sp00nznet/xlive](https://github.com/sp00nznet/xlive) as documented in its README, and was written
