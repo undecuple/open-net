@@ -18,6 +18,17 @@ All notable changes to this project are documented here. The format follows
   See `docs/pair-kit.md` and the `client/examples/pair/pair_chat.c` example; `client/test_pair.c` runs the three modes with
   codes, a public room, an unlisted room, a wrong code, a key mismatch and a missing room against a real server from `go test`. The CMake `psnr` library, the `psnr::sources` target and
   `client/Makefile` include it, and the header is installed.
+- Server: an optional xlive listener, `-xlive ADDR` (`RE_PSN_XLIVE`, off unless set; the protocol's port is 36000), so
+  Xbox 360 recomps built for the xlive session protocol find and join sessions through re-psn. It is compatible with the
+  session protocol of [sp00nznet/xlive](https://github.com/sp00nznet/xlive) as documented in its README, and was written
+  from that description alone. A client is filed under the title `XL` plus the title ID in hex; REGISTER makes a room
+  (max, XNKID, host XNADDR and up to 512 bytes of QoS kept with it), SEARCH lists the title's open sessions newest first
+  (at most 64), JOIN answers JOIN_ACK and pushes PLAYER_JOINED to the host, and LEAVE, UNREGISTER or a closed connection
+  end the membership or session (PLAYER_LEFT to the host). A session expires after 90 s with no packet from its host.
+  Sessions count in `-max-rooms` and the title room limits, connections in `-max-conns` and `-max-conns-per-addr`.
+  `/api/stats` gets `xlive` (`connections`, `sessions`), `/metrics` the label-free gauges `re_psn_xlive_connections` and
+  `re_psn_xlive_sessions`, and a session room is marked `"xlive": true` with its title on the status page and `/api/rooms`.
+  XNADDRs are never shown or logged. No game traffic is relayed yet. See [docs/xlive.md](docs/xlive.md).
 - Server: relay monitoring. The relay counts the bytes it carries per room (streams and datagrams, both directions; a
   packet counts for the room both players are in, else outside rooms) and a once-a-second sampler keeps 10 s and 60 s
   rates for the total and per room, with no lock taken per packet and a room's count ended when the room closes.

@@ -21,7 +21,7 @@
 <nav class="nfo" aria-label="About this page">
 <span class="k">project</span><span>re:psn by undecuple</span>
 <span class="k">version</span><span>0.17.0 (pre-release)</span>
-<span class="k">features</span><span>95, 52 available</span>
+<span class="k">features</span><span>96, 52 available</span>
 <span class="k">repository</span><span><a href="https://github.com/undecuple/re-psn">github.com/undecuple/re-psn</a></span>
 </nav>
 <nav class="quick" aria-label="Sections">
@@ -46,7 +46,7 @@
 <h2>Overview</h2>
 <p>re-psn answers the matchmaking and leaderboard calls of a statically recompiled game (PS3 ports today; PC, Xbox 360 and Nintendo ports are on the roadmap), for a group running its own server: a LAN, a VPN, or friends connecting to one person&#x27;s machine. The server keeps rooms and leaderboards and tells each player where the others are. Game traffic goes directly between players, and through the server only when two players cannot reach each other and the host has turned the relay on.</p>
 <p>It began as a fork of <a href="https://github.com/sp00nznet/psnr">psnr</a> by sp00nz: a Go server and a one-file C client, with no account of its own.</p>
-<p class="status-line">Version 0.17.0 (pre-release). 95 features: 52 available, 3 not yet verified, 17 partial, 11 planned, 11 later, 1 declined.</p>
+<p class="status-line">Version 0.17.0 (pre-release). 96 features: 52 available, 3 not yet verified, 18 partial, 11 planned, 11 later, 1 declined.</p>
 <p class="notice">Unofficial; not affiliated with Sony, Microsoft or Nintendo. No game files, keys or firmware are in the repository or needed from it. Play only games you own.</p>
 </section>
 <section id="features">
@@ -184,6 +184,7 @@
 <tr id="f-net-peer-keys"><td data-label="Feature"><strong>Peer keys (server side)</strong> <code>net-peer-keys</code><br>A client may ask with <code>PEER_AUTH</code>; each pair of members who both asked then gets one new random 16-byte key in a <code>PEER_KEY</code> push, for tagging their direct packets. Opt-in; clients that do not ask are unaffected.<br><span class="note">Not in v0.4.0. No client uses the keys yet, and nothing is tagged on the wire. The keys travel over plain TCP, so this gives no confidentiality and no protection from someone who can read a player&#x27;s network traffic.</span></td><td data-label="Status"><span class="tag warn">partial</span></td><td data-label="Since">0.5.0</td></tr>
 <tr id="f-net-lan-public-addr"><td data-label="Feature"><strong>Public address for LAN players</strong> <code>net-lan-public-addr</code><br><code>-lan-public-addr IP</code> (<code>RE_PSN_LAN_PUBLIC_ADDR</code>, IPv4, off by default) gives players on public addresses the host&#x27;s address and the member&#x27;s P2P port for a player who connected from a private, CGNAT or link-local address. The host forwards each such P2P port. Players on private addresses are unaffected.<br><span class="note">Not in v0.4.0. Off by default. Several LAN players behind one forward need distinct P2P ports; the relay covers a failed connection.</span></td><td data-label="Status"><span class="tag ok">available</span></td><td data-label="Since">0.5.0</td></tr>
 <tr id="f-net-lan-discover"><td data-label="Feature"><strong>LAN discovery (server side)</strong> <code>net-lan-discover</code><br><code>-discover</code> (<code>RE_PSN_DISCOVER</code>, off by default) answers a 64-byte DISCOVER sent to the game UDP port with a 52-byte reply: TCP and UDP ports, relay flag, player count, name (<code>-name</code>) and version. Only private, carrier-grade NAT, link-local and loopback senders are answered, under the UDP rate limit.<br><span class="note">Not in v0.4.0. Off by default. This row is the server side; the C client&#x27;s psnr_discover (client-lan-discover) and the desktop app&#x27;s Find on LAN (app-lan-discover) send the request. A broadcast does not cross subnets or Wi-Fi client isolation.</span></td><td data-label="Status"><span class="tag ok">available</span></td><td data-label="Since">0.5.0</td></tr>
+<tr id="f-net-xlive"><td data-label="Feature"><strong>xlive session listener</strong> <code>net-xlive</code><br><code>-xlive ADDR</code> (<code>RE_PSN_XLIVE</code>, off unless set) is an optional TCP listener compatible with the session protocol of sp00nznet/xlive as documented in its README, so Xbox 360 recomps built for it find and join sessions through re-psn. A session is a room in a title named XL plus the title ID in hex: REGISTER, SEARCH (open sessions, newest first, at most 64), JOIN with PLAYER_JOINED to the host, LEAVE, UNREGISTER and disconnect with PLAYER_LEFT, and expiry after 90 s without a packet. Sessions count in the room limits and connections in the connection limits; <code>/api/stats</code> has xlive counts, <code>/metrics</code> two label-free gauges, and sessions are marked on the status page and <code>/api/rooms</code>. XNADDRs are never shown or logged.<br><span class="note">Tested with a synthetic client only, not with a real xlive client or title. No relay for the game&#x27;s own traffic (players still need its UDP reachable), no sign-in, no PROXY protocol on this listener.</span></td><td data-label="Status"><span class="tag warn">partial</span></td><td data-label="Since">main</td></tr>
 </tbody>
 </table>
 <h3 id="area-medius-profiles">Medius profiles</h3>
@@ -272,7 +273,7 @@
 <h2>Roadmap</h2>
 <p>The same list grouped by status. No dates are promised; <a href="https://github.com/undecuple/re-psn/blob/main/ROADMAP.md">ROADMAP.md</a> has the order and the scope.</p>
 <div class="cols">
-<div><h3>Done <span class="count">(72)</span></h3>
+<div><h3>Done <span class="count">(73)</span></h3>
 <ul>
 <li><a href="#f-rooms-basic">Rooms and search</a></li>
 <li><a href="#f-rooms-data">Room and member data</a></li>
@@ -340,6 +341,7 @@
 <li><a href="#f-net-peer-keys">Peer keys (server side)</a> <span class="tag warn">partial</span></li>
 <li><a href="#f-net-lan-public-addr">Public address for LAN players</a></li>
 <li><a href="#f-net-lan-discover">LAN discovery (server side)</a></li>
+<li><a href="#f-net-xlive">xlive session listener</a> <span class="tag warn">partial</span></li>
 <li><a href="#f-client-lan-discover">LAN discovery in the C client</a></li>
 <li><a href="#f-client-connect-policy">Host connect policy in the C client</a></li>
 <li><a href="#f-app-server-view">Server view in Status</a></li>
@@ -389,13 +391,14 @@
 </section>
 <section id="settings">
 <h2>Settings</h2>
-<p>Each of the 52 flags can also be set as a <code>RE_PSN_&lt;FLAG&gt;</code> variable. A flag on the command line wins, then the variable; a value that does not parse stops the server at start. It runs with no settings at all. <a href="https://github.com/undecuple/re-psn/blob/main/docs/running.md">docs/running.md</a> has the full text.</p>
+<p>Each of the 53 flags can also be set as a <code>RE_PSN_&lt;FLAG&gt;</code> variable. A flag on the command line wins, then the variable; a value that does not parse stops the server at start. It runs with no settings at all. <a href="https://github.com/undecuple/re-psn/blob/main/docs/running.md">docs/running.md</a> has the full text.</p>
 <table class="stack set">
 <thead><tr><th>Flag</th><th>Variable</th><th>Default</th><th>What it does</th></tr></thead>
 <tbody>
 <tr><td data-label="Flag"><code>-addr</code></td><td data-label="Variable"><code>RE_PSN_ADDR</code></td><td data-label="Default"><code>:36100</code></td><td data-label="What it does">TCP and UDP address for game clients</td></tr>
 <tr><td data-label="Flag"><code>-tcp-addr</code></td><td data-label="Variable"><code>RE_PSN_TCP_ADDR</code></td><td data-label="Default"><code>-addr</code></td><td data-label="What it does">TCP address for game clients, if different</td></tr>
 <tr><td data-label="Flag"><code>-udp-addr</code></td><td data-label="Variable"><code>RE_PSN_UDP_ADDR</code></td><td data-label="Default"><code>-addr</code></td><td data-label="What it does">UDP address for game clients, if different</td></tr>
+<tr><td data-label="Flag"><code>-xlive</code></td><td data-label="Variable"><code>RE_PSN_XLIVE</code></td><td data-label="Default"><code>none (off)</code></td><td data-label="What it does">TCP address of the optional xlive session listener for Xbox 360 recomps, for example :36000; sessions count as rooms, no game traffic is carried (<a href="https://github.com/undecuple/re-psn/blob/main/docs/xlive.md">docs/xlive.md</a>)</td></tr>
 <tr><td data-label="Flag"><code>-http</code></td><td data-label="Variable"><code>RE_PSN_HTTP</code></td><td data-label="Default"><code>none (off)</code></td><td data-label="What it does">Status page, /api/stats, /api/rooms (with -public-rooms), /metrics (with -metrics) and /healthz on this address, for example 127.0.0.1:36101</td></tr>
 <tr><td data-label="Flag"><code>-http-token</code></td><td data-label="Variable"><code>RE_PSN_HTTP_TOKEN</code></td><td data-label="Default"><code>none</code></td><td data-label="What it does">Token the status page requires (Authorization: Bearer, or ?token=)</td></tr>
 <tr><td data-label="Flag"><code>-public-rooms</code></td><td data-label="Variable"><code>RE_PSN_PUBLIC_ROOMS</code></td><td data-label="Default"><code>off</code></td><td data-label="What it does">Serve /api/rooms without a token, including public-room members&#x27; online IDs. Requires -http.</td></tr>

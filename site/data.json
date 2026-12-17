@@ -6,7 +6,7 @@
  "status_counts": {
   "available": 52,
   "unverified": 3,
-  "partial": 17,
+  "partial": 18,
   "in-progress": 0,
   "planned": 11,
   "later": 11,
@@ -998,6 +998,18 @@
    "status_class": "ok"
   },
   {
+   "id": "net-xlive",
+   "area": "Network",
+   "feature": "xlive session listener",
+   "detail": "`-xlive ADDR` (`RE_PSN_XLIVE`, off unless set) is an optional TCP listener compatible with the session protocol of sp00nznet/xlive as documented in its README, so Xbox 360 recomps built for it find and join sessions through re-psn. A session is a room in a title named XL plus the title ID in hex: REGISTER, SEARCH (open sessions, newest first, at most 64), JOIN with PLAYER_JOINED to the host, LEAVE, UNREGISTER and disconnect with PLAYER_LEFT, and expiry after 90 s without a packet. Sessions count in the room limits and connections in the connection limits; `/api/stats` has xlive counts, `/metrics` two label-free gauges, and sessions are marked on the status page and `/api/rooms`. XNADDRs are never shown or logged.",
+   "status": "partial",
+   "since": "main",
+   "evidence": "server/xlive.go, TestXLiveSearchSeesSession, TestXLiveJoinAndLeave, TestXLiveDisconnectCleanup, TestXLiveSessionExpires, TestXLiveBadFramesClose, TestXLiveLimits, TestXLiveStatsAndMetrics, TestXLiveShutdownLeavesNothing, docs/xlive.md",
+   "note": "Tested with a synthetic client only, not with a real xlive client or title. No relay for the game's own traffic (players still need its UDP reachable), no sign-in, no PROXY protocol on this listener.",
+   "status_label": "partial",
+   "status_class": "warn"
+  },
+  {
    "id": "client-lan-discover",
    "area": "Client",
    "feature": "LAN discovery in the C client",
@@ -1222,6 +1234,7 @@
    "net-peer-keys",
    "net-lan-public-addr",
    "net-lan-discover",
+   "net-xlive",
    "client-lan-discover",
    "client-connect-policy",
    "app-server-view",
@@ -1278,6 +1291,12 @@
    "variable": "RE_PSN_UDP_ADDR",
    "default": "-addr",
    "description": "UDP address for game clients, if different"
+  },
+  {
+   "flag": "-xlive",
+   "variable": "RE_PSN_XLIVE",
+   "default": "none (off)",
+   "description": "TCP address of the optional xlive session listener for Xbox 360 recomps, for example :36000; sessions count as rooms, no game traffic is carried ([docs/xlive.md](docs/xlive.md))"
   },
   {
    "flag": "-http",
