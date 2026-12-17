@@ -102,7 +102,7 @@ func TestStatusThemeAuthenticationAndHeaders(t *testing.T) {
 			}
 			if want == http.StatusOK && path == "/api/stats" {
 				var data map[string]any
-				if json.Unmarshal(out.Body.Bytes(), &data) != nil || len(data) != 15 {
+				if json.Unmarshal(out.Body.Bytes(), &data) != nil || len(data) != 16 { // 16 since relay_load
 					t.Fatal("status JSON schema changed")
 				}
 			}
