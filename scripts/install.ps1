@@ -35,7 +35,7 @@ release and a fake PATH in a temporary folder.
 #>
 [CmdletBinding()]
 param(
-    [string]$Version = $env:OPEN_NET_VERSION,
+    [string]$Version = $(if ($env:OPEN_NET_VERSION) { $env:OPEN_NET_VERSION } else { $env:RE_PSN_VERSION }),  # RE_PSN_VERSION: the old name, until 1.0
     [string]$Dir = '',
     [switch]$AddToPath,
     [switch]$App,

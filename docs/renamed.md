@@ -34,4 +34,5 @@ Nothing about the protocol changes: games, ports and servers from before the ren
   dashboards and alerts at the `open_net_*` metrics before 0.19.0. The binary is now `open-net`; a systemd unit or script
   that names `re-psn` needs the new path.
 - **Players:** install the new app; it brings your settings, profile and saved servers along.
+- **Windows installs:** the installer now uses `%LOCALAPPDATA%\open-net\`. The old `%LOCALAPPDATA%\re-psn\` folder and its PATH entry stay until you remove them; the old binaries have different names, so they don't get in the way.
 - **Container users:** pull `ghcr.io/undecuple/open-net`.
