@@ -33,7 +33,9 @@ func TestCClientPair(t *testing.T) {
 	if out, err := exec.Command(cc, args...).CombinedOutput(); err != nil {
 		t.Fatalf("build native pair test: %v\n%s", err, out)
 	}
-	s, addr := startRelay(t, true)
+	// The relay is switched on before serving starts: startRelay sets it afterwards, which races with the native
+	// client's HELLO (the Go-client tests get an ordering edge the separate process does not give).
+	s, addr := startTCPUDPWith(t, func(s *Server) { s.relay = true })
 	_, port, err := net.SplitHostPort(addr)
 	if err != nil {
 		t.Fatal(err)
