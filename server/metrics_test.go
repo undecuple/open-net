@@ -315,7 +315,7 @@ func TestMetricsLabelsFromFixedLists(t *testing.T) {
 		}
 	}
 	for f, n := range map[string]int{"re_psn_rooms": len(metricsRoomVisibility), "re_psn_tcp_refusals_total": len(metricsTCPReasons),
-		"re_psn_udp_drops_total": len(metricsUDPReasons)} {
+		"re_psn_udp_drops_total": len(metricsUDPReasons), "re_psn_relay_rate_bytes": len(metricsRateWindows)} {
 		if len(byFamily[f]) != n {
 			t.Errorf("%s: %d label values, want %d", f, len(byFamily[f]), n)
 		}
