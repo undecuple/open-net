@@ -689,6 +689,12 @@ func (s *Server) handle(c *client, t byte, p []byte) {
 		rt, reply, out = s.getRoomAccess(c, req, r)
 	case msgJoinByCode:
 		rt, reply, out = s.joinByCode(c, req, r)
+	case msgSetMemberData:
+		rt, reply, out = s.setMemberData(c, req, r)
+	case msgGetRoomsExternal:
+		rt, reply = s.getRoomsExternal(c, req, r)
+	case msgGetUsers:
+		rt, reply = s.getUsers(c, req, r)
 	default:
 		s.log.Warn("unknown request type", "client", c.id, "online_id", c.onlineID, "type", t)
 		rt, reply = msgError, errReply(req, errBadRequest)
