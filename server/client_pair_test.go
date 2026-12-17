@@ -11,13 +11,6 @@ import (
 	"time"
 )
 
-// TestCClientPair runs client/test_pair.c: two pair-kit handles on threads of one native process, against this
-// in-process server with its relay on. It checks the three relay modes (direct on loopback, relay only, direct only), 100
-// datagrams each way in each with an invite-only room joined by its code (typed in lower case), the same with a public room
-// (public_room) joined by its numeric ID, a compat key mismatch refused on both sides, and a guest joining a room that is not
-// there. While an invite-only room is open a third client's SEARCH_ROOMS does not list it (the public room is the control:
-// it is listed), its numeric ID does not open it and a wrong code gives the room-not-found error. It also runs the
-// psnr_pair_parse_room checks (case, O/0, I/L, length, digits).
 // TestCClientPairCore runs client/test_pair_core.c: the pair kit's elapsed-time helper with no network. A time stamped
 // after the caller read the clock counts as no time passed, never as a wrapped huge value.
 func TestCClientPairCore(t *testing.T) {
@@ -35,6 +28,13 @@ func TestCClientPairCore(t *testing.T) {
 	}
 }
 
+// TestCClientPair runs client/test_pair.c: two pair-kit handles on threads of one native process, against this
+// in-process server with its relay on. It checks the three relay modes (direct on loopback, relay only, direct only), 100
+// datagrams each way in each with an invite-only room joined by its code (typed in lower case), the same with a public room
+// (public_room) joined by its numeric ID, a compat key mismatch refused on both sides, and a guest joining a room that is not
+// there. While an invite-only room is open a third client's SEARCH_ROOMS does not list it (the public room is the control:
+// it is listed), its numeric ID does not open it and a wrong code gives the room-not-found error. It also runs the
+// psnr_pair_parse_room checks (case, O/0, I/L, length, digits).
 func TestCClientPair(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the native pair fixture uses POSIX threads")
