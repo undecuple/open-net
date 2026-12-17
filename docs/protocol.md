@@ -217,6 +217,7 @@ accept
   | first frame is 0x30 or 0x31 ......... [STREAM LEG], see section 10
   | HEARTBEAT, or any request but HELLO ... ERROR 7, state unchanged
   | HELLO, comm_id empty ................. ERROR 1, state unchanged (HELLO may be retried)
+  | HELLO, comm_id DEVL... not allowed .... ERROR 1, state unchanged (6.1)
   | HELLO, name held from another address  ERROR 8, state unchanged (normal mode; see 6.5 for connect mode)
   v
   +-- normal mode ----------------------------+   +-- connect mode (-require-pass connect) --+
@@ -250,6 +251,10 @@ Rules:
 
 - `comm_id` MUST NOT be empty (ERROR 1). `online_id` MAY be empty; the server accepts it. The Go client refuses to send
   an empty one and the C client does not.
+- A `comm_id` that starts with `DEVL` is in the reserved space of development titles: it MUST be `DEVL`, five ASCII digits and
+  `_00` (`DEVL00001_00`), and the server accepts it only when started with `-dev-titles` (`re-psn dev` does). Otherwise it gets
+  ERROR 1 and nothing is registered or parked, in both modes. No new error code or capability bit: a client cannot tell this
+  from other bad requests except by the title it sent. See [the development server](dev-server.md#development-titles).
 - `p2p_port` is the UDP port of the title's own P2P socket. The server hands it to other members as part of their
   member entry.
 - Name check: another connection with the same `online_id`, compared case-insensitively, from another address gets
@@ -695,7 +700,7 @@ ERROR (0x8F): `req u32` `code u32`.
 
 | Code | Name | Used for |
 |---|---|---|
-| 1 | bad request | a malformed or short body; an unknown request type; a second HELLO; an empty `comm_id`; a SET_COMPAT_KEY key that is empty, over 64 bytes or outside 0x21 to 0x7E, a second different key, or a first key while in a room; CREATE_ROOM `max` 0 or an over-limit blob; SET_ROOM_DATA `which` over 2, or `flags` not 4 bytes; SET_ROOM_ACCESS `mode` over 1; SET_MEMBER_DATA with a blob over 4096 bytes; GET_ROOMS_EXTERNAL or GET_USERS with `count` 0, over 20 or more than the body holds; JOIN_BY_CODE with a code that is not 8 valid symbols; RECORD_SCORE comment over 64; GET_RANKING `start` 0 or `count` over 100; GET_RANKING_BY_ID `n` over 100 or with fewer names than `n`; AUTH on a server with no pass settings; a stream leg under 12 bytes |
+| 1 | bad request | a malformed or short body; an unknown request type; a second HELLO; an empty `comm_id`; a HELLO `comm_id` starting with `DEVL` (a development title, [dev-server.md](dev-server.md)) on a server without `-dev-titles`, or one that is not `DEVL`, five digits and `_00`; a SET_COMPAT_KEY key that is empty, over 64 bytes or outside 0x21 to 0x7E, a second different key, or a first key while in a room; CREATE_ROOM `max` 0 or an over-limit blob; SET_ROOM_DATA `which` over 2, or `flags` not 4 bytes; SET_ROOM_ACCESS `mode` over 1; SET_MEMBER_DATA with a blob over 4096 bytes; GET_ROOMS_EXTERNAL or GET_USERS with `count` 0, over 20 or more than the body holds; JOIN_BY_CODE with a code that is not 8 valid symbols; RECORD_SCORE comment over 64; GET_RANKING `start` 0 or `count` over 100; GET_RANKING_BY_ID `n` over 100 or with fewer names than `n`; AUTH on a server with no pass settings; a stream leg under 12 bytes |
 | 2 | not found | JOIN_ROOM for an unknown id, another title's room, or an invite-only room the caller is not in; JOIN_BY_CODE with an unknown code; KICK_MEMBER for a member that is not there or for oneself; any stream failure that is not 1, 9 or 10 |
 | 3 | room full | JOIN_ROOM or JOIN_BY_CODE when members equal `max` |
 | 4 | not owner | SET_ROOM_DATA, KICK_MEMBER, SET_ROOM_ACCESS by a member who is not the owner |

@@ -9,6 +9,7 @@ no account of its own. Players and operators choose which servers to use; the pr
 | You want to | Read first | Then |
 |---|---|---|
 | Play on a server | [Desktop app](../app/README.md) | [Connecting players](connecting.md) if you cannot connect |
+| Test your game's online play on one PC | [The development server](dev-server.md) (`re-psn dev`, no settings) | The [pair kit](pair-kit.md) |
 | Run a server for friends | [Running the server](running.md) | [Connecting players](connecting.md) |
 | Run a server open to the internet | [Running a server that the internet can reach](public-server.md) | [Operating a public server](operating.md) |
 | Add online play to a ps3recomp port | [Add re-psn to a ps3recomp port](recomp-quickstart.md) (one page) | [Integrating](integrating.md#acceptance-checks-before-claiming-a-title-works) for the checks before you call it working |
@@ -44,6 +45,7 @@ Words such as title, online ID, room, push, PROBE, PUNCH, relay and pass are exp
 ## Add online play to a port
 
 - [Add re-psn to a ps3recomp port](recomp-quickstart.md): the one-page start for a ps3recomp port: launcher settings, the title's ID, two local instances, what the bridge maps and its limits.
+- [The development server](dev-server.md): `re-psn dev`, a one-command local server with no settings or token for testing a game twice on one PC, and the reserved `DEVL` development titles.
 - [Requesting a title](title-requests.md): what compatibility means here and what to send to ask for a game to be checked.
 - [Integrating re-psn into a recompiled game](integrating.md): choose an integration path for your port.
 - [The pair kit](pair-kit.md): two players in a few calls on top of the C client: a room code, UDP punching with relay fallback, a build check and datagrams that hide the path.

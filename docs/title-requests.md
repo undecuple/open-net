@@ -28,7 +28,9 @@ Two files make a title special:
 
 What a title needs to work with re-psn:
 
-1. A communication ID of 1 to 12 bytes; the server checks nothing else. Use printable ASCII: an ID listed in
+1. A communication ID of 1 to 12 bytes; the server checks nothing else, except that the prefix `DEVL` is reserved for
+   [development titles](dev-server.md#development-titles) (`DEVL00001_00`), which only a server started with `-dev-titles`
+   accepts. Use printable ASCII: an ID listed in
    `-no-peer-titles` or `-title-rules` must be, and a row in `titles.tsv` takes only the `NPWR` form below.
 2. A client on the game side: the [C client](../client/psnr.h), or an adapter in the game's runtime that maps its online
    calls to the protocol ([integrating.md](integrating.md)).
