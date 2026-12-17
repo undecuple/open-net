@@ -145,10 +145,10 @@ func TestNewOnlyEnv(t *testing.T) {
 	}
 }
 
-// TestRelayRateNoOldName: -relay-rate and -relay-rate-total came after the rename, so a PSNR_ variable for either is
-// ignored, with a notice, and the default stays.
+// TestRelayRateNoOldName: -relay-rate, -relay-rate-total and -relay-rate-room came after the rename, so a PSNR_ variable
+// for any of them is ignored, with a notice, and the default stays.
 func TestRelayRateNoOldName(t *testing.T) {
-	for _, flag := range []string{"relay-rate", "relay-rate-total"} {
+	for _, flag := range []string{"relay-rate", "relay-rate-total", "relay-rate-room"} {
 		envNotices = nil
 		t.Cleanup(func() { envNotices = nil })
 		t.Setenv(oldEnvName(flag), "5")

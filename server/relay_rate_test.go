@@ -314,7 +314,7 @@ func TestStatsRelayRate(t *testing.T) {
 	}
 }
 
-// A negative cap stops the server at start, from the command line or the environment.
+// A negative cap (including -relay-rate-room) stops the server at start, from the command line or the environment.
 func TestRelayRateFlagsRefuseNegative(t *testing.T) {
 	if testing.Short() {
 		t.Skip("starts the server in a subprocess")
@@ -324,6 +324,9 @@ func TestRelayRateFlagsRefuseNegative(t *testing.T) {
 		{"RE_PSN_TEST_ARGS=-relay-rate-total=-1", "-relay-rate-total must not be negative"},
 		{"RE_PSN_RELAY_RATE=-5", "-relay-rate must not be negative"},
 		{"RE_PSN_RELAY_RATE_TOTAL=lots", "RE_PSN_RELAY_RATE_TOTAL: not a number"},
+		{"RE_PSN_TEST_ARGS=-relay-rate-room=-1", "-relay-rate-room must not be negative"},
+		{"RE_PSN_RELAY_RATE_ROOM=-5", "-relay-rate-room must not be negative"},
+		{"RE_PSN_RELAY_RATE_ROOM=lots", "RE_PSN_RELAY_RATE_ROOM: not a number"},
 	} {
 		cmd := exec.Command(os.Args[0], "-test.run=^TestMainProcess$")
 		cmd.Env = append(cleanEnv(), "RE_PSN_TEST_MAIN=1", "RE_PSN_ADDR=127.0.0.1:0", c.env)
