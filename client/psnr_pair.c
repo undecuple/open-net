@@ -95,15 +95,15 @@ const char* psnr_pair_error_text(int error)
     switch (error) {
     case PSNR_PAIR_E_NONE:         return "no error";
     case PSNR_PAIR_E_ARG:          return "the pair's settings are not usable (name, server or room)";
-    case PSNR_PAIR_E_SERVER:       return "the re-psn server is unreachable, did not answer, or the connection was lost";
+    case PSNR_PAIR_E_SERVER:       return "the open-net server is unreachable, did not answer, or the connection was lost";
     case PSNR_PAIR_E_ROOM:         return "the room was not found";
     case PSNR_PAIR_E_ROOM_FULL:    return "the room is full";
     case PSNR_PAIR_E_INCOMPATIBLE: return "the other player runs a different build or settings";
     case PSNR_PAIR_E_TIMEOUT:      return "the other player did not answer in time";
     case PSNR_PAIR_E_PUNCH:        return "no direct connection to the other player could be made";
-    case PSNR_PAIR_E_NO_RELAY:     return "the re-psn server offers no relay";
+    case PSNR_PAIR_E_NO_RELAY:     return "the open-net server offers no relay";
     case PSNR_PAIR_E_PEER_LEFT:    return "the other player left the room";
-    case PSNR_PAIR_E_REFUSED:      return "the re-psn server refused the request";
+    case PSNR_PAIR_E_REFUSED:      return "the open-net server refused the request";
     case PSNR_PAIR_E_NAME_TAKEN:   return "another player on the server has this name";
     case PSNR_PAIR_E_SYSTEM:       return "no socket or out of memory";
     default:                       return "unknown pair error";

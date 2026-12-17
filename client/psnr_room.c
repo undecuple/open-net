@@ -98,14 +98,14 @@ const char* psnr_room_error_text(int error)
     switch (error) {
     case PSNR_ROOM_E_NONE:         return "no error";
     case PSNR_ROOM_E_ARG:          return "the room's settings are not usable (name, server, room or size)";
-    case PSNR_ROOM_E_SERVER:       return "the re-psn server is unreachable, did not answer, or the connection was lost";
+    case PSNR_ROOM_E_SERVER:       return "the open-net server is unreachable, did not answer, or the connection was lost";
     case PSNR_ROOM_E_NOT_FOUND:    return "the room was not found";
     case PSNR_ROOM_E_FULL:         return "the room is full";
-    case PSNR_ROOM_E_INCOMPATIBLE: return "the re-psn server refused the room's compatibility settings";
+    case PSNR_ROOM_E_INCOMPATIBLE: return "the open-net server refused the room's compatibility settings";
     case PSNR_ROOM_E_TIMEOUT:      return "the room was not entered in time";
-    case PSNR_ROOM_E_NO_RELAY:     return "the re-psn server offers no relay";
+    case PSNR_ROOM_E_NO_RELAY:     return "the open-net server offers no relay";
     case PSNR_ROOM_E_KICKED:       return "the owner removed this player from the room";
-    case PSNR_ROOM_E_REFUSED:      return "the re-psn server refused the request";
+    case PSNR_ROOM_E_REFUSED:      return "the open-net server refused the request";
     case PSNR_ROOM_E_NAME_TAKEN:   return "another player on the server has this name";
     case PSNR_ROOM_E_SYSTEM:       return "no socket or out of memory";
     default:                       return "unknown room error";

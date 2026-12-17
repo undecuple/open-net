@@ -176,7 +176,7 @@ func TestNoPeerTitleRelayCounter(t *testing.T) {
 	}
 }
 
-// The setting is read from the flag and from RE_PSN_NO_PEER_TITLES, and a bad ID stops start-up.
+// The setting is read from the flag and from OPEN_NET_NO_PEER_TITLES, and a bad ID stops start-up.
 func TestNoPeerTitlesFlagAndEnv(t *testing.T) {
 	if testing.Short() {
 		t.Skip("starts the server in a subprocess")
@@ -186,7 +186,7 @@ func TestNoPeerTitlesFlagAndEnv(t *testing.T) {
 		args []string
 	}{
 		"flag": {nil, []string{"-no-peer-titles=NPWR00001_00"}},
-		"env":  {[]string{"RE_PSN_NO_PEER_TITLES=NPWR00001_00"}, nil},
+		"env":  {[]string{"OPEN_NET_NO_PEER_TITLES=NPWR00001_00"}, nil},
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, log := startMain(t, c.env, c.args...)
@@ -196,7 +196,7 @@ func TestNoPeerTitlesFlagAndEnv(t *testing.T) {
 		})
 	}
 	cmd := exec.Command(os.Args[0], "-test.run=^TestMainProcess$")
-	cmd.Env = append(cleanEnv(), "RE_PSN_TEST_MAIN=1", "RE_PSN_ADDR=127.0.0.1:0", "RE_PSN_TEST_ARGS=-no-peer-titles=bad id")
+	cmd.Env = append(cleanEnv(), "OPEN_NET_TEST_MAIN=1", "OPEN_NET_ADDR=127.0.0.1:0", "OPEN_NET_TEST_ARGS=-no-peer-titles=bad id")
 	out, err := cmd.CombinedOutput()
 	if err == nil || !strings.Contains(string(out), "-no-peer-titles") {
 		t.Fatalf("want a refusal naming -no-peer-titles, got %v:\n%s", err, out)

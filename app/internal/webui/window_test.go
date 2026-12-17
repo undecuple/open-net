@@ -10,14 +10,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/undecuple/re-psn/app/internal/appinstance"
+	"github.com/undecuple/open-net/app/internal/appinstance"
 )
 
 var windowSettings = map[string]any{"mode": "play", "theme": "dark", "host_address": "127.0.0.1:36100"}
 
 func windowHeaders(key string) map[string]string { return map[string]string{windowHeader: key} }
 
-// An app the re-psn window started takes no action on the session token alone: every POST needs a window key it handed
+// An app the open-net window started takes no action on the session token alone: every POST needs a window key it handed
 // out, while reading the state stays open to the token. Play works from the window from start to finish.
 func TestWindowOnlyAppNeedsAWindowKeyForEveryAction(t *testing.T) {
 	f := serveUIWith(t, true)
@@ -28,7 +28,7 @@ func TestWindowOnlyAppNeedsAWindowKeyForEveryAction(t *testing.T) {
 		t.Fatal("window key", err)
 	}
 	b := callUI(t, f, f.token, "/api/settings", windowSettings, 403)
-	if !strings.Contains(string(b), "re-psn window") {
+	if !strings.Contains(string(b), "open-net window") {
 		t.Fatalf("refusal %s", b)
 	}
 	for _, bad := range []string{strings.Repeat("0", 64), strings.ToUpper(key), key[:63], key + "0", "Bearer " + key, f.token, f.nonce} {
@@ -108,7 +108,7 @@ func TestWindowKeysAreBoundedOldestFirst(t *testing.T) {
 // request that asks for a key under the plain domain, or with any other value, is refused.
 func TestReopenForAWindowHandsOutAnAuthenticatedKey(t *testing.T) {
 	f := serveUIWith(t, true)
-	config := filepath.Join(f.dir, "re-psn.ini")
+	config := filepath.Join(f.dir, "open-net.ini")
 	owner, yes, err := appinstance.Acquire(config)
 	if err != nil || !yes {
 		t.Fatal("instance lock", err)

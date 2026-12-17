@@ -55,7 +55,7 @@ esac
 doxygen --version
 mkdir -p "$output"
 cd "$repo_dir"
-RE_PSN_DOCS_VERSION=$(cat VERSION)
-RE_PSN_DOCS_OUTPUT=$output
-export RE_PSN_DOCS_VERSION RE_PSN_DOCS_OUTPUT
+OPEN_NET_DOCS_VERSION=$(cat VERSION)
+OPEN_NET_DOCS_OUTPUT=$output
+export OPEN_NET_DOCS_VERSION OPEN_NET_DOCS_OUTPUT
 exec doxygen docs/Doxyfile

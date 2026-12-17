@@ -1,5 +1,5 @@
-// Package addlink reads the app's re-psn:// links. re-psn://add?server=HOST[&port=PORT][&name=LABEL] fills in the Add
-// server form; re-psn://join?server=HOST[:PORT]&title=TITLEID&room=ROOMID preselects a server, game and room on Play. A
+// Package addlink reads the app's open-net:// links. open-net://add?server=HOST[&port=PORT][&name=LABEL] fills in the Add
+// server form; open-net://join?server=HOST[:PORT]&title=TITLEID&room=ROOMID preselects a server, game and room on Play. A
 // web page can offer such a link, so its text is untrusted. The parsers accept only these two actions with a plain host
 // name or IP address, a port from 1 to 65535, a short printable label, a title ID and a room ID, and refuse everything
 // else. A link only fills in the app's forms; nothing in this package saves, contacts, launches or changes anything.
@@ -17,7 +17,7 @@ import (
 
 const (
 	// Scheme is the link scheme the app registers.
-	Scheme = "re-psn"
+	Scheme = "open-net"
 	// DefaultPort is the game port used when a link names none.
 	DefaultPort = 36100
 	// MaxLinkBytes is the longest link read at all.
@@ -34,10 +34,10 @@ type Offer struct {
 	Name   string `json:"name"`
 }
 
-// ErrNotLink is returned for text that does not start with the re-psn: scheme.
-var ErrNotLink = errors.New("not a re-psn link")
+// ErrNotLink is returned for text that does not start with the open-net: scheme.
+var ErrNotLink = errors.New("not a open-net link")
 
-// IsLink reports whether s names the re-psn scheme. It says nothing about whether the link is valid.
+// IsLink reports whether s names the open-net scheme. It says nothing about whether the link is valid.
 func IsLink(s string) bool {
 	return len(s) > len(Scheme) && strings.EqualFold(s[:len(Scheme)+1], Scheme+":")
 }
@@ -75,7 +75,7 @@ func parseURL(raw string) (*url.URL, error) {
 		return nil, errors.New("the link could not be read")
 	}
 	if u.Opaque != "" || u.User != nil || u.Port() != "" || u.Fragment != "" || u.RawFragment != "" || u.RawPath != "" || (u.Path != "" && u.Path != "/") {
-		return nil, errors.New("the link is not in the form re-psn://add?server=HOST or re-psn://join?server=HOST")
+		return nil, errors.New("the link is not in the form open-net://add?server=HOST or open-net://join?server=HOST")
 	}
 	return u, nil
 }

@@ -68,43 +68,43 @@ func metricsText(st statsJSON) []byte {
 	if st.Relay {
 		relay = 1
 	}
-	m.one("re_psn_start_time_seconds", "gauge", "Time the server started, in seconds since the Unix epoch.", uint64(st.started.Unix()))
-	m.one("re_psn_relay_enabled", "gauge", "1 when -relay is on, else 0.", relay)
-	m.one("re_psn_connections_open", "gauge", "Open TCP connections on the game port, players and relay legs.", count(st.openConns))
-	m.one("re_psn_players", "gauge", "Connected players (clients in /api/stats).", count(st.Clients))
-	m.one("re_psn_players_udp_verified", "gauge", "Connected players whose UDP probe the server accepted (verified_players in /api/stats).", count(st.VerifiedPlayers))
-	m.family("re_psn_rooms", "gauge", "Open rooms by visibility: public rooms are listed, invite-only rooms only counted.")
-	m.sample("re_psn_rooms", `visibility="public"`, count(len(st.Rooms)))
-	m.sample("re_psn_rooms", `visibility="invite_only"`, count(st.Unlisted))
-	m.one("re_psn_xlive_connections", "gauge", "Open connections on the -xlive listener (xlive.connections in /api/stats); they also count in re_psn_connections_open.", count(st.XLive.Connections))
-	m.one("re_psn_xlive_sessions", "gauge", "Open xlive sessions (xlive.sessions in /api/stats); they also count in the room limits.", count(st.XLive.Sessions))
-	m.one("re_psn_relay_streams", "gauge", "Relay streams from their offer to the end of their splice.", count(st.relayStreams))
+	m.one("open_net_start_time_seconds", "gauge", "Time the server started, in seconds since the Unix epoch.", uint64(st.started.Unix()))
+	m.one("open_net_relay_enabled", "gauge", "1 when -relay is on, else 0.", relay)
+	m.one("open_net_connections_open", "gauge", "Open TCP connections on the game port, players and relay legs.", count(st.openConns))
+	m.one("open_net_players", "gauge", "Connected players (clients in /api/stats).", count(st.Clients))
+	m.one("open_net_players_udp_verified", "gauge", "Connected players whose UDP probe the server accepted (verified_players in /api/stats).", count(st.VerifiedPlayers))
+	m.family("open_net_rooms", "gauge", "Open rooms by visibility: public rooms are listed, invite-only rooms only counted.")
+	m.sample("open_net_rooms", `visibility="public"`, count(len(st.Rooms)))
+	m.sample("open_net_rooms", `visibility="invite_only"`, count(st.Unlisted))
+	m.one("open_net_xlive_connections", "gauge", "Open connections on the -xlive listener (xlive.connections in /api/stats); they also count in open_net_connections_open.", count(st.XLive.Connections))
+	m.one("open_net_xlive_sessions", "gauge", "Open xlive sessions (xlive.sessions in /api/stats); they also count in the room limits.", count(st.XLive.Sessions))
+	m.one("open_net_relay_streams", "gauge", "Relay streams from their offer to the end of their splice.", count(st.relayStreams))
 	load := st.RelayLoad
-	m.family("re_psn_relay_rate_bytes", "gauge", "Relay payload bytes per second, averaged over the last 10 s and the last 60 s (rate_10s and rate_60s in relay_load in /api/stats), as of the last once-a-second reading.")
+	m.family("open_net_relay_rate_bytes", "gauge", "Relay payload bytes per second, averaged over the last 10 s and the last 60 s (rate_10s and rate_60s in relay_load in /api/stats), as of the last once-a-second reading.")
 	for i, v := range []float64{load.Rate10s, load.Rate60s} {
-		m.sample("re_psn_relay_rate_bytes", `window="`+metricsRateWindows[i]+`"`, uint64(math.Round(v)))
+		m.sample("open_net_relay_rate_bytes", `window="`+metricsRateWindows[i]+`"`, uint64(math.Round(v)))
 	}
-	m.one("re_psn_relay_cap_bytes", "gauge", "The -relay-rate-total cap in bytes per second, 0 for none.", count(load.Cap))
-	m.one("re_psn_relay_rooms_active", "gauge", "Rooms that carried relay traffic in the last 60 s; no room is named here, rooms are only counted.", count(load.roomsActive))
+	m.one("open_net_relay_cap_bytes", "gauge", "The -relay-rate-total cap in bytes per second, 0 for none.", count(load.Cap))
+	m.one("open_net_relay_rooms_active", "gauge", "Rooms that carried relay traffic in the last 60 s; no room is named here, rooms are only counted.", count(load.roomsActive))
 
-	m.one("re_psn_connections_accepted_total", "counter", "TCP connections accepted on the game port since start (connections_total in /api/stats).", st.Connections)
-	m.family("re_psn_tcp_refusals_total", "counter", "TCP connections refused or closed since start, by reason: -max-conns, -max-conns-per-addr and -max-req-rate (tcp_refusals in /api/stats); a banned address (banned), no valid PROXY header from a trusted proxy (proxy_header), -pass-max-unauth-conns and -pass-max-unauth-per-addr, and no sign-in within the sign-in time under -require-pass connect (sign_in_timeout).")
+	m.one("open_net_connections_accepted_total", "counter", "TCP connections accepted on the game port since start (connections_total in /api/stats).", st.Connections)
+	m.family("open_net_tcp_refusals_total", "counter", "TCP connections refused or closed since start, by reason: -max-conns, -max-conns-per-addr and -max-req-rate (tcp_refusals in /api/stats); a banned address (banned), no valid PROXY header from a trusted proxy (proxy_header), -pass-max-unauth-conns and -pass-max-unauth-per-addr, and no sign-in within the sign-in time under -require-pass connect (sign_in_timeout).")
 	r, x := st.TCPRefusals, st.extra
 	for i, v := range []uint64{r.Conns, r.ConnsPerAddr, r.ReqRate, x.refusedBanned, x.refusedProxy, x.refusedUnauth, x.refusedUnauthAddr, x.signInTimeouts} {
-		m.sample("re_psn_tcp_refusals_total", `reason="`+metricsTCPReasons[i]+`"`, v)
+		m.sample("open_net_tcp_refusals_total", `reason="`+metricsTCPReasons[i]+`"`, v)
 	}
-	m.one("re_psn_requests_refused_before_sign_in_total", "counter", "Requests refused with a pass error since start because their connection had not signed in yet under -require-pass connect; the connection stays open.", x.preAuthRefused)
-	m.family("re_psn_udp_drops_total", "counter", "UDP datagrams dropped since start, and replies that failed (udp_drops in /api/stats): probes and relay packets, refused LAN DISCOVER requests (discover_refused), and probe replies, DISCOVER replies or relay forwards whose write failed (write_error).")
+	m.one("open_net_requests_refused_before_sign_in_total", "counter", "Requests refused with a pass error since start because their connection had not signed in yet under -require-pass connect; the connection stays open.", x.preAuthRefused)
+	m.family("open_net_udp_drops_total", "counter", "UDP datagrams dropped since start, and replies that failed (udp_drops in /api/stats): probes and relay packets, refused LAN DISCOVER requests (discover_refused), and probe replies, DISCOVER replies or relay forwards whose write failed (write_error).")
 	d := st.UDPDrops
 	for i, v := range []uint64{d.RateLimit, d.SourceCapacity, d.Malformed, d.Unauthorized, d.SourceMismatch,
 		d.RelayDisabled, d.WriteError, d.DiscoverRefused, d.RelayNoPass, d.RelayRate} {
-		m.sample("re_psn_udp_drops_total", `reason="`+metricsUDPReasons[i]+`"`, v)
+		m.sample("open_net_udp_drops_total", `reason="`+metricsUDPReasons[i]+`"`, v)
 	}
-	m.one("re_psn_udp_probes_accepted_total", "counter", "UDP probes the server accepted since start, recording the player's UDP endpoint; a reply whose write then failed is also counted as write_error in re_psn_udp_drops_total.", x.udpProbesAccepted)
-	m.one("re_psn_relay_bytes_total", "counter", "Payload bytes the relay carried since start, streams and datagrams (relay_bytes in /api/stats).", st.RelayBytes)
-	m.one("re_psn_relay_datagrams_total", "counter", "Datagrams the relay forwarded since start; their payload is counted in re_psn_relay_bytes_total.", x.relayedDatagrams)
-	m.one("re_psn_relay_throttled_bytes_total", "counter", "Relay stream bytes a rate cap held back before passing them on (relay_throttled_bytes in /api/stats).", st.RelayThrottledBytes)
-	m.one("re_psn_relay_dropped_bytes_total", "counter", "Relayed datagram payload bytes a rate cap dropped (relay_dropped_bytes in /api/stats).", st.RelayDroppedBytes)
+	m.one("open_net_udp_probes_accepted_total", "counter", "UDP probes the server accepted since start, recording the player's UDP endpoint; a reply whose write then failed is also counted as write_error in open_net_udp_drops_total.", x.udpProbesAccepted)
+	m.one("open_net_relay_bytes_total", "counter", "Payload bytes the relay carried since start, streams and datagrams (relay_bytes in /api/stats).", st.RelayBytes)
+	m.one("open_net_relay_datagrams_total", "counter", "Datagrams the relay forwarded since start; their payload is counted in open_net_relay_bytes_total.", x.relayedDatagrams)
+	m.one("open_net_relay_throttled_bytes_total", "counter", "Relay stream bytes a rate cap held back before passing them on (relay_throttled_bytes in /api/stats).", st.RelayThrottledBytes)
+	m.one("open_net_relay_dropped_bytes_total", "counter", "Relayed datagram payload bytes a rate cap dropped (relay_dropped_bytes in /api/stats).", st.RelayDroppedBytes)
 	return m.b.Bytes()
 }
 

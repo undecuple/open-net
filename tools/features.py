@@ -41,7 +41,7 @@ import sys
 DATA = "docs/features.tsv"
 PAGE = "docs/features.md"
 ROADMAP = "ROADMAP.md"
-REPO_URL = "https://github.com/undecuple/re-psn"
+REPO_URL = "https://github.com/undecuple/open-net"
 HEADER = "<!-- Generated from docs/features.tsv; do not edit by hand. -->"
 COLUMNS = ("id", "area", "feature", "detail", "status", "since", "evidence", "note")
 
@@ -185,7 +185,7 @@ def render(rows, root, problems):
     w = o.write
     w(HEADER + "\n\n")
     w("# Features\n\n")
-    w("What re-psn does today and what is planned, one row per feature. Each status rests on the evidence next to it: "
+    w("What open-net does today and what is planned, one row per feature. Each status rests on the evidence next to it: "
       "a test in this repository, a recorded run in the docs, or the pull request that added it. *Not yet verified* "
       "means the code or config is in the repository but nothing here checks it. *Since* is the version that first "
       "had the feature; *main* means merged but not in a release yet.\n\n")

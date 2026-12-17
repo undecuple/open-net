@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/undecuple/re-psn/app/internal/tui"
+	"github.com/undecuple/open-net/app/internal/tui"
 )
 
 // statsReader reads the owned host's status page. It is a field on Server so tests can inject an answer; the real one

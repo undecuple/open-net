@@ -1,12 +1,12 @@
-# re-psn desktop app
+# open-net desktop app
 
 The optional Windows/Linux client opens a private local browser interface for Play, Host or Both, local trophy
 management and authenticated friends. Games connect directly to the standalone server without this app, a local
 profile or a relay account. Local trophies need no relay registration.
 
-Run `re-psn-app` or `re-psn-app ui`. The interface uses the dark palette, local monospace fonts and double framing
+Run `open-net-app` or `open-net-app ui`. The interface uses the dark palette, local monospace fonts and double framing
 of [undecuple/me](https://undecuple.github.io/me/), with accessible controls and Light/System appearance options.
-The advanced terminal interface remains available as `re-psn-app tui`.
+The advanced terminal interface remains available as `open-net-app tui`.
 
 This page describes the current source. Previously published app archives can predate these screens and the paired
 host component. See the [client guide](../docs/client-ui.md) for normal operation and platform qualifications.
@@ -31,7 +31,7 @@ host component. See the [client guide](../docs/client-ui.md) for normal operatio
 
 ## What is here
 
-The app is its own Go 1.26 module, `github.com/undecuple/re-psn/app`. The game server's module stays standard-library only.
+The app is its own Go 1.26 module, `github.com/undecuple/open-net/app`. The game server's module stays standard-library only.
 
 | Path | Purpose |
 |---|---|
@@ -39,18 +39,18 @@ The app is its own Go 1.26 module, `github.com/undecuple/re-psn/app`. The game s
 | `internal/desktop/` | Browser dispatch through a private temporary HTML launch file; advanced Linux terminal launch |
 | `internal/host/` | Explicit lifecycle control of this app's own server child |
 | `internal/appinstance/` | Per-settings ownership and authenticated reopening of a running UI |
-| `internal/addlink/` | Checks `re-psn://add` and `re-psn://join` links before they fill in the Add server form or preselect Play |
+| `internal/addlink/` | Checks `open-net://add` and `open-net://join` links before they fill in the Add server form or preselect Play |
 | `internal/client/` | The game protocol client and real-server conformance tests |
 | `internal/config/` | Per-user INI settings that preserve unknown keys/comments |
 | `internal/tui/` | Bubble Tea terminal views and shared profile session |
 | `framework/` | Exported profile/trophy store, scoped local game broker, encrypted backups and mTLS friend service/client |
 | `integration/` | Generated-data native SDK and two-host authenticated friendship scenarios |
-| `shell/` | Tauri window program (`re-psn-window`) |
+| `shell/` | Tauri window program (`open-net-window`) |
 | `share/` | Desktop entry and icons |
 | `internal/servers/` | Saved-servers list (`servers.json`) |
 | `internal/games/` | Games list (`games.json`) and last-started game per title (`games-last.json`) |
 | `internal/history/` | Check history (`check-history.json`) |
-| `cmd/re-psn-app/` | Browser app, terminal interface and CLI commands |
+| `cmd/open-net-app/` | Browser app, terminal interface and CLI commands |
 
 ## Play, Host and Both
 
@@ -65,8 +65,8 @@ and its owned host running; launch the app again to reopen it. Stop owned host a
 process termination revokes its game grants and stops its owned host. Independently started servers remain untouched.
 Switching from active hosting to Play requires confirmation to stop the owned host.
 
-App archives built from this source include `re-psn-host` (`.exe` on Windows) beside the app. Keep them together.
-App installation preserves a separately installed `re-psn` server. New app installers refuse incomplete/older app
+App archives built from this source include `open-net-host` (`.exe` on Windows) beside the app. Keep them together.
+App installation preserves a separately installed `open-net` server. New app installers refuse incomplete/older app
 archives without the host member. Stop the app and host before updating: two or three executable replacements (app, host, optional window) are not
 crash-atomic, although reported replacement failures trigger best-effort rollback. See [client updates](../docs/client-ui.md#install-and-update).
 
@@ -86,9 +86,9 @@ The browser also downloads encrypted backups and restores an encrypted backup on
 selected location. CLI commands remain available for automation and a different private profile directory. From the repository root:
 
 ```sh
-re-psn-app profile create --dir /private/player-profile --name 'Player'
-re-psn-app trophies install --dir /private/player-profile --input client/examples/app_trophies.json
-re-psn-app ui --profile-dir /private/player-profile
+open-net-app profile create --dir /private/player-profile --name 'Player'
+open-net-app trophies install --dir /private/player-profile --input client/examples/app_trophies.json
+open-net-app ui --profile-dir /private/player-profile
 ```
 
 An open writer is exclusive: use the running app's actions, or stop that session before a separate mutating CLI
@@ -100,12 +100,12 @@ C/C++ SDK, broker protocol, TLS companion/allowlist and recovery instructions.
 Go 1.26 or newer for the app; the server retains its own minimum in the root `go.mod`. From the repository root:
 
 ```sh
-go build -o re-psn-host ./server
-(cd app && go build -mod=readonly -o ../re-psn-app ./cmd/re-psn-app)
-./re-psn-app
+go build -o open-net-host ./server
+(cd app && go build -mod=readonly -o ../open-net-app ./cmd/open-net-app)
+./open-net-app
 ```
 
-For a Windows browser build, use `re-psn-host.exe` beside `re-psn-app.exe`; the release builder applies
+For a Windows browser build, use `open-net-host.exe` beside `open-net-app.exe`; the release builder applies
 `-ldflags "-H=windowsgui"` to the app so normal launch does not open a console. A console build is useful for
 interactive terminal development. `ui --server-binary PATH` can explicitly select a trusted compatible component;
 the page cannot choose the owned server's program or its arguments. The only program the page can have the app start
@@ -125,8 +125,8 @@ No browser automation or actual game is implied by the package test command.
 ## The terminal UI
 
 ```sh
-re-psn-app tui
-re-psn-app --profile-dir /private/player-profile  # advanced profile terminal screens
+open-net-app tui
+open-net-app --profile-dir /private/player-profile  # advanced profile terminal screens
 ```
 
 The TUI needs a usable terminal on stdin/stdout; Linux can open a supported terminal when needed. Packaged Windows
@@ -195,11 +195,11 @@ The browser interface loads no remote fonts/scripts/assets. Its appearance follo
 For trusted local automation without opening the browser:
 
 ```sh
-re-psn-app ui --no-open --url-file /private/new-launch-link.txt
+open-net-app ui --no-open --url-file /private/new-launch-link.txt
 ```
 
 The output file must be new and contains a short-lived private launch link. Protect it; ordinary diagnostics print
-only the token-free loopback base. `--window` (with `--no-open` and `--url-file`) is for `re-psn-window`: the file then
+only the token-free loopback base. `--window` (with `--no-open` and `--url-file`) is for `open-net-window`: the file then
 holds a window key on a second line, and an app started that way takes actions only with a window key. [Client UI](../docs/client-ui.md) covers reopen, shutdown and troubleshooting.
 
 ## Add-server links
@@ -207,7 +207,7 @@ holds a window key on a second line, and an app started that way takes actions o
 A website can offer a link that adds a server to your Saved servers:
 
 ```text
-re-psn://add?server=play.example.org&port=36100&name=Friends
+open-net://add?server=play.example.org&port=36100&name=Friends
 ```
 
 Clicking it starts the app, or the one already running, with the **Add server** form on Play filled in and focused. In a
@@ -218,8 +218,8 @@ server, until you press **Add server**. Starting the app still does its usual re
 terminal:
 
 ```sh
-re-psn-app open-url 're-psn://add?server=play.example.org'
-re-psn-app 're-psn://add?server=play.example.org'     # the link as the only argument, as a desktop handler passes it
+open-net-app open-url 'open-net://add?server=play.example.org'
+open-net-app 'open-net://add?server=play.example.org'     # the link as the only argument, as a desktop handler passes it
 ```
 
 A link is untrusted text from any web page, so the app reads it strictly and refuses anything else. A refused link opens
@@ -239,22 +239,22 @@ When the app is already running, the link goes to it over the same authenticated
 request proof covers the link, the running app checks it again, and only the page opened by that new one-use launch link
 gets it. It is never stored.
 
-**Registering the link handler.** `install.sh --app` writes `~/.local/share/applications/re-psn.desktop` with
-`MimeType=x-scheme-handler/re-psn;` and `Exec="…/re-psn-app" %u`
-([`share/applications/re-psn.desktop`](share/applications/re-psn.desktop) is the same entry for packagers). If a browser
+**Registering the link handler.** `install.sh --app` writes `~/.local/share/applications/open-net.desktop` with
+`MimeType=x-scheme-handler/open-net;` and `Exec="…/open-net-app" %u`
+([`share/applications/open-net.desktop`](share/applications/open-net.desktop) is the same entry for packagers). If a browser
 does not offer to open the link, make the app the handler once:
 
 ```sh
-xdg-mime default re-psn.desktop x-scheme-handler/re-psn
+xdg-mime default open-net.desktop x-scheme-handler/open-net
 ```
 
-`install.ps1 -App` registers `HKCU\Software\Classes\re-psn` for the current user: `URL Protocol`, and
-`shell\open\command` set to `"…\re-psn-app.exe" open-url "%1"`.
+`install.ps1 -App` registers `HKCU\Software\Classes\open-net` for the current user: `URL Protocol`, and
+`shell\open\command` set to `"…\open-net-app.exe" open-url "%1"`.
 
 **Turning links off.** On Linux, install with `--no-links` (the desktop entry then has no `MimeType` line and passes no link to the app), or delete
-`~/.local/share/applications/re-psn.desktop`, and remove any `x-scheme-handler/re-psn` line from
+`~/.local/share/applications/open-net.desktop`, and remove any `x-scheme-handler/open-net` line from
 `~/.config/mimeapps.list`. On Windows, install with `-NoLinks`, which removes the key, or run
-`Remove-Item -Recurse HKCU:\Software\Classes\re-psn`. The handler is the same for join links; game ports never register
+`Remove-Item -Recurse HKCU:\Software\Classes\open-net`. The handler is the same for join links; game ports never register
 one of their own.
 
 ## Join links
@@ -262,7 +262,7 @@ one of their own.
 A website that lists rooms can offer a link per room that opens the app ready to join it:
 
 ```text
-re-psn://join?server=play.example.org:36100&title=NPWR00860_00&room=42
+open-net://join?server=play.example.org:36100&title=NPWR00860_00&room=42
 ```
 
 Clicking it starts the app, or the one already running, on Play with:
@@ -310,14 +310,14 @@ by that new launch link gets it. In a Host only workspace, or on first run befor
 shows a message that joining is done from the Play page: choose Play or Both, then open the link again.
 
 ```sh
-re-psn-app open-url 're-psn://join?server=play.example.org&title=NPWR00860_00&room=42'
+open-net-app open-url 'open-net://join?server=play.example.org&title=NPWR00860_00&room=42'
 ```
 
 ## The check command
 
 ```sh
-re-psn-app check [-timeout 5s] HOST:PORT
-re-psn-app version
+open-net-app check [-timeout 5s] HOST:PORT
+open-net-app version
 ```
 
 `check` uses a throwaway name/title, sends HELLO and SEARCH_ROOMS, prints reachability/round-trip results and closes.
@@ -327,7 +327,7 @@ the connection because a partial frame cannot safely be reused.
 
 ## Saved servers file
 
-`servers.json` sits beside `re-psn.ini` and holds the Play screen's saved-servers list:
+`servers.json` sits beside `open-net.ini` and holds the Play screen's saved-servers list:
 `{"version": 1, "servers": [{"name": "...", "server": "host:port", "status_url": "..."}]}`. At most 64 entries, names of 1 to
 64 characters without control characters, a `host:port` that the settings file would accept, an optional `http://` or
 `https://` status URL without a user name or password, and no two entries with the same server and status URL once
@@ -372,7 +372,7 @@ Check or list change writes the file again.
 
 ## Games file
 
-`games.json` sits beside `re-psn.ini` and holds the Play screen's games list:
+`games.json` sits beside `open-net.ini` and holds the Play screen's games list:
 `{"version": 1, "games": [{"name": "...", "server": "host:port", "status_url": "...", "player_name": "..."}]}`, version 2 with a
 `"title_id": "..."` on some entries, or version 3 with a `"program"` and `"args"` on some entries. At most 64
 entries and no two with the same name; a name of 1 to 64 characters without control or text-direction characters; `server` and `status_url` the
@@ -460,11 +460,11 @@ its arguments.
   stop them. What stops that is how the token is kept: it is handed only to the page through a one-use launch link,
   every request must come from the app's own loopback origin (Host, Origin and Sec-Fetch checks), and the page's
   Content Security Policy allows no outside script.
-- Window key: when `re-psn-window` started the app (the usual start when the window is installed), the token alone is
+- Window key: when `open-net-window` started the app (the usual start when the window is installed), the token alone is
   not enough. Every action, Play and program changes included, must also carry a window key that the app hands only to
   the window, through the same private file as the launch link; the window gives it to its own page, which sends it
   with each request and never stores it. A browser tab opened onto that app can look but not change anything; to use a
-  browser tab, close the window and start the app with `re-psn-app ui --browser`. An app started in a browser keeps the
+  browser tab, close the window and start the app with `open-net-app ui --browser`. An app started in a browser keeps the
   token-only rules. See [Client UI](../docs/client-ui.md#window-key) for what the key does and does not cover.
 
 Without a program, a game works as before: **Use** shows the line to give it. A game that does not read `PSNR_ROOM`
@@ -472,8 +472,8 @@ still lands on the right server; choose the room in its lobby.
 
 ## Settings file
 
-Settings live in `$XDG_CONFIG_HOME/re-psn/re-psn.ini` when that variable is absolute, else
-`~/.config/re-psn/re-psn.ini`; Windows uses `%APPDATA%\re-psn\re-psn.ini`. The profile defaults to its `profile/`
+Settings live in `$XDG_CONFIG_HOME/open-net/open-net.ini` when that variable is absolute, else
+`~/.config/open-net/open-net.ini`; Windows uses `%APPDATA%\open-net\open-net.ini`. The profile defaults to its `profile/`
 subdirectory. `ui --config FILE --profile-dir DIR` selects separate locations; directories containing private state
 must be private. INI writes preserve unknown keys/comments and use temporary replacement.
 
@@ -506,7 +506,7 @@ with `-mod=readonly`, and `govulncheck` runs on the module):
 | [charm.land/lipgloss/v2](https://github.com/charmbracelet/lipgloss) | v2.1.1 | colours, frames and layout | MIT |
 | [github.com/charmbracelet/x/term](https://github.com/charmbracelet/x) | v0.2.2 | the "is this a terminal" check (already needed by the two above) | MIT |
 
-The `re-psn-app` archives carry the licence texts of these modules in `THIRD-PARTY-GO.txt`. The program also links the modules those three need: `github.com/bits-and-blooms/bitset` (BSD-3-Clause), `github.com/charmbracelet/colorprofile`, `ultraviolet`, `x/ansi`, `x/termios`
+The `open-net-app` archives carry the licence texts of these modules in `THIRD-PARTY-GO.txt`. The program also links the modules those three need: `github.com/bits-and-blooms/bitset` (BSD-3-Clause), `github.com/charmbracelet/colorprofile`, `ultraviolet`, `x/ansi`, `x/termios`
 and `x/windows` (MIT), `github.com/clipperhouse/displaywidth` and `uax29/v2` (MIT), `github.com/lucasb-eyer/go-colorful` (MIT),
 `github.com/mattn/go-runewidth` (MIT), `github.com/muesli/cancelreader` (MIT), `github.com/rivo/uniseg` (MIT),
 `github.com/xo/terminfo` (MIT), and `golang.org/x/sync` and `golang.org/x/sys` (BSD-3-Clause). The framework also uses the

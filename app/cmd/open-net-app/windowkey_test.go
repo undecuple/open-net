@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/undecuple/re-psn/app/internal/appinstance"
+	"github.com/undecuple/open-net/app/internal/appinstance"
 )
 
 func TestLaunchFileTextAddsTheWindowKeyLineOnlyForAWindow(t *testing.T) {
@@ -29,7 +29,7 @@ func TestLaunchFileTextAddsTheWindowKeyLineOnlyForAWindow(t *testing.T) {
 
 func TestWindowFlagNeedsNoOpenAndAPrivateLaunchFile(t *testing.T) {
 	root := t.TempDir()
-	cfg := filepath.Join(root, "private", "re-psn.ini")
+	cfg := filepath.Join(root, "private", "open-net.ini")
 	link := filepath.Join(root, "link.txt")
 	for _, args := range [][]string{
 		{"--window"},
@@ -98,7 +98,7 @@ func TestWindowStartHandsOutKeysThatActionsNeed(t *testing.T) {
 	pr, pw := io.Pipe()
 	uiStdin = pr
 	root := t.TempDir()
-	cfg := filepath.Join(root, "private", "re-psn.ini")
+	cfg := filepath.Join(root, "private", "open-net.ini")
 	if err := os.MkdirAll(filepath.Dir(cfg), 0700); err != nil {
 		t.Fatal(err)
 	}

@@ -18,7 +18,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/undecuple/re-psn/app/internal/client"
+	"github.com/undecuple/open-net/app/internal/client"
 )
 
 // doctorTitle is the communication ID the doctor says HELLO with when no game's is known. No real title has it, so the
@@ -123,7 +123,7 @@ func buildDoctor(f doctorFacts, version string, now time.Time) Doctor {
 	d.CheckedAt = now.UnixMilli()
 	short := analyzeDoctor(f, shortAddr)
 	var b strings.Builder
-	b.WriteString("re-psn connection doctor report\n")
+	b.WriteString("open-net connection doctor report\n")
 	if version != "" {
 		fmt.Fprintf(&b, "App version: %s\n", version)
 	}
@@ -237,7 +237,7 @@ func analyzeDoctor(f doctorFacts, me func(netip.Addr) string) Doctor {
 		name.Result, name.Detail = "fail", "The saved game server is not a host name or address followed by a port, such as play.example.org:36100."
 		name.Advice = []string{"Enter the game server as host:port in Game server above and save it."}
 	case f.Literal && !f.Target.IsValid():
-		name.Result, name.Detail = "fail", "The address is an IPv6 address. Games on re-psn servers connect over IPv4 only."
+		name.Result, name.Detail = "fail", "The address is an IPv6 address. Games on open-net servers connect over IPv4 only."
 		name.Advice = []string{"Ask the server operator for the server's IPv4 address or a name that has one."}
 	case f.Literal:
 		name.Result, name.Detail = "pass", "The address is a number, so no name lookup was needed."
@@ -251,7 +251,7 @@ func analyzeDoctor(f doctorFacts, me func(netip.Addr) string) Doctor {
 		}
 		name.Advice = []string{"Check that this computer is online and can open other sites.", "Try again in a minute; the name service may be slow or down."}
 	case !f.Target.IsValid():
-		name.Result, name.Detail = "fail", "The name "+f.Host+" has only IPv6 addresses. Games on re-psn servers connect over IPv4 only."
+		name.Result, name.Detail = "fail", "The name "+f.Host+" has only IPv6 addresses. Games on open-net servers connect over IPv4 only."
 		name.Advice = []string{"Ask the server operator for an IPv4 address or a name that has one."}
 	default:
 		name.Result, name.Detail = "pass", "The name "+f.Host+" points to "+addrList(f.Resolved)+"."
@@ -272,7 +272,7 @@ func analyzeDoctor(f doctorFacts, me func(netip.Addr) string) Doctor {
 		tcp.Advice = []string{"Check the port number with the server operator (36100 is the usual one).", "The server may not be running; ask its operator."}
 	case f.Dial == "timeout":
 		tcp.Result, tcp.Detail = "fail", "No answer from "+f.Target.String()+" in time."
-		tcp.Advice = []string{"Allow re-psn and your game through this computer's firewall, including outgoing connections.", "A firewall or router on the server's side may block port " + port + "; ask the server operator.", "Check the server address; the computer there may be off or on another network."}
+		tcp.Advice = []string{"Allow open-net and your game through this computer's firewall, including outgoing connections.", "A firewall or router on the server's side may block port " + port + "; ask the server operator.", "Check the server address; the computer there may be off or on another network."}
 	case f.Dial != "ok":
 		tcp.Result, tcp.Detail = "fail", "Could not connect to "+f.Target.String()+": the network said it cannot be reached."
 		tcp.Advice = []string{"Check that this computer is online.", "Check the server address with the server operator."}
@@ -288,7 +288,7 @@ func analyzeDoctor(f doctorFacts, me func(netip.Addr) string) Doctor {
 		tcp.Result, tcp.Detail = "fail", "Connected to "+f.Target.String()+", but the game server refused the check."
 		tcp.Advice = []string{"The server may be full or may limit connections from your address; try again later or ask the server operator."}
 	default:
-		tcp.Result, tcp.Detail = "fail", "Connected to "+f.Target.String()+", but the reply was not a re-psn game server's, or the connection was closed."
+		tcp.Result, tcp.Detail = "fail", "Connected to "+f.Target.String()+", but the reply was not a open-net game server's, or the connection was closed."
 		tcp.Advice = []string{"Check the port: it may belong to another program, such as a web page.", "The server may limit connections from your address; ask the server operator."}
 	}
 	add(tcp)
@@ -303,12 +303,12 @@ func analyzeDoctor(f doctorFacts, me func(netip.Addr) string) Doctor {
 		udp.Result, udp.Detail = "unknown", "Could not tell: this server answers UDP probes only after sign-in with a pass, and the doctor does not sign in."
 	case f.UDP == "no_socket":
 		udp.Result, udp.Detail = "unknown", "Could not tell: this computer did not let the app open a UDP socket."
-		udp.Advice = []string{"Allow re-psn through this computer's firewall or security software, then run the doctor again."}
+		udp.Advice = []string{"Allow open-net through this computer's firewall or security software, then run the doctor again."}
 	case f.UDP == "answered":
 		udp.Result, udp.Detail = "pass", "The server answered a UDP probe on port "+port+"."
 	default:
 		udp.Result, udp.Detail = "fail", "No answer to "+strconv.Itoa(f.Probes)+" UDP probes sent to port "+port+" over "+strconv.Itoa(int(doctorProbeWait/time.Second))+" seconds. Games need UDP for direct connections; the doctor cannot tell which of the causes below it is."
-		udp.Advice = []string{"Allow re-psn and your game through this computer's firewall for UDP, not only TCP.", "Some networks, such as offices, schools and public Wi-Fi, block UDP. Try another network to compare.", "Ask the server operator whether UDP port " + port + " is open, and whether the server uses another UDP port than its TCP port.", "The server may have direct connections turned off for this game (a title in -no-peer-titles, or a title rule with peer off). It then answers no probe for it, and that is expected; ask the server operator.", "The server answers a probe only from the address the game connection came from, unless its operator allows any source. A VPN or a network with more than one way out can send UDP from another address; try without the VPN."}
+		udp.Advice = []string{"Allow open-net and your game through this computer's firewall for UDP, not only TCP.", "Some networks, such as offices, schools and public Wi-Fi, block UDP. Try another network to compare.", "Ask the server operator whether UDP port " + port + " is open, and whether the server uses another UDP port than its TCP port.", "The server may have direct connections turned off for this game (a title in -no-peer-titles, or a title rule with peer off). It then answers no probe for it, and that is expected; ask the server operator.", "The server answers a probe only from the address the game connection came from, unless its operator allows any source. A VPN or a network with more than one way out can send UDP from another address; try without the VPN."}
 	}
 	if udp.Result != "skipped" {
 		udp.Detail += rules

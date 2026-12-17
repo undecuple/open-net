@@ -75,7 +75,7 @@ SS = 2               # the banner is drawn at twice the size and scaled down onc
 NAME = ("re-", "psn")
 SUBTITLE = "Private Server Network"
 TAGLINE = "rooms · matchmaking · leaderboards · relay"
-REPO = "github.com/undecuple/re-psn"
+REPO = "github.com/undecuple/open-net"
 
 # transcript -> (image, title bar). The order is the order of the session.
 TERMS = {
@@ -401,7 +401,7 @@ def svg_banner(png, pal, cursor_box):
     data = base64.b64encode(png).decode("ascii")
     return "\n".join([
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" role="img" '
-        f'aria-label="re-psn, Private Server Network: {TAGLINE}">',
+        f'aria-label="open-net, Private Server Network: {TAGLINE}">',
         "<style>",
         ".still{display:none}",
         f".blink{{animation:blink {BLINK_S}s steps(1,end) infinite}}",

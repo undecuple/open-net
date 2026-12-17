@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/undecuple/re-psn/app/internal/client"
-	"github.com/undecuple/re-psn/app/internal/config"
+	"github.com/undecuple/open-net/app/internal/client"
+	"github.com/undecuple/open-net/app/internal/config"
 )
 
 type lanFake struct {
@@ -101,7 +101,7 @@ func TestFindOnLANWhileTypingTheServer(t *testing.T) {
 
 func TestFindOnLANFirstRun(t *testing.T) {
 	l := &lanFake{found: lanServers}
-	m := New(Options{Path: filepath.Join(t.TempDir(), "re-psn", config.FileName), FirstRun: true, Discover: l.discover})
+	m := New(Options{Path: filepath.Join(t.TempDir(), "open-net", config.FileName), FirstRun: true, Discover: l.discover})
 	m = drive(t, m, seq(keys("enter"), typed("alice_01"), keys("enter", "ctrl+f", "enter"))...)
 	if m.stage != stageServer || m.input.value != "192.168.1.20:36100" {
 		t.Fatalf("stage %d field %q", m.stage, m.input.value)

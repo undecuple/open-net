@@ -13,7 +13,7 @@ import (
 
 // reexecGuard is internal process state, not a user setting. The second app
 // refuses another relaunch if its terminal still has not supplied a TTY.
-const reexecGuard = "RE_PSN_APP_TERMINAL_REEXEC"
+const reexecGuard = "OPEN_NET_APP_TERMINAL_REEXEC"
 
 type system struct {
 	goos       string
@@ -32,17 +32,17 @@ func Launch() error {
 
 func launch(s system) error {
 	if s.goos != "linux" {
-		return errors.New("run re-psn-app in a terminal, or use re-psn-app check HOST:PORT")
+		return errors.New("run open-net-app in a terminal, or use open-net-app check HOST:PORT")
 	}
 	if env(s.environ, reexecGuard) != "" {
-		return errors.New("the opened terminal did not provide a terminal; run re-psn-app in a terminal")
+		return errors.New("the opened terminal did not provide a terminal; run open-net-app in a terminal")
 	}
 	if env(s.environ, "DISPLAY") == "" && env(s.environ, "WAYLAND_DISPLAY") == "" {
-		return errors.New("no desktop display is available; run re-psn-app in a terminal, or use re-psn-app check HOST:PORT")
+		return errors.New("no desktop display is available; run open-net-app in a terminal, or use open-net-app check HOST:PORT")
 	}
 	self, err := s.executable()
 	if err != nil || !filepath.IsAbs(self) {
-		return errors.New("cannot find this application executable; run re-psn-app in a terminal")
+		return errors.New("cannot find this application executable; run open-net-app in a terminal")
 	}
 	choices := []string{"x-terminal-emulator", "kitty", "xterm"}
 	if preferred := env(s.environ, "TERMINAL"); preferred != "" {
@@ -73,7 +73,7 @@ func launch(s system) error {
 		if err := s.run(terminal, args, childEnv); err != nil {
 			// Do not start another terminal after an emulator has run: an
 			// error may come from its child, and another would duplicate it.
-			return errors.New("the terminal could not run the application; run re-psn-app in a terminal")
+			return errors.New("the terminal could not run the application; run open-net-app in a terminal")
 		}
 		return nil
 	}

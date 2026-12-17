@@ -20,10 +20,10 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/undecuple/re-psn/app/framework"
-	"github.com/undecuple/re-psn/app/internal/config"
-	"github.com/undecuple/re-psn/app/internal/host"
-	"github.com/undecuple/re-psn/app/internal/tui"
+	"github.com/undecuple/open-net/app/framework"
+	"github.com/undecuple/open-net/app/internal/config"
+	"github.com/undecuple/open-net/app/internal/host"
+	"github.com/undecuple/open-net/app/internal/tui"
 
 	tea "charm.land/bubbletea/v2"
 )
@@ -126,7 +126,7 @@ func runFramework(args []string, stdout, stderr io.Writer) int {
 	if err := fs.Parse(args[2:]); err != nil || fs.NArg() != 0 {
 		return 2
 	}
-	fail := func(err error) int { fmt.Fprintln(stderr, "re-psn-app:", err); return 1 }
+	fail := func(err error) int { fmt.Fprintln(stderr, "open-net-app:", err); return 1 }
 	printJSON := func(v any) int {
 		if err := json.NewEncoder(stdout).Encode(v); err != nil {
 			return fail(err)
@@ -256,7 +256,7 @@ func runFramework(args []string, stdout, stderr io.Writer) int {
 			}
 			defer ln.Close()
 			cleanup, err := createPrivate(*grantFile, func(w io.Writer) error {
-				_, err := fmt.Fprintf(w, "re-psn-app-grant-v1\nport=%d\ntoken=%s\n", ln.Addr().(*net.TCPAddr).Port, hex.EncodeToString(grant.Token[:]))
+				_, err := fmt.Fprintf(w, "open-net-app-grant-v1\nport=%d\ntoken=%s\n", ln.Addr().(*net.TCPAddr).Port, hex.EncodeToString(grant.Token[:]))
 				return err
 			})
 			if err != nil {
@@ -354,7 +354,7 @@ func runFramework(args []string, stdout, stderr io.Writer) int {
 
 func failIfClose(err error, stderr io.Writer) int {
 	if err != nil {
-		fmt.Fprintln(stderr, "re-psn-app:", err)
+		fmt.Fprintln(stderr, "open-net-app:", err)
 		return 1
 	}
 	return 0
@@ -370,7 +370,7 @@ func runProfileTUI(args []string, stderr io.Writer) int {
 		return 2
 	}
 	if !isTerminal() {
-		fmt.Fprintln(stderr, "re-psn-app: use a terminal for profile screens")
+		fmt.Fprintln(stderr, "open-net-app: use a terminal for profile screens")
 		return 2
 	}
 	path, err := config.Path()

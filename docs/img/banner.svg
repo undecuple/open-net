@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="320" viewBox="0 0 1280 320" role="img" aria-label="re-psn, Private Server Network: rooms · matchmaking · leaderboards · relay">
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="320" viewBox="0 0 1280 320" role="img" aria-label="open-net, Private Server Network: rooms · matchmaking · leaderboards · relay">
 <style>
 .still{display:none}
 .blink{animation:blink 1.06s steps(1,end) infinite}

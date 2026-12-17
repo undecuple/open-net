@@ -38,7 +38,7 @@ func TestParseDevFlags(t *testing.T) {
 	if _, err := parseDevFlags([]string{"-h"}, &out); !errors.Is(err, flag.ErrHelp) {
 		t.Fatalf("-h: %v", err)
 	}
-	if !strings.Contains(out.String(), "usage: re-psn dev") {
+	if !strings.Contains(out.String(), "usage: open-net dev") {
 		t.Fatalf("usage text: %q", out.String())
 	}
 }
@@ -95,8 +95,8 @@ func TestListenDevSkipsBusyPorts(t *testing.T) {
 }
 
 func TestProdEnv(t *testing.T) {
-	got := prodEnv([]string{"PATH=/usr/bin", "RE_PSN_HTTP_TOKEN=hunter2", "PSNR_SERVER=127.0.0.1:36100", "RE_PSN_ADDR=:36100", "XRE_PSN_X=1"})
-	if strings.Join(got, ",") != "RE_PSN_ADDR,RE_PSN_HTTP_TOKEN" {
+	got := prodEnv([]string{"PATH=/usr/bin", "OPEN_NET_HTTP_TOKEN=hunter2", "PSNR_SERVER=127.0.0.1:36100", "OPEN_NET_ADDR=:36100", "XOPEN_NET_X=1"})
+	if strings.Join(got, ",") != "OPEN_NET_ADDR,OPEN_NET_HTTP_TOKEN" {
 		t.Fatalf("got %v", got)
 	}
 	if got := prodEnv([]string{"PATH=/usr/bin", "PSNR_SERVER=127.0.0.1:36100", "PSNR_TITLE=DEVL00001_00"}); len(got) != 0 {
@@ -106,12 +106,12 @@ func TestProdEnv(t *testing.T) {
 
 func TestDevRefusesProductionEnv(t *testing.T) {
 	var out, errOut bytes.Buffer
-	code := runDevWith([]string{"-port", "40000"}, []string{"RE_PSN_HTTP_TOKEN=hunter2"}, &out, &errOut, make(chan os.Signal))
+	code := runDevWith([]string{"-port", "40000"}, []string{"OPEN_NET_HTTP_TOKEN=hunter2"}, &out, &errOut, make(chan os.Signal))
 	if code != 2 {
 		t.Fatalf("exit %d, want 2", code)
 	}
 	msg := errOut.String()
-	if !strings.Contains(msg, "RE_PSN_HTTP_TOKEN") || !strings.Contains(msg, "-ignore-env") {
+	if !strings.Contains(msg, "OPEN_NET_HTTP_TOKEN") || !strings.Contains(msg, "-ignore-env") {
 		t.Fatalf("message: %q", msg)
 	}
 	if strings.Contains(msg, "hunter2") || out.Len() != 0 {
@@ -182,7 +182,7 @@ func TestDevServerRuns(t *testing.T) {
 	stop := make(chan os.Signal, 1)
 	done := make(chan int, 1)
 	go func() {
-		done <- runDevWith([]string{"-port", strconv.Itoa(base), "-ignore-env"}, []string{"RE_PSN_HTTP_TOKEN=x"}, &out, &errOut, stop)
+		done <- runDevWith([]string{"-port", strconv.Itoa(base), "-ignore-env"}, []string{"OPEN_NET_HTTP_TOKEN=x"}, &out, &errOut, stop)
 	}()
 	deadline := time.Now().Add(5 * time.Second)
 	for !strings.Contains(out.String(), "Ctrl-C") {

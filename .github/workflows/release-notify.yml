@@ -35,12 +35,12 @@ jobs:
           # allowed_mentions lists only ROLE and parse is empty: the message can ping that one role and nobody else
           # (never @everyone, @here or a person), whatever the release title or notes say.
           jq -n --arg tag "$TAG" --arg url "$URL" --arg kind "$kind" --arg body "$BODY" --arg role "$ROLE" '{
-            username: "re-psn",
-            thread_name: (("re-psn " + $tag) | .[0:100]),
-            content: ("<@&" + $role + "> re-psn " + $tag + " is out" + (if $kind == "pre-release" then " (pre-release)" else "" end) + ": <" + $url + ">"),
+            username: "open-net",
+            thread_name: (("open-net " + $tag) | .[0:100]),
+            content: ("<@&" + $role + "> open-net " + $tag + " is out" + (if $kind == "pre-release" then " (pre-release)" else "" end) + ": <" + $url + ">"),
             allowed_mentions: {parse: [], roles: [$role]},
             embeds: [{
-              title: ("re-psn " + $tag + " is out"),
+              title: ("open-net " + $tag + " is out"),
               url: $url,
               description: (
                 (if ($body | gsub("\\s"; "") | length) == 0

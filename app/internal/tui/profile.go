@@ -15,7 +15,7 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/undecuple/re-psn/app/framework"
+	"github.com/undecuple/open-net/app/framework"
 )
 
 // ProfileSession owns one unlocked profile for the desktop. Trophy reporting
@@ -178,7 +178,7 @@ func (s *ProfileSession) Grant(title string) (string, error) {
 		return "", err
 	}
 	info, _ := f.Stat()
-	_, err = fmt.Fprintf(f, "re-psn-app-grant-v1\nport=%d\ntoken=%s\n", s.listener.Addr().(*net.TCPAddr).Port, hex.EncodeToString(g.Token[:]))
+	_, err = fmt.Fprintf(f, "open-net-app-grant-v1\nport=%d\ntoken=%s\n", s.listener.Addr().(*net.TCPAddr).Port, hex.EncodeToString(g.Token[:]))
 	if err == nil {
 		err = f.Sync()
 	}

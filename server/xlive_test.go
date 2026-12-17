@@ -684,11 +684,11 @@ func TestXLiveStatsAndMetrics(t *testing.T) {
 	samples, _ := parseMetrics(t, text)
 	seen := 0
 	for _, sm := range samples {
-		if !strings.HasPrefix(sm.name, "re_psn_xlive_") {
+		if !strings.HasPrefix(sm.name, "open_net_xlive_") {
 			continue
 		}
 		seen++
-		want := map[string]float64{"re_psn_xlive_connections": 2, "re_psn_xlive_sessions": 1}[sm.name]
+		want := map[string]float64{"open_net_xlive_connections": 2, "open_net_xlive_sessions": 1}[sm.name]
 		if len(sm.labels) != 0 || sm.value != want {
 			t.Errorf("%s labels %v value %v, want no labels and %v", sm.name, sm.labels, sm.value, want)
 		}

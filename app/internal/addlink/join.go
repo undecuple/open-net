@@ -24,7 +24,7 @@ type Join struct {
 	Room   string `json:"room"`
 }
 
-// ParseJoin reads one join link, re-psn://join?server=HOST[:PORT]&title=TITLEID&room=ROOMID, and returns what it asks for,
+// ParseJoin reads one join link, open-net://join?server=HOST[:PORT]&title=TITLEID&room=ROOMID, and returns what it asks for,
 // or a plain error saying why it was refused. All three settings are required, each once, and nothing else is accepted.
 func ParseJoin(raw string) (Join, error) {
 	q, err := read(raw, "join", "server", "title", "room")

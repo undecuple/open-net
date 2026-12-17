@@ -32,9 +32,9 @@ flowchart LR
     py["python/psnr_client.py"]
   end
   subgraph app["app/ (own Go module)"]
-    ctl["cmd/re-psn-app<br/>+ internal/webui, tui, host"]
+    ctl["cmd/open-net-app<br/>+ internal/webui, tui, host"]
     fw["framework/<br/>profiles, broker, social"]
-    shell["shell/ (Rust, Tauri)<br/>re-psn-window"]
+    shell["shell/ (Rust, Tauri)<br/>open-net-window"]
   end
   subgraph gen["site/, tools/, scripts/"]
     t["Python generators + checks"]
@@ -47,7 +47,7 @@ flowchart LR
   c -- "TCP framed protocol" --> srv
   py -- "TCP framed protocol" --> srv
   ctl -- "TCP + optional HTTP status" --> srv
-  ctl -- "spawns re-psn-host" --> srv
+  ctl -- "spawns open-net-host" --> srv
   sdk -- "loopback 'RPT1'" --> fw
   shell -- "spawns, reads link file" --> ctl
   t -- "writes" --> s
@@ -80,7 +80,7 @@ sits behind one mutex (`Server.mu`, `server/server.go:90`); the score store has 
 | Lifecycle | `server/lifecycle.go` (`Shutdown`, `ready`); `server/replace.go` (pid file, `listenGame`, `-replace`); `server/proc_linux.go`, `server/proc_other.go`, `server/sys_unix.go`, `server/sys_windows.go` |
 | Status HTTP (`-http`) | `server/api.go` (`HTTP()`, `/healthz`, `/api/stats`, `authorized`); `server/status.go` embeds `status.html`, `status.css`, `status.js` and builds the CSP; `server/titles.go` + `server/titles.tsv`; display tags after member names in `server/tags.go` (`memberTag`); `/metrics` (opt-in, Prometheus text) in `server/metrics.go` (`metricsText`, `serveMetrics`) |
 | Admin HTTP (`-admin`, experimental) | `server/admin.go`: `newAdminServer`, `handler`, `GET /admin/v1/state` (read token), `GET /admin/v1/connections` and `GET /admin/v1/bans` (write token); `server/moderation.go`: `moderate` for `POST /admin/v1/kick`, `/admin/v1/ban` and `/admin/v1/unban` (write token), `loadModerationBans` and `saveModerationBans` for the ban file |
-| `re-psn dev`, development titles (`-dev-titles`) | `server/dev.go`: `runDev`, `runDevWith`, `parseDevFlags`, `prodEnv`, `choosePort`, `listenDev`, `newDevServer`, `renderDevBanner`; `server/devtitle.go`: `isDevTitle`, `titleAllowed` (checked in `hello`); tests `dev_test.go`, `devtitle_test.go`; [docs/dev-server.md](dev-server.md) |
+| `open-net dev`, development titles (`-dev-titles`) | `server/dev.go`: `runDev`, `runDevWith`, `parseDevFlags`, `prodEnv`, `choosePort`, `listenDev`, `newDevServer`, `renderDevBanner`; `server/devtitle.go`: `isDevTitle`, `titleAllowed` (checked in `hello`); tests `dev_test.go`, `devtitle_test.go`; [docs/dev-server.md](dev-server.md) |
 | Title rules (`-title-rules`) | `server/title_rules.go`: `loadTitleRules`, `parseTitleRules`, `reloadTitleRules`, `peerRelayOff`, `relayOffPair`, `limitsFor`; `server/title_peer.go` (`-no-peer-titles`) |
 | Medius (`-medius`) | `server/medius.go`: a listener that accepts and closes every connection; no Medius protocol is implemented |
 
@@ -105,21 +105,21 @@ sits behind one mutex (`Server.mu`, `server/server.go:90`); the score store has 
 
 | Part | Files and symbols |
 | --- | --- |
-| CLI | `app/cmd/re-psn-app/main.go` `run` (dispatch: ui, tui, host, check, profile commands); `ui.go` `runUI`, `runHost`; `window.go` `delegateToWindow`; `framework.go` `runFramework` |
+| CLI | `app/cmd/open-net-app/main.go` `run` (dispatch: ui, tui, host, check, profile commands); `ui.go` `runUI`, `runHost`; `window.go` `delegateToWindow`; `framework.go` `runFramework` |
 | Local web controller | `app/internal/webui/server.go` (`Server`, `handle`, `setupDone`, embedded `assets/`: `index.html`, `app.js` with `setupSteps`, `ageWords`, `roomsNote`, `failureHints`, `copyText`, `inviteKind`, `inviteLoopbackOnly`, `inviteWanted` and `renderSetup`, `app.css`), `actions.go`, `serverlist.go`, `invite.go` (`buildInvite`, the injectable `addrLister`), `host_status.go` (`buildHostStatus`, the injectable `statsReader` that wraps `tui.FetchHTTPStats`; `POST /api/host/status`; `statusUptime`, `statusRows` and `statusKey` in `app.js`), `lan.go` (`buildLAN`, `lanPort`, the injectable `discoverer` that wraps `client.Discover`; `POST /api/lan/find`; `State.lan`; `lanPortFrom`, `lanRows` and `lanNote` in `app.js`) |
 | Web UI features | `app/internal/webui/`: `doctor.go` (the connection doctor, `/api/doctor`), `gamelist.go` (`GameRow`, the saved games list), `partners.go` (public room feeds of watched saved servers), `colours.go` (`ColourSet`, `/api/colours`); every `/api/*` action is registered in `actions.go` |
 | Terminal UI and shared services | `app/internal/tui/` (`ProfileSession` in `profile.go`; `Fetcher`, `Protocol`, `NativeStatus` in `status.go` and `http_status.go`; `ServerStats` in `server_stats.go`; `FetchPartnerRooms` in `partner_status.go`; `CompatShort` in `http_view.go`; `server_view.go`, `field.go`, `text.go` (`clean` for server text), `theme.go` (palette)) |
 | Game-protocol client | `app/internal/client/`: `wire.go` (framing, field codecs), `messages.go` (typed messages, `HelloAck` flags), `requests.go` (one method per request: `Hello`, `Caps`, `Auth`, `SearchRooms`, `Ranking`, ...), `rtt.go` (`RTT`, `ReportRTT`), LAN discovery |
-| Owned server child | `app/internal/host/host.go` (`Manager.Start` runs the sibling `re-psn-host` with fixed hardening flags; `process_*.go` per platform) |
+| Owned server child | `app/internal/host/host.go` (`Manager.Start` runs the sibling `open-net-host` with fixed hardening flags; `process_*.go` per platform) |
 | Single instance | `app/internal/appinstance/instance.go` (`Acquire`, `Reopen`, `ReopenWith`; `lock_unix.go`, `lock_windows.go`) |
-| Add-server and join links | `app/internal/addlink/addlink.go` (`Parse`, `Check`, `Action`) and `join.go` (`ParseJoin`, `CheckJoin`); `open-url` in `app/cmd/re-psn-app/main.go`; `--add-link` and `--join-link` in `ui.go`; `OfferAdd`, `OfferJoin` and the `/api/open` offer in `app/internal/webui/server.go`; `addOfferFields`, `applyAddOffer`, `joinOfferFields` and `applyJoinOffer` in `app.js` |
-| Settings, server list | `app/internal/config/` (`re-psn.ini`; custom colours in `colours.go`), `app/internal/servers/servers.go` (`servers.json`: `Key`, `Normalize`, `Validate`, `List.Add`), `app/internal/games/games.go` (`games.json`: the player's games, `StampOf`, `ConfirmedFor`, `LaunchKey`) and `lastused.go` (`games-last.json`); file identity and owner checks in `identity_*.go`, `owner_unix.go` |
+| Add-server and join links | `app/internal/addlink/addlink.go` (`Parse`, `Check`, `Action`) and `join.go` (`ParseJoin`, `CheckJoin`); `open-url` in `app/cmd/open-net-app/main.go`; `--add-link` and `--join-link` in `ui.go`; `OfferAdd`, `OfferJoin` and the `/api/open` offer in `app/internal/webui/server.go`; `addOfferFields`, `applyAddOffer`, `joinOfferFields` and `applyJoinOffer` in `app.js` |
+| Settings, server list | `app/internal/config/` (`open-net.ini`; custom colours in `colours.go`), `app/internal/servers/servers.go` (`servers.json`: `Key`, `Normalize`, `Validate`, `List.Add`), `app/internal/games/games.go` (`games.json`: the player's games, `StampOf`, `ConfirmedFor`, `LaunchKey`) and `lastused.go` (`games-last.json`); file identity and owner checks in `identity_*.go`, `owner_unix.go` |
 | Play | `app/internal/launch/launch.go` (`CheckServer`, `CheckTitle`, `CheckRoom`, `Env`: starts a saved game's program with checked `PSNR_*` values, no shell); `detach_*.go`, `inherit_*.go` |
 | Check history | `app/internal/history/history.go` (`Store.Add`, `Samples`, `Forget`: the last Check results per saved server) |
 | Browser fallback | `app/internal/desktop/browser.go` (`OpenBrowser`); `terminal.go` (`Launch`: opens the terminal UI when a Linux desktop starts the app without a terminal) |
 | Framework | `app/framework/`: `store.go` (profiles, trophies), `broker.go` (loopback `RPT1` broker), `archive.go` (encrypted export), `social_client.go` and `social.go` (HTTPS mutual-TLS friends), `types.go` (package doc, shared types), `io.go` (strict JSON decoding) with `io_unix.go`/`io_windows.go` |
-| Native window | `app/shell/` (Rust, Tauri 2; `src/main.rs`, `build.rs`); shipped as `re-psn-window` per `scripts/release-build.sh`, with `THIRD-PARTY-WINDOW.txt` written by `tools/third_party.py` (tested by `tools/test_third_party.py`); the Go programs' licence texts, `THIRD-PARTY-GO.txt`, come from `tools/third_party_go.py` (tested by `tools/test_third_party_go.py`) |
-| Packaging | `app/share/applications/re-psn.desktop` |
+| Native window | `app/shell/` (Rust, Tauri 2; `src/main.rs`, `build.rs`); shipped as `open-net-window` per `scripts/release-build.sh`, with `THIRD-PARTY-WINDOW.txt` written by `tools/third_party.py` (tested by `tools/test_third_party.py`); the Go programs' licence texts, `THIRD-PARTY-GO.txt`, come from `tools/third_party_go.py` (tested by `tools/test_third_party_go.py`) |
+| Packaging | `app/share/applications/open-net.desktop` |
 | Integration test | `app/integration/framework_test.go` |
 
 ## Site, tools and scripts
@@ -161,7 +161,7 @@ sits behind one mutex (`Server.mu`, `server/server.go:90`); the score store has 
 | Server binary | `server/main.go` `main` |
 | TCP, UDP, status, admin, Medius loops | `Server.Serve` (`server/server.go`), `Server.ServeUDP` (`server/udp.go`), `Server.HTTP` (`server/api.go`), `adminServer.Serve` (`server/admin.go`), `mediusListener.Serve` (`server/medius.go`) |
 | Reload on SIGHUP | `Server.reloadPass` (`server/pass.go`), `adminServer.reload` (`server/admin.go`), `Server.reloadTitleRules` (`server/title_rules.go`), wired in `server/main.go` |
-| App binary | `app/cmd/re-psn-app/main.go` `main`; subcommands `ui` (default), `tui`, `host serve`, `check`, `open-url`, `version`, `help`, and `profile`, `trophies`, `friends`, `account-relay` |
+| App binary | `app/cmd/open-net-app/main.go` `main`; subcommands `ui` (default), `tui`, `host serve`, `check`, `open-url`, `version`, `help`, and `profile`, `trophies`, `friends`, `account-relay` |
 | Native window | `app/shell/src/main.rs` `main` |
 | C API | `client/psnr.h`, `client/psnr_app.h` |
 | Python client | `client/python/psnr_client.py` `Client` and its `__main__` block |
@@ -240,7 +240,7 @@ Test vectors are in `server/testdata/pass_vectors.jsonl`.
 
 ```mermaid
 flowchart LR
-  win["re-psn-window<br/>(shell/src/main.rs)"] -- "spawns ui --url-file" --> app["re-psn-app<br/>runUI"]
+  win["open-net-window<br/>(shell/src/main.rs)"] -- "spawns ui --url-file" --> app["open-net-app<br/>runUI"]
   app --> web["webui.Server<br/>loopback only"]
   win -- "reads link, opens webview" --> web
   app -. "no window beside it" .-> br["desktop.OpenBrowser"]
@@ -254,9 +254,9 @@ flowchart LR
   sdk["client/psnr_app.c"] --> br2
 ```
 
-The window program starts `re-psn-app ui` and reads a one-use launch link from a private file; the page exchanges the
+The window program starts `open-net-app ui` and reads a one-use launch link from a private file; the page exchanges the
 bootstrap token for a session token at `/api/open` (`app/internal/webui/server.go`). Without a window, `delegateToWindow`
-returns and the app opens the system browser (`app/cmd/re-psn-app/window.go`). Contact with a server happens only on
+returns and the app opens the system browser (`app/cmd/open-net-app/window.go`). Contact with a server happens only on
 explicit actions such as `/api/play`, `/api/servers/check`, the `check` command, or starting the owned host child.
 
 ### Release flow
@@ -275,7 +275,7 @@ flowchart LR
 ```
 
 `release.yml` never publishes; it creates a draft pre-release with ten assets. `scripts/bump-version.sh` is the local
-step that changes the version in `VERSION`, `server/main.go`, `app/cmd/re-psn-app/main.go`, `CHANGELOG.md` and
+step that changes the version in `VERSION`, `server/main.go`, `app/cmd/open-net-app/main.go`, `CHANGELOG.md` and
 `README.md`. See [releasing.md](releasing.md) for the process.
 
 ### Pages flow

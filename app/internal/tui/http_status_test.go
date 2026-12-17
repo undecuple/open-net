@@ -18,8 +18,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/undecuple/re-psn/app/internal/client"
-	"github.com/undecuple/re-psn/app/internal/config"
+	"github.com/undecuple/open-net/app/internal/client"
+	"github.com/undecuple/open-net/app/internal/config"
 )
 
 const validHTTPStats = `{"udp_drops":{"rate_limit":42},"uptime":"42s","clients":3,"connections_total":18446744073709551615,"unlisted_rooms":1,"rooms":[{"id":18446744073709551615,"title":"NPWR00001_00","members":["alice","bob"],"max":2,"age":"12s"}],"boards":[{"title":"NPWR00001_00","board":4294967295,"entries":2,"leader":"alice","best":-9223372036854775808}]}`

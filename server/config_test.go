@@ -11,10 +11,10 @@ import (
 )
 
 func TestEnvName(t *testing.T) {
-	if got := envName("max-rooms"); got != "RE_PSN_MAX_ROOMS" {
+	if got := envName("max-rooms"); got != "OPEN_NET_MAX_ROOMS" {
 		t.Fatal(got)
 	}
-	if got := envName("v"); got != "RE_PSN_V" {
+	if got := envName("v"); got != "OPEN_NET_V" {
 		t.Fatal(got)
 	}
 	if got := oldEnvName("max-rooms"); got != "PSNR_MAX_ROOMS" {
@@ -24,9 +24,9 @@ func TestEnvName(t *testing.T) {
 
 func TestEnvValues(t *testing.T) {
 	t.Cleanup(func() { envNotices = nil })
-	t.Setenv("RE_PSN_MAX_ROOMS", " 5 ")
-	t.Setenv("RE_PSN_RELAY", "true")
-	t.Setenv("RE_PSN_HTTP", "")
+	t.Setenv("OPEN_NET_MAX_ROOMS", " 5 ")
+	t.Setenv("OPEN_NET_RELAY", "true")
+	t.Setenv("OPEN_NET_HTTP", "")
 	if n, err := envInt("max-rooms", 1000); err != nil || n != 5 {
 		t.Fatalf("int: %d %v", n, err)
 	}
@@ -43,9 +43,9 @@ func TestEnvValues(t *testing.T) {
 
 func TestEnvBad(t *testing.T) {
 	t.Cleanup(func() { envNotices = nil })
-	t.Setenv("RE_PSN_MAX_ROOMS", "lots")
+	t.Setenv("OPEN_NET_MAX_ROOMS", "lots")
 	t.Setenv("PSNR_RELAY", "maybe")
-	if _, err := envInt("max-rooms", 1); err == nil || !strings.Contains(err.Error(), "RE_PSN_MAX_ROOMS") {
+	if _, err := envInt("max-rooms", 1); err == nil || !strings.Contains(err.Error(), "OPEN_NET_MAX_ROOMS") {
 		t.Fatalf("bad number: %v", err)
 	}
 	if _, err := envBool("relay", false); err == nil || !strings.Contains(err.Error(), "PSNR_RELAY") {
@@ -53,12 +53,12 @@ func TestEnvBad(t *testing.T) {
 	}
 	// A bad new name is reported even when the old one parses.
 	t.Setenv("PSNR_MAX_ROOMS", "5")
-	if _, err := envInt("max-rooms", 1); err == nil || !strings.Contains(err.Error(), "RE_PSN_MAX_ROOMS") {
+	if _, err := envInt("max-rooms", 1); err == nil || !strings.Contains(err.Error(), "OPEN_NET_MAX_ROOMS") {
 		t.Fatalf("bad new over good old: %v", err)
 	}
 }
 
-// TestEnvAlias covers the old PSNR_ names next to the new RE_PSN_ ones.
+// TestEnvAlias covers the old PSNR_ names next to the new OPEN_NET_ ones.
 func TestEnvAlias(t *testing.T) {
 	for _, c := range []struct {
 		name           string
@@ -80,7 +80,7 @@ func TestEnvAlias(t *testing.T) {
 			envNotices = nil
 			t.Cleanup(func() { envNotices = nil })
 			if c.setNew {
-				t.Setenv("RE_PSN_LOG_FILE", c.newV)
+				t.Setenv("OPEN_NET_LOG_FILE", c.newV)
 			}
 			if c.setOld {
 				t.Setenv("PSNR_LOG_FILE", c.oldV)
@@ -95,14 +95,14 @@ func TestEnvAlias(t *testing.T) {
 				return
 			}
 			if len(envNotices) != 1 || !strings.Contains(envNotices[0].msg, c.notice) ||
-				envNotices[0].old != "PSNR_LOG_FILE" || envNotices[0].new != "RE_PSN_LOG_FILE" {
+				envNotices[0].old != "PSNR_LOG_FILE" || envNotices[0].new != "OPEN_NET_LOG_FILE" {
 				t.Fatalf("notices %+v", envNotices)
 			}
 		})
 	}
 }
 
-// TestNewOnlyEnv: a flag added after the rename reads only RE_PSN_<FLAG>. The
+// TestNewOnlyEnv: a flag added after the rename reads only OPEN_NET_<FLAG>. The
 // PSNR_ variable is ignored, even alone, with a notice naming both variables.
 func TestNewOnlyEnv(t *testing.T) {
 	for _, c := range []struct {
@@ -122,7 +122,7 @@ func TestNewOnlyEnv(t *testing.T) {
 			envNotices = nil
 			t.Cleanup(func() { envNotices = nil })
 			if c.setNew {
-				t.Setenv("RE_PSN_TRUST_CF_CONNECTING_IP", c.newV)
+				t.Setenv("OPEN_NET_TRUST_CF_CONNECTING_IP", c.newV)
 			}
 			if c.setOld {
 				t.Setenv("PSNR_TRUST_CF_CONNECTING_IP", c.oldV)
@@ -138,7 +138,7 @@ func TestNewOnlyEnv(t *testing.T) {
 				return
 			}
 			if len(envNotices) != 1 || !strings.Contains(envNotices[0].msg, "no old variable name") ||
-				envNotices[0].old != "PSNR_TRUST_CF_CONNECTING_IP" || envNotices[0].new != "RE_PSN_TRUST_CF_CONNECTING_IP" {
+				envNotices[0].old != "PSNR_TRUST_CF_CONNECTING_IP" || envNotices[0].new != "OPEN_NET_TRUST_CF_CONNECTING_IP" {
 				t.Fatalf("notices %+v", envNotices)
 			}
 		})
@@ -176,7 +176,7 @@ func TestNewOnlyEnvLists(t *testing.T) {
 	}
 	var want []string
 	for f := range newOnlyEnv {
-		want = append(want, strings.TrimPrefix(envName(f), "RE_PSN_"))
+		want = append(want, strings.TrimPrefix(envName(f), "OPEN_NET_"))
 	}
 	sort.Strings(script)
 	sort.Strings(want)
@@ -191,7 +191,7 @@ func TestEnvNoticeHidesValue(t *testing.T) {
 	t.Cleanup(func() { envNotices = nil })
 	const secret = "s3cret-token-value"
 	t.Setenv("PSNR_HTTP_TOKEN", secret)
-	t.Setenv("RE_PSN_LOG_FILE", secret+"-new")
+	t.Setenv("OPEN_NET_LOG_FILE", secret+"-new")
 	t.Setenv("PSNR_LOG_FILE", secret+"-old")
 	envStr("http-token", "")
 	envStr("log-file", "")
@@ -204,7 +204,7 @@ func TestEnvNoticeHidesValue(t *testing.T) {
 		if strings.Contains(out, "s3cret") {
 			t.Fatalf("%s log shows the value: %s", format, out)
 		}
-		for _, want := range []string{"PSNR_HTTP_TOKEN", "RE_PSN_HTTP_TOKEN", "PSNR_LOG_FILE", "RE_PSN_LOG_FILE", "WARN"} {
+		for _, want := range []string{"PSNR_HTTP_TOKEN", "OPEN_NET_HTTP_TOKEN", "PSNR_LOG_FILE", "OPEN_NET_LOG_FILE", "WARN"} {
 			if !strings.Contains(out, want) {
 				t.Fatalf("%s log lacks %s: %s", format, want, out)
 			}
@@ -215,9 +215,9 @@ func TestEnvNoticeHidesValue(t *testing.T) {
 // TestFlagBeatsEnv: a flag on the command line wins over both names.
 func TestFlagBeatsEnv(t *testing.T) {
 	t.Cleanup(func() { envNotices = nil })
-	t.Setenv("RE_PSN_MAX_ROOMS", "5")
+	t.Setenv("OPEN_NET_MAX_ROOMS", "5")
 	t.Setenv("PSNR_MAX_ROOMS", "6")
-	t.Setenv("RE_PSN_LOG_LEVEL", "warn")
+	t.Setenv("OPEN_NET_LOG_LEVEL", "warn")
 	t.Setenv("PSNR_LOG_LEVEL", "error")
 	n, err := envInt("max-rooms", 1000)
 	if err != nil {

@@ -1,15 +1,15 @@
 # Write your own runtime adapter
 
 This page is for a port that does not use ps3recomp's NP modules: another static recompiler, a hand decompilation or
-PC port, or a custom HLE layer. Such a port needs its own adapter between the game's online calls and re-psn's C client.
-The page walks through one, step by step. For a ps3recomp port, use [Add re-psn to a ps3recomp port](recomp-quickstart.md)
+PC port, or a custom HLE layer. Such a port needs its own adapter between the game's online calls and open-net's C client.
+The page walks through one, step by step. For a ps3recomp port, use [Add open-net to a ps3recomp port](recomp-quickstart.md)
 instead: its bridge is already written.
 
 Everything here was checked against `client/psnr.h` and `client/psnr.c` at this revision. The example,
 [`client/examples/guide/adapter.c`](../client/examples/guide/adapter.c), is compiled and run against a loopback server
 by `TestGuideExamplesMatchTheGuideAndBuild`, which CI runs on Linux. It uses POSIX threads, so the test does not build
 it on Windows. It is an example, not a library: copy the parts you need. Nothing on this page says that a particular game works
-with re-psn, or that any third-party toolchain other than ps3recomp does.
+with open-net, or that any third-party toolchain other than ps3recomp does.
 
 ## Contents
 
@@ -33,7 +33,7 @@ game expects: asynchronous calls whose callbacks run on the game's own thread.
 ```mermaid
 flowchart LR
   guest[Game thread: guest calls] -->|request queue| worker[Worker thread: owns the psnr_client]
-  worker -->|psnr_send / psnr_poll| server[re-psn server]
+  worker -->|psnr_send / psnr_poll| server[open-net server]
   worker -->|completion queue| dispatch[Game thread: dispatch]
   dispatch --> cb[Guest callbacks]
 ```
@@ -156,7 +156,7 @@ Who owns what:
 **The connect.** On the worker:
 
 1. Take the connect lock, call `psnr_connect_timeout`, read `psnr_connect_error()` if it returned NULL, release the lock.
-   DNS is not covered by the timeout; a numeric IPv4 address avoids it. NULL means "no re-psn": tell the game, keep its
+   DNS is not covered by the timeout; a numeric IPv4 address avoids it. NULL means "no open-net": tell the game, keep its
    offline path, and retry only when the player asks. `psnr_connect_error()` is a hint: 8 (`PSNR_E_NAME_TAKEN`) means
    another player has the name. Each connect resets it to 0 first, so a failed lookup, a name the client refuses before
    connecting, and a refused or silent TCP connect all leave 0. It is per thread: read it on the thread that connected.
@@ -243,7 +243,7 @@ category are in [Error codes for a bridge](integrating.md#error-codes-for-a-brid
 
 ## Peer transport
 
-re-psn helps players find each other. The game's own traffic goes between the players' peer sockets, which the adapter
+open-net helps players find each other. The game's own traffic goes between the players' peer sockets, which the adapter
 owns. The C client only builds and reads the control packets. In short:
 
 1. **Probe.** After HELLO, send `psnr_probe_packet` to `psnr_server_addr` from the **same UDP socket** that carries
@@ -323,8 +323,8 @@ The desktop app's Go client is internal to the app module and cannot be imported
 From the repository root, with a server running on loopback (`go run ./server -addr 127.0.0.1:36100 -http "" -db off`):
 
 ```sh
-cc -std=gnu11 -Wall -Wextra -pedantic -pthread -Iclient client/psnr.c client/examples/guide/adapter.c -o /tmp/re-psn-adapter
-PSNR_SERVER=127.0.0.1:36100 /tmp/re-psn-adapter
+cc -std=gnu11 -Wall -Wextra -pedantic -pthread -Iclient client/psnr.c client/examples/guide/adapter.c -o /tmp/open-net-adapter
+PSNR_SERVER=127.0.0.1:36100 /tmp/open-net-adapter
 ```
 
 It starts five adapters in one process. Three connect. Two of them create, search and join a room, send a room message,

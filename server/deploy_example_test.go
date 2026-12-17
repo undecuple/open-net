@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// Every flag needs a line in deploy/re-psn.env.example and an old-name entry in its deprecated-names block;
+// Every flag needs a line in deploy/open-net.env.example and an old-name entry in its deprecated-names block;
 // scripts/check-deploy.sh checks it, and the release build runs that script, so a flag added without the
 // example would otherwise only fail on release day.
 func TestDeployExampleAgreesWithFlags(t *testing.T) {

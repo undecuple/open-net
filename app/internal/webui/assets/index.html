@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <title>re:psn · your network</title>
+  <title>open-net · your network</title>
   <link rel="stylesheet" href="/app.css">
   <script defer src="/app.js"></script>
 </head>
@@ -12,7 +12,7 @@
 <a class="skip" href="#content">Skip to workspace</a>
 <div class="app-shell">
   <header class="app-header">
-    <a class="brand" href="/" aria-label="re:psn home"><span class="brand-mark" aria-hidden="true">&gt;_</span><strong>re:psn</strong><span class="brand-caption">your network</span></a>
+    <a class="brand" href="/" aria-label="open-net home"><span class="brand-mark" aria-hidden="true">&gt;_</span><strong>open-net</strong><span class="brand-caption">your network</span></a>
     <span class="version" id="version">optional desktop client</span>
     <div class="role-switch" role="group" aria-label="Workspace">
       <button type="button" data-role="play" data-mutates>Play <span>connect</span></button>
@@ -31,7 +31,7 @@
 
   <main id="content" tabindex="-1">
     <section id="welcome" class="welcome" aria-labelledby="welcome-title" hidden>
-      <p class="eyebrow">Welcome to re:psn</p>
+      <p class="eyebrow">Welcome to open-net</p>
       <h1 id="welcome-title">Choose how you use your network.</h1>
       <p class="lede">Connect to a server, run your own, or do both. Trophies and friends are optional extras; games can connect without this app.</p>
       <div class="role-cards">
@@ -174,14 +174,14 @@
           <p class="lede">Every relay owns its own registrations, friendships and moderation. A portable identity can join more than one.</p>
           <div class="profile-needed callout" data-needs-profile><strong>Create a local profile first.</strong><p>Registration on a friend relay remains a separate choice.</p><button type="button" data-page="profile">Open Profile →</button></div>
           <div class="panel"><div class="panel-heading"><h2>Selected friend relay</h2><span class="tag">Cached snapshot</span></div><p id="friend-origin" class="mono break">No friend relay selected</p><p id="friend-freshness" class="muted">No authenticated snapshot yet. Online presence is not provided.</p><div class="actions"><button type="button" id="friend-register" data-mutates>Register this identity</button><button type="button" data-page="settings">Choose relay / trust settings</button></div></div>
-          <form id="friend-request-form" class="panel"><label>Friend's public account ID<input id="friend-id" placeholder="rp1-…" pattern="rp1-[a-f0-9]{64}" title="Use a full re-psn public account ID" maxlength="68" autocomplete="off" spellcheck="false" required></label><div class="actions"><button type="submit" data-mutates>Send friend request</button><span class="muted">The recipient must accept.</span></div></form>
+          <form id="friend-request-form" class="panel"><label>Friend's public account ID<input id="friend-id" placeholder="rp1-…" pattern="rp1-[a-f0-9]{64}" title="Use a full open-net public account ID" maxlength="68" autocomplete="off" spellcheck="false" required></label><div class="actions"><button type="submit" data-mutates>Send friend request</button><span class="muted">The recipient must accept.</span></div></form>
           <div class="friend-groups" id="friend-groups"></div>
         </section>
 
         <section id="page-profile" class="page" aria-labelledby="profile-title" hidden>
           <div class="page-heading"><div><p class="eyebrow">Personal extras / portable identity</p><h1 id="profile-title">Your identity, kept locally.</h1></div><span class="badge">Optional</span></div>
           <p class="lede">A local profile holds your trophy reports and identity. Reusing its public ID across relays makes those registrations linkable.</p>
-          <div id="profile-details" class="panel" hidden><h2 id="profile-label">Local profile</h2><label>Public account ID<input id="profile-id" readonly spellcheck="false"></label><p class="muted">This proves control of your re-psn key. It is not a PSN login or a GitHub/Discord verification badge.</p></div>
+          <div id="profile-details" class="panel" hidden><h2 id="profile-label">Local profile</h2><label>Public account ID<input id="profile-id" readonly spellcheck="false"></label><p class="muted">This proves control of your open-net key. It is not a PSN login or a GitHub/Discord verification badge.</p></div>
           <form id="profile-create-form" class="panel"><h2>Create a local profile</h2><label>Display label<input id="profile-name" maxlength="128" autocomplete="off" placeholder="Your display label" required></label><p class="muted">Creating it registers with no relay and publishes nothing.</p><button class="primary" type="submit" data-mutates>Create profile</button></form>
           <p id="profile-error" class="section-note"></p>
           <div class="backup-grid">
@@ -235,7 +235,7 @@
     </dl>
   </details>
   </main>
-  <footer class="app-footer"><span>re:psn <span id="footer-version"></span> · local client</span><span><span id="bridge-state" role="status">Opening private app session…</span> <span id="bridge-time" aria-hidden="true"></span></span></footer>
+  <footer class="app-footer"><span>open-net <span id="footer-version"></span> · local client</span><span><span id="bridge-state" role="status">Opening private app session…</span> <span id="bridge-time" aria-hidden="true"></span></span></footer>
 </div>
 <dialog id="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-description"><form method="dialog"><p class="eyebrow">Confirm action</p><h2 id="confirm-title"></h2><p id="confirm-description"></p><div class="actions"><button value="cancel" autofocus>Cancel</button><button id="confirm-accept" class="primary" value="accept">Continue</button></div></form></dialog>
 <noscript><div class="notice error">This local interface needs JavaScript. The terminal app, CLI and standalone game server remain available.</div></noscript>

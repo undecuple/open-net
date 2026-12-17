@@ -1,9 +1,9 @@
 package main
 
 // Pidfile and -replace. After the game listeners bind, the server writes
-// <port>.pid in a per-user directory ($XDG_RUNTIME_DIR/re-psn, else
-// <tmp>/re-psn-<uid>), and removes it on a graceful stop. When the port is
-// busy, the file says whether the holder is an earlier re-psn of this user:
+// <port>.pid in a per-user directory ($XDG_RUNTIME_DIR/open-net, else
+// <tmp>/open-net-<uid>), and removes it on a graceful stop. When the port is
+// busy, the file says whether the holder is an earlier open-net of this user:
 // without -replace that becomes a hint, with it the server sends the holder
 // SIGTERM and waits for the port. A holder is only signalled when every check
 // in checkHolder passes; it is never sent SIGKILL. -replace is Linux only.
@@ -69,12 +69,12 @@ func parsePidFile(b []byte) (pidFile, error) {
 // pidDir returns the pidfile directory, creating it with mode 0700. It is
 // refused when it is a symlink, not owned by this user or open to others.
 func pidDir() (string, error) {
-	dir := filepath.Join(os.TempDir(), "re-psn")
+	dir := filepath.Join(os.TempDir(), "open-net")
 	if uid := os.Getuid(); uid >= 0 {
 		dir += "-" + strconv.Itoa(uid)
 	}
 	if x := os.Getenv("XDG_RUNTIME_DIR"); x != "" {
-		dir = filepath.Join(x, "re-psn")
+		dir = filepath.Join(x, "open-net")
 	}
 	if err := os.Mkdir(dir, 0o700); err != nil && !errors.Is(err, fs.ErrExist) {
 		return "", err
@@ -135,7 +135,7 @@ type procFacts struct {
 	exe   string // target of /proc/<pid>/exe; empty when unreadable
 }
 
-// checkHolder says whether the process a pidfile names is an earlier re-psn
+// checkHolder says whether the process a pidfile names is an earlier open-net
 // of this user, and if not, why. It only compares; procInfo does the reading.
 func checkHolder(f pidFile, p procFacts, m self) error {
 	switch {
@@ -153,14 +153,14 @@ func checkHolder(f pidFile, p procFacts, m self) error {
 		exe = f.exe
 	}
 	name := strings.TrimSuffix(filepath.Base(exe), " (deleted)") // the binary was replaced on disk
-	if exe == "" || (name != filepath.Base(m.exe) && !strings.HasPrefix(name, "re-psn")) {
+	if exe == "" || (name != filepath.Base(m.exe) && !strings.HasPrefix(name, "open-net")) {
 		return fmt.Errorf("its program is %q", name)
 	}
 	return nil
 }
 
 // writePidFile writes <port>.pid for this process. A file left by a process
-// that is gone (or a reused pid) is replaced; one naming a live re-psn on
+// that is gone (or a reused pid) is replaced; one naming a live open-net on
 // another address of the same port is left alone. It returns the path to
 // remove on stop, or "" when nothing was written.
 func writePidFile(logger *slog.Logger, port int, addr string) string {
@@ -171,7 +171,7 @@ func writePidFile(logger *slog.Logger, port int, addr string) string {
 	}
 	path := pidPath(dir, port)
 	if old, err := readPidFile(path); err == nil && old.pid != os.Getpid() && checkHolder(old, procInfo(old.pid), me()) == nil {
-		logger.Warn("no pidfile: another re-psn has one for this port", "pid", old.pid, "addr", old.addr)
+		logger.Warn("no pidfile: another open-net has one for this port", "pid", old.pid, "addr", old.addr)
 		return ""
 	}
 	exe, _ := os.Executable()
@@ -208,7 +208,7 @@ func portOf(addr string) int {
 }
 
 // listenGame binds the game TCP and UDP addresses. When one is busy it looks
-// for an earlier re-psn holding it: with replace it stops that instance and
+// for an earlier open-net holding it: with replace it stops that instance and
 // waits for the port, without it the error gets a hint.
 func listenGame(logger *slog.Logger, tcpA, udpA string, replace bool) (net.Listener, net.PacketConn, error) {
 	var ln net.Listener
@@ -245,19 +245,19 @@ func busyRetry(logger *slog.Logger, port int, replace bool, listen func() error)
 	}
 	switch {
 	case !replace && why == nil:
-		return fmt.Errorf("%w: port %d is in use by an earlier re-psn (pid %d, started %s); stop it, or run with -replace",
+		return fmt.Errorf("%w: port %d is in use by an earlier open-net (pid %d, started %s); stop it, or run with -replace",
 			err, port, f.pid, startedAt(f.start))
 	case !replace:
 		return err
 	case f.pid == 0:
-		return fmt.Errorf("%w: port %d is in use and no re-psn pidfile names its holder (%v); not stopping anything", err, port, why)
+		return fmt.Errorf("%w: port %d is in use and no open-net pidfile names its holder (%v); not stopping anything", err, port, why)
 	case why != nil:
-		return fmt.Errorf("%w: port %d is in use by pid %d (started %s), which is not a re-psn instance of this user: %v",
+		return fmt.Errorf("%w: port %d is in use by pid %d (started %s), which is not a open-net instance of this user: %v",
 			err, port, f.pid, startedAt(f.start), why)
 	}
 	logger.Info("replacing the earlier instance", "pid", f.pid, "port", port)
 	if err := terminate(f.pid); err != nil {
-		return fmt.Errorf("port %d: could not signal the earlier re-psn (pid %d): %w", port, f.pid, err)
+		return fmt.Errorf("port %d: could not signal the earlier open-net (pid %d): %w", port, f.pid, err)
 	}
 	for deadline := time.Now().Add(replaceWait); time.Now().Before(deadline); {
 		time.Sleep(replacePoll)
@@ -265,6 +265,6 @@ func busyRetry(logger *slog.Logger, port int, replace bool, listen func() error)
 			return err
 		}
 	}
-	return fmt.Errorf("%w: port %d is in use by an earlier re-psn (pid %d, started %s), which did not stop in %v",
+	return fmt.Errorf("%w: port %d is in use by an earlier open-net (pid %d, started %s), which did not stop in %v",
 		err, port, f.pid, startedAt(f.start), replaceWait)
 }

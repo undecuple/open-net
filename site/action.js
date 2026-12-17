@@ -1,4 +1,4 @@
-/* re:psn "see it in action" page: plays the scenarios of data.json ("action") on the diagrams of action.html.
+/* open-net "see it in action" page: plays the scenarios of data.json ("action") on the diagrams of action.html.
    Without this script the page is the static one: all four scenarios, their diagrams and numbered steps. With it one scenario shows at a
    time, with Play/Pause, Back, Step, Restart, a speed choice, a clickable step list and the keys Space, Right, Left and R.
    The first half is pure (the state machine and the packet position) and is tested with `node --test tools/action.test.js`; the second

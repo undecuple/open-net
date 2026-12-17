@@ -3,7 +3,7 @@
 This file is for AI coding agents working in this repository. People can read it too: it is the short version of
 [CONTRIBUTING.md](CONTRIBUTING.md) with the commands and layout an agent needs. If the two disagree, CONTRIBUTING.md wins.
 
-re-psn (Private Server Network) is a Go server for matchmaking rooms, leaderboards and an optional relay, and a C client,
+open-net (Private Server Network) is a Go server for matchmaking rooms, leaderboards and an optional relay, and a C client,
 for statically recompiled games (PS3 ports today). It began as a fork of [sp00nznet/psnr](https://github.com/sp00nznet/psnr)
 and is now a repository of its own. Licence: AGPL-3.0-or-later, except `client/`, which is MIT
 ([NOTICE.md](NOTICE.md) has the table).
@@ -14,7 +14,7 @@ and is now a repository of its own. Licence: AGPL-3.0-or-later, except `client/`
 |---|---|
 | `server/` | The Go server (`package main`, standard library only); `server/store/` holds the storage backends (memory, file) and `storetest`, the contract tests they share |
 | `client/` | The C client (`psnr.c`, `psnr.h`), the trophy SDK (`psnr_app.c`, `psnr_app.h`), the Python client (`python/`) and examples (`examples/`, `examples/guide/`) |
-| `app/` | The desktop app, a Go module of its own: `cmd/re-psn-app`, `internal/` (web UI, terminal UI, protocol client, settings, lists), `framework/` (profiles, trophies, social), `shell/` (the Rust/Tauri window) |
+| `app/` | The desktop app, a Go module of its own: `cmd/open-net-app`, `internal/` (web UI, terminal UI, protocol client, settings, lists), `framework/` (profiles, trophies, social), `shell/` (the Rust/Tauri window) |
 | `docs/` | Markdown docs; `features.tsv` is the source of `features.md`; `img/` holds generated art |
 | `deploy/`, `docker/` | Settings example, systemd unit, proxy and fail2ban examples; container files and compose variants |
 | `lab/` | The NAT lab (Docker): `natcheck.c` plays the part of a game |
@@ -33,14 +33,14 @@ covers what. Start there; search by symbol name, since line numbers drift. Quick
 | A protocol message (TCP) | `server/proto.go` (constants, framing), the handler in `server/server.go` `handle`, then the feature file (`rooms.go`, `scores.go`, `relay.go`, `caps.go`, `pass.go`, `peerkey.go`, `notice.go`); the C side in `client/psnr.c`; the app side in `app/internal/client/messages.go` and `requests.go`; documented in `docs/protocol.md` and `docs/api.md` |
 | UDP (probe, punch, relay datagrams, LAN discovery) | `server/udp.go`, `server/udp_guard.go`, `server/discover.go`; `client/psnr.c` |
 | Relay streams and caps | `server/relay.go`, `server/relay_rate.go`; title rules in `server/title_rules.go` |
-| A server flag or setting | `server/main.go` (flags), `server/config.go` (`RE_PSN_` variables), `deploy/re-psn.env.example`, `docs/running.md`, the README settings table |
+| A server flag or setting | `server/main.go` (flags), `server/config.go` (`OPEN_NET_` variables), `deploy/open-net.env.example`, `docs/running.md`, the README settings table |
 | Status page, `/api/*`, `/metrics` | `server/api.go`, `server/status.go` (+ `status.html`, `status.css`, `status.js`), `server/metrics.go`, `server/tags.go`, `server/titles.go` + `titles.tsv` |
 | Admin API, bans | `server/admin.go`, `server/moderation.go`; `docs/admin-api.md` |
 | Leaderboard storage | `server/store/store.go` (`Open`), `memory.go`, `file.go`; contract in `storetest/storetest.go` |
-| The app's commands | `app/cmd/re-psn-app/main.go` (`run`: `ui`, `tui`, `host`, `check`, `open-url`, `version`, profile/trophies/friends/account-relay) |
+| The app's commands | `app/cmd/open-net-app/main.go` (`run`: `ui`, `tui`, `host`, `check`, `open-url`, `version`, profile/trophies/friends/account-relay) |
 | The app's local web UI | `app/internal/webui/server.go` (routes, sessions), `actions.go` (`/api/*` actions), `assets/app.js`, `index.html`, `app.css`; feature files beside it (`doctor.go`, `gamelist.go`, `partners.go`, `invite.go`, `lan.go`, `host_status.go`, `serverlist.go`, `colours.go`) |
 | Saved servers, games, Play | `app/internal/servers/`, `app/internal/games/`, `app/internal/launch/` (starts a game with checked `PSNR_*` values), `app/internal/history/` |
-| re-psn:// links | `app/internal/addlink/` (`addlink.go`, `join.go`) |
+| open-net:// links | `app/internal/addlink/` (`addlink.go`, `join.go`) |
 | Terminal UI | `app/internal/tui/` |
 | Profiles, trophies, friends | `app/framework/`; the game side is `client/psnr_app.c` |
 | Website | `tools/site.py` (+ `tools/site_action.py`), `site/*.js`, `site/style.css` |
@@ -72,9 +72,9 @@ CI fails when an output is out of date (`--check` for features, site, badges and
 
 ## Names that stay
 
-The project is called re-psn, but some names match upstream on purpose, so changes can still go back to it. Do not rename:
+The project is called open-net, but some names match upstream on purpose, so changes can still go back to it. Do not rename:
 the Go module path `github.com/sp00nznet/psnr`, the `psnr_*` C functions and `client/psnr.c`, the UDP magic `PSNR` and the
-wire format. Settings are `RE_PSN_<FLAG>`; `PSNR_<FLAG>` is a deprecated alias that still works.
+wire format. Settings are `OPEN_NET_<FLAG>`; `PSNR_<FLAG>` is a deprecated alias that still works.
 
 ## Before you commit
 
@@ -101,7 +101,7 @@ in a new folder must be allowed in `tools/repo_layout.json`.
   change, with a stated reason, pinned in `go.mod` and `go.sum`, its licence (and its new transitive modules' licences) named,
   and `go mod verify` and `govulncheck` clean. A new dependency version must have been published at least 14 days earlier, unless
   the maintainer has waived that for the named module.
-- **Settings:** a new flag also gets a `RE_PSN_` variable, a line in `deploy/re-psn.env.example`, and a row in
+- **Settings:** a new flag also gets a `OPEN_NET_` variable, a line in `deploy/open-net.env.example`, and a row in
   [docs/running.md](docs/running.md). Never log a setting's value, only its name.
 - **Features list:** edit `docs/features.tsv` and `ROADMAP.md`, then run `python3 tools/features.py` to regenerate
   `docs/features.md`. Do not edit the generated file by hand.

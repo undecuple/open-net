@@ -1,10 +1,10 @@
-# Opt-in: run re-psn on the host's network instead of publishing ports.
+# Opt-in: run open-net on the host's network instead of publishing ports.
 #
 #   docker compose -f docker/docker-compose.host.yml up
 #
 # Why: with host networking the container sees each player's real address. Use it where the
 # container runtime rewrites source addresses on the way in (every player then looks like the
-# host or the gateway), so re-psn's UDP source check refuses address probes. It also keeps
+# host or the gateway), so open-net's UDP source check refuses address probes. It also keeps
 # -max-conns-per-addr and the address given to other players correct.
 #
 # Linux only: this works with Docker Engine and Podman on Linux. Docker Desktop on macOS and
@@ -12,13 +12,13 @@
 # game port on your machine; use docker-compose.yml there.
 #
 # There is no `ports` list: the container listens on the host directly, so the firewall must
-# allow 36100/tcp and 36100/udp, and a port change in RE_PSN_ADDR is the port on the host.
+# allow 36100/tcp and 36100/udp, and a port change in OPEN_NET_ADDR is the port on the host.
 #
-# The status page lists every online ID and is off unless RE_PSN_HTTP is set. If you set it, keep it on localhost, or set
-# RE_PSN_HTTP_TOKEN before binding it to another address; on the host network it is reachable
+# The status page lists every online ID and is off unless OPEN_NET_HTTP is set. If you set it, keep it on localhost, or set
+# OPEN_NET_HTTP_TOKEN before binding it to another address; on the host network it is reachable
 # from the network as soon as it is bound to a non-local address.
 services:
-  re-psn:
+  open-net:
     build:
       context: ..                 # the repository root; the Dockerfile copies go.mod and server/
       dockerfile: docker/Dockerfile
@@ -28,24 +28,24 @@ services:
     cap_drop: [ALL]               # the game port is above 1024, so no capability is needed
     security_opt:
       - no-new-privileges:true
-    read_only: true               # a log file (RE_PSN_LOG_FILE) then needs a volume
+    read_only: true               # a log file (OPEN_NET_LOG_FILE) then needs a volume
     tmpfs:
       - /tmp:size=16m,mode=1777   # the pid file goes here
     environment:
-      # Any flag is RE_PSN_<FLAG> (the old PSNR_<FLAG> still works); see docs/running.md.
-      RE_PSN_ADDR: ":36100"
-      # The status page is off unless RE_PSN_HTTP is set. "127.0.0.1:36101" is, on the host network,
+      # Any flag is OPEN_NET_<FLAG> (the old PSNR_<FLAG> still works); see docs/running.md.
+      OPEN_NET_ADDR: ":36100"
+      # The status page is off unless OPEN_NET_HTTP is set. "127.0.0.1:36101" is, on the host network,
       # this machine's own localhost:
-      #   RE_PSN_HTTP: "127.0.0.1:36101"
+      #   OPEN_NET_HTTP: "127.0.0.1:36101"
       # Beyond localhost, set a token too:
-      #   RE_PSN_HTTP: "0.0.0.0:36101"
-      #   RE_PSN_HTTP_TOKEN: "<a long random string>"
+      #   OPEN_NET_HTTP: "0.0.0.0:36101"
+      #   OPEN_NET_HTTP_TOKEN: "<a long random string>"
       # Relay is off by default; it carries traffic between players who can't reach each other
       # directly and uses this server's bandwidth:
-      #   RE_PSN_RELAY: "true"
+      #   OPEN_NET_RELAY: "true"
       # Medius compatibility is off. No Medius protocol is implemented yet (docs/medius-scope.md): turned on, the
       # server opens the Medius port and closes every connection. On the host network the address is this machine's
       # own: keep 127.0.0.1, or give a private LAN address; the firewall must not open the port to the internet.
-      #   RE_PSN_MEDIUS: "true"
-      #   RE_PSN_MEDIUS_ADDR: "127.0.0.1"
-      #   RE_PSN_MEDIUS_PORT: "10071"
+      #   OPEN_NET_MEDIUS: "true"
+      #   OPEN_NET_MEDIUS_ADDR: "127.0.0.1"
+      #   OPEN_NET_MEDIUS_PORT: "10071"

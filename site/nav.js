@@ -1,4 +1,4 @@
-/* re-psn project site: the way back from the pages that stand apart from the main page (in action, discussion).
+/* open-net project site: the way back from the pages that stand apart from the main page (in action, discussion).
 
    Every such page has a "Main page" link that needs no script. The "Previous page" button is hidden until this script finds that the
    reader came here from another page of this site; pressing it goes back one step in the browser's history. Nothing is requested,

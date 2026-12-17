@@ -105,7 +105,7 @@ SCENARIOS = (
 
 # Node boxes: key -> (x, y, width, height, lines)
 NODES = {
-    "S": (240, 24, 180, 56, ("re-psn server", SERVER)),
+    "S": (240, 24, 180, 56, ("open-net server", SERVER)),
     "A": (24, 176, 180, 60, ("player A", PLAYER_A)),
     "B": (456, 176, 180, 60, ("player B", PLAYER_B)),
 }

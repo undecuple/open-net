@@ -1,6 +1,6 @@
 # Security
 
-re-psn handles player data: online IDs, and each player's IP address and P2P
+open-net handles player data: online IDs, and each player's IP address and P2P
 port. It hands that data to the other players in the same room, because they
 need it to connect to each other. Anyone who joins your room learns your
 address, the same as on real PSN P2P.
@@ -34,7 +34,7 @@ address, the same as on real PSN P2P.
   Protect those directories and encrypted recovery backups. They do not authenticate game-protocol names.
 - **The desktop app can start programs.** Its Play button starts the program you set for a game, so the app's local
   session token is guarded like a password: it reaches only the app's page through a one-use launch link and is
-  accepted only from the app's own loopback origin. When `re-psn-window` started the app, every action also needs a
+  accepted only from the app's own loopback origin. When `open-net-window` started the app, every action also needs a
   window key that only that window holds, so a copied token cannot start a program; an app started in a browser keeps
   the token-only rules. Details: [docs/client-ui.md](docs/client-ui.md#window-key).
 - **Players behind one address share names.** Players who connect from the same public address (carrier-grade NAT, a
@@ -43,7 +43,7 @@ address, the same as on real PSN P2P.
   ([docs/api.md](docs/api.md), HELLO). Behind such a proxy, `-max-conns-per-addr` counts every player together, so the
   limit applies to the whole server ([docs/running.md](docs/running.md#behind-a-reverse-proxy)).
 
-## What re-psn changes
+## What open-net changes
 
 See [docs/running.md](docs/running.md) for the flags.
 

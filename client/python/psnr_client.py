@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Single-file Python client for the re-psn TCP protocol (docs/api.md). Standard library only.
+"""Single-file Python client for the open-net TCP protocol (docs/api.md). Standard library only.
 
 Covers HELLO, heartbeat, rooms, room data and messages, and scores. It does not cover the
 relay, UDP probes, sign-in passes or peer keys. Unofficial fan work; it talks only to the

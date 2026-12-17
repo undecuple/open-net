@@ -20,7 +20,7 @@ import (
 )
 
 const (
-	testVectorSeedText = "re-psn sign-in pass test vectors: TEST ONLY, not a secret"
+	testVectorSeedText = "open-net sign-in pass test vectors: TEST ONLY, not a secret"
 	vecBase            = int64(1800000000) // the iat of the base pass, in seconds
 	vecFile            = "testdata/pass_vectors.jsonl"
 )
@@ -59,7 +59,7 @@ func vecKey() (ed25519.PrivateKey, ed25519.PublicKey) {
 func vecMetaLine() vecMeta {
 	_, pub := vecKey()
 	return vecMeta{
-		Format:        "re-psn sign-in pass vectors 1",
+		Format:        "open-net sign-in pass vectors 1",
 		TestOnly:      "The key below is a throwaway made for these tests. It protects nothing and no real server or login service may trust it.",
 		KeyDerivation: "private seed = SHA-256 of the ASCII text \"" + testVectorSeedText + "\"; Ed25519 as in RFC 8032",
 		Kid:           "k1",

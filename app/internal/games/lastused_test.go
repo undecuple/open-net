@@ -77,7 +77,7 @@ func TestLastUsedStaleRecordFallsBack(t *testing.T) {
 }
 
 func TestLastUsedSaveLoad(t *testing.T) {
-	path := LastPathFor(filepath.Join(t.TempDir(), "sub", "re-psn.ini"))
+	path := LastPathFor(filepath.Join(t.TempDir(), "sub", "open-net.ini"))
 	if filepath.Base(path) != LastFileName {
 		t.Fatalf("path %s", path)
 	}

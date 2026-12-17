@@ -1,58 +1,58 @@
 #!/bin/sh
-# Install the re-psn server (or, with --app, the desktop app) on Linux from a GitHub release of undecuple/re-psn, for the current user only.
+# Install the open-net server (or, with --app, the desktop app) on Linux from a GitHub release of undecuple/open-net, for the current user only.
 #
 # usage: sh install.sh [--version vX.Y.Z] [--dir DIR] [--appimage | --app [--no-links]] [--dry-run] [--allow-root] [--help]
 #
 # What it does, in order:
 #   1. Checks the system: Linux on amd64 (x86_64) or arm64 (aarch64). macOS and other systems have no release
 #      builds; it says so and exits 1. It refuses to run as root unless --allow-root is given.
-#   2. Picks the release: --version or RE_PSN_VERSION, else the newest release that is not a draft, pre-releases
+#   2. Picks the release: --version or OPEN_NET_VERSION, else the newest release that is not a draft, pre-releases
 #      included (every release is a pre-release for now). That one lookup reads
-#      https://api.github.com/repos/undecuple/re-psn/releases; with a pinned version it is skipped.
-#   3. Downloads re-psn-vX.Y.Z-linux-<arch>.tar.gz (with --appimage, re-psn-vX.Y.Z-x86_64.AppImage; with --app,
-#      re-psn-app-vX.Y.Z-linux-<arch>.tar.gz, which releases after v0.4.0 carry) and
-#      SHA256SUMS from https://github.com/undecuple/re-psn/releases/download/vX.Y.Z/ into a temporary directory,
+#      https://api.github.com/repos/undecuple/open-net/releases; with a pinned version it is skipped.
+#   3. Downloads open-net-vX.Y.Z-linux-<arch>.tar.gz (with --appimage, open-net-vX.Y.Z-x86_64.AppImage; with --app,
+#      open-net-app-vX.Y.Z-linux-<arch>.tar.gz, which releases after v0.4.0 carry) and
+#      SHA256SUMS from https://github.com/undecuple/open-net/releases/download/vX.Y.Z/ into a temporary directory,
 #      with curl (--proto =https --tlsv1.2) or GNU wget (HTTPS and TLS 1.2 only). No other host is named here;
 #      GitHub redirects the download to its own file servers.
 #   4. Checks the download against its line in SHA256SUMS (sha256sum, shasum -a 256 or openssl). A missing line
 #      or a different hash stops it before anything is written outside the temporary directory.
-#   5. Installs the re-psn binary (or re-psn.AppImage) into DIR, mode 0755: copied to a temporary name in DIR,
+#   5. Installs the open-net binary (or open-net.AppImage) into DIR, mode 0755: copied to a temporary name in DIR,
 #      then renamed over the old file, so a running server keeps its old file and nothing half-written is left.
-#      The archive's LICENSE, NOTICE.md and examples/ go to ${XDG_DATA_HOME:-~/.local/share}/re-psn/vX.Y.Z/ (with
-#      --app: re-psn-app plus its matching re-psn-host; metadata into .../re-psn-app/vX.Y.Z/).
+#      The archive's LICENSE, NOTICE.md and examples/ go to ${XDG_DATA_HOME:-~/.local/share}/open-net/vX.Y.Z/ (with
+#      --app: open-net-app plus its matching open-net-host; metadata into .../open-net-app/vX.Y.Z/).
 #      App updates stage both executables and attempt rollback on a reported move failure. Stop the app/host first;
-#      two flat files are not a crash-atomic update. Archives without re-psn-host are refused.
-#      With --app it also writes the desktop entry ${XDG_DATA_HOME:-~/.local/share}/applications/re-psn.desktop: a menu
-#      item that also opens re-psn://add and re-psn://join links in the app (MimeType=x-scheme-handler/re-psn, Exec passes
+#      two flat files are not a crash-atomic update. Archives without open-net-host are refused.
+#      With --app it also writes the desktop entry ${XDG_DATA_HOME:-~/.local/share}/applications/open-net.desktop: a menu
+#      item that also opens open-net://add and open-net://join links in the app (MimeType=x-scheme-handler/open-net, Exec passes
 #      %u). --no-links leaves the MimeType line out. A link only fills in the app's Add server form or preselects Play.
 #   6. Says what it did, how to start the server (or the app), and the line to add to your shell profile when DIR is not on
 #      PATH. It never edits a profile and never uses sudo.
 #
-# DIR is --dir, else RE_PSN_INSTALL_DIR, else ~/.local/bin. --dry-run prints these steps with the URLs and
+# DIR is --dir, else OPEN_NET_INSTALL_DIR, else ~/.local/bin. --dry-run prints these steps with the URLs and
 # paths and then stops: no lookup, no download, nothing written. scripts/test-install.sh tests this script with
 # stub curl, uname and id commands on PATH; the script has no test switch of its own.
 set -eu
 
-repo=undecuple/re-psn
+repo=undecuple/open-net
 api="https://api.github.com/repos/$repo/releases?per_page=20"
 dl="https://github.com/$repo/releases/download"
 
 say() { printf '%s\n' "$*"; }
-die() { printf 're-psn install: %s\n' "$*" >&2; exit 1; }
+die() { printf 'open-net install: %s\n' "$*" >&2; exit 1; }
 
 usage() {
   cat <<'EOF'
 usage: sh install.sh [options]
 
-Installs the re-psn server for the current user from a GitHub release (Linux amd64 or arm64).
+Installs the open-net server for the current user from a GitHub release (Linux amd64 or arm64).
 
-  --version vX.Y.Z  install this release (or set RE_PSN_VERSION); default: the newest release,
+  --version vX.Y.Z  install this release (or set OPEN_NET_VERSION); default: the newest release,
                     pre-releases included
-  --dir DIR         install into DIR (or set RE_PSN_INSTALL_DIR); default: ~/.local/bin
-  --appimage        install re-psn.AppImage instead of the archive's binary (x86_64 only)
-  --app             install re-psn-app and its matching re-psn-host component; keeps standalone re-psn.
-                    Also writes a desktop entry that opens re-psn://add and re-psn://join links in the app
-  --no-links        with --app: the desktop entry does not open re-psn:// links
+  --dir DIR         install into DIR (or set OPEN_NET_INSTALL_DIR); default: ~/.local/bin
+  --appimage        install open-net.AppImage instead of the archive's binary (x86_64 only)
+  --app             install open-net-app and its matching open-net-host component; keeps standalone open-net.
+                    Also writes a desktop entry that opens open-net://add and open-net://join links in the app
+  --no-links        with --app: the desktop entry does not open open-net:// links
   --dry-run         print the steps and stop; download and write nothing
   --allow-root      run even as root (not recommended)
   -h, --help        show this help
@@ -61,8 +61,8 @@ The download is checked against SHA256SUMS before anything is installed. No sudo
 EOF
 }
 
-version="${RE_PSN_VERSION:-}"
-dir="${RE_PSN_INSTALL_DIR:-}"
+version="${OPEN_NET_VERSION:-}"
+dir="${OPEN_NET_INSTALL_DIR:-}"
 appimage=0
 app=0
 links=1
@@ -86,15 +86,15 @@ done
 
 [ "$app" = 0 ] || [ "$appimage" = 0 ] || die "--app and --appimage cannot be combined."
 [ "$links" = 1 ] || [ "$app" = 1 ] || die "--no-links is for --app only."
-pkg=re-psn
-[ "$app" = 0 ] || pkg=re-psn-app
+pkg=open-net
+[ "$app" = 0 ] || pkg=open-net-app
 
 # 1. The system.
 os="$(uname -s)"
 cpu="$(uname -m)"
 case "$os" in
   Linux) ;;
-  Darwin) die "macOS is not supported: re-psn has no macOS builds. Build it from source instead (see the README)." ;;
+  Darwin) die "macOS is not supported: open-net has no macOS builds. Build it from source instead (see the README)." ;;
   *) die "$os is not supported: there are release builds for Linux (amd64, arm64) and Windows (amd64) only." ;;
 esac
 case "$cpu" in
@@ -148,7 +148,7 @@ case ":${PATH:-}:" in *":$dir:"*) on_path=1 ;; esac
 
 if [ "$dry" = 1 ]; then
   v="${version:-<newest release>}"
-  if [ "$appimage" = 1 ]; then asset="re-psn-$v-x86_64.AppImage"; target=re-psn.AppImage
+  if [ "$appimage" = 1 ]; then asset="open-net-$v-x86_64.AppImage"; target=open-net.AppImage
   else asset="$pkg-$v-linux-$arch.tar.gz"; target=$pkg; fi
   say "Dry run: nothing is downloaded or written."
   say "  system:   Linux $arch"
@@ -159,13 +159,13 @@ if [ "$dry" = 1 ]; then
   say "  check:    the SHA-256 of $asset against its line in SHA256SUMS; stop on a mismatch or no line"
   say "  install:  $dir/$target (mode 0755, renamed into place)"
   if [ "$app" = 1 ]; then
-    say "            $dir/re-psn-host (mode 0755, matching app component)"
-    say "            $dir/re-psn-window (mode 0755, the window program, when the archive has it)"
+    say "            $dir/open-net-host (mode 0755, matching app component)"
+    say "            $dir/open-net-window (mode 0755, the window program, when the archive has it)"
     say "  update:   stop the app and its host first; staged pair replacement is not crash-atomic"
   fi
   if [ "$app" = 1 ] && [ -n "$data" ]; then
-    if [ "$links" = 1 ]; then say "  desktop:  $data/applications/re-psn.desktop (menu entry; opens re-psn://add and re-psn://join links)"
-    else say "  desktop:  $data/applications/re-psn.desktop (menu entry only; --no-links)"; fi
+    if [ "$links" = 1 ]; then say "  desktop:  $data/applications/open-net.desktop (menu entry; opens open-net://add and open-net://join links)"
+    else say "  desktop:  $data/applications/open-net.desktop (menu entry only; --no-links)"; fi
   fi
   if [ "$appimage" = 0 ] && [ -n "$data" ]; then
     if [ "$app" = 1 ]; then say "  extras:   $data/$pkg/$v (LICENSE, NOTICE.md, README.md)"
@@ -175,7 +175,7 @@ if [ "$dry" = 1 ]; then
   exit 0
 fi
 
-tmp="$(mktemp -d "${TMPDIR:-/tmp}/re-psn-install.XXXXXX")"
+tmp="$(mktemp -d "${TMPDIR:-/tmp}/open-net-install.XXXXXX")"
 part=''
 pair_lock=''
 pair_host_changed=0
@@ -190,22 +190,22 @@ cleanup() {
   recovery_failed=0
   if [ -n "$pair_lock" ] && [ "$pair_complete" = 0 ]; then
     if [ "$pair_app_changed" = 1 ]; then
-      if [ "$pair_had_app" = 1 ]; then mv -f "$pair_lock/old-app" "$dir/re-psn-app" || recovery_failed=1
-      else rm -f "$dir/re-psn-app" || recovery_failed=1; fi
+      if [ "$pair_had_app" = 1 ]; then mv -f "$pair_lock/old-app" "$dir/open-net-app" || recovery_failed=1
+      else rm -f "$dir/open-net-app" || recovery_failed=1; fi
     fi
     if [ "$pair_window_changed" = 1 ]; then
-      if [ "$pair_had_window" = 1 ]; then mv -f "$pair_lock/old-window" "$dir/re-psn-window" || recovery_failed=1
-      else rm -f "$dir/re-psn-window" || recovery_failed=1; fi
+      if [ "$pair_had_window" = 1 ]; then mv -f "$pair_lock/old-window" "$dir/open-net-window" || recovery_failed=1
+      else rm -f "$dir/open-net-window" || recovery_failed=1; fi
     fi
     if [ "$pair_host_changed" = 1 ]; then
-      if [ "$pair_had_host" = 1 ]; then mv -f "$pair_lock/old-host" "$dir/re-psn-host" || recovery_failed=1
-      else rm -f "$dir/re-psn-host" || recovery_failed=1; fi
+      if [ "$pair_had_host" = 1 ]; then mv -f "$pair_lock/old-host" "$dir/open-net-host" || recovery_failed=1
+      else rm -f "$dir/open-net-host" || recovery_failed=1; fi
     fi
   fi
   if [ -n "$pair_lock" ]; then
     if [ "$recovery_failed" = 0 ]; then rm -rf "$pair_lock"
     else
-      say "re-psn install: pair rollback incomplete; keep recovery files in $pair_lock and restore manually." >&2
+      say "open-net install: pair rollback incomplete; keep recovery files in $pair_lock and restore manually." >&2
       install_status=1
     fi
   fi
@@ -239,7 +239,7 @@ else
   say "Release: $version"
 fi
 
-if [ "$appimage" = 1 ]; then asset="re-psn-$version-x86_64.AppImage"; target=re-psn.AppImage
+if [ "$appimage" = 1 ]; then asset="open-net-$version-x86_64.AppImage"; target=open-net.AppImage
 else asset="$pkg-$version-linux-$arch.tar.gz"; target=$pkg; fi
 
 # 3. The download.
@@ -272,14 +272,14 @@ else
     die "the archive has no $pkg binary where expected; nothing was installed."
   fi
   if [ "$app" = 1 ]; then
-    host_src="$extras/re-psn-host"
+    host_src="$extras/open-net-host"
     if [ ! -f "$host_src" ] || [ -L "$host_src" ]; then
-      die "the app archive has no matching re-psn-host component; nothing was installed."
+      die "the app archive has no matching open-net-host component; nothing was installed."
     fi
     # The window program is optional: releases before it was added do not carry it.
-    window_src="$extras/re-psn-window"
+    window_src="$extras/open-net-window"
     if [ -L "$window_src" ] || { [ -e "$window_src" ] && [ ! -f "$window_src" ]; }; then
-      die "the app archive has a re-psn-window that is not a regular file; nothing was installed."
+      die "the app archive has a open-net-window that is not a regular file; nothing was installed."
     fi
     [ -f "$window_src" ] || window_src=''
   fi
@@ -289,13 +289,13 @@ fi
 # failures, but two flat filenames cannot be replaced atomically across a crash.
 mkdir -p "$dir"
 if [ "$app" = 1 ]; then
-  for old_target in "$dir/re-psn-app" "$dir/re-psn-host" "$dir/re-psn-window"; do
+  for old_target in "$dir/open-net-app" "$dir/open-net-host" "$dir/open-net-window"; do
     if [ -L "$old_target" ] || { [ -e "$old_target" ] && [ ! -f "$old_target" ]; }; then
       die "app component target is not a regular file: $old_target; nothing was replaced."
     fi
   done
   # mkdir is exclusive. Never remove another installer's or a stale lock by guess.
-  candidate_lock="$dir/.re-psn-app.install.lock"
+  candidate_lock="$dir/.open-net-app.install.lock"
   (umask 077; mkdir "$candidate_lock") || die "app update lock exists or cannot be created: $candidate_lock; stop other installers and inspect a stale lock manually."
   pair_lock="$candidate_lock"
   cp "$src" "$pair_lock/new-app"
@@ -304,26 +304,26 @@ if [ "$app" = 1 ]; then
   if [ -n "$window_src" ]; then
     cp "$window_src" "$pair_lock/new-window"
     chmod 0755 "$pair_lock/new-window"
-    if [ -f "$dir/re-psn-window" ]; then cp -p "$dir/re-psn-window" "$pair_lock/old-window"; pair_had_window=1; fi
+    if [ -f "$dir/open-net-window" ]; then cp -p "$dir/open-net-window" "$pair_lock/old-window"; pair_had_window=1; fi
   fi
-  if [ -f "$dir/re-psn-app" ]; then cp -p "$dir/re-psn-app" "$pair_lock/old-app"; pair_had_app=1; fi
-  if [ -f "$dir/re-psn-host" ]; then cp -p "$dir/re-psn-host" "$pair_lock/old-host"; pair_had_host=1; fi
+  if [ -f "$dir/open-net-app" ]; then cp -p "$dir/open-net-app" "$pair_lock/old-app"; pair_had_app=1; fi
+  if [ -f "$dir/open-net-host" ]; then cp -p "$dir/open-net-host" "$pair_lock/old-host"; pair_had_host=1; fi
   # Set rollback intent before each move so an interrupt between commands is covered.
   pair_host_changed=1
-  mv -f "$pair_lock/new-host" "$dir/re-psn-host"
+  mv -f "$pair_lock/new-host" "$dir/open-net-host"
   if [ -n "$window_src" ]; then
     pair_window_changed=1
-    mv -f "$pair_lock/new-window" "$dir/re-psn-window"
+    mv -f "$pair_lock/new-window" "$dir/open-net-window"
   fi
   pair_app_changed=1
-  mv -f "$pair_lock/new-app" "$dir/re-psn-app"
+  mv -f "$pair_lock/new-app" "$dir/open-net-app"
   pair_complete=1
   if [ -n "$window_src" ]; then
-    say "Installed $dir/re-psn-app, $dir/re-psn-host and $dir/re-psn-window"
+    say "Installed $dir/open-net-app, $dir/open-net-host and $dir/open-net-window"
   else
-    say "Installed $dir/re-psn-app and $dir/re-psn-host"
-    if [ -f "$dir/re-psn-window" ]; then
-      say "This release has no window program; the re-psn-window already in $dir is from an older release."
+    say "Installed $dir/open-net-app and $dir/open-net-host"
+    if [ -f "$dir/open-net-window" ]; then
+      say "This release has no window program; the open-net-window already in $dir is from an older release."
     fi
   fi
   say "The files were staged and replaced together; this is not crash-atomic. No process was stopped or started."
@@ -354,28 +354,28 @@ if [ -n "$extras" ] && [ -n "$data" ]; then
   fi
 fi
 
-# The desktop entry for the app: a menu item and, unless --no-links, the handler for re-psn:// links. Exec quotes
+# The desktop entry for the app: a menu item and, unless --no-links, the handler for open-net:// links. Exec quotes
 # the path; a path with a character that would need escaping inside those quotes gets no entry instead.
 desktop=''
 if [ "$app" = 1 ] && [ -n "$data" ]; then
   apps="$data/applications"
   if [ "$(printf '%s' "$dir" | tr -d '"`$\\%\n')" != "$dir" ]; then
     say "No desktop entry written: $dir has a character a desktop entry cannot quote."
-  elif [ -L "$apps/re-psn.desktop" ] || { [ -e "$apps/re-psn.desktop" ] && [ ! -f "$apps/re-psn.desktop" ]; }; then
-    say "No desktop entry written: $apps/re-psn.desktop is not a regular file."
+  elif [ -L "$apps/open-net.desktop" ] || { [ -e "$apps/open-net.desktop" ] && [ ! -f "$apps/open-net.desktop" ]; }; then
+    say "No desktop entry written: $apps/open-net.desktop is not a regular file."
   else
     mkdir -p "$apps"
-    part="$apps/.re-psn.desktop.part.$$"
+    part="$apps/.open-net.desktop.part.$$"
     {
-      printf '[Desktop Entry]\nType=Application\nName=re-psn\nComment=Optional player extras and local hosting for re-psn\n'
+      printf '[Desktop Entry]\nType=Application\nName=open-net\nComment=Optional player extras and local hosting for open-net\n'
       # Without links the entry takes no %u, so a link handler default left from an earlier install opens only the app.
-      if [ "$links" = 0 ]; then printf 'Exec="%s/re-psn-app"\n' "$dir"; else printf 'Exec="%s/re-psn-app" %%u\n' "$dir"; fi
-      printf 'Icon=re-psn\nTerminal=false\nCategories=Game;Network;\nStartupNotify=false\n'
-      [ "$links" = 0 ] || printf 'MimeType=x-scheme-handler/re-psn;\n'
+      if [ "$links" = 0 ]; then printf 'Exec="%s/open-net-app"\n' "$dir"; else printf 'Exec="%s/open-net-app" %%u\n' "$dir"; fi
+      printf 'Icon=open-net\nTerminal=false\nCategories=Game;Network;\nStartupNotify=false\n'
+      [ "$links" = 0 ] || printf 'MimeType=x-scheme-handler/open-net;\n'
     } > "$part"
-    mv -f "$part" "$apps/re-psn.desktop"
+    mv -f "$part" "$apps/open-net.desktop"
     part=''
-    desktop="$apps/re-psn.desktop"
+    desktop="$apps/open-net.desktop"
     say "Wrote the desktop entry $desktop"
     if command -v update-desktop-database >/dev/null 2>&1; then update-desktop-database "$apps" >/dev/null 2>&1 || true; fi
   fi
@@ -392,14 +392,14 @@ else
 fi
 if [ "$app" = 1 ]; then
   if [ -n "$window_src" ]; then
-    say "The app opens in its own window ($dir/re-psn-window beside it); run it with --browser for a browser tab."
+    say "The app opens in its own window ($dir/open-net-window beside it); run it with --browser for a browser tab."
   else
     say "The app opens its private local browser interface."
   fi
-  say "Its matching host component is $dir/re-psn-host; standalone re-psn was not changed."
+  say "Its matching host component is $dir/open-net-host; standalone open-net was not changed."
   if [ -n "$desktop" ] && [ "$links" = 1 ]; then
-    say "Links:                  re-psn://add links fill in the app's Add server form and re-psn://join links preselect Play; nothing is saved and the link's server is not contacted until you press a button."
-    say "If a link does not open the app, run once: xdg-mime default re-psn.desktop x-scheme-handler/re-psn"
+    say "Links:                  open-net://add links fill in the app's Add server form and open-net://join links preselect Play; nothing is saved and the link's server is not contacted until you press a button."
+    say "If a link does not open the app, run once: xdg-mime default open-net.desktop x-scheme-handler/open-net"
   elif [ -n "$desktop" ]; then
     say "Links:                  off (--no-links); the desktop entry is a menu item only and passes no link to the app."
   fi

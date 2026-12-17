@@ -23,14 +23,14 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/undecuple/re-psn/app/framework"
-	"github.com/undecuple/re-psn/app/internal/addlink"
-	"github.com/undecuple/re-psn/app/internal/appinstance"
-	"github.com/undecuple/re-psn/app/internal/client"
-	"github.com/undecuple/re-psn/app/internal/config"
-	"github.com/undecuple/re-psn/app/internal/host"
-	"github.com/undecuple/re-psn/app/internal/launch"
-	"github.com/undecuple/re-psn/app/internal/tui"
+	"github.com/undecuple/open-net/app/framework"
+	"github.com/undecuple/open-net/app/internal/addlink"
+	"github.com/undecuple/open-net/app/internal/appinstance"
+	"github.com/undecuple/open-net/app/internal/client"
+	"github.com/undecuple/open-net/app/internal/config"
+	"github.com/undecuple/open-net/app/internal/host"
+	"github.com/undecuple/open-net/app/internal/launch"
+	"github.com/undecuple/open-net/app/internal/tui"
 )
 
 //go:embed assets/index.html assets/app.css assets/app.js
@@ -44,7 +44,7 @@ const defaultHostAddress = "127.0.0.1:36100"
 // uiWriteTimeout bounds writing any answer, except where a route that is slow by design extends its own (Check all).
 var uiWriteTimeout = 20 * time.Second
 
-// Options configure the interface. WindowOnly is set when the re-psn window started the app: every action (each POST
+// Options configure the interface. WindowOnly is set when the open-net window started the app: every action (each POST
 // after the launch exchange) is then accepted only with a window key from NewWindowKey or a window reopen, which a
 // browser tab never holds. Without it, the session token alone is enough, as before.
 type Options struct {
@@ -52,16 +52,16 @@ type Options struct {
 	WindowOnly                                    bool
 }
 
-// windowHeader carries a window key. The re-psn window gives its page the key before the page's own script runs; the
+// windowHeader carries a window key. The open-net window gives its page the key before the page's own script runs; the
 // page sends it with every request. It never enters a URL, process arguments, page storage or an answer from the app
-// other than the authenticated reopen reply to a re-psn window.
+// other than the authenticated reopen reply to a open-net window.
 const windowHeader = "X-Re-Psn-Window"
 
 // maxWindowKeys bounds the window keys kept in memory; the oldest window loses its key first.
 const maxWindowKeys = 8
 
 // windowOnlyRefusal is the answer to an action without a valid window key while the app requires one.
-const windowOnlyRefusal = "The re-psn window started this app, so changes are made only in that window. Use the window, or close it and start the app with re-psn-app ui --browser to use a browser tab."
+const windowOnlyRefusal = "The open-net window started this app, so changes are made only in that window. Use the window, or close it and start the app with open-net-app ui --browser to use a browser tab."
 
 type Settings struct {
 	Mode         string `json:"mode"`
@@ -151,7 +151,7 @@ type State struct {
 	Partners     []PartnerFeed   `json:"partners"`
 	Games        GameList        `json:"games"`
 	LAN          []LANServer     `json:"lan"`         // last "Find on my network" answer: at most 16, memory only, cleared by a settings change
-	WindowOnly   bool            `json:"window_only"` // the re-psn window started the app: actions need its window key
+	WindowOnly   bool            `json:"window_only"` // the open-net window started the app: actions need its window key
 }
 type Server struct {
 	mu               sync.Mutex
@@ -165,11 +165,11 @@ type Server struct {
 	bootstrap        string
 	bootstrapExpires time.Time
 	bootstrapAdd     *addlink.Offer // an add-server link for the page that opens the current bootstrap; memory only
-	bootstrapRefused bool           // the page that opens the current bootstrap is told a re-psn:// link was refused
+	bootstrapRefused bool           // the page that opens the current bootstrap is told a open-net:// link was refused
 	bootstrapJoin    *addlink.Join  // a join link for that page instead; memory only
 	preselect        *addlink.Join  // the join link a page was last handed, which Play from a link must match; memory only
 	reopenKey        string
-	windowKeys       []string // keys handed to re-psn windows, oldest first; memory only (see Options.WindowOnly)
+	windowKeys       []string // keys handed to open-net windows, oldest first; memory only (see Options.WindowOnly)
 	servers          *serverStore
 	games            *gameStore
 	fetch            tui.Fetcher
@@ -211,7 +211,7 @@ func New(opts Options) (*Server, error) {
 	return srv, nil
 }
 
-// NewWindowKey makes and keeps a new window key for one re-psn window and returns it. The caller hands it to that window
+// NewWindowKey makes and keeps a new window key for one open-net window and returns it. The caller hands it to that window
 // over a private channel (the launch-link file); the window sends it with every request. At most maxWindowKeys are kept.
 func (s *Server) NewWindowKey() (string, error) {
 	var key [32]byte
@@ -251,7 +251,7 @@ func (s *Server) Locator() appinstance.Locator {
 	return appinstance.Locator{Origin: "http://" + s.authority, Key: s.reopenKey, Profile: s.opts.ProfileDir, Binary: s.opts.ServerBinary}
 }
 
-// OfferRefused tells the page that opens the current launch link that a re-psn:// link was refused. The page shows a
+// OfferRefused tells the page that opens the current launch link that a open-net:// link was refused. The page shows a
 // fixed note; the link itself is never passed on. Call it before Serve.
 func (s *Server) OfferRefused() {
 	s.mu.Lock()
@@ -475,7 +475,7 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 			Proof     string `json:"proof"`
 			Add       string `json:"add"`
 			Join      string `json:"join"`
-			Window    string `json:"window"` // "1": a re-psn window asks for a window key, under its own proof domain
+			Window    string `json:"window"` // "1": a open-net window asks for a window key, under its own proof domain
 		}
 		// The proof covers the add or join link too, so only a process that can read the private reopen key can pass one.
 		err := decode(r, &q)
@@ -601,7 +601,7 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 		fail(w, 405, "Use an explicit app action")
 		return
 	}
-	// A copied session token is not enough for an action when the re-psn window started the app: the request must also
+	// A copied session token is not enough for an action when the open-net window started the app: the request must also
 	// carry a window key, which only that window's page holds. Reading the state above stays open to the token.
 	if s.opts.WindowOnly && !s.fromWindow(r) {
 		fail(w, 403, windowOnlyRefusal)

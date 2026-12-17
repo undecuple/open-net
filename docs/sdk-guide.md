@@ -1,6 +1,6 @@
 # SDK guide (C client)
 
-A developer-first guide to the re-psn client SDK: the C client (`client/psnr.h`, `client/psnr.c`), the local trophy SDK
+A developer-first guide to the open-net client SDK: the C client (`client/psnr.h`, `client/psnr.c`), the local trophy SDK
 (`client/psnr_app.h`, `client/psnr_app.c`), the single-file Python client (`client/python/psnr_client.py`), and how they
 talk to the server.
 
@@ -13,7 +13,7 @@ thread, and what to do when it fails.
 C compiler and make), and for the Python chapters Python 3. Every program in the guide talks to a server you start yourself on
 127.0.0.1.
 
-**Scope and status.** re-psn is unofficial fan work. The server has no account of its own: you run your own
+**Scope and status.** open-net is unofficial fan work. The server has no account of its own: you run your own
 server, and while you develop it listens on loopback. This guide teaches the SDK and the way it uses the wire. It does not
 claim that any particular game works, and it is not a substitute for the wire references, which are listed under "Where to go
 next".
@@ -67,10 +67,10 @@ words are in the [glossary](#18-glossary).
 
 ## 1. How the pieces fit together
 
-**What this chapter is for.** Before you write a line of integration code you need a picture of what a re-psn server is,
+**What this chapter is for.** Before you write a line of integration code you need a picture of what a open-net server is,
 what it is not, and which bytes go where. Most integration bugs come from guessing wrong about one of these.
 
-re-psn is unofficial fan work. The server has no account of its own: you run your own server, and while
+open-net is unofficial fan work. The server has no account of its own: you run your own server, and while
 you develop it listens on loopback. Nothing in this guide is a Sony protocol, and the protocol is not related to any
 title's own online services.
 
@@ -174,8 +174,8 @@ not supply CMake or pkg-config, so the routes that need them need those tools fr
 ### Start a loopback server
 
 ```sh
-go build -o /tmp/re-psn-server ./server
-/tmp/re-psn-server -addr 127.0.0.1:36100 -http "" -db off
+go build -o /tmp/open-net-server ./server
+/tmp/open-net-server -addr 127.0.0.1:36100 -http "" -db off
 ```
 
 `-addr` sets TCP and UDP together (default `:36100`); `-tcp-addr` and `-udp-addr` override each. `-http ""` leaves the status
@@ -215,13 +215,13 @@ cl /W4 /std:c11 /Iclient client\psnr.c client\examples\minimal.c ws2_32.lib
 **Route 2: the vendored files in CMake.** Adapt the paths and your existing target:
 
 ```cmake
-add_library(re_psn_client STATIC vendor/re-psn/psnr.c)
-target_include_directories(re_psn_client PUBLIC vendor/re-psn)
-target_compile_features(re_psn_client PUBLIC c_std_11)
+add_library(open_net_client STATIC vendor/open-net/psnr.c)
+target_include_directories(open_net_client PUBLIC vendor/open-net)
+target_compile_features(open_net_client PUBLIC c_std_11)
 if(WIN32)
-  target_link_libraries(re_psn_client PUBLIC ws2_32)
+  target_link_libraries(open_net_client PUBLIC ws2_32)
 endif()
-target_link_libraries(your_game_target PRIVATE re_psn_client)
+target_link_libraries(your_game_target PRIVATE open_net_client)
 ```
 
 **Route 3: `make install`.** This builds `libpsnr.a` (from `psnr.o` and `psnr_app.o`) and `psnr.pc`, and installs
@@ -2063,8 +2063,8 @@ int main(int argc, char** argv)
 Run it against a loopback server (replace `PORT` with a free port):
 
 ```sh
-go build -o re-psn-server ./server
-./re-psn-server -addr 127.0.0.1:PORT -http "" -db off &
+go build -o open-net-server ./server
+./open-net-server -addr 127.0.0.1:PORT -http "" -db off &
 ./lobby PORT hostA host &          # prints "ROOM <id>" first
 ./lobby PORT guestB join           # searches for the room, joins, says hi
 ```
@@ -2870,8 +2870,8 @@ with Client("127.0.0.1", port, COMM, "pyA") as a, Client("127.0.0.1", port, COMM
 ```
 
 ```sh
-go build -o re-psn-server ./server
-./re-psn-server -addr 127.0.0.1:PORT -http "" -db off &
+go build -o open-net-server ./server
+./open-net-server -addr 127.0.0.1:PORT -http "" -db off &
 python3 -I lobby.py PORT
 ```
 
@@ -3655,7 +3655,7 @@ no packet leaves the machine (this needs unprivileged user namespaces; run it as
 unshare -rn bash -c '
   ip link set lo up; ip link add dummy0 type dummy
   ip addr add ADDRESS/24 brd + dev dummy0; ip link set dummy0 up
-  ./re-psn-server -addr :36100 -discover -name "Demo host" -http "" -db off -relay 2>/dev/null &
+  ./open-net-server -addr :36100 -discover -name "Demo host" -http "" -db off -relay 2>/dev/null &
   SP=$!; sleep 0.7; ./disc; kill $SP'
 ```
 
@@ -3805,7 +3805,7 @@ Wire reference: [api.md, Sign-in passes](api.md#sign-in-passes), [Connect mode](
 ## 15. The local trophy SDK
 
 **What it is for.** `psnr_app` lets a game report trophy unlocks to a **local** desktop app (or the standalone service
-`re-psn-app profile serve`) on the same machine. It is separate from the network client: it has no server connection, no
+`open-net-app profile serve`) on the same machine. It is separate from the network client: it has no server connection, no
 accounts and no relay. It is not the game protocol, and it does not change the game protocol version.
 
 **The model.**
@@ -3825,7 +3825,7 @@ accounts and no relay. It is not the game protocol, and it does not change the g
 A grant is an ASCII text file of at most 512 bytes with exactly these three lines (a real one is about 100 bytes):
 
 ```text
-re-psn-app-grant-v1
+open-net-app-grant-v1
 port=<decimal 1..65535>
 token=<64 hex digits>
 ```
@@ -3999,7 +3999,7 @@ The repository has a synthetic catalog (`client/examples/app_trophies.json`, tit
 
 ```sh
 cc -std=c99 -Wall -Wextra -Werror -Iclient client/psnr_app.c client/examples/app_trophy.c -o app-trophy
-(cd app && go build -o re-psn-app ./cmd/re-psn-app)
+(cd app && go build -o open-net-app ./cmd/open-net-app)
 ```
 
 Create a private profile directory, install the catalog, and start the service. Keep it running; it prints
@@ -4007,9 +4007,9 @@ Create a private profile directory, install the catalog, and start the service. 
 
 ```sh
 DIR=$(mktemp -d); chmod 700 "$DIR"
-./app/re-psn-app profile create --dir "$DIR/profile" --name 'Demo player'
-./app/re-psn-app trophies install --dir "$DIR/profile" --input client/examples/app_trophies.json
-./app/re-psn-app profile serve --dir "$DIR/profile" --title RE-PSN-SDK-DEMO --grant-file "$DIR/grant.txt"
+./app/open-net-app profile create --dir "$DIR/profile" --name 'Demo player'
+./app/open-net-app trophies install --dir "$DIR/profile" --input client/examples/app_trophies.json
+./app/open-net-app profile serve --dir "$DIR/profile" --title RE-PSN-SDK-DEMO --grant-file "$DIR/grant.txt"
 ```
 
 In a second terminal (`app-trophy GRANT unlock|status ID` prints `<id> <unlocked> <unlocked_at>`):
@@ -4066,9 +4066,9 @@ Build the server and run it on loopback only. Pick a random port above 40000 so 
 status page needs its own port.
 
 ```sh
-go build -o ./re-psn-server ./server
+go build -o ./open-net-server ./server
 P=$((40000 + RANDOM % 20000)); H=$((P + 1))
-./re-psn-server -addr 127.0.0.1:$P -http 127.0.0.1:$H -db memory -relay -relay-force -log-level debug 2>server.log &
+./open-net-server -addr 127.0.0.1:$P -http 127.0.0.1:$H -db memory -relay -relay-force -log-level debug 2>server.log &
 SERVER=$!
 # ... run your test against 127.0.0.1:$P ...
 kill $SERVER
@@ -4108,7 +4108,7 @@ connection (the old client's next `psnr_poll` returns -1 with `PSNR_DEAD_PEER_CL
 | `lab/run.sh` | NAT scenarios in Docker: cone, symmetric, symmetric-norelay, samelan |
 
 Run them with `go test ./server`, with `python3 tools/loopback.py [--race]` (it requires the named tests to run, with no
-skips, and strips `RE_PSN_*` from the environment), and with `python3 client/python/test_psnr_client.py`. Read
+skips, and strips `OPEN_NET_*` from the environment), and with `python3 client/python/test_psnr_client.py`. Read
 [testing.md](testing.md) for what the runner checks and what it does not: it does not run a game, prove Internet
 reachability or exercise a router's NAT.
 

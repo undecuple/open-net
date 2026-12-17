@@ -147,37 +147,37 @@ jobs:
         if: runner.os == 'Linux'
         run: >-
           python ../tools/check_conformance.py
-          --require github.com/undecuple/re-psn/app/internal/client:TestConformanceRoomsAndScores
-          --require github.com/undecuple/re-psn/app/internal/client:TestConformanceRelayRoute
-          --require github.com/undecuple/re-psn/app/internal/client:TestConformanceErrors
-          --require github.com/undecuple/re-psn/app/internal/client:TestConformanceHeartbeatReportsRTT
-          --require github.com/undecuple/re-psn/app/internal/webui:TestUIBootstrapOriginAndReopen
-          --require github.com/undecuple/re-psn/app/internal/webui:TestUIIntentAndLocalTrophyRoundTrip
-          --require github.com/undecuple/re-psn/app/internal/webui:TestUIPlayHasBackendDeadline
-          --require github.com/undecuple/re-psn/app/internal/webui:TestPrivateFileLaunchOnlyAllowsInertDocument
-          --require github.com/undecuple/re-psn/app/internal/host:TestManagerRealLifecycleAuthenticatedStatusAndRestart
-          --require github.com/undecuple/re-psn/app/internal/appinstance:TestInstanceReopenAuthenticatesResponseOriginAndChallenge
-          --require github.com/undecuple/re-psn/app/internal/desktop:TestBrowserLaunchFileProtectsBootstrap
-          --require github.com/undecuple/re-psn/app/cmd/re-psn-app:TestUIExitsCleanlyWhenParentPipeCloses
-          --require github.com/undecuple/re-psn/app/integration:TestNativeTrophyAndPortableFriends
-          --require github.com/undecuple/re-psn/app/integration:TestNativeSDKRejectsHostileDescriptorsAndReplies
+          --require github.com/undecuple/open-net/app/internal/client:TestConformanceRoomsAndScores
+          --require github.com/undecuple/open-net/app/internal/client:TestConformanceRelayRoute
+          --require github.com/undecuple/open-net/app/internal/client:TestConformanceErrors
+          --require github.com/undecuple/open-net/app/internal/client:TestConformanceHeartbeatReportsRTT
+          --require github.com/undecuple/open-net/app/internal/webui:TestUIBootstrapOriginAndReopen
+          --require github.com/undecuple/open-net/app/internal/webui:TestUIIntentAndLocalTrophyRoundTrip
+          --require github.com/undecuple/open-net/app/internal/webui:TestUIPlayHasBackendDeadline
+          --require github.com/undecuple/open-net/app/internal/webui:TestPrivateFileLaunchOnlyAllowsInertDocument
+          --require github.com/undecuple/open-net/app/internal/host:TestManagerRealLifecycleAuthenticatedStatusAndRestart
+          --require github.com/undecuple/open-net/app/internal/appinstance:TestInstanceReopenAuthenticatesResponseOriginAndChallenge
+          --require github.com/undecuple/open-net/app/internal/desktop:TestBrowserLaunchFileProtectsBootstrap
+          --require github.com/undecuple/open-net/app/cmd/open-net-app:TestUIExitsCleanlyWhenParentPipeCloses
+          --require github.com/undecuple/open-net/app/integration:TestNativeTrophyAndPortableFriends
+          --require github.com/undecuple/open-net/app/integration:TestNativeSDKRejectsHostileDescriptorsAndReplies
           -- go test -mod=readonly -race -json ./...
       - name: test (Windows)
         if: runner.os == 'Windows'
         run: >-
           python ../tools/check_conformance.py
-          --require github.com/undecuple/re-psn/app/internal/client:TestConformanceRoomsAndScores
-          --require github.com/undecuple/re-psn/app/internal/client:TestConformanceRelayRoute
-          --require github.com/undecuple/re-psn/app/internal/client:TestConformanceErrors
-          --require github.com/undecuple/re-psn/app/internal/client:TestConformanceHeartbeatReportsRTT
-          --require github.com/undecuple/re-psn/app/internal/webui:TestUIBootstrapOriginAndReopen
-          --require github.com/undecuple/re-psn/app/internal/webui:TestUIIntentAndLocalTrophyRoundTrip
-          --require github.com/undecuple/re-psn/app/internal/webui:TestUIPlayHasBackendDeadline
-          --require github.com/undecuple/re-psn/app/internal/webui:TestPrivateFileLaunchOnlyAllowsInertDocument
-          --require github.com/undecuple/re-psn/app/internal/host:TestManagerRealLifecycleAuthenticatedStatusAndRestart
-          --require github.com/undecuple/re-psn/app/internal/appinstance:TestInstanceReopenAuthenticatesResponseOriginAndChallenge
-          --require github.com/undecuple/re-psn/app/internal/desktop:TestBrowserLaunchFileProtectsBootstrap
-          --require github.com/undecuple/re-psn/app/cmd/re-psn-app:TestUIExitsCleanlyWhenParentPipeCloses
+          --require github.com/undecuple/open-net/app/internal/client:TestConformanceRoomsAndScores
+          --require github.com/undecuple/open-net/app/internal/client:TestConformanceRelayRoute
+          --require github.com/undecuple/open-net/app/internal/client:TestConformanceErrors
+          --require github.com/undecuple/open-net/app/internal/client:TestConformanceHeartbeatReportsRTT
+          --require github.com/undecuple/open-net/app/internal/webui:TestUIBootstrapOriginAndReopen
+          --require github.com/undecuple/open-net/app/internal/webui:TestUIIntentAndLocalTrophyRoundTrip
+          --require github.com/undecuple/open-net/app/internal/webui:TestUIPlayHasBackendDeadline
+          --require github.com/undecuple/open-net/app/internal/webui:TestPrivateFileLaunchOnlyAllowsInertDocument
+          --require github.com/undecuple/open-net/app/internal/host:TestManagerRealLifecycleAuthenticatedStatusAndRestart
+          --require github.com/undecuple/open-net/app/internal/appinstance:TestInstanceReopenAuthenticatesResponseOriginAndChallenge
+          --require github.com/undecuple/open-net/app/internal/desktop:TestBrowserLaunchFileProtectsBootstrap
+          --require github.com/undecuple/open-net/app/cmd/open-net-app:TestUIExitsCleanlyWhenParentPipeCloses
           -- go test -mod=readonly -json ./...
       - name: client script tests
         if: runner.os == 'Linux'
@@ -199,7 +199,7 @@ jobs:
 
   # Known vulnerabilities (Go vulnerability database) in the code that is built and in the standard library it is
   # built with. Runs on a current Go so a fixed standard library is the one that is checked.
-  # The native window for the desktop app: a small Tauri program in app/shell/ that starts re-psn-app and shows it in a
+  # The native window for the desktop app: a small Tauri program in app/shell/ that starts open-net-app and shows it in a
   # window. Rust 1.99.1 is installed with the runner's own rustup, and Cargo.lock is enforced with --locked, so a new or
   # changed dependency has to show up as a Cargo.lock change that a person reads. Linux also runs the window
   # behaviour test on a virtual display. Windows builds and runs the unit tests; its window behaviour is not tested here.
@@ -246,11 +246,11 @@ jobs:
         run: |
           shellcheck -s sh scripts/test-shell-window.sh
           mkdir "$RUNNER_TEMP/shell-test"
-          CGO_ENABLED=0 go build -C app -mod=readonly -o "$RUNNER_TEMP/shell-test/re-psn-app" ./cmd/re-psn-app
+          CGO_ENABLED=0 go build -C app -mod=readonly -o "$RUNNER_TEMP/shell-test/open-net-app" ./cmd/open-net-app
       - name: window behaviour (collect the build)
         if: runner.os == 'Linux'
         working-directory: app/shell
-        run: cp target/debug/re-psn-shell "$RUNNER_TEMP/shell-test/"
+        run: cp target/debug/open-net-shell "$RUNNER_TEMP/shell-test/"
       - name: window behaviour (run)
         if: runner.os == 'Linux'
         run: xvfb-run -a sh scripts/test-shell-window.sh "$RUNNER_TEMP/shell-test"

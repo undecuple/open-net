@@ -20,7 +20,7 @@ import (
 const secret = "hunter2-s3cret"
 
 var dsns = map[string]string{ // scheme -> a connection string holding secret
-	"sqlite":     "sqlite:/var/lib/" + secret + "/re-psn.db",
+	"sqlite":     "sqlite:/var/lib/" + secret + "/open-net.db",
 	"postgres":   "postgres://re:" + secret + "@db.internal:5432/re?sslmode=require",
 	"postgresql": "postgresql://re:" + secret + "@db.internal/re",
 	"mysql":      "mysql://re:" + secret + "@tcp(db.internal:3306)/re",
@@ -38,7 +38,7 @@ func leaks(s string) string {
 
 // clearDBEnv unsets the storage variables for one test.
 func clearDBEnv(t *testing.T) {
-	for _, n := range []string{"RE_PSN_DB", "PSNR_DB", "RE_PSN_DB_FILE", "PSNR_DB_FILE"} {
+	for _, n := range []string{"OPEN_NET_DB", "PSNR_DB", "OPEN_NET_DB_FILE", "PSNR_DB_FILE"} {
 		t.Setenv(n, "") // restored after the test
 		os.Unsetenv(n)
 	}
@@ -63,18 +63,18 @@ func TestDBSetting(t *testing.T) {
 		errHas []string // "" error: none expected
 	}{
 		{"default", nil, flags{}, nil},
-		{"off", map[string]string{"RE_PSN_DB": "off"}, flags{}, nil},
-		{"memory", map[string]string{"RE_PSN_DB": "memory"}, flags{}, nil},
+		{"off", map[string]string{"OPEN_NET_DB": "off"}, flags{}, nil},
+		{"memory", map[string]string{"OPEN_NET_DB": "memory"}, flags{}, nil},
 		{"memory flag", nil, flags{db: "memory"}, nil},
 		{"alias", map[string]string{"PSNR_DB": "memory"}, flags{}, nil},
-		{"unknown", map[string]string{"RE_PSN_DB": "redis://re:" + secret + "@db.internal"}, flags{}, []string{"RE_PSN_DB:", "not a known storage setting"}},
-		{"empty", map[string]string{"RE_PSN_DB": ""}, flags{}, []string{"RE_PSN_DB:", "not a known storage setting"}},
+		{"unknown", map[string]string{"OPEN_NET_DB": "redis://re:" + secret + "@db.internal"}, flags{}, []string{"OPEN_NET_DB:", "not a known storage setting"}},
+		{"empty", map[string]string{"OPEN_NET_DB": ""}, flags{}, []string{"OPEN_NET_DB:", "not a known storage setting"}},
 		{"unknown alias", map[string]string{"PSNR_DB": secret}, flags{}, []string{"PSNR_DB:", "not a known storage setting"}},
 		{"unknown flag", nil, flags{db: secret}, []string{"-db:", "not a known"}},
-		{"flag wins", map[string]string{"RE_PSN_DB": dsns["mysql"]}, flags{db: "memory"}, nil},
-		{"both", map[string]string{"RE_PSN_DB": "memory", "RE_PSN_DB_FILE": "/nonexistent"}, flags{}, []string{"RE_PSN_DB and RE_PSN_DB_FILE are both set"}},
+		{"flag wins", map[string]string{"OPEN_NET_DB": dsns["mysql"]}, flags{db: "memory"}, nil},
+		{"both", map[string]string{"OPEN_NET_DB": "memory", "OPEN_NET_DB_FILE": "/nonexistent"}, flags{}, []string{"OPEN_NET_DB and OPEN_NET_DB_FILE are both set"}},
 		{"both flags", nil, flags{db: "memory", file: "/nonexistent"}, []string{"-db and -db-file are both set"}},
-		{"file missing", map[string]string{"RE_PSN_DB_FILE": "/nonexistent/re-psn-db"}, flags{}, []string{"RE_PSN_DB_FILE:", `could not read the file "/nonexistent/re-psn-db"`}},
+		{"file missing", map[string]string{"OPEN_NET_DB_FILE": "/nonexistent/open-net-db"}, flags{}, []string{"OPEN_NET_DB_FILE:", `could not read the file "/nonexistent/open-net-db"`}},
 		{"file alias missing", map[string]string{"PSNR_DB_FILE": "/nonexistent/x"}, flags{}, []string{"PSNR_DB_FILE:", "could not read"}},
 	}
 	for scheme, dsn := range dsns {
@@ -84,7 +84,7 @@ func TestDBSetting(t *testing.T) {
 				env    map[string]string
 				flags  flags
 				errHas []string
-			}{scheme, map[string]string{"RE_PSN_DB": dsn}, flags{}, []string{"RE_PSN_DB:", "the " + scheme + " backend is not built yet"}},
+			}{scheme, map[string]string{"OPEN_NET_DB": dsn}, flags{}, []string{"OPEN_NET_DB:", "the " + scheme + " backend is not built yet"}},
 			struct {
 				name   string
 				env    map[string]string
@@ -129,7 +129,7 @@ func TestDBSetting(t *testing.T) {
 
 func TestDBFile(t *testing.T) {
 	clearDBEnv(t)
-	t.Setenv("RE_PSN_DB_FILE", writeFile(t, "memory\n"))
+	t.Setenv("OPEN_NET_DB_FILE", writeFile(t, "memory\n"))
 	if st, err := openStore(lookupSetting("db", "", false), lookupSetting("db-file", "", false)); err != nil || st.Name() != "memory" {
 		t.Fatalf("memory from a file: %v", err)
 	}
@@ -147,7 +147,7 @@ func TestDBFile(t *testing.T) {
 	// so only require an error that names the variable and the path.
 	dir := t.TempDir()
 	_, err := openStore(lookupSetting("db", "", false), lookupSetting("db-file", dir, true))
-	if err == nil || !strings.Contains(err.Error(), "RE_PSN_DB_FILE") && !strings.Contains(err.Error(), "-db-file") || !strings.Contains(err.Error(), "could not read the file") || !strings.Contains(err.Error(), fmt.Sprintf("%q", dir)) {
+	if err == nil || !strings.Contains(err.Error(), "OPEN_NET_DB_FILE") && !strings.Contains(err.Error(), "-db-file") || !strings.Contains(err.Error(), "could not read the file") || !strings.Contains(err.Error(), fmt.Sprintf("%q", dir)) {
 		t.Errorf("a directory: %v", err)
 	}
 	clearDBEnv(t)
@@ -155,22 +155,22 @@ func TestDBFile(t *testing.T) {
 	if _, err := openStore(lookupSetting("db", "", false), lookupSetting("db-file", "", false)); err != nil {
 		t.Fatalf("old name: %v", err)
 	}
-	if len(envNotices) != 1 || envNotices[0].old != "PSNR_DB_FILE" || envNotices[0].new != "RE_PSN_DB_FILE" {
+	if len(envNotices) != 1 || envNotices[0].old != "PSNR_DB_FILE" || envNotices[0].new != "OPEN_NET_DB_FILE" {
 		t.Fatalf("notices %+v", envNotices)
 	}
 }
 
 // TestMainProcess is not a test on its own: TestDBNotLogged runs the test
-// binary again with RE_PSN_TEST_MAIN=1 to start the real main and read its log.
+// binary again with OPEN_NET_TEST_MAIN=1 to start the real main and read its log.
 func TestMainProcess(t *testing.T) {
-	if os.Getenv("RE_PSN_TEST_MAIN") != "1" {
+	if os.Getenv("OPEN_NET_TEST_MAIN") != "1" {
 		t.Skip("run by TestDBNotLogged")
 	}
-	os.Args = append([]string{"re-psn"}, strings.Split(os.Getenv("RE_PSN_TEST_ARGS"), "\x1f")...)
-	if os.Getenv("RE_PSN_TEST_ARGS") == "" {
+	os.Args = append([]string{"open-net"}, strings.Split(os.Getenv("OPEN_NET_TEST_ARGS"), "\x1f")...)
+	if os.Getenv("OPEN_NET_TEST_ARGS") == "" {
 		os.Args = os.Args[:1]
 	}
-	flag.CommandLine = flag.NewFlagSet("re-psn", flag.ExitOnError)
+	flag.CommandLine = flag.NewFlagSet("open-net", flag.ExitOnError)
 	main()
 }
 
@@ -187,12 +187,12 @@ func TestDBNotLogged(t *testing.T) {
 		defer cancel()
 		cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestMainProcess$")
 		for _, e := range os.Environ() {
-			if !strings.HasPrefix(e, "RE_PSN_") && !strings.HasPrefix(e, "PSNR_") {
+			if !strings.HasPrefix(e, "OPEN_NET_") && !strings.HasPrefix(e, "PSNR_") {
 				cmd.Env = append(cmd.Env, e)
 			}
 		}
-		cmd.Env = append(cmd.Env, "RE_PSN_TEST_MAIN=1", "RE_PSN_ADDR=127.0.0.1:0", "RE_PSN_HTTP=", "RE_PSN_LOG_LEVEL=debug")
-		cmd.Env = append(cmd.Env, "RE_PSN_TEST_ARGS="+strings.Join(args, "\x1f"))
+		cmd.Env = append(cmd.Env, "OPEN_NET_TEST_MAIN=1", "OPEN_NET_ADDR=127.0.0.1:0", "OPEN_NET_HTTP=", "OPEN_NET_LOG_LEVEL=debug")
+		cmd.Env = append(cmd.Env, "OPEN_NET_TEST_ARGS="+strings.Join(args, "\x1f"))
 		cmd.Env = append(cmd.Env, env...)
 		out, err := cmd.CombinedOutput()
 		var ee *exec.ExitError
@@ -208,11 +208,11 @@ func TestDBNotLogged(t *testing.T) {
 			env  []string
 			args []string
 		}{
-			{"RE_PSN_DB", []string{"RE_PSN_DB=" + dsn}, nil},
+			{"OPEN_NET_DB", []string{"OPEN_NET_DB=" + dsn}, nil},
 			{"PSNR_DB", []string{"PSNR_DB=" + dsn}, nil},
 			{"-db", nil, []string{"-db", dsn}},
-			{"RE_PSN_DB_FILE", []string{"RE_PSN_DB_FILE=" + file}, nil},
-			{"json", []string{"RE_PSN_DB=" + dsn, "RE_PSN_LOG_FORMAT=json"}, nil},
+			{"OPEN_NET_DB_FILE", []string{"OPEN_NET_DB_FILE=" + file}, nil},
+			{"json", []string{"OPEN_NET_DB=" + dsn, "OPEN_NET_LOG_FORMAT=json"}, nil},
 		} {
 			t.Run(scheme+"/"+c.name, func(t *testing.T) {
 				out := run(t, c.env, c.args...)

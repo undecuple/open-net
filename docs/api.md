@@ -688,9 +688,9 @@ has no request-rate limiter. Apply a request-rate limit at your reverse proxy if
 `Cache-Control: no-store`; other methods get 405 with `Allow: GET, HEAD`. It is behind `-http-token` exactly as
 `/api/stats` is, and `-public-rooms` does not open it. When it is off, `/metrics` behaves like an unknown path and returns 404
 after the usual token check. Values are read into the same one-second snapshot as `/api/stats`, so a value both report is
-the same in both. Some metrics have no `/api/stats` field: `re_psn_connections_open`, `re_psn_relay_streams`,
-`re_psn_requests_refused_before_sign_in_total`, `re_psn_udp_probes_accepted_total`, `re_psn_relay_datagrams_total`,
-`re_psn_relay_rooms_active`, and the `re_psn_tcp_refusals_total` reasons other than the first three.
+the same in both. Some metrics have no `/api/stats` field: `open_net_connections_open`, `open_net_relay_streams`,
+`open_net_requests_refused_before_sign_in_total`, `open_net_udp_probes_accepted_total`, `open_net_relay_datagrams_total`,
+`open_net_relay_rooms_active`, and the `open_net_tcp_refusals_total` reasons other than the first three.
 
 Every family has `# HELP` and `# TYPE` lines. Counters count since start and reset when the server restarts. Labels take
 only the fixed values listed here; no online ID, address, room ID or code, title, communication ID or token is ever a label
@@ -698,29 +698,29 @@ or a value.
 
 | Metric | Type | Labels | Same as in `/api/stats` |
 |---|---|---|---|
-| `re_psn_start_time_seconds` | gauge | | when the server started (Unix seconds); `uptime` is the same as a duration |
-| `re_psn_relay_enabled` | gauge | | `relay` as 1 or 0 |
-| `re_psn_connections_open` | gauge | | open TCP connections on the game port, players and relay legs (what `-max-conns` limits; not in `/api/stats`) |
-| `re_psn_players` | gauge | | `clients` |
-| `re_psn_players_udp_verified` | gauge | | `verified_players` |
-| `re_psn_rooms` | gauge | `visibility`: `public`, `invite_only` | the length of `rooms`; `unlisted_rooms` |
-| `re_psn_relay_streams` | gauge | | relay streams from their offer to the end of their splice (not in `/api/stats`) |
-| `re_psn_connections_accepted_total` | counter | | `connections_total` |
-| `re_psn_tcp_refusals_total` | counter | `reason`: `max_conns`, `max_conns_per_addr`, `max_req_rate`, `banned`, `proxy_header`, `pass_max_unauth_conns`, `pass_max_unauth_per_addr`, `sign_in_timeout` | `tcp_refusals`: `conns`, `conns_per_addr`, `req_rate`. The other reasons are not in `/api/stats`: a connection from a banned address closed at accept (`banned`), a trusted proxy's connection with no valid PROXY header under `-proxy-protocol` (`proxy_header`), a connection refused by `-pass-max-unauth-conns` or `-pass-max-unauth-per-addr`, and one closed for not signing in within the sign-in time under `-require-pass connect` (`sign_in_timeout`) |
-| `re_psn_requests_refused_before_sign_in_total` | counter | | not in `/api/stats`: requests refused with ERROR 10 (pass) because their connection had not signed in yet under `-require-pass connect`; the connection stays open, so these are requests, not connections |
-| `re_psn_udp_drops_total` | counter | `reason`: `rate_limit`, `source_capacity`, `malformed`, `unauthorized`, `source_mismatch`, `relay_disabled`, `write_error`, `discover_refused`, `relay_no_pass`, `relay_rate` | `udp_drops`, field by field (see [UDP guardrails](udp-guardrails.md#drop-counters)). Not only dropped probes and relay packets: `discover_refused` counts LAN DISCOVER requests refused, and `write_error` counts probe replies, DISCOVER replies and relay forwards whose write failed |
-| `re_psn_udp_probes_accepted_total` | counter | | not in `/api/stats`: UDP probes the server accepted, recording the player's UDP endpoint; a reply whose write then failed is also counted as `write_error` in `re_psn_udp_drops_total` |
-| `re_psn_relay_bytes_total` | counter | | `relay_bytes` |
-| `re_psn_relay_datagrams_total` | counter | | not in `/api/stats`: datagrams the relay forwarded; their payload is in `re_psn_relay_bytes_total`, which also counts stream bytes |
-| `re_psn_relay_throttled_bytes_total` | counter | | `relay_throttled_bytes` |
-| `re_psn_relay_dropped_bytes_total` | counter | | `relay_dropped_bytes` |
-| `re_psn_relay_rate_bytes` | gauge | `window`: `10s`, `60s` | `relay_load.rate_10s` and `relay_load.rate_60s`, rounded to whole bytes per second |
-| `re_psn_relay_cap_bytes` | gauge | | `relay_load.cap`, the `-relay-rate-total` value in bytes per second, 0 for none |
-| `re_psn_relay_rooms_active` | gauge | | the number of rooms with relay traffic in the last 60 s (the rooms `relay_load.top_rooms` is taken from); only the count, never a room |
+| `open_net_start_time_seconds` | gauge | | when the server started (Unix seconds); `uptime` is the same as a duration |
+| `open_net_relay_enabled` | gauge | | `relay` as 1 or 0 |
+| `open_net_connections_open` | gauge | | open TCP connections on the game port, players and relay legs (what `-max-conns` limits; not in `/api/stats`) |
+| `open_net_players` | gauge | | `clients` |
+| `open_net_players_udp_verified` | gauge | | `verified_players` |
+| `open_net_rooms` | gauge | `visibility`: `public`, `invite_only` | the length of `rooms`; `unlisted_rooms` |
+| `open_net_relay_streams` | gauge | | relay streams from their offer to the end of their splice (not in `/api/stats`) |
+| `open_net_connections_accepted_total` | counter | | `connections_total` |
+| `open_net_tcp_refusals_total` | counter | `reason`: `max_conns`, `max_conns_per_addr`, `max_req_rate`, `banned`, `proxy_header`, `pass_max_unauth_conns`, `pass_max_unauth_per_addr`, `sign_in_timeout` | `tcp_refusals`: `conns`, `conns_per_addr`, `req_rate`. The other reasons are not in `/api/stats`: a connection from a banned address closed at accept (`banned`), a trusted proxy's connection with no valid PROXY header under `-proxy-protocol` (`proxy_header`), a connection refused by `-pass-max-unauth-conns` or `-pass-max-unauth-per-addr`, and one closed for not signing in within the sign-in time under `-require-pass connect` (`sign_in_timeout`) |
+| `open_net_requests_refused_before_sign_in_total` | counter | | not in `/api/stats`: requests refused with ERROR 10 (pass) because their connection had not signed in yet under `-require-pass connect`; the connection stays open, so these are requests, not connections |
+| `open_net_udp_drops_total` | counter | `reason`: `rate_limit`, `source_capacity`, `malformed`, `unauthorized`, `source_mismatch`, `relay_disabled`, `write_error`, `discover_refused`, `relay_no_pass`, `relay_rate` | `udp_drops`, field by field (see [UDP guardrails](udp-guardrails.md#drop-counters)). Not only dropped probes and relay packets: `discover_refused` counts LAN DISCOVER requests refused, and `write_error` counts probe replies, DISCOVER replies and relay forwards whose write failed |
+| `open_net_udp_probes_accepted_total` | counter | | not in `/api/stats`: UDP probes the server accepted, recording the player's UDP endpoint; a reply whose write then failed is also counted as `write_error` in `open_net_udp_drops_total` |
+| `open_net_relay_bytes_total` | counter | | `relay_bytes` |
+| `open_net_relay_datagrams_total` | counter | | not in `/api/stats`: datagrams the relay forwarded; their payload is in `open_net_relay_bytes_total`, which also counts stream bytes |
+| `open_net_relay_throttled_bytes_total` | counter | | `relay_throttled_bytes` |
+| `open_net_relay_dropped_bytes_total` | counter | | `relay_dropped_bytes` |
+| `open_net_relay_rate_bytes` | gauge | `window`: `10s`, `60s` | `relay_load.rate_10s` and `relay_load.rate_60s`, rounded to whole bytes per second |
+| `open_net_relay_cap_bytes` | gauge | | `relay_load.cap`, the `-relay-rate-total` value in bytes per second, 0 for none |
+| `open_net_relay_rooms_active` | gauge | | the number of rooms with relay traffic in the last 60 s (the rooms `relay_load.top_rooms` is taken from); only the count, never a room |
 
-`re_psn_udp_probes_accepted_total` counts every accepted probe, so a player who probes again is counted again;
-`re_psn_players_udp_verified` counts the players connected now with an accepted probe. Relay streams carry bytes, not
-datagrams, so `re_psn_relay_datagrams_total` counts relayed datagrams only. A later version may add families or reasons; a
+`open_net_udp_probes_accepted_total` counts every accepted probe, so a player who probes again is counted again;
+`open_net_players_udp_verified` counts the players connected now with an accepted probe. Relay streams carry bytes, not
+datagrams, so `open_net_relay_datagrams_total` counts relayed datagrams only. A later version may add families or reasons; a
 scraper ignores ones it does not know.
 
 ### Server state
@@ -756,14 +756,14 @@ named `relay_load` because `relay` is the on/off switch above, and it is always 
 | `rate_10s`, `rate_60s` | relay payload bytes per second, averaged over the last 10 s and the last 60 s, streams and datagrams, both directions; the bytes of the window over the window, so the first minute after start counts the seconds not lived yet as quiet |
 | `cap` | the `-relay-rate-total` value in bytes per second, 0 for none |
 | `headroom_pct` | 100 × (1 − `rate_60s` / `cap`), or `null` without a cap; it is below 0 if the minute's average went over the cap |
-| `top_rooms` | up to 5 rooms with the highest `rate_60s`, highest first (equal rates by room ID); `id` and `title` are the room's `id` and communication ID as `rooms` shows them, `rate_60s` its own 60 s average. Rooms with no relay traffic in the last minute are left out, and so are invite-only rooms (`rooms` does not list them either; their traffic is still in the rates and in `re_psn_relay_rooms_active`); `[]` when none |
+| `top_rooms` | up to 5 rooms with the highest `rate_60s`, highest first (equal rates by room ID); `id` and `title` are the room's `id` and communication ID as `rooms` shows them, `rate_60s` its own 60 s average. Rooms with no relay traffic in the last minute are left out, and so are invite-only rooms (`rooms` does not list them either; their traffic is still in the rates and in `open_net_relay_rooms_active`); `[]` when none |
 
 The rates are payload bytes the relay carried (`relay_bytes`), not interface traffic, and are read once a second by a sampler that runs
 with `-relay`, so they move in steps of a second. A relayed packet counts for the room both its players are in (the oldest, if
 they share several). A stream is attached to its room when it is offered: bytes it carries after that room has closed count in no room
 (they are in the total), and so does anything between two players who share no open room. A room's count ends when the room closes.
 `top_rooms` carries the IDs and titles of public rooms, which `/api/stats` already shows to a holder of the token; `/metrics` never
-has them, only `re_psn_relay_rooms_active`.
+has them, only `open_net_relay_rooms_active`.
 
 ### Verified players
 

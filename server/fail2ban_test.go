@@ -141,7 +141,7 @@ func TestHTTPStatusFail2banFixtures(t *testing.T) {
 	if t.Failed() {
 		return
 	}
-	if path := os.Getenv("RE_PSN_FAIL2BAN_FIXTURES"); path != "" {
+	if path := os.Getenv("OPEN_NET_FAIL2BAN_FIXTURES"); path != "" {
 		f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 		if err != nil {
 			t.Fatal(err)

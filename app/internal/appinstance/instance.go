@@ -128,7 +128,7 @@ func (i *Instance) Close() {
 }
 func Proof(key, domain, value string) string {
 	h := hmac.New(sha256.New, []byte(key))
-	h.Write([]byte("re-psn-ui-" + domain + "-v1\n" + value))
+	h.Write([]byte("open-net-ui-" + domain + "-v1\n" + value))
 	return hex.EncodeToString(h.Sum(nil))
 }
 func Equal(a, b string) bool {
@@ -146,10 +146,10 @@ func ValidLink(link, origin string) bool {
 	return strings.HasPrefix(u.Fragment, "token=") && e == nil && len(token) == 32 && len(raw) == 64
 }
 
-// MaxAddLink is the longest re-psn:// link (add or join) Reopen passes on.
+// MaxAddLink is the longest open-net:// link (add or join) Reopen passes on.
 const MaxAddLink = 2048
 
-// RefusedLink, passed as the add-server link, asks the running app to tell the page that a re-psn:// link was refused.
+// RefusedLink, passed as the add-server link, asks the running app to tell the page that a open-net:// link was refused.
 // It is not a link, so it can never be read as one; the link that was refused is not passed on.
 const RefusedLink = "refused"
 
@@ -158,7 +158,7 @@ func (i *Instance) Reopen(ctx context.Context, profile, binary string) (string, 
 }
 
 // ReopenWith asks the running app for a new one-use launch link, like Reopen. A non-empty link is a canonical
-// re-psn://add or re-psn://join link (already checked by the caller) for the page that opens that launch link, or
+// open-net://add or open-net://join link (already checked by the caller) for the page that opens that launch link, or
 // RefusedLink; it is sent as the request's "add" field (an add link or RefusedLink) or "join" field. The request proof
 // covers it, so the running app takes it only from a process that can read the private reopen key; the app checks the
 // link again itself.
@@ -167,7 +167,7 @@ func (i *Instance) ReopenWith(ctx context.Context, profile, binary, link string)
 	return out, err
 }
 
-// ReopenWindow is ReopenWith for a re-psn window: the running app also hands out a new window key, which the window
+// ReopenWindow is ReopenWith for a open-net window: the running app also hands out a new window key, which the window
 // sends with every request so that actions are accepted from it when the app requires a window. The request asks for
 // the key under its own proof domain and the response proof covers the key, so only a process that can read the
 // private reopen key gets one, and a key changed in transit is refused. An app from before window keys refuses the
@@ -198,15 +198,15 @@ func ValidWindowKey(key string) bool {
 func (i *Instance) reopen(ctx context.Context, profile, binary, link string, window bool) (string, string, error) {
 	field := ""
 	switch {
-	case link == RefusedLink, strings.HasPrefix(link, "re-psn://add?"):
+	case link == RefusedLink, strings.HasPrefix(link, "open-net://add?"):
 		field = "add"
-	case strings.HasPrefix(link, "re-psn://join?"):
+	case strings.HasPrefix(link, "open-net://join?"):
 		field = "join"
 	case link != "":
-		return "", "", errors.New("invalid re-psn link")
+		return "", "", errors.New("invalid open-net link")
 	}
 	if len(link) > MaxAddLink || strings.ContainsAny(link, "\x00\n\r") {
-		return "", "", errors.New("invalid re-psn link")
+		return "", "", errors.New("invalid open-net link")
 	}
 	st, err := os.Lstat(i.path)
 	if err != nil || !st.Mode().IsRegular() || st.Size() > 16384 || !private(st) {

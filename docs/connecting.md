@@ -1,6 +1,6 @@
 # Connecting players
 
-The ways players can reach a re-psn server: on one LAN, through a port forward on the host's router, through a server with a
+The ways players can reach a open-net server: on one LAN, through a port forward on the host's router, through a server with a
 public address (with `-relay` when players cannot reach each other), over a VPN overlay network such as Tailscale or ZeroTier,
 or behind a reverse proxy. Each comes with what it needs, its limits, and what has and has not been tested. The server's flags
 and ports are in [running.md](running.md); the protocol is in [api.md](api.md).
@@ -54,7 +54,7 @@ Whatever the network, these hold (see [running.md](running.md#ports) and [api.md
 | **VPN overlay** (Tailscale, ZeroTier) | friends who can all install the same overlay software | every player and the host on one overlay network; the host's overlay address; the overlay's access rules allowing TCP and UDP 36100 and the P2P port | not tested here with a real overlay. Everyone, including the host's own game, must use overlay addresses. See [Tailscale](#tailscale) and [ZeroTier](#zerotier). |
 | **Behind a reverse proxy** | the host already runs Traefik, nginx or HAProxy in front of its services | PROXY protocol on the game TCP port, `-trusted-proxies` and `-proxy-protocol` ([running.md](running.md#behind-a-reverse-proxy), [deploy/](../deploy/README.md)) | TCP only: UDP 36100 is published straight to the server, never through the proxy. Only the Traefik example has been run. |
 
-**A LAN server with some players outside.** By default a player who connected over the LAN is given to players elsewhere as an address they cannot reach. Start the server with `-lan-public-addr IP` (`RE_PSN_LAN_PUBLIC_ADDR`, IPv4, off by default), where IP is the address players outside reach the host at. Those players are then given IP and the LAN player's P2P port. The host's router must forward each such player's P2P port to that player; several LAN players behind one forward need distinct P2P ports. Players on private addresses keep getting LAN addresses. If the direct connection still fails, `-relay` covers it.
+**A LAN server with some players outside.** By default a player who connected over the LAN is given to players elsewhere as an address they cannot reach. Start the server with `-lan-public-addr IP` (`OPEN_NET_LAN_PUBLIC_ADDR`, IPv4, off by default), where IP is the address players outside reach the host at. Those players are then given IP and the LAN player's P2P port. The host's router must forward each such player's P2P port to that player; several LAN players behind one forward need distinct P2P ports. Players on private addresses keep getting LAN addresses. If the direct connection still fails, `-relay` covers it.
 
 ## Which one to use
 
@@ -73,7 +73,7 @@ flowchart TD
 
 A reverse proxy is not a separate branch: it sits in front of a server reached by port forwarding or on a VPS.
 
-On an overlay, each machine has its own overlay address, and re-psn sees only those; how the packets cross the internet
+On an overlay, each machine has its own overlay address, and open-net sees only those; how the packets cross the internet
 underneath is the overlay's job.
 
 ```mermaid
@@ -81,7 +81,7 @@ flowchart TB
   subgraph ov["overlay network: every machine has its own overlay address"]
     direction LR
     pa["player A<br/>title + client/psnr.c"]
-    host["host<br/>re-psn on overlay address :36100"]
+    host["host<br/>open-net on overlay address :36100"]
     pb["player B<br/>title + client/psnr.c"]
     pa -- "TCP + UDP 36100" --> host
     pb -- "TCP + UDP 36100" --> host
@@ -108,7 +108,7 @@ Each device gets an IPv4 address from 100.64.0.0/10.
 **Host and players, in outline:**
 
 1. Install Tailscale on every machine and sign in to the same tailnet (`tailscale up`).
-2. On the host, start re-psn as usual. The default `-addr :36100` listens on every address, the tailnet one included.
+2. On the host, start open-net as usual. The default `-addr :36100` listens on every address, the tailnet one included.
 3. Find the host's IPv4 tailnet address with `tailscale ip -4` on the host.
 4. Point each game at it: `PSNR_SERVER=100.x.y.z:36100`. The host's own game uses the same address, not `127.0.0.1`.
 
@@ -119,7 +119,7 @@ Each device gets an IPv4 address from 100.64.0.0/10.
 - **Names or addresses.** With MagicDNS a machine name can stand in for the address (`PSNR_SERVER=hostname:36100`). The C
   client looks the name up as IPv4. The address itself avoids any doubt.
 - **Direct or relayed.** `tailscale status` and `tailscale ping` show whether a peer is reached directly or through a relay.
-  Either way the packets should arrive with the sender's tailnet address, so re-psn should behave the same with more
+  Either way the packets should arrive with the sender's tailnet address, so open-net should behave the same with more
   latency (reasoning, not tested here).
 - **Firewalls.** Tailscale's own traffic usually needs no open ports. The host's firewall may still need to allow 36100 on the
   Tailscale interface; [running.md](running.md#firewall) has the commands.
@@ -156,7 +156,7 @@ address the network's settings assign.
 2. Everyone installs ZeroTier and joins the network (`zerotier-cli join <network ID>`, or the desktop app).
 3. The host authorizes each new member in Central.
 4. Find the host's ZeroTier address in Central's member list, or with `zerotier-cli listnetworks` on the host.
-5. Start re-psn on the host and point each game at that address: `PSNR_SERVER=<address>:36100`. The host's own game uses
+5. Start open-net on the host and point each game at that address: `PSNR_SERVER=<address>:36100`. The host's own game uses
    it too.
 
 **What to check:**
@@ -189,7 +189,7 @@ address the network's settings assign.
 ## Other overlay networks
 
 Other overlays should work the same way as long as every player has their own address on the overlay and TCP and UDP both
-travel over it. None of these has been tested with re-psn:
+travel over it. None of these has been tested with open-net:
 
 | Overlay | Official documentation |
 |---|---|
@@ -206,9 +206,9 @@ changes.
 sequenceDiagram
   participant P as player (title + client)
   participant O as overlay network
-  participant S as re-psn on the host (overlay address)
+  participant S as open-net on the host (overlay address)
   participant Q as other players in the room
-  P->>O: install and join the network (outside re-psn)
+  P->>O: install and join the network (outside open-net)
   P->>S: TCP connect to host overlay address:36100
   P->>S: HELLO (comm_id, online_id, p2p_port)
   S-->>P: HELLO_ACK (user_id, public_ip, token, flags)
@@ -248,9 +248,9 @@ The C client's Windows build sends its request only to 255.255.255.255, which ma
 | Players behind NATing routers, with and without `-relay` | the [NAT lab](../lab/README.md) scenarios |
 | Two players with 100.64.0.x addresses reach each other directly, with and without `-relay` | a local simulation: Linux network namespaces with 100.64.0.1 (server), 100.64.0.2 and 100.64.0.3 (players), routed with no NAT, running the server and two `lab/natcheck` players. Both pinged and streamed directly. This imitates an overlay's addressing only; no VPN software was involved. |
 | A player connected by `127.0.0.1` is handed to others as `127.0.0.1` | the same simulation, with one player connecting by loopback: the other player was given `127.0.0.1:3658` and its ping failed |
-| The port of J-STARS Victory VS+ (US build) creates and joins a room on re-psn v0.3.0: two copies on one Linux PC over loopback, both reached the same Friendly Match and its fight, and the title's NP signaling connected both ways | the title's own test run, with the re-psn log: one room created by the first player, joined by the second, closed at the end, no warnings or refusals. Not run: Rank Match (no leaderboard calls were made), a Windows build, two separate PCs, the EU build |
-| re-psn over a real Tailscale tailnet or ZeroTier network | **not tested here** |
-| re-psn over NetBird, Headscale or plain WireGuard | **not tested here** |
+| The port of J-STARS Victory VS+ (US build) creates and joins a room on open-net v0.3.0: two copies on one Linux PC over loopback, both reached the same Friendly Match and its fight, and the title's NP signaling connected both ways | the title's own test run, with the open-net log: one room created by the first player, joined by the second, closed at the end, no warnings or refusals. Not run: Rank Match (no leaderboard calls were made), a Windows build, two separate PCs, the EU build |
+| open-net over a real Tailscale tailnet or ZeroTier network | **not tested here** |
+| open-net over NetBird, Headscale or plain WireGuard | **not tested here** |
 | A Tailscale subnet router or ZeroTier managed route in front of players | **not tested here**; the caution above is reasoning from the code |
 
 The upstream architecture notes say a shared VPN such as Tailscale works for players behind routers that cannot be reached

@@ -73,7 +73,7 @@ static void server_tests(void)
     assert(server_ok("192.168.1.20:36101", "192.168.1.20", 36101));
     assert(server_ok("0.0.0.0:1", "0.0.0.0", 1));
     assert(server_ok("255.255.255.255:65535", "255.255.255.255", 65535));
-    assert(server_ok("re-psn.example.org:36100", "re-psn.example.org", 36100));
+    assert(server_ok("open-net.example.org:36100", "open-net.example.org", 36100));
     assert(server_ok("localhost:1", "localhost", 1));
     assert(server_ok("a1-b.c2:65535", "a1-b.c2", 65535));
     assert(server_ok("10.example:36100", "10.example", 36100));     /* a numeric label that is not the last */

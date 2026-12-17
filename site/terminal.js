@@ -1,4 +1,4 @@
-/* re-psn project site: the terminal-style interface. Hand-written, no dependencies, no build step.
+/* open-net project site: the terminal-style interface. Hand-written, no dependencies, no build step.
 
    Without this file the page is an ordinary document. With it, the page is laid out as menu, content and a command line.
    The commands answer from data.json (the one request, to the same origin); nothing is sent anywhere, no cookies are set,
@@ -16,14 +16,14 @@
     ['--help, help', 'this list'],
     ['features [--status S] [id]', 'features with their status; an id gives the detail and evidence'],
     ['roadmap', 'done, now, next, later, not planned'],
-    ['settings [name]', 'flags and RE_PSN_* variables with defaults'],
+    ['settings [name]', 'flags and OPEN_NET_* variables with defaults'],
     ['install', 'archives, container, from source'],
     ['connect', 'the ways to connect'],
     ['action [scenario]', 'simulated runs: direct, punch, relayed, blocked; a name gives its steps'],
-    ['discuss', 'the discussion page: where to talk about re-psn'],
+    ['discuss', 'the discussion page: where to talk about open-net'],
     ['version', 'the version'],
     ['changelog', 'the latest changes'],
-    ['about', 'what re-psn is'],
+    ['about', 'what open-net is'],
     ['credits', 'who wrote what'],
     ['licence', 'the licence'],
     ['docs', 'the documentation'],
@@ -44,7 +44,7 @@
     if (/^[a-z][a-z0-9+.-]*:/i.test(url) || url.slice(0, 2) === '//') { return null; }
     if (url.charAt(0) === '#') { return url; }
     if (url === 'action.html' || url === 'discuss.html') { return url; }
-    return (data && data.repository ? data.repository : 'https://github.com/undecuple/re-psn') + '/blob/main/' + url.replace(/^\/+/, '');
+    return (data && data.repository ? data.repository : 'https://github.com/undecuple/open-net') + '/blob/main/' + url.replace(/^\/+/, '');
   }
 
   // `code` and [text](link) in a string -> spans. A span is a string or {t, c, href}.
@@ -93,11 +93,11 @@
   // The discussion page: one GitHub Discussions thread shown with giscus, loaded only after a click on that page.
   function cmdDiscuss(data) {
     return [
-      'Talk about re-psn: questions, setups that worked or did not, ideas.',
+      'Talk about open-net: questions, setups that worked or did not, ideas.',
       '',
       ['The ', link('discussion page', 'discuss.html', data), ' shows one thread. It loads nothing from another site until you press its button; writing in it needs a GitHub account.'],
       ['Without the button, use the ', link('Discussions on GitHub', 'https://github.com/undecuple/me/discussions', data), '.'],
-      ['Bugs and feature requests belong in the ', link('issues', ((data && data.repository) || 'https://github.com/undecuple/re-psn') + '/issues', data), '.']
+      ['Bugs and feature requests belong in the ', link('issues', ((data && data.repository) || 'https://github.com/undecuple/open-net') + '/issues', data), '.']
     ];
   }
 
@@ -196,7 +196,7 @@
       if (!hit) { return { lines: [err('settings: no setting named ' + args[0].slice(0, 40) + ', run settings to list them')] }; }
       return { lines: [settingLine(hit), ''].concat([md(hit.description, data)]) };
     }
-    var out = [data.settings.length + ' flags; each is also a RE_PSN_<FLAG> variable. A flag wins over the variable. settings <name> shows one.'];
+    var out = [data.settings.length + ' flags; each is also a OPEN_NET_<FLAG> variable. A flag wins over the variable. settings <name> shows one.'];
     data.settings.forEach(function (s) {
       out.push('', settingLine(s), '  ');
       out[out.length - 1] = ['  '].concat(md(s.description, data));
@@ -273,7 +273,7 @@
       case 'action': res = cmdAction(args, data); break;
       case 'discuss': res = { lines: cmdDiscuss(data) }; break;
       case 'version':
-        res = { lines: ['re-psn v' + data.version + ' (' + data.stage + ')', data.go ? 'Go ' + data.go + ' or newer to build.' : ''].filter(Boolean) };
+        res = { lines: ['open-net v' + data.version + ' (' + data.stage + ')', data.go ? 'Go ' + data.go + ' or newer to build.' : ''].filter(Boolean) };
         break;
       case 'changelog': res = { lines: cmdChangelog(data) }; break;
       case 'about': res = { lines: cmdAbout(data) }; break;
@@ -426,9 +426,9 @@
     return Math.min(4, String(Math.max(1, Math.floor(total) || 1)).length);
   }
 
-  // Colouring of the plain text of a line, like a syntax theme: option names, RE_PSN_ variables, numbers and versions, and a label
+  // Colouring of the plain text of a line, like a syntax theme: option names, OPEN_NET_ variables, numbers and versions, and a label
   // at the start of a line ("Evidence:"). Spans that already have a class (headings, ids, values, links) keep it.
-  var TOKEN = /(^|[\s(\[,|])(--?[a-z][a-z0-9-]*)|\b(RE_PSN_(?:[A-Z0-9_]|<[A-Z]+>)+)|(\bv?\d+(?:[.:]\d+)*\b)/g;
+  var TOKEN = /(^|[\s(\[,|])(--?[a-z][a-z0-9-]*)|\b(OPEN_NET_(?:[A-Z0-9_]|<[A-Z]+>)+)|(\bv?\d+(?:[.:]\d+)*\b)/g;
   function classify(text, atStart) {
     var out = [];
     var last = 0;
@@ -541,7 +541,7 @@
   }
 
   // The site has one theme. A choice stored by an earlier version of this page is removed.
-  try { root.localStorage.removeItem('re-psn-theme'); } catch (e) { /* storage is optional */ }
+  try { root.localStorage.removeItem('open-net-theme'); } catch (e) { /* storage is optional */ }
   document.documentElement.classList.add('js');
 
   function mount(data) {
@@ -554,7 +554,7 @@
     tui.setAttribute('data-view', 'content');
 
     var title = el('div', 'tui-title');
-    title.appendChild(el('span', 'tui-name', 're:psn'));
+    title.appendChild(el('span', 'tui-name', 'open-net'));
     title.appendChild(el('span', 'tui-ver', 'v' + data.version + ' · ' + data.stage));
     var plain = el('button', 'tui-plain', 'plain view');
     plain.type = 'button';

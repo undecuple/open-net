@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/undecuple/re-psn/app/internal/client"
-	"github.com/undecuple/re-psn/app/internal/tui"
+	"github.com/undecuple/open-net/app/internal/client"
+	"github.com/undecuple/open-net/app/internal/tui"
 )
 
 // replyFetch answers every check with one fixed snapshot or error and records the queries.

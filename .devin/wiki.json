@@ -1,7 +1,7 @@
 {
   "repo_notes": [
     {
-      "content": "re-psn (Private Server Network) is an unofficial, self-hosted matchmaking, room, leaderboard and relay server for statically recompiled games, plus a C client and a desktop app. PSN here means Private Server Network, not PlayStation Network. re-psn is not RePSN (repsn.org), a separate project, and is not affiliated with Sony, Microsoft or Nintendo. The repository contains no game code, assets, keys or firmware; never describe it as shipping or emulating any game service."
+      "content": "open-net (Private Server Network) is an unofficial, self-hosted matchmaking, room, leaderboard and relay server for statically recompiled games, plus a C client and a desktop app. PSN here means Private Server Network, not PlayStation Network. open-net is not RePSN (repsn.org), a separate project, and is not affiliated with Sony, Microsoft or Nintendo. The repository contains no game code, assets, keys or firmware; never describe it as shipping or emulating any game service."
     },
     {
       "content": "Layout: server/ is the Go server (one package, main). client/ is the MIT C client (psnr.h/psnr.c) with the pair kit (psnr_pair.*), the lockstep kit (psnr_lockstep.*), the trophy SDK (psnr_app.*), examples and native tests that run from Go tests in server/client_*_test.go. client/python is a small Python client. app/ is the Go desktop app (local web UI, TUI, Tauri window) with its own go.mod. deploy/ and docker/ hold service, reverse proxy, fail2ban and compose files. site/ builds the project website. tools/ holds repository checks (repo_check.py, features.py, site.py, badges.py). lab/ is a network-namespace NAT lab. docs/ is the source of truth for behaviour; prefer it over guessing from code."
@@ -16,7 +16,7 @@
   "pages": [
     {
       "title": "Overview",
-      "purpose": "What re-psn is and is not, who it is for (port developers, server hosts, players), the main parts (server, C client and kits, desktop app, deployment) and how they fit together. Link to the README quick start and docs/features.md for status."
+      "purpose": "What open-net is and is not, who it is for (port developers, server hosts, players), the main parts (server, C client and kits, desktop app, deployment) and how they fit together. Link to the README quick start and docs/features.md for status."
     },
     {
       "title": "Architecture",
@@ -50,12 +50,12 @@
     },
     {
       "title": "xlive Listener",
-      "purpose": "The optional -xlive listener for Xbox 360 recompilations that use the xlive session protocol: how sessions map onto re-psn rooms, limits and what it does not do. It was written from the protocol description in sp00nznet/xlive's README. Code: server/xlive.go. Docs: docs/xlive.md.",
+      "purpose": "The optional -xlive listener for Xbox 360 recompilations that use the xlive session protocol: how sessions map onto open-net rooms, limits and what it does not do. It was written from the protocol description in sp00nznet/xlive's README. Code: server/xlive.go. Docs: docs/xlive.md.",
       "parent": "Wire Protocol"
     },
     {
       "title": "Running a Server",
-      "purpose": "Running and configuring the server: flags and RE_PSN_* environment variables, title rules, status page and /api/stats, /metrics, admin API, logging, restarts. Docs: docs/running.md, docs/operating.md, docs/admin-api.md, docs/restarts.md."
+      "purpose": "Running and configuring the server: flags and OPEN_NET_* environment variables, title rules, status page and /api/stats, /metrics, admin API, logging, restarts. Docs: docs/running.md, docs/operating.md, docs/admin-api.md, docs/restarts.md."
     },
     {
       "title": "Deployment",

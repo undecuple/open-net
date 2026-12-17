@@ -16,7 +16,7 @@ Use this runbook after setting up your server with the [public server guide](pub
 ## Letting players watch your rooms
 
 The app watches rooms without a token: it reads `/api/rooms` under the status URL a player saves, and it refuses a status
-URL with a query, so `?token=` cannot be used. To let players watch, turn on `-public-rooms` (`RE_PSN_PUBLIC_ROOMS=true`,
+URL with a query, so `?token=` cannot be used. To let players watch, turn on `-public-rooms` (`OPEN_NET_PUBLIC_ROOMS=true`,
 which needs `-http`) and keep `-http-token` set. Only `/api/rooms` then answers without the token; the status page,
 `/api/stats` and `/healthz` still need it, and a missing or wrong token still returns `401`. The server warns at start
 when `-public-rooms` is on and the status listener is reachable from elsewhere.

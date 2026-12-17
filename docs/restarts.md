@@ -1,16 +1,16 @@
 # Health checks and restarts
 
-re-psn runs as one server process. A supervisor can restart it after a failure; a planned restart disconnects players
+open-net runs as one server process. A supervisor can restart it after a failure; a planned restart disconnects players
 and starts a fresh server. This page covers the health endpoint and shutdown behavior in v0.4.0 and later; v0.3.0
 does not have them. It does not provide standby failover or live room handover.
 
 ## Health endpoint
 
-`GET /healthz` is on the existing status listener. Enable that listener with `-http` or `RE_PSN_HTTP`; it stays off
+`GET /healthz` is on the existing status listener. Enable that listener with `-http` or `OPEN_NET_HTTP`; it stays off
 by default and no separate health port is opened. Bind it to loopback for a local supervisor, for example:
 
 ```sh
-re-psn -http 127.0.0.1:36101
+open-net -http 127.0.0.1:36101
 curl --fail http://127.0.0.1:36101/healthz
 ```
 
@@ -25,7 +25,7 @@ curl --fail http://127.0.0.1:36101/healthz
 The response carries no players, addresses, version, scores or settings and tells caches not to store it. It measures
 the local game serving loops, not end-to-end reachability, a client's NAT path or the responsiveness of every handler.
 
-The existing `-http-token` / `RE_PSN_HTTP_TOKEN` check also protects `/healthz`. A probe must send the same
+The existing `-http-token` / `OPEN_NET_HTTP_TOKEN` check also protects `/healthz`. A probe must send the same
 `Authorization: Bearer` header used by the status page when that token is configured. The existing query-token form
 also works; prefer a header so the token is not part of a probe URL. Never publish a health-probe command containing
 your real token.
@@ -62,9 +62,9 @@ flowchart TD
 
 ## Supervisor settings
 
-The supplied [systemd unit](../deploy/re-psn.service) uses `Restart=on-failure` and `RestartSec=2`. A crash or nonzero
-exit requests a restart; a normal stop exits zero. Use `systemctl restart re-psn` for a planned restart. A manual
-`systemctl stop re-psn` keeps it stopped. Allow more than the server's shutdown budget (up to 2 s for the stop notice,
+The supplied [systemd unit](../deploy/open-net.service) uses `Restart=on-failure` and `RestartSec=2`. A crash or nonzero
+exit requests a restart; a normal stop exits zero. Use `systemctl restart open-net` for a planned restart. A manual
+`systemctl stop open-net` keeps it stopped. Allow more than the server's shutdown budget (up to 2 s for the stop notice,
 then one second) before a supervisor forces termination. No unit installation or system service was changed or run for this feature.
 
 The [Compose example](../docker/docker-compose.yml) uses `restart: unless-stopped`. A restart policy does not itself

@@ -24,8 +24,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/undecuple/re-psn/app/internal/config"
-	"github.com/undecuple/re-psn/app/internal/servers"
+	"github.com/undecuple/open-net/app/internal/config"
+	"github.com/undecuple/open-net/app/internal/servers"
 )
 
 // FileName is the list's name, in the same folder as the settings file.
@@ -122,7 +122,7 @@ func LaunchKey(e Entry) string {
 		h.Write(binary.BigEndian.AppendUint64(nil, uint64(len(b))))
 		h.Write(b)
 	}
-	field([]byte("re-psn launch key 2"))
+	field([]byte("open-net launch key 2"))
 	field([]byte(e.Program))
 	h.Write(binary.BigEndian.AppendUint64(nil, uint64(len(e.Args))))
 	for _, a := range e.Args {

@@ -31,7 +31,7 @@ func TestPartnerFeedSendsNoIdentity(t *testing.T) {
 				t.Errorf("request included %s", name)
 			}
 		}
-		if r.UserAgent() != "re-psn-app" {
+		if r.UserAgent() != "open-net-app" {
 			t.Errorf("unexpected user agent: %q", r.UserAgent())
 		}
 		// A cookie set by one response must never be sent back on the next request.

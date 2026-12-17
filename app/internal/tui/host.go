@@ -4,7 +4,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"context"
 	"fmt"
-	"github.com/undecuple/re-psn/app/internal/config"
+	"github.com/undecuple/open-net/app/internal/config"
 	"time"
 )
 

@@ -1,6 +1,6 @@
 # The development server
 
-`re-psn dev` starts a throwaway re-psn server on your PC with no settings, no token and no title request, so you can run
+`open-net dev` starts a throwaway open-net server on your PC with no settings, no token and no title request, so you can run
 your game twice and test its online play. It is for a developer adding online play to a port. It is not a server to run
 for other people: for that see [Running the server](running.md).
 
@@ -16,10 +16,10 @@ for other people: for that see [Running the server](running.md).
 
 ## Two-minute start
 
-1. Run the server binary (a [release](https://github.com/undecuple/re-psn/releases), or `go run .` in `server/`) with `dev`:
+1. Run the server binary (a [release](https://github.com/undecuple/open-net/releases), or `go run .` in `server/`) with `dev`:
 
    ```sh
-   re-psn dev
+   open-net dev
    ```
 
    It prints a banner with the address, the status page and the lines below. Leave it running.
@@ -45,7 +45,7 @@ Press Ctrl-C to stop. The server closes cleanly. It wrote nothing to disk and ev
 
 ## What it turns on
 
-| Setting | In `re-psn dev` |
+| Setting | In `open-net dev` |
 |---|---|
 | Address | `127.0.0.1`, TCP and UDP on the same port: 36100, or the next free one of the following ten (the banner says which) |
 | Status page | `127.0.0.1` on the game port plus 1, with no token, reachable from this PC only; `/api/rooms` is on (`-public-rooms`) |
@@ -56,8 +56,8 @@ Press Ctrl-C to stop. The server closes cleanly. It wrote nothing to disk and ev
 | Sign-in | none: no pass, no admin API, no token |
 | Limits | the normal ones |
 
-It does not read settings from the environment, and it refuses to start if one is set: a `RE_PSN_` variable (such as
-`RE_PSN_HTTP_TOKEN`) in the environment looks like a production server's settings, and starting a test server on top of them
+It does not read settings from the environment, and it refuses to start if one is set: a `OPEN_NET_` variable (such as
+`OPEN_NET_HTTP_TOKEN`) in the environment looks like a production server's settings, and starting a test server on top of them
 is an accident waiting to happen. It names the variables, never their values. Unset them, or add `-ignore-env` if you know
 why they are there. The game's own `PSNR_SERVER`, `PSNR_TITLE` and `PSNR_ROOM` are not settings of the server and are never
 a reason to refuse.
@@ -69,11 +69,11 @@ a reason to refuse.
 | `-port N` | 36100 | The game port, TCP and UDP. The status page uses N+1. If either is busy the next ten ports are tried and the banner names the one used. |
 | `-lan` | off | Listen on every network interface, not only this PC. See below. |
 | `-relay-force` | off | Send every stream through the relay, to test the relay path from one PC (see [`-relay-force`](running.md#flags)). |
-| `-ignore-env` | off | Start although `RE_PSN_` settings are in the environment. They are still not read. |
+| `-ignore-env` | off | Start although `OPEN_NET_` settings are in the environment. They are still not read. |
 
 ## Two PCs on one network
 
-`re-psn dev -lan` listens on `0.0.0.0` so a game on a second PC can reach it. Then the second PC uses this PC's address in
+`open-net dev -lan` listens on `0.0.0.0` so a game on a second PC can reach it. Then the second PC uses this PC's address in
 `PSNR_SERVER` (for example `PSNR_SERVER=192.168.1.20:36100`).
 
 **Warning:** with `-lan`, anyone who can reach this PC on that port can join, make rooms and use the relay, and there is no
@@ -87,7 +87,7 @@ A title is the communication ID a game sends in HELLO. A development title is th
 `_00`, the shape of an NP communication ID: `DEVL00001_00`, up to `DEVL99999_00`. Use any of them: two games, or two builds of
 one, with different IDs never see each other's rooms or scores. No request and no row in `titles.tsv` is needed.
 
-- **`re-psn dev` accepts them.** A normal server accepts them only with `-dev-titles` (`RE_PSN_DEV_TITLES`, off by default), so
+- **`open-net dev` accepts them.** A normal server accepts them only with `-dev-titles` (`OPEN_NET_DEV_TITLES`, off by default), so
   a game left on a development ID cannot reach a public server by accident.
 - **Refused without the flag.** A HELLO with a title that starts with `DEVL` gets ERROR 1 (bad request), the same code as an
   empty title, and the server logs `hello refused` with the reason (development titles are off). A malformed `DEVL` title
@@ -107,10 +107,10 @@ the title, so those made under `DEVL00001_00` do not carry over.
 ## Kits that use it
 
 - [The pair kit](pair-kit.md): a host's room code, UDP punching with a relay fallback, a build check. `PSNR_PAIR_RELAY=only`
-  with `re-psn dev` tests the relay path from one PC.
+  with `open-net dev` tests the relay path from one PC.
 - [The lockstep kit](lockstep-kit.md): delay-based input exchange on top of the pair kit, with desync detection.
-- [Add re-psn to a ps3recomp port](recomp-quickstart.md): the one-page start for a ps3recomp port. Its bridge sends the
-  game's own communication ID, not `PSNR_TITLE`; `re-psn dev` accepts that too (any title is accepted), so `DEVL` titles are for
+- [Add open-net to a ps3recomp port](recomp-quickstart.md): the one-page start for a ps3recomp port. Its bridge sends the
+  game's own communication ID, not `PSNR_TITLE`; `open-net dev` accepts that too (any title is accepted), so `DEVL` titles are for
   games that choose their own ID.
 - [Integrating](integrating.md): the other ways to add online play.
 

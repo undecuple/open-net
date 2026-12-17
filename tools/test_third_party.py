@@ -22,7 +22,7 @@ class Fixture:
         self.dir = pathlib.Path(self.tmp.name)
         self.packages = []
         self.deps = {}  # id -> [(id, kinds)]
-        self.add("re-psn-shell", "0.1.0", "MIT", files=None)
+        self.add("open-net-shell", "0.1.0", "MIT", files=None)
 
     def add(self, name, version, licence, files=None, repo="https://example.invalid/" + "x", make_dir=True, **extra):
         d = self.dir / ("%s-%s" % (name, version))
@@ -44,7 +44,7 @@ class Fixture:
     def meta(self):
         nodes = [{"id": i, "deps": [{"name": c.split()[0], "pkg": c, "dep_kinds": [{"kind": k, "target": None}]}
                                     for c, k in kids]} for i, kids in self.deps.items()]
-        return {"packages": self.packages, "resolve": {"nodes": nodes, "root": "re-psn-shell 0.1.0"}}
+        return {"packages": self.packages, "resolve": {"nodes": nodes, "root": "open-net-shell 0.1.0"}}
 
     def build(self):
         return third_party.build(self.meta())
@@ -58,7 +58,7 @@ class Fixture:
         return code, out.getvalue(), err.getvalue()
 
 
-ROOT = "re-psn-shell 0.1.0"
+ROOT = "open-net-shell 0.1.0"
 
 
 class Expressions(unittest.TestCase):
@@ -115,7 +115,7 @@ class Build(unittest.TestCase):
             self.assertIn("\n" + name + "\n", text)
         self.assertNotIn("devonly", text)
         self.assertNotIn("stray", text)
-        self.assertNotIn("\nre-psn-shell 0.1.0\n", text)
+        self.assertNotIn("\nopen-net-shell 0.1.0\n", text)
         self.assertIn("superset", text)
         self.assertIn("NOTICE.md", text)
 

@@ -18,7 +18,7 @@ import unittest
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
-_spec = importlib.util.spec_from_file_location("re_psn_site", HERE / "site.py")
+_spec = importlib.util.spec_from_file_location("open_net_site", HERE / "site.py")
 sitegen = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(sitegen)
 import features  # noqa: E402
@@ -34,8 +34,8 @@ README = """# t
 
 | Flag | Variable | Default | What it does |
 |---|---|---|---|
-| `-addr` | `RE_PSN_ADDR` | `:36100` | TCP and UDP address <script> |
-| `-http` | `RE_PSN_HTTP` | `127.0.0.1:36101` | Status page |
+| `-addr` | `OPEN_NET_ADDR` | `:36100` | TCP and UDP address <script> |
+| `-http` | `OPEN_NET_HTTP` | `127.0.0.1:36101` | Status page |
 
 after the table
 """
@@ -333,7 +333,7 @@ class DiscordBadgeTest(unittest.TestCase):
         self.assertIsNotNone(m, "the footer has no badge link")
         href, src, w, h, alt, text = m.groups()
         self.assertEqual((href, src), (sitegen.DISCORD_URL, "discord-badge.svg"))
-        self.assertTrue(alt.startswith("Join the re-psn Discord"))
+        self.assertTrue(alt.startswith("Join the open-net Discord"))
         self.assertIn("unofficial", text)
         bw, bh = sitegen.badge_svg({t: "#000000" for t in sitegen.BADGE_TOKENS})[1]
         self.assertEqual((int(w), int(h)), (2 * bw, 2 * bh))

@@ -1,20 +1,20 @@
 # Desktop profiles, trophies and authenticated friends
 
-The desktop app can own a portable re-psn identity and an offline trophy store. Recomp developers report unlocks
+The desktop app can own a portable open-net identity and an offline trophy store. Recomp developers report unlocks
 through a small local C SDK. Separately, a player can register the same public identity with explicitly selected
 social companions hosted beside relays, and manage a different friend list at each host.
 
-This authenticates control of a re-psn key. Trophy reports are game/player supplied, with a local receipt time;
+This authenticates control of a open-net key. Trophy reports are game/player supplied, with a local receipt time;
 they do not prove an achievement, game ownership or a PSN account. The examples use invented metadata. This does
 not provide Sony authentication, ticket processing, a provider-verification badge or authenticated gameplay HELLO.
 
 ## Desktop interface
 
-The optional [browser client](client-ui.md) opens with `re-psn-app` or `re-psn-app ui`. Its Play/Trophies/Friends
+The optional [browser client](client-ui.md) opens with `open-net-app` or `open-net-app ui`. Its Play/Trophies/Friends
 screens provide catalog approval, title grant/revocation, per-relay registration/friend actions and encrypted
 backup/restore without a separate frontend dependency. Host controls the app's own game-server component; it does
 not automatically start this document's independent friend companion. Games keep their direct networking path.
-The advanced terminal UI remains `re-psn-app tui`; bare `--profile-dir DIR` retains its profile-terminal shortcut.
+The advanced terminal UI remains `open-net-app tui`; bare `--profile-dir DIR` retains its profile-terminal shortcut.
 
 ## Components
 
@@ -28,7 +28,7 @@ flowchart LR
   adapter -->|Existing room / score protocol| relay[Existing game relay]
 ```
 
-The exported Go package is `github.com/undecuple/re-psn/app/framework`, in the app's Go 1.26 module. Its lifecycle
+The exported Go package is `github.com/undecuple/open-net/app/framework`, in the app's Go 1.26 module. Its lifecycle
 and protocol reference is [App framework API](app-framework-api.md). The existing
 game server module and binary game protocol are unchanged. The social companion is an optional separate app
 subcommand, with its own HTTPS listener and private state directory. Starting the ordinary app does not create
@@ -39,17 +39,17 @@ an identity, grant a game access or enroll with a social companion.
 Build the app and the dependency-free C99 example from the repository root:
 
 ```sh
-(cd app && go build -o /tmp/re-psn-app ./cmd/re-psn-app)
+(cd app && go build -o /tmp/open-net-app ./cmd/open-net-app)
 cc -std=c99 -Wall -Wextra -Werror -Iclient client/psnr_app.c client/examples/app_trophy.c -o /tmp/app-trophy
 ```
 
 Create a private profile and explicitly approve a catalog. `--dir` names an app-owned private directory, separate
-from `re-psn.ini` and game saves. On Unix an existing directory must be private to its owner.
+from `open-net.ini` and game saves. On Unix an existing directory must be private to its owner.
 
 ```sh
-/tmp/re-psn-app profile create --dir /tmp/demo-profile --name 'Demo player'
-/tmp/re-psn-app trophies install --dir /tmp/demo-profile --input client/examples/app_trophies.json
-/tmp/re-psn-app profile serve --dir /tmp/demo-profile --title RE-PSN-SDK-DEMO --grant-file /tmp/demo-game-grant.txt
+/tmp/open-net-app profile create --dir /tmp/demo-profile --name 'Demo player'
+/tmp/open-net-app trophies install --dir /tmp/demo-profile --input client/examples/app_trophies.json
+/tmp/open-net-app profile serve --dir /tmp/demo-profile --title RE-PSN-SDK-DEMO --grant-file /tmp/demo-game-grant.txt
 ```
 
 Keep that process running. In another terminal:
@@ -58,7 +58,7 @@ Keep that process running. In another terminal:
 /tmp/app-trophy /tmp/demo-game-grant.txt status 1
 /tmp/app-trophy /tmp/demo-game-grant.txt unlock 1
 /tmp/app-trophy /tmp/demo-game-grant.txt status 1
-/tmp/re-psn-app ui --profile-dir /tmp/demo-profile
+/tmp/open-net-app ui --profile-dir /tmp/demo-profile
 ```
 
 Open Trophies. The first receipt time survives restart and repeated unlocks. Closing the broker
@@ -119,7 +119,7 @@ The SDK uses one absolute network deadline across connect/send/receive; opening 
 The grant file is ASCII, at most 512 bytes, with exactly these three newline-terminated lines:
 
 ```text
-re-psn-app-grant-v1
+open-net-app-grant-v1
 port=12345
 token=64-lowercase-hex-digits
 ```
@@ -138,8 +138,8 @@ a private per-user directory with appropriate ACLs; Unix mode bits do not establ
 For encrypted backup, create a private local passphrase file (12–1024 bytes), then:
 
 ```sh
-/tmp/re-psn-app profile export --dir /tmp/demo-profile --output /tmp/demo-profile.backup --passphrase-file /private/passphrase-file
-/tmp/re-psn-app profile restore --dir /tmp/restored-profile --input /tmp/demo-profile.backup --passphrase-file /private/passphrase-file
+/tmp/open-net-app profile export --dir /tmp/demo-profile --output /tmp/demo-profile.backup --passphrase-file /private/passphrase-file
+/tmp/open-net-app profile restore --dir /tmp/restored-profile --input /tmp/demo-profile.backup --passphrase-file /private/passphrase-file
 ```
 
 Outputs are never overwritten. Restore requires a new or empty destination and validates before publishing.
@@ -160,7 +160,7 @@ of band. An empty allowlist admits nobody. Run the companion directly behind a T
 an ordinary HTTP reverse proxy that terminates TLS cannot forward the client's identity safely to this v1 service.
 
 ```sh
-re-psn-app account-relay serve --state /private/social-state --listen 0.0.0.0:36443 \
+open-net-app account-relay serve --state /private/social-state --listen 0.0.0.0:36443 \
   --tls-cert /private/server-cert.pem --tls-key /private/server-key.pem --allow rp1-ALICE_PUBLIC_HASH,rp1-BOB_PUBLIC_HASH
 ```
 
@@ -173,11 +173,11 @@ TLS 1.3; the service derives identity from the verified key, ignoring display su
 Registration is separate from allowlisting and never automatic. For example:
 
 ```sh
-re-psn-app friends register --dir /private/alice-profile --relay https://relay.example.org:36443 --ca-file /private/host-ca.pem
-re-psn-app friends request --dir /private/alice-profile --relay https://relay.example.org:36443 --ca-file /private/host-ca.pem --id rp1-BOB_PUBLIC_HASH
-re-psn-app friends accept --dir /private/bob-profile --relay https://relay.example.org:36443 --ca-file /private/host-ca.pem --id rp1-ALICE_PUBLIC_HASH
-re-psn-app friends list --dir /private/alice-profile --relay https://relay.example.org:36443 --ca-file /private/host-ca.pem
-re-psn-app ui --profile-dir /private/alice-profile
+open-net-app friends register --dir /private/alice-profile --relay https://relay.example.org:36443 --ca-file /private/host-ca.pem
+open-net-app friends request --dir /private/alice-profile --relay https://relay.example.org:36443 --ca-file /private/host-ca.pem --id rp1-BOB_PUBLIC_HASH
+open-net-app friends accept --dir /private/bob-profile --relay https://relay.example.org:36443 --ca-file /private/host-ca.pem --id rp1-ALICE_PUBLIC_HASH
+open-net-app friends list --dir /private/alice-profile --relay https://relay.example.org:36443 --ca-file /private/host-ca.pem
+open-net-app ui --profile-dir /private/alice-profile
 ```
 
 Omit `--ca-file` for system-trusted certificates. These HTTPS origins have no path prefix, query, credentials or
@@ -202,7 +202,7 @@ per relation set and 4 MiB, with bounded HTTP bodies, responses, connections and
 a restart. To revoke an account, stop the service first, then use host-local administration:
 
 ```sh
-re-psn-app account-relay revoke --state /private/social-state --id rp1-REVOKED_PUBLIC_HASH
+open-net-app account-relay revoke --state /private/social-state --id rp1-REVOKED_PUBLIC_HASH
 ```
 
 Revocation persists and removes friendships/pending requests in both directions. The embedding Go host can call

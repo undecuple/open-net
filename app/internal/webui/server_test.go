@@ -16,8 +16,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/undecuple/re-psn/app/framework"
-	"github.com/undecuple/re-psn/app/internal/appinstance"
+	"github.com/undecuple/open-net/app/framework"
+	"github.com/undecuple/open-net/app/internal/appinstance"
 )
 
 type fixture struct {
@@ -30,11 +30,11 @@ func serveUI(t *testing.T) fixture {
 	return serveUIWith(t, false)
 }
 
-// serveUIWith is serveUI for an app the re-psn window started (windowOnly) or not.
+// serveUIWith is serveUI for an app the open-net window started (windowOnly) or not.
 func serveUIWith(t *testing.T, windowOnly bool) fixture {
 	t.Helper()
 	dir := filepath.Join(t.TempDir(), "private")
-	s, err := New(Options{ConfigPath: filepath.Join(dir, "re-psn.ini"), ProfileDir: filepath.Join(dir, "profile"), ServerBinary: filepath.Join(dir, "missing-server"), Version: "synthetic", WindowOnly: windowOnly})
+	s, err := New(Options{ConfigPath: filepath.Join(dir, "open-net.ini"), ProfileDir: filepath.Join(dir, "profile"), ServerBinary: filepath.Join(dir, "missing-server"), Version: "synthetic", WindowOnly: windowOnly})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,7 +143,7 @@ func TestUIBootstrapOriginAndReopen(t *testing.T) {
 		}
 	}
 	// A new native launch gets a fresh nonce while the existing process/profile lives.
-	owner, yes, err := appinstance.Acquire(filepath.Join(f.dir, "re-psn.ini"))
+	owner, yes, err := appinstance.Acquire(filepath.Join(f.dir, "open-net.ini"))
 	if err != nil || !yes {
 		t.Fatal("instance lock", err)
 	}
@@ -151,7 +151,7 @@ func TestUIBootstrapOriginAndReopen(t *testing.T) {
 	if err := owner.Publish(f.server.Locator()); err != nil {
 		t.Fatal(err)
 	}
-	peer, yes, err := appinstance.Acquire(filepath.Join(f.dir, "re-psn.ini"))
+	peer, yes, err := appinstance.Acquire(filepath.Join(f.dir, "open-net.ini"))
 	if err != nil || yes {
 		t.Fatal("second instance became owner", err)
 	}

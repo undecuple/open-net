@@ -25,7 +25,7 @@ func TestParsePidFile(t *testing.T) {
 		want     pidFile
 		ok       bool
 	}{
-		{"full", "pid=4242\nstart=123\nexe=/usr/bin/re-psn\naddr=[::]:36100\n", pidFile{4242, "123", "/usr/bin/re-psn", "[::]:36100"}, true},
+		{"full", "pid=4242\nstart=123\nexe=/usr/bin/open-net\naddr=[::]:36100\n", pidFile{4242, "123", "/usr/bin/open-net", "[::]:36100"}, true},
 		{"pid only", "pid=7", pidFile{pid: 7}, true},
 		{"unknown lines", "x=1\npid=7\n\n", pidFile{pid: 7}, true},
 		{"no pid", "start=1\n", pidFile{}, false},
@@ -39,16 +39,16 @@ func TestParsePidFile(t *testing.T) {
 			t.Errorf("%s: got %+v, %v", tt.name, got, err)
 		}
 	}
-	f := pidFile{1, "2", "/a b/re-psn", "127.0.0.1:1"}
+	f := pidFile{1, "2", "/a b/open-net", "127.0.0.1:1"}
 	if got, err := parsePidFile([]byte(f.String())); err != nil || got != f {
 		t.Errorf("round trip: %+v, %v", got, err)
 	}
 }
 
 func TestCheckHolder(t *testing.T) {
-	m := self{1000, "/tmp/.mount_re-psnAbC/usr/bin/re-psn"}
-	f := pidFile{pid: 4242, start: "555", exe: "/tmp/.mount_re-psnXyZ/usr/bin/re-psn"}
-	ok := procFacts{alive: true, uid: 1000, start: "555", exe: "/tmp/.mount_re-psnXyZ/usr/bin/re-psn"}
+	m := self{1000, "/tmp/.mount_open-netAbC/usr/bin/open-net"}
+	f := pidFile{pid: 4242, start: "555", exe: "/tmp/.mount_open-netXyZ/usr/bin/open-net"}
+	ok := procFacts{alive: true, uid: 1000, start: "555", exe: "/tmp/.mount_open-netXyZ/usr/bin/open-net"}
 	with := func(change func(*procFacts)) procFacts { p := ok; change(&p); return p }
 	for _, tt := range []struct {
 		name string
@@ -58,10 +58,10 @@ func TestCheckHolder(t *testing.T) {
 		why  string // "" accepted
 	}{
 		{"earlier AppImage", f, ok, m, ""},
-		{"other name starting re-psn", f, with(func(p *procFacts) { p.exe = "/usr/local/bin/re-psn-0.2.0" }), m, ""},
+		{"other name starting open-net", f, with(func(p *procFacts) { p.exe = "/usr/local/bin/open-net-0.2.0" }), m, ""},
 		{"same name as ours", f, with(func(p *procFacts) { p.exe = "/opt/x/server.test" }), self{1000, "/tmp/y/server.test"}, ""},
-		{"binary replaced on disk", f, with(func(p *procFacts) { p.exe = "/usr/local/bin/re-psn (deleted)" }), m, ""},
-		{"exe unreadable, pidfile names re-psn", f, with(func(p *procFacts) { p.exe = "" }), m, ""},
+		{"binary replaced on disk", f, with(func(p *procFacts) { p.exe = "/usr/local/bin/open-net (deleted)" }), m, ""},
+		{"exe unreadable, pidfile names open-net", f, with(func(p *procFacts) { p.exe = "" }), m, ""},
 		{"exe unreadable, pidfile names other", pidFile{4242, "555", "/usr/bin/python3", ""}, with(func(p *procFacts) { p.exe = "" }), m, `its program is "python3"`},
 		{"exe unreadable, no exe line", pidFile{pid: 4242, start: "555"}, with(func(p *procFacts) { p.exe = "" }), m, "its program is"},
 		{"not running", f, with(func(p *procFacts) { p.alive = false }), m, "not running"},
@@ -71,7 +71,7 @@ func TestCheckHolder(t *testing.T) {
 		{"unknown uid (not Linux)", f, with(func(p *procFacts) { p.uid = -1 }), m, "cannot be checked"},
 		{"unknown start", f, with(func(p *procFacts) { p.start = "" }), m, "cannot be checked"},
 		{"another program", f, with(func(p *procFacts) { p.exe = "/usr/bin/python3.12" }), m, `its program is "python3.12"`},
-		{"name only contains re-psn", f, with(func(p *procFacts) { p.exe = "/usr/bin/not-re-psn" }), m, "its program is"},
+		{"name only contains open-net", f, with(func(p *procFacts) { p.exe = "/usr/bin/not-open-net" }), m, "its program is"},
 	} {
 		err := checkHolder(tt.f, tt.p, tt.m)
 		if tt.why == "" && err != nil || tt.why != "" && (err == nil || !strings.Contains(err.Error(), tt.why)) {
@@ -172,7 +172,7 @@ func TestPidDirRefused(t *testing.T) {
 			}
 			continue
 		}
-		if err := setup(filepath.Join(x, "re-psn")); err != nil {
+		if err := setup(filepath.Join(x, "open-net")); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := pidDir(); err == nil {
@@ -185,13 +185,13 @@ func TestPidDirRefused(t *testing.T) {
 }
 
 // TestHelperProcess is not a test: the process tests below run the test
-// binary again with RE_PSN_TEST_HELPER set, to play another process.
+// binary again with OPEN_NET_TEST_HELPER set, to play another process.
 //
 //	server    runs main with the arguments after "--"
 //	stubborn  binds the port and writes a pidfile like the server, but ignores SIGTERM
 //	listen    binds the TCP port only, with no pidfile (a SIGTERM would end it)
 func TestHelperProcess(t *testing.T) {
-	mode := os.Getenv("RE_PSN_TEST_HELPER")
+	mode := os.Getenv("OPEN_NET_TEST_HELPER")
 	if mode == "" {
 		return
 	}
@@ -204,11 +204,11 @@ func TestHelperProcess(t *testing.T) {
 	}
 	switch mode {
 	case "server":
-		if w, err := time.ParseDuration(os.Getenv("RE_PSN_TEST_WAIT")); err == nil {
+		if w, err := time.ParseDuration(os.Getenv("OPEN_NET_TEST_WAIT")); err == nil {
 			replaceWait = w
 		}
-		os.Args = append([]string{"re-psn"}, args...)
-		flag.CommandLine = flag.NewFlagSet("re-psn", flag.ExitOnError)
+		os.Args = append([]string{"open-net"}, args...)
+		flag.CommandLine = flag.NewFlagSet("open-net", flag.ExitOnError)
 		main()
 	case "stubborn", "listen":
 		if mode == "stubborn" {
@@ -238,7 +238,7 @@ type proc struct {
 func spawn(t *testing.T, mode, xdg string, env []string, args ...string) *proc {
 	p := &proc{t: t, done: make(chan error, 1)}
 	p.cmd = exec.Command(os.Args[0], append([]string{"-test.run=^TestHelperProcess$", "--"}, args...)...)
-	p.cmd.Env = append(os.Environ(), append([]string{"RE_PSN_TEST_HELPER=" + mode, "XDG_RUNTIME_DIR=" + xdg}, env...)...)
+	p.cmd.Env = append(os.Environ(), append([]string{"OPEN_NET_TEST_HELPER=" + mode, "XDG_RUNTIME_DIR=" + xdg}, env...)...)
 	p.cmd.Stdout, p.cmd.Stderr = &p.out, &p.out
 	if err := p.cmd.Start(); err != nil {
 		t.Fatal(err)
@@ -313,7 +313,7 @@ func freeAddr(t *testing.T) string {
 
 func pidfileNames(t *testing.T, xdg, addr string, pid int) func() bool {
 	return func() bool {
-		f, err := readPidFile(filepath.Join(xdg, "re-psn", strconv.Itoa(portOf(addr))+".pid"))
+		f, err := readPidFile(filepath.Join(xdg, "open-net", strconv.Itoa(portOf(addr))+".pid"))
 		return err == nil && f.pid == pid
 	}
 }
@@ -355,12 +355,12 @@ func TestReplaceEarlierInstance(t *testing.T) {
 		!strings.Contains(out(), "msg=started") || !strings.Contains(out(), "msg=stopping") || strings.Contains(out(), "fatal") {
 		t.Fatalf("new instance: exit %d\n%s", code, out())
 	}
-	if _, err := os.Stat(filepath.Join(xdg, "re-psn", strconv.Itoa(portOf(addr))+".pid")); !errors.Is(err, os.ErrNotExist) {
+	if _, err := os.Stat(filepath.Join(xdg, "open-net", strconv.Itoa(portOf(addr))+".pid")); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("pidfile left after a graceful stop: %v", err)
 	}
 }
 
-// A holder that is not an earlier re-psn of this user is never signalled.
+// A holder that is not an earlier open-net of this user is never signalled.
 func TestReplaceRefuses(t *testing.T) {
 	needReplace(t)
 	xdg := t.TempDir()
@@ -372,8 +372,8 @@ func TestReplaceRefuses(t *testing.T) {
 		waitFor(t, "the holder", func() bool { return strings.Contains(p.out.String(), "ready") || !p.running() })
 	}
 	forge := func(addr string, f pidFile) {
-		os.MkdirAll(filepath.Join(xdg, "re-psn"), 0o700)
-		if err := os.WriteFile(filepath.Join(xdg, "re-psn", strconv.Itoa(portOf(addr))+".pid"), []byte(f.String()), 0o600); err != nil {
+		os.MkdirAll(filepath.Join(xdg, "open-net"), 0o700)
+		if err := os.WriteFile(filepath.Join(xdg, "open-net", strconv.Itoa(portOf(addr))+".pid"), []byte(f.String()), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -383,7 +383,7 @@ func TestReplaceRefuses(t *testing.T) {
 		h := spawn(t, "listen", xdg, nil, addr)
 		ready(h)
 		code, out := run(addr)
-		if code != 1 || !strings.Contains(out, "no re-psn pidfile names its holder") || !h.running() {
+		if code != 1 || !strings.Contains(out, "no open-net pidfile names its holder") || !h.running() {
 			t.Fatalf("exit %d, holder running %v\n%s", code, h.running(), out)
 		}
 	})
@@ -395,7 +395,7 @@ func TestReplaceRefuses(t *testing.T) {
 		forge(addr, pidFile{h.cmd.Process.Pid, "1", os.Args[0], addr})
 		code, out := run(addr)
 		want := fmt.Sprintf("in use by pid %d (started", h.cmd.Process.Pid)
-		if code != 1 || !strings.Contains(out, want) || !strings.Contains(out, "not a re-psn instance of this user") || !h.running() {
+		if code != 1 || !strings.Contains(out, want) || !strings.Contains(out, "not a open-net instance of this user") || !h.running() {
 			t.Fatalf("exit %d, holder running %v\n%s", code, h.running(), out)
 		}
 	})
@@ -403,7 +403,7 @@ func TestReplaceRefuses(t *testing.T) {
 	t.Run("another program", func(t *testing.T) {
 		py, err := exec.LookPath("python3")
 		if err != nil {
-			t.Skip("no python3 to play a non-re-psn listener")
+			t.Skip("no python3 to play a non-open-net listener")
 		}
 		addr := freeAddr(t)
 		host, port, _ := net.SplitHostPort(addr)
@@ -420,7 +420,7 @@ func TestReplaceRefuses(t *testing.T) {
 		pid := h.cmd.Process.Pid
 		forge(addr, pidFile{pid, procStart(pid), py, addr}) // everything right but the program
 		code, out := run(addr)
-		if code != 1 || !strings.Contains(out, "not a re-psn instance of this user: its program is") || !h.running() {
+		if code != 1 || !strings.Contains(out, "not a open-net instance of this user: its program is") || !h.running() {
 			t.Fatalf("exit %d, holder running %v\n%s", code, h.running(), out)
 		}
 	})
@@ -429,7 +429,7 @@ func TestReplaceRefuses(t *testing.T) {
 		addr := freeAddr(t)
 		h := spawn(t, "stubborn", xdg, nil, addr)
 		ready(h)
-		code, out := run(addr, "RE_PSN_TEST_WAIT=500ms")
+		code, out := run(addr, "OPEN_NET_TEST_WAIT=500ms")
 		if code != 1 || !strings.Contains(out, "replacing the earlier instance") || !strings.Contains(out, "did not stop in 500ms") || !h.running() {
 			t.Fatalf("exit %d, holder running %v\n%s", code, h.running(), out)
 		}

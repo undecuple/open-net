@@ -24,7 +24,7 @@ func privateConfig(t *testing.T) string {
 	if err := os.Mkdir(dir, 0700); err != nil {
 		t.Fatal(err)
 	}
-	return filepath.Join(dir, "re-psn.ini")
+	return filepath.Join(dir, "open-net.ini")
 }
 func instancePair(t *testing.T) (*Instance, *Instance) {
 	t.Helper()
@@ -43,7 +43,7 @@ func instancePair(t *testing.T) (*Instance, *Instance) {
 }
 func fixtureMAC(key, domain, value string) string {
 	h := hmac.New(sha256.New, []byte(key))
-	_, _ = io.WriteString(h, "re-psn-ui-"+domain+"-v1\n")
+	_, _ = io.WriteString(h, "open-net-ui-"+domain+"-v1\n")
 	_, _ = io.WriteString(h, value)
 	return hex.EncodeToString(h.Sum(nil))
 }
@@ -381,7 +381,7 @@ func TestInstanceProofDomainsAndAllowedLinks(t *testing.T) {
 func TestInstanceReopenWithSignsTheAddLink(t *testing.T) {
 	owner, peer := instancePair(t)
 	key := strings.Repeat("d", 64)
-	const add = "re-psn://add?server=play.example.org&port=36100"
+	const add = "open-net://add?server=play.example.org&port=36100"
 	var seen []string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var request struct {
@@ -420,7 +420,7 @@ func TestInstanceReopenWithSignsTheAddLink(t *testing.T) {
 	if _, err := peer.Reopen(ctx, "p", "b"); err != nil {
 		t.Fatal(err)
 	}
-	for _, bad := range []string{"re-psn://add?server=a\nb", "re-psn://add?server=a\rb", "x\x00", strings.Repeat("a", MaxAddLink+1)} {
+	for _, bad := range []string{"open-net://add?server=a\nb", "open-net://add?server=a\rb", "x\x00", strings.Repeat("a", MaxAddLink+1)} {
 		if _, err := peer.ReopenWith(ctx, "p", "b", bad); err == nil {
 			t.Fatalf("ReopenWith sent %q", bad)
 		}
@@ -433,7 +433,7 @@ func TestInstanceReopenWithSignsTheAddLink(t *testing.T) {
 func TestInstanceReopenWithSendsAJoinLinkInItsOwnSignedField(t *testing.T) {
 	owner, peer := instancePair(t)
 	key := strings.Repeat("d", 64)
-	const join = "re-psn://join?server=play.example.org%3A36100&title=SYNTHETIC&room=7"
+	const join = "open-net://join?server=play.example.org%3A36100&title=SYNTHETIC&room=7"
 	var seen [][2]string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var request struct {
@@ -466,7 +466,7 @@ func TestInstanceReopenWithSendsAJoinLinkInItsOwnSignedField(t *testing.T) {
 	if _, err := peer.ReopenWith(ctx, "p", "b", join); err != nil {
 		t.Fatal(err)
 	}
-	for _, bad := range []string{"re-psn://join?server=a\nb", "re-psn://join?x=\x00", "re-psn://launch?server=a", "https://join?x", "re-psn://join?" + strings.Repeat("a", MaxAddLink)} {
+	for _, bad := range []string{"open-net://join?server=a\nb", "open-net://join?x=\x00", "open-net://launch?server=a", "https://join?x", "open-net://join?" + strings.Repeat("a", MaxAddLink)} {
 		if _, err := peer.ReopenWith(ctx, "p", "b", bad); err == nil {
 			t.Fatalf("ReopenWith sent %q", bad)
 		}
@@ -528,7 +528,7 @@ func TestInstanceReopenWindowAuthenticatesTheWindowKey(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	link, got, err := peer.ReopenWindow(ctx, "p", "b", "re-psn://join?server=play.example.org%3A36100&title=SYNTHETIC&room=7")
+	link, got, err := peer.ReopenWindow(ctx, "p", "b", "open-net://join?server=play.example.org%3A36100&title=SYNTHETIC&room=7")
 	if err != nil || got != windowKey || !strings.HasPrefix(link, server.URL+"/#token=") {
 		t.Fatal("window reopen", link, got, err)
 	}

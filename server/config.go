@@ -1,7 +1,7 @@
 package main
 
-// Every flag can also be set from the environment as RE_PSN_<FLAG>, with the
-// dashes as underscores (-max-rooms is RE_PSN_MAX_ROOMS). The old name,
+// Every flag can also be set from the environment as OPEN_NET_<FLAG>, with the
+// dashes as underscores (-max-rooms is OPEN_NET_MAX_ROOMS). The old name,
 // PSNR_<FLAG>, still works when the new one is not set. A flag on the command
 // line wins over both. A variable that does not parse stops the server at
 // start instead of being ignored.
@@ -17,7 +17,7 @@ import (
 )
 
 func envName(flag string) string {
-	return "RE_PSN_" + strings.ToUpper(strings.ReplaceAll(flag, "-", "_"))
+	return "OPEN_NET_" + strings.ToUpper(strings.ReplaceAll(flag, "-", "_"))
 }
 
 // oldEnvName is the name before the rename, still read as an alias.
@@ -47,7 +47,7 @@ var newOnlyEnv = map[string]bool{
 }
 
 // lookupEnv returns the variable for flag and the name it came from:
-// RE_PSN_<FLAG> if set (even empty), else PSNR_<FLAG> for a flag older than
+// OPEN_NET_<FLAG> if set (even empty), else PSNR_<FLAG> for a flag older than
 // the rename.
 func lookupEnv(flag string) (string, string, bool) {
 	name, old := envName(flag), oldEnvName(flag)
@@ -120,7 +120,7 @@ func listenAddrs(addr, tcp, udp string) (string, string) {
 	return tcp, udp
 }
 
-// setting is a value with the name it was read under (-db, RE_PSN_DB,
+// setting is a value with the name it was read under (-db, OPEN_NET_DB,
 // PSNR_DB), for errors that name the setting but not its value.
 type setting struct {
 	val, name string

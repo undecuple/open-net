@@ -17,7 +17,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/undecuple/re-psn/app/internal/client"
+	"github.com/undecuple/open-net/app/internal/client"
 )
 
 var serverBuild struct {
@@ -39,11 +39,11 @@ func TestMain(m *testing.M) {
 func realServer(t *testing.T) string {
 	t.Helper()
 	serverBuild.once.Do(func() {
-		serverBuild.dir, serverBuild.err = os.MkdirTemp("", "re-psn-host-test-build-")
+		serverBuild.dir, serverBuild.err = os.MkdirTemp("", "open-net-host-test-build-")
 		if serverBuild.err != nil {
 			return
 		}
-		name := "re-psn"
+		name := "open-net"
 		if runtime.GOOS == "windows" {
 			name += ".exe"
 		}
@@ -238,12 +238,12 @@ func statusRequest(t *testing.T, origin, token string) (int, []byte) {
 func TestManagerRealLifecycleAuthenticatedStatusAndRestart(t *testing.T) {
 	binary := realServer(t)
 	// A managed host must not inherit unrelated server controls or a shared token.
-	t.Setenv("RE_PSN_ADDR", "192.0.2.1:1")
-	t.Setenv("RE_PSN_RELAY", "true")
+	t.Setenv("OPEN_NET_ADDR", "192.0.2.1:1")
+	t.Setenv("OPEN_NET_RELAY", "true")
 	t.Setenv("PSNR_HTTP", "192.0.2.1:1")
-	t.Setenv("RE_PSN_HTTP_TOKEN", "synthetic-inherited-token")
-	t.Setenv("RE_PSN_ADMIN", "192.0.2.1:1")
-	t.Setenv("RE_PSN_REPLACE", "true")
+	t.Setenv("OPEN_NET_HTTP_TOKEN", "synthetic-inherited-token")
+	t.Setenv("OPEN_NET_ADMIN", "192.0.2.1:1")
+	t.Setenv("OPEN_NET_REPLACE", "true")
 	m := New(binary)
 	defer m.Close()
 	if v := m.View(); !v.Available || v.Running {
@@ -452,18 +452,18 @@ func TestManagerParentDeathClosesLinuxChild(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("Linux parent-death signal control; Windows ownership is exercised by the lifecycle tests")
 	}
-	if os.Getenv("RE_PSN_HOST_TEST_PARENT_HELPER") == "1" {
+	if os.Getenv("OPEN_NET_HOST_TEST_PARENT_HELPER") == "1" {
 		// Only this owned helper reuses the binary built by the parent test.
-		binary := os.Getenv("RE_PSN_HOST_TEST_SERVER")
+		binary := os.Getenv("OPEN_NET_HOST_TEST_SERVER")
 		if binary == "" {
 			t.Fatal("parent helper has no owned server binary")
 		}
 		m := New(binary)
-		startManager(t, m, os.Getenv("RE_PSN_HOST_TEST_ADDRESS"), false)
+		startManager(t, m, os.Getenv("OPEN_NET_HOST_TEST_ADDRESS"), false)
 		_, tokenPath := m.StatusSource()
 		// Write beside the ready file and rename it into place, so the test never reads a file that exists but is
 		// still empty or half written.
-		ready := os.Getenv("RE_PSN_HOST_TEST_READY")
+		ready := os.Getenv("OPEN_NET_HOST_TEST_READY")
 		if err := os.WriteFile(ready+".tmp", []byte(tokenPath), 0600); err != nil {
 			t.Fatal(err)
 		}
@@ -476,7 +476,7 @@ func TestManagerParentDeathClosesLinuxChild(t *testing.T) {
 	address := freeGameAddress(t)
 	ready := filepath.Join(t.TempDir(), "ready")
 	cmd := exec.Command(os.Args[0], "-test.run=^TestManagerParentDeathClosesLinuxChild$")
-	cmd.Env = append(os.Environ(), "RE_PSN_HOST_TEST_PARENT_HELPER=1", "RE_PSN_HOST_TEST_SERVER="+binary, "RE_PSN_HOST_TEST_ADDRESS="+address, "RE_PSN_HOST_TEST_READY="+ready)
+	cmd.Env = append(os.Environ(), "OPEN_NET_HOST_TEST_PARENT_HELPER=1", "OPEN_NET_HOST_TEST_SERVER="+binary, "OPEN_NET_HOST_TEST_ADDRESS="+address, "OPEN_NET_HOST_TEST_READY="+ready)
 	var output bytes.Buffer
 	cmd.Stdout = &output
 	cmd.Stderr = &output
@@ -512,7 +512,7 @@ func TestManagerParentDeathClosesLinuxChild(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	privateDir := filepath.Dir(string(tokenPath))
-	if !strings.HasPrefix(filepath.Base(privateDir), "re-psn-host-") {
+	if !strings.HasPrefix(filepath.Base(privateDir), "open-net-host-") {
 		t.Fatal("unexpected helper state location")
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(privateDir) })

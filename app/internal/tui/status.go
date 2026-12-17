@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/undecuple/re-psn/app/internal/client"
+	"github.com/undecuple/open-net/app/internal/client"
 )
 
 // Query is what one refresh of the Status screen asks the server.

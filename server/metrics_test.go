@@ -113,7 +113,7 @@ func TestMetricsMethodsAndHeaders(t *testing.T) {
 }
 
 var (
-	metricName  = regexp.MustCompile(`^re_psn_[a-z0-9_]+$`)
+	metricName  = regexp.MustCompile(`^open_net_[a-z0-9_]+$`)
 	metricLabel = regexp.MustCompile(`^([a-zA-Z_][a-zA-Z0-9_]*)="((?:[^"\\\n]|\\.)*)"$`)
 	metricLine  = regexp.MustCompile(`^([a-zA-Z_:][a-zA-Z0-9_:]*)(?:\{([^}]*)\})? (\S+)$`)
 )
@@ -126,7 +126,7 @@ type sample struct {
 }
 
 // parseMetrics checks body against the text exposition format as /metrics writes it: HELP then TYPE once per family,
-// before its samples, which follow together; counters end in _total; every name has the re_psn_ prefix; every value
+// before its samples, which follow together; counters end in _total; every name has the open_net_ prefix; every value
 // is a number. It returns the samples in order and the type of each family.
 func parseMetrics(t *testing.T, body string) ([]sample, map[string]string) {
 	t.Helper()
@@ -269,13 +269,13 @@ func TestMetricsFormat(t *testing.T) {
 	s, _ := busyServer(t)
 	samples, types := parseMetrics(t, metricsGet(t, s, "GET", "/metrics", "").Body.String())
 	want := map[string]string{
-		"re_psn_start_time_seconds": "gauge", "re_psn_relay_enabled": "gauge", "re_psn_connections_open": "gauge",
-		"re_psn_players": "gauge", "re_psn_players_udp_verified": "gauge", "re_psn_rooms": "gauge", "re_psn_relay_streams": "gauge",
-		"re_psn_connections_accepted_total": "counter", "re_psn_tcp_refusals_total": "counter", "re_psn_udp_drops_total": "counter",
-		"re_psn_relay_bytes_total": "counter", "re_psn_relay_throttled_bytes_total": "counter", "re_psn_relay_dropped_bytes_total": "counter",
-		"re_psn_requests_refused_before_sign_in_total": "counter", "re_psn_udp_probes_accepted_total": "counter",
-		"re_psn_relay_datagrams_total": "counter", "re_psn_xlive_connections": "gauge", "re_psn_xlive_sessions": "gauge",
-		"re_psn_relay_rate_bytes": "gauge", "re_psn_relay_cap_bytes": "gauge", "re_psn_relay_rooms_active": "gauge",
+		"open_net_start_time_seconds": "gauge", "open_net_relay_enabled": "gauge", "open_net_connections_open": "gauge",
+		"open_net_players": "gauge", "open_net_players_udp_verified": "gauge", "open_net_rooms": "gauge", "open_net_relay_streams": "gauge",
+		"open_net_connections_accepted_total": "counter", "open_net_tcp_refusals_total": "counter", "open_net_udp_drops_total": "counter",
+		"open_net_relay_bytes_total": "counter", "open_net_relay_throttled_bytes_total": "counter", "open_net_relay_dropped_bytes_total": "counter",
+		"open_net_requests_refused_before_sign_in_total": "counter", "open_net_udp_probes_accepted_total": "counter",
+		"open_net_relay_datagrams_total": "counter", "open_net_xlive_connections": "gauge", "open_net_xlive_sessions": "gauge",
+		"open_net_relay_rate_bytes": "gauge", "open_net_relay_cap_bytes": "gauge", "open_net_relay_rooms_active": "gauge",
 	}
 	if len(types) != len(want) {
 		t.Errorf("families %v, want %v", types, want)
@@ -314,8 +314,8 @@ func TestMetricsLabelsFromFixedLists(t *testing.T) {
 			byFamily[sm.name][k+"="+v] = true
 		}
 	}
-	for f, n := range map[string]int{"re_psn_rooms": len(metricsRoomVisibility), "re_psn_tcp_refusals_total": len(metricsTCPReasons),
-		"re_psn_udp_drops_total": len(metricsUDPReasons), "re_psn_relay_rate_bytes": len(metricsRateWindows)} {
+	for f, n := range map[string]int{"open_net_rooms": len(metricsRoomVisibility), "open_net_tcp_refusals_total": len(metricsTCPReasons),
+		"open_net_udp_drops_total": len(metricsUDPReasons), "open_net_relay_rate_bytes": len(metricsRateWindows)} {
 		if len(byFamily[f]) != n {
 			t.Errorf("%s: %d label values, want %d", f, len(byFamily[f]), n)
 		}
@@ -371,39 +371,39 @@ func TestMetricsMatchStats(t *testing.T) {
 	open, started := s.openConns, s.started.Unix()
 	s.mu.Unlock()
 	want := map[string]uint64{
-		"re_psn_start_time_seconds":                            uint64(started),
-		"re_psn_relay_enabled":                                 relay,
-		"re_psn_connections_open":                              uint64(open),
-		"re_psn_players":                                       st.Clients,
-		"re_psn_players_udp_verified":                          st.VerifiedPlayers,
-		"re_psn_rooms{visibility=public}":                      uint64(len(st.Rooms)),
-		"re_psn_rooms{visibility=invite_only}":                 st.Unlisted,
-		"re_psn_relay_streams":                                 1,
-		"re_psn_connections_accepted_total":                    st.Connections,
-		"re_psn_tcp_refusals_total{reason=max_conns}":          st.TCPRefusals.Conns,
-		"re_psn_tcp_refusals_total{reason=max_conns_per_addr}": st.TCPRefusals.ConnsPerAddr,
-		"re_psn_tcp_refusals_total{reason=max_req_rate}":       st.TCPRefusals.ReqRate,
-		"re_psn_relay_bytes_total":                             st.RelayBytes,
-		"re_psn_relay_throttled_bytes_total":                   st.Throttled,
-		"re_psn_relay_dropped_bytes_total":                     st.Dropped,
-		"re_psn_xlive_connections":                             uint64(st.XLive.Connections),
-		"re_psn_xlive_sessions":                                uint64(st.XLive.Sessions),
+		"open_net_start_time_seconds":                            uint64(started),
+		"open_net_relay_enabled":                                 relay,
+		"open_net_connections_open":                              uint64(open),
+		"open_net_players":                                       st.Clients,
+		"open_net_players_udp_verified":                          st.VerifiedPlayers,
+		"open_net_rooms{visibility=public}":                      uint64(len(st.Rooms)),
+		"open_net_rooms{visibility=invite_only}":                 st.Unlisted,
+		"open_net_relay_streams":                                 1,
+		"open_net_connections_accepted_total":                    st.Connections,
+		"open_net_tcp_refusals_total{reason=max_conns}":          st.TCPRefusals.Conns,
+		"open_net_tcp_refusals_total{reason=max_conns_per_addr}": st.TCPRefusals.ConnsPerAddr,
+		"open_net_tcp_refusals_total{reason=max_req_rate}":       st.TCPRefusals.ReqRate,
+		"open_net_relay_bytes_total":                             st.RelayBytes,
+		"open_net_relay_throttled_bytes_total":                   st.Throttled,
+		"open_net_relay_dropped_bytes_total":                     st.Dropped,
+		"open_net_xlive_connections":                             uint64(st.XLive.Connections),
+		"open_net_xlive_sessions":                                uint64(st.XLive.Sessions),
 
 		// not in /api/stats
-		"re_psn_tcp_refusals_total{reason=banned}":                   21,
-		"re_psn_tcp_refusals_total{reason=proxy_header}":             22,
-		"re_psn_tcp_refusals_total{reason=pass_max_unauth_conns}":    23,
-		"re_psn_tcp_refusals_total{reason=pass_max_unauth_per_addr}": 24,
-		"re_psn_tcp_refusals_total{reason=sign_in_timeout}":          25,
-		"re_psn_requests_refused_before_sign_in_total":               26,
-		"re_psn_udp_probes_accepted_total":                           27,
-		"re_psn_relay_datagrams_total":                               28,
+		"open_net_tcp_refusals_total{reason=banned}":                   21,
+		"open_net_tcp_refusals_total{reason=proxy_header}":             22,
+		"open_net_tcp_refusals_total{reason=pass_max_unauth_conns}":    23,
+		"open_net_tcp_refusals_total{reason=pass_max_unauth_per_addr}": 24,
+		"open_net_tcp_refusals_total{reason=sign_in_timeout}":          25,
+		"open_net_requests_refused_before_sign_in_total":               26,
+		"open_net_udp_probes_accepted_total":                           27,
+		"open_net_relay_datagrams_total":                               28,
 
 		// the relay's own load, nothing carried in this state
-		"re_psn_relay_rate_bytes{window=10s}": 0,
-		"re_psn_relay_rate_bytes{window=60s}": 0,
-		"re_psn_relay_cap_bytes":              0,
-		"re_psn_relay_rooms_active":           0,
+		"open_net_relay_rate_bytes{window=10s}": 0,
+		"open_net_relay_rate_bytes{window=60s}": 0,
+		"open_net_relay_cap_bytes":              0,
+		"open_net_relay_rooms_active":           0,
 	}
 	var drops map[string]uint64
 	j, _ := json.Marshal(st.UDPDrops)
@@ -412,7 +412,7 @@ func TestMetricsMatchStats(t *testing.T) {
 		t.Fatalf("udp_drops has %d fields, /metrics knows %d reasons", len(drops), len(metricsUDPReasons))
 	}
 	for k, v := range drops {
-		want["re_psn_udp_drops_total{reason="+k+"}"] = v
+		want["open_net_udp_drops_total{reason="+k+"}"] = v
 	}
 	if len(got) != len(want) {
 		t.Errorf("%d samples, want %d", len(got), len(want))
@@ -503,16 +503,16 @@ func TestMetricsCountConnectionRefusals(t *testing.T) {
 		t.Fatalf("GET_CAPS before AUTH: 0x%02X", rt)
 	}
 	waitMetrics(t, s, map[string]uint64{
-		"re_psn_tcp_refusals_total{reason=banned}":                   1,
-		"re_psn_tcp_refusals_total{reason=proxy_header}":             1,
-		"re_psn_tcp_refusals_total{reason=pass_max_unauth_per_addr}": 1,
-		"re_psn_tcp_refusals_total{reason=pass_max_unauth_conns}":    1,
-		"re_psn_tcp_refusals_total{reason=sign_in_timeout}":          0,
-		"re_psn_tcp_refusals_total{reason=max_conns}":                0,
-		"re_psn_tcp_refusals_total{reason=max_conns_per_addr}":       0,
-		"re_psn_tcp_refusals_total{reason=max_req_rate}":             0,
-		"re_psn_requests_refused_before_sign_in_total":               2,
-		"re_psn_connections_accepted_total":                          2,
+		"open_net_tcp_refusals_total{reason=banned}":                   1,
+		"open_net_tcp_refusals_total{reason=proxy_header}":             1,
+		"open_net_tcp_refusals_total{reason=pass_max_unauth_per_addr}": 1,
+		"open_net_tcp_refusals_total{reason=pass_max_unauth_conns}":    1,
+		"open_net_tcp_refusals_total{reason=sign_in_timeout}":          0,
+		"open_net_tcp_refusals_total{reason=max_conns}":                0,
+		"open_net_tcp_refusals_total{reason=max_conns_per_addr}":       0,
+		"open_net_tcp_refusals_total{reason=max_req_rate}":             0,
+		"open_net_requests_refused_before_sign_in_total":               2,
+		"open_net_connections_accepted_total":                          2,
 	})
 }
 
@@ -527,9 +527,9 @@ func TestMetricsCountSignInTimeouts(t *testing.T) {
 	helloAck(t, c, "a")
 	unauthClosedWithin(t, c, 5*time.Second)
 	waitMetrics(t, s, map[string]uint64{
-		"re_psn_tcp_refusals_total{reason=sign_in_timeout}": 2,
-		"re_psn_requests_refused_before_sign_in_total":      0,
-		"re_psn_connections_accepted_total":                 3,
+		"open_net_tcp_refusals_total{reason=sign_in_timeout}": 2,
+		"open_net_requests_refused_before_sign_in_total":      0,
+		"open_net_connections_accepted_total":                 3,
 	})
 }
 
@@ -556,15 +556,15 @@ func TestMetricsCountProbesAndRelayedDatagrams(t *testing.T) {
 	}
 	ua.WriteTo(relayPkt(a, a.token+1, b.id, "forged"), srv)
 	waitMetrics(t, s, map[string]uint64{
-		"re_psn_udp_probes_accepted_total":               2,
-		"re_psn_relay_datagrams_total":                   3,
-		"re_psn_relay_bytes_total":                       3 * uint64(len("hi bob")),
-		"re_psn_udp_drops_total{reason=unauthorized}":    2,
-		"re_psn_udp_drops_total{reason=source_mismatch}": 0,
+		"open_net_udp_probes_accepted_total":               2,
+		"open_net_relay_datagrams_total":                   3,
+		"open_net_relay_bytes_total":                       3 * uint64(len("hi bob")),
+		"open_net_udp_drops_total{reason=unauthorized}":    2,
+		"open_net_udp_drops_total{reason=source_mismatch}": 0,
 	})
 }
 
-// TestMetricsFlagAndVariable: -metrics and RE_PSN_METRICS turn /metrics on in the real server, behind the token.
+// TestMetricsFlagAndVariable: -metrics and OPEN_NET_METRICS turn /metrics on in the real server, behind the token.
 func TestMetricsFlagAndVariable(t *testing.T) {
 	for _, c := range []struct {
 		name      string
@@ -572,7 +572,7 @@ func TestMetricsFlagAndVariable(t *testing.T) {
 	}{
 		{"flag", nil, func(a string) []string { return []string{"-http", a, "-http-token", "s3cret-test", "-metrics"} }},
 		{"variable", func(a string) []string {
-			return []string{"RE_PSN_HTTP=" + a, "RE_PSN_HTTP_TOKEN=s3cret-test", "RE_PSN_METRICS=true"}
+			return []string{"OPEN_NET_HTTP=" + a, "OPEN_NET_HTTP_TOKEN=s3cret-test", "OPEN_NET_METRICS=true"}
 		}, nil},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -624,13 +624,13 @@ func TestMetricsRequiresStatusListener(t *testing.T) {
 		env  []string
 	}{
 		{"flag", "-metrics", nil},
-		{"variable", "", []string{"RE_PSN_METRICS=true"}},
+		{"variable", "", []string{"OPEN_NET_METRICS=true"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
 			cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestMainProcess$")
-			cmd.Env = append(cleanEnv(), "RE_PSN_TEST_MAIN=1", "RE_PSN_TEST_ARGS="+c.args, "RE_PSN_ADDR=127.0.0.1:0")
+			cmd.Env = append(cleanEnv(), "OPEN_NET_TEST_MAIN=1", "OPEN_NET_TEST_ARGS="+c.args, "OPEN_NET_ADDR=127.0.0.1:0")
 			cmd.Env = append(cmd.Env, c.env...)
 			out, err := cmd.CombinedOutput()
 			exit, ok := err.(*exec.ExitError)

@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=re-psn
+Name=open-net
 Comment=Matchmaking and leaderboard server for recompiled PS3 games (command line)
-Exec=re-psn
-Icon=re-psn
+Exec=open-net
+Icon=open-net
 Terminal=true
 Categories=Network;

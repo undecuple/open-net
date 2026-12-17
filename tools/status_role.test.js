@@ -18,7 +18,7 @@ test('status role UI preserves original tables, tab controls, appearance and no-
   for (const id of ['overview-tab', 'rooms-tab', 'boards-tab', 'overview-view', 'rooms-view', 'boards-view', 'rooms-panel', 'boards-panel', 'rooms-body', 'boards-body', 'appearance', 'theme-controls', 'refresh', 'pause', 'fallback-refresh']) assert.match(html, new RegExp('id="' + id + '"'));
   for (const role of ['play', 'host', 'both']) assert.match(html, new RegExp('data-role="' + role + '"'));
   assert.match(html, /id="role-controls"[^>]*hidden/); assert.match(html, /id="host-view"[^>]*hidden/); assert.match(html, /<noscript>/); assert.match(html, /no administrative authority/);
-  assert.match(js, /re-psn-status-role-v1/); assert.match(js, /re-psn-status-appearance-v1/); assert.match(js, /new URL\('api\/stats', location.href\)/);
+  assert.match(js, /open-net-status-role-v1/); assert.match(js, /open-net-status-appearance-v1/); assert.match(js, /new URL\('api\/stats', location.href\)/);
   assert.doesNotMatch(js, /\/api\/host|\/api\/settings|\/api\/friends|\/admin\/|method:\s*['"]POST|innerHTML/);
 });
 test('game rules table shows the rules as written, only with a rules file, and never a note', () => {

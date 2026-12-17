@@ -407,15 +407,15 @@ func TestUDPRateSettingRejectedWithoutValues(t *testing.T) {
 	}{
 		{"flag", "", "-max-udp-rate\x1f-1234567", "-max-udp-rate"},
 		{"flag", "", "-max-udp-rate\x1fsynthetic-invalid-value", "-max-udp-rate"},
-		{"RE_PSN_MAX_UDP_RATE", "-1234567", "", "RE_PSN_MAX_UDP_RATE"},
+		{"OPEN_NET_MAX_UDP_RATE", "-1234567", "", "OPEN_NET_MAX_UDP_RATE"},
 		{"PSNR_MAX_UDP_RATE", "-1234567", "", "PSNR_MAX_UDP_RATE"},
-		{"RE_PSN_MAX_UDP_RATE", "synthetic-invalid-value", "", "RE_PSN_MAX_UDP_RATE"},
+		{"OPEN_NET_MAX_UDP_RATE", "synthetic-invalid-value", "", "OPEN_NET_MAX_UDP_RATE"},
 	} {
 		t.Run(tc.name+tc.value, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 			defer cancel()
 			cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestMainProcess$")
-			cmd.Env = append(cleanEnv(), "RE_PSN_TEST_MAIN=1", "RE_PSN_TEST_ARGS="+tc.args)
+			cmd.Env = append(cleanEnv(), "OPEN_NET_TEST_MAIN=1", "OPEN_NET_TEST_ARGS="+tc.args)
 			if tc.value != "" {
 				cmd.Env = append(cmd.Env, tc.name+"="+tc.value)
 			}
@@ -434,10 +434,10 @@ func TestUDPRateSettingPrecedence(t *testing.T) {
 		args []string
 	}{
 		{"default", nil, nil},
-		{"new zero", []string{"RE_PSN_MAX_UDP_RATE=0"}, nil},
+		{"new zero", []string{"OPEN_NET_MAX_UDP_RATE=0"}, nil},
 		{"old zero", []string{"PSNR_MAX_UDP_RATE=0"}, nil},
-		{"new wins", []string{"RE_PSN_MAX_UDP_RATE=0", "PSNR_MAX_UDP_RATE=synthetic-invalid-value"}, nil},
-		{"flag wins", []string{"RE_PSN_MAX_UDP_RATE=synthetic-invalid-value"}, []string{"-max-udp-rate", "0"}},
+		{"new wins", []string{"OPEN_NET_MAX_UDP_RATE=0", "PSNR_MAX_UDP_RATE=synthetic-invalid-value"}, nil},
+		{"flag wins", []string{"OPEN_NET_MAX_UDP_RATE=synthetic-invalid-value"}, []string{"-max-udp-rate", "0"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, log := startMain(t, tc.env, tc.args...)
@@ -452,7 +452,7 @@ func TestUDPRateSettingPrecedence(t *testing.T) {
 	}{
 		{setting{}, defaultUDPRate},
 		{setting{"0", "-max-udp-rate", true}, 0},
-		{setting{"25", "RE_PSN_MAX_UDP_RATE", true}, 25},
+		{setting{"25", "OPEN_NET_MAX_UDP_RATE", true}, 25},
 	} {
 		if got, err := parseUDPRate(tc.s); err != nil || got != tc.want {
 			t.Fatalf("parseUDPRate gave %d/%v, want%d", got, err, tc.want)

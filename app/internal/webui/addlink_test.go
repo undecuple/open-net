@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/undecuple/re-psn/app/internal/addlink"
-	"github.com/undecuple/re-psn/app/internal/appinstance"
+	"github.com/undecuple/open-net/app/internal/addlink"
+	"github.com/undecuple/open-net/app/internal/appinstance"
 )
 
 // openReply exchanges a launch nonce and returns the add-server offer the page would get, or nil.
@@ -41,7 +41,7 @@ func reopenNonce(t *testing.T, link string) string {
 
 func TestAddLinkReachesOnlyThePageThatOpensItsLaunchLink(t *testing.T) {
 	f := serveUI(t)
-	offer, err := addlink.Parse("re-psn://add?server=play.example.org&port=36101&name=Friends")
+	offer, err := addlink.Parse("open-net://add?server=play.example.org&port=36101&name=Friends")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +60,7 @@ func TestAddLinkReachesOnlyThePageThatOpensItsLaunchLink(t *testing.T) {
 		t.Fatal("an add-server link changed saved state")
 	}
 
-	owner, yes, err := appinstance.Acquire(filepath.Join(f.dir, "re-psn.ini"))
+	owner, yes, err := appinstance.Acquire(filepath.Join(f.dir, "open-net.ini"))
 	if err != nil || !yes {
 		t.Fatal("instance lock", err)
 	}
@@ -68,7 +68,7 @@ func TestAddLinkReachesOnlyThePageThatOpensItsLaunchLink(t *testing.T) {
 	if err := owner.Publish(f.server.Locator()); err != nil {
 		t.Fatal(err)
 	}
-	peer, yes, err := appinstance.Acquire(filepath.Join(f.dir, "re-psn.ini"))
+	peer, yes, err := appinstance.Acquire(filepath.Join(f.dir, "open-net.ini"))
 	if err != nil || yes {
 		t.Fatal("second instance became owner", err)
 	}
@@ -77,7 +77,7 @@ func TestAddLinkReachesOnlyThePageThatOpensItsLaunchLink(t *testing.T) {
 	profile, binary := filepath.Join(f.dir, "profile"), filepath.Join(f.dir, "missing-server")
 
 	// A second launch with a link forwards it through the authenticated reopen; its new launch link carries it once.
-	other, _ := addlink.Parse("re-psn://add?server=%5B2001:db8::1%5D")
+	other, _ := addlink.Parse("open-net://add?server=%5B2001:db8::1%5D")
 	link, err := peer.ReopenWith(ctx, profile, binary, other.Link())
 	if err != nil {
 		t.Fatal("reopen with link", err)
@@ -124,15 +124,15 @@ func TestAddLinkReachesOnlyThePageThatOpensItsLaunchLink(t *testing.T) {
 		{map[string]string{"challenge": challenge, "proof": appinstance.Proof(key, "request", challenge), "add": good}, 401},
 		{map[string]string{"challenge": challenge, "proof": appinstance.Proof(strings.Repeat("0", 64), "request", challenge+"\n"+good), "add": good}, 401},
 		{map[string]string{"challenge": challenge, "proof": appinstance.Proof(key, "request", challenge+"\n"+good), "add": good + "&name=x"}, 401},
-		{map[string]string{"challenge": challenge, "proof": appinstance.Proof(key, "request", challenge+"\nre-psn://join?server=play.example.org"), "add": "re-psn://join?server=play.example.org"}, 400},
-		{map[string]string{"challenge": challenge, "proof": appinstance.Proof(key, "request", challenge+"\nre-psn://add?server=Play.example.org"), "add": "re-psn://add?server=Play.example.org"}, 400},
+		{map[string]string{"challenge": challenge, "proof": appinstance.Proof(key, "request", challenge+"\nopen-net://join?server=play.example.org"), "add": "open-net://join?server=play.example.org"}, 400},
+		{map[string]string{"challenge": challenge, "proof": appinstance.Proof(key, "request", challenge+"\nopen-net://add?server=Play.example.org"), "add": "open-net://add?server=Play.example.org"}, 400},
 		{map[string]string{"challenge": challenge, "proof": appinstance.Proof(key, "request", challenge+"\n"+good), "add": good}, 200},
 	} {
 		if got := post(c.body); got != c.want {
 			t.Fatalf("reopen add %q status%d want%d", c.body["add"], got, c.want)
 		}
 	}
-	if _, err := peer.ReopenWith(ctx, profile, binary, "re-psn://add?server=a\nb"); err == nil {
+	if _, err := peer.ReopenWith(ctx, profile, binary, "open-net://add?server=a\nb"); err == nil {
 		t.Fatal("a link with a line break was sent")
 	}
 }
@@ -155,14 +155,14 @@ func openRefused(t *testing.T, f fixture, nonce string) (bool, *addlink.Offer) {
 // never the link, and the note goes with one launch link, as an offer does.
 func TestRefusedLinkOpensTheAppWithANote(t *testing.T) {
 	f := serveUI(t)
-	offer, _ := addlink.Parse("re-psn://add?server=play.example.org")
+	offer, _ := addlink.Parse("open-net://add?server=play.example.org")
 	f.server.OfferAdd(offer)
 	f.server.OfferRefused() // the later call wins: a refused note replaces an offer
 	if refused, add := openRefused(t, f, f.nonce); !refused || add != nil {
 		t.Fatalf("refused %v offer %+v", refused, add)
 	}
 
-	owner, yes, err := appinstance.Acquire(filepath.Join(f.dir, "re-psn.ini"))
+	owner, yes, err := appinstance.Acquire(filepath.Join(f.dir, "open-net.ini"))
 	if err != nil || !yes {
 		t.Fatal("instance lock", err)
 	}
@@ -170,7 +170,7 @@ func TestRefusedLinkOpensTheAppWithANote(t *testing.T) {
 	if err := owner.Publish(f.server.Locator()); err != nil {
 		t.Fatal(err)
 	}
-	peer, yes, err := appinstance.Acquire(filepath.Join(f.dir, "re-psn.ini"))
+	peer, yes, err := appinstance.Acquire(filepath.Join(f.dir, "open-net.ini"))
 	if err != nil || yes {
 		t.Fatal("second instance became owner", err)
 	}

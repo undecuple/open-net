@@ -1,4 +1,4 @@
-module github.com/undecuple/re-psn/app
+module github.com/undecuple/open-net/app
 
 go 1.26.0
 

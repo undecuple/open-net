@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/undecuple/re-psn/app/framework"
-	"github.com/undecuple/re-psn/app/internal/config"
-	"github.com/undecuple/re-psn/app/internal/tui"
+	"github.com/undecuple/open-net/app/framework"
+	"github.com/undecuple/open-net/app/internal/config"
+	"github.com/undecuple/open-net/app/internal/tui"
 )
 
 func (s *Server) role(host bool) error {
@@ -362,7 +362,7 @@ func (s *Server) personalAction(w http.ResponseWriter, r *http.Request) error {
 			return err
 		}
 		w.Header().Set("Content-Type", "application/octet-stream")
-		w.Header().Set("Content-Disposition", `attachment; filename="re-psn-profile.backup"`)
+		w.Header().Set("Content-Disposition", `attachment; filename="open-net-profile.backup"`)
 		w.Write(b.Bytes())
 		return nil
 	case "/api/profile/restore":

@@ -10,7 +10,7 @@ shared-room requirement are unchanged. Game traffic sent directly between player
 
 | Flag | Environment variable | Default |
 |---|---|---|
-| `-max-udp-rate` | `RE_PSN_MAX_UDP_RATE` | `1000` packets/second per source IP |
+| `-max-udp-rate` | `OPEN_NET_MAX_UDP_RATE` | `1000` packets/second per source IP |
 
 The deprecated `PSNR_MAX_UDP_RATE` alias follows the [usual precedence rules](running.md#environment-variables).
 `0` disables the rate limiter and its source table; negative values stop startup. Drop counters remain enabled.
@@ -25,7 +25,7 @@ The default is an initial operational choice, not a measured capacity recommenda
 normal relay workload and raise the rate when a shared NAT needs more packets. For example:
 
 ```sh
-re-psn -relay -max-udp-rate 4000
+open-net -relay -max-udp-rate 4000
 ```
 
 This packet limit does not cap bytes per second: a large datagram costs one token, as a small one does. It also does
@@ -40,9 +40,9 @@ datagram that goes over is dropped and counted as `relay_rate`.
 
 | Flag | Environment variable | Default | Holds |
 |---|---|---|---|
-| `-relay-rate` | `RE_PSN_RELAY_RATE` | `1048576` | each direction of one relay stream, and the datagrams one player sends through the relay |
-| `-relay-rate-room` | `RE_PSN_RELAY_RATE_ROOM` | `0` | one room: all its streams and datagrams, both directions, together |
-| `-relay-rate-total` | `RE_PSN_RELAY_RATE_TOTAL` | `0` | all relay traffic |
+| `-relay-rate` | `OPEN_NET_RELAY_RATE` | `1048576` | each direction of one relay stream, and the datagrams one player sends through the relay |
+| `-relay-rate-room` | `OPEN_NET_RELAY_RATE_ROOM` | `0` | one room: all its streams and datagrams, both directions, together |
+| `-relay-rate-total` | `OPEN_NET_RELAY_RATE_TOTAL` | `0` | all relay traffic |
 
 `-relay-rate-room` is one bucket per room, charged before the total: a room that is over its own cap is held back (streams)
 or dropped (datagrams) without taking anything from the total, so one room cannot use the whole relay and the others keep
@@ -52,7 +52,7 @@ after that room closes are held to the bucket it started with. A datagram droppe
 The caps in force are in `limits` of `/api/stats` (`relay_rate`, `relay_rate_room`, `relay_rate_total`).
 
 To see how close the relay is to its cap, read `relay_load` in `/api/stats` (`rate_10s`, `rate_60s`, `cap`, `headroom_pct` and
-the busiest rooms) or `re_psn_relay_rate_bytes`, `re_psn_relay_cap_bytes` and `re_psn_relay_rooms_active` in `/metrics`; see
+the busiest rooms) or `open_net_relay_rate_bytes`, `open_net_relay_cap_bytes` and `open_net_relay_rooms_active` in `/metrics`; see
 [the HTTP API](api.md#relay-load).
 
 ## Bounded source state

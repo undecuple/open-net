@@ -47,7 +47,7 @@ int psnr_app_load_grant(psnr_app_client* client, const char* path)
     size_t n, i;
     unsigned long port;
     psnr_app_client parsed;
-    const char prefix[] = "re-psn-app-grant-v1\nport=";
+    const char prefix[] = "open-net-app-grant-v1\nport=";
     if (!client || !path) return PSNR_APP_INVALID_ARGUMENT;
     memset(client, 0, sizeof(*client));
 #ifdef _WIN32

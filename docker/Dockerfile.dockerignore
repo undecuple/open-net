@@ -11,7 +11,7 @@ scripts
 *.md
 *.log
 .env
-re-psn.env
+open-net.env
 psnr.env
 *.env.local
 docker/*.env

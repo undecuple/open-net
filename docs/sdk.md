@@ -1,9 +1,9 @@
 # Client quick start
 
-How to build the C client, or use the single-file Python client, against a re-psn server. This is unofficial fan
+How to build the C client, or use the single-file Python client, against a open-net server. This is unofficial fan
 work. The server has no account of its own: run your own server on loopback while you develop.
 For what the messages mean see [Protocol](api.md); for wiring a client into a recompiled game see
-[Integrating re-psn into a recompiled game](integrating.md). For two-player sessions in a few calls (a room by code, UDP
+[Integrating open-net into a recompiled game](integrating.md). For two-player sessions in a few calls (a room by code, UDP
 punching, relay fallback, a build check) see the [pair kit](pair-kit.md).
 
 All commands run from the repository root. The repository's `nix develop` shell supplies Go, a C compiler and make only. The pkg-config and CMake steps below need
@@ -12,8 +12,8 @@ All commands run from the repository root. The repository's `nix develop` shell 
 ## Start a server
 
 ```sh
-go build -o /tmp/re-psn-server ./server
-/tmp/re-psn-server -addr 127.0.0.1:36100 -http "" -db off
+go build -o /tmp/open-net-server ./server
+/tmp/open-net-server -addr 127.0.0.1:36100 -http "" -db off
 ```
 
 It listens on loopback only, with the status page off and scores kept in memory. Leave it running in a second terminal.
@@ -36,8 +36,8 @@ Build and run the minimal example against the installed library:
 
 ```sh
 cc -std=gnu11 -Wall -Wextra $(PKG_CONFIG_PATH=/tmp/psnr-prefix/lib/pkgconfig pkg-config --cflags psnr) \
-  client/examples/minimal.c $(PKG_CONFIG_PATH=/tmp/psnr-prefix/lib/pkgconfig pkg-config --libs psnr) -o /tmp/re-psn-minimal
-/tmp/re-psn-minimal 127.0.0.1 36100 demo_one
+  client/examples/minimal.c $(PKG_CONFIG_PATH=/tmp/psnr-prefix/lib/pkgconfig pkg-config --libs psnr) -o /tmp/open-net-minimal
+/tmp/open-net-minimal 127.0.0.1 36100 demo_one
 ```
 
 Success prints `HELLO user=...` and `ROOM_LIST total=... count=...`.
@@ -92,7 +92,7 @@ cmake --build build/example
 ```
 
 Expect `HELLO` followed by `ROOM_LIST`. To fetch with Git instead, use a fresh build directory and replace the
-source override with `-DRE_PSN_REVISION=<full-commit-sha>` for a reviewed commit that provides `psnr::sources`.
+source override with `-DOPEN_NET_REVISION=<full-commit-sha>` for a reviewed commit that provides `psnr::sources`.
 
 For your own port, copy the example through `FetchContent_MakeAvailable(re_psn)`, enable C in your project
 (`LANGUAGES C CXX` for a C++ port), then use your existing executable target:
@@ -112,7 +112,7 @@ cl /W4 /std:c11 /Iclient client\psnr.c client\examples\minimal.c ws2_32.lib
 
 Add `client\psnr_app.c` for the local trophy SDK. CI compiles and links these with MSVC but does not run them. The CMake
 route above is the other way; its Windows part is not tested here. For a ps3recomp port nothing is built here: see
-[Add re-psn to a ps3recomp port](recomp-quickstart.md).
+[Add open-net to a ps3recomp port](recomp-quickstart.md).
 
 ## Python client
 

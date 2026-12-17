@@ -1,6 +1,6 @@
 # Running the server
 
-How to build and run the re-psn server, its flags and environment variables, the UDP source address check, running it
+How to build and run the open-net server, its flags and environment variables, the UDP source address check, running it
 behind a reverse proxy, logging, ports, firewall rules, and what state it keeps.
 
 ## Contents
@@ -28,15 +28,15 @@ behind a reverse proxy, logging, ports, firewall rules, and what state it keeps.
 
 ```sh
 cd server
-go build -o re-psn .      # re-psn.exe on Windows
-./re-psn
+go build -o open-net .      # open-net.exe on Windows
+./open-net
 ```
 
 ```text
 time=2026-09-29T02:17:35.000+00:00 level=INFO msg=started version=0.1.0 clients=[::]:36100 udp=[::]:36100 relay=false
 ```
 
-To try a game on one PC, `./re-psn dev` starts a throwaway server with no flags, no token and nothing written to disk; see
+To try a game on one PC, `./open-net dev` starts a throwaway server with no flags, no token and nothing written to disk; see
 [the development server](dev-server.md).
 
 With Docker (see [docker/README.md](../docker/README.md)):
@@ -51,13 +51,13 @@ docker compose -f docker/docker-compose.yml up -d
 |---|---|---|
 | `-addr` | `:36100` | TCP and UDP address for game clients |
 | `-tcp-addr`, `-udp-addr` | `-addr` | Give TCP or UDP its own address (a different port, or one interface). Unset, each takes `-addr`. |
-| `-xlive` | none (off) | A TCP address for the optional xlive session listener, for Xbox 360 recomps built for the xlive protocol (`RE_PSN_XLIVE`, for example `:36000`, the protocol's port). Its sessions count as rooms and its connections in the connection limits; it carries no game traffic and has no sign-in. See [xlive](xlive.md). |
+| `-xlive` | none (off) | A TCP address for the optional xlive session listener, for Xbox 360 recomps built for the xlive protocol (`OPEN_NET_XLIVE`, for example `:36000`, the protocol's port). Its sessions count as rooms and its connections in the connection limits; it carries no game traffic and has no sign-in. See [xlive](xlive.md). |
 | `-http` | none (off) | Status page, `/api/stats`, `/api/rooms` (with `-public-rooms`), `/metrics` (with `-metrics`) and `/healthz` on this address, for example `127.0.0.1:36101`. Unset or empty, none of them is served. |
 | `-http-token` | none | Require this token on the status page, as `Authorization: Bearer <token>` or `?token=<token>`. Set it whenever `-http` is not on localhost; the server logs a warning if it is not. |
-| `-public-rooms` | off | Serve `/api/rooms` without a token (`RE_PSN_PUBLIC_ROOMS=true`). Requires `-http`. Anyone who can reach it sees the online IDs of public-room members. |
-| `-metrics` | off | Serve `/metrics` in the Prometheus text format (`RE_PSN_METRICS=true`) on the `-http` listener, behind `-http-token` exactly like `/api/stats`. Requires `-http`. Aggregate counts only; see [Metrics](#metrics). Not in v0.14.0. |
+| `-public-rooms` | off | Serve `/api/rooms` without a token (`OPEN_NET_PUBLIC_ROOMS=true`). Requires `-http`. Anyone who can reach it sees the online IDs of public-room members. |
+| `-metrics` | off | Serve `/metrics` in the Prometheus text format (`OPEN_NET_METRICS=true`) on the `-http` listener, behind `-http-token` exactly like `/api/stats`. Requires `-http`. Aggregate counts only; see [Metrics](#metrics). Not in v0.14.0. |
 | `-trusted-proxies` | none | Reverse proxies allowed to name the real client: CIDRs or addresses, comma-separated. See [Behind a reverse proxy](#behind-a-reverse-proxy). |
-| `-trust-cf-connecting-ip` | off | Prefer `CF-Connecting-IP` from a trusted proxy in status-page logs (`RE_PSN_TRUST_CF_CONNECTING_IP=true`). With no trusted proxies configured, it has no effect and startup logs a warning. |
+| `-trust-cf-connecting-ip` | off | Prefer `CF-Connecting-IP` from a trusted proxy in status-page logs (`OPEN_NET_TRUST_CF_CONNECTING_IP=true`). With no trusted proxies configured, it has no effect and startup logs a warning. |
 | `-proxy-protocol` | off | Require a PROXY protocol v1 or v2 header on the game TCP port from a trusted proxy. Needs `-trusted-proxies`. |
 | `-max-rooms` | `1000` | Room limit across all titles |
 | `-max-player-rooms` | `8` | Rooms one player may be in at once (0: no limit) |
@@ -68,8 +68,8 @@ docker compose -f docker/docker-compose.yml up -d
 | `-discover` | off | Answer LAN discovery broadcasts on the game UDP port, from private-network senders only. See [Finding a server on the LAN](connecting.md#finding-a-server-on-the-lan). With it off, a discovery packet is treated like any other unknown UDP packet. |
 | `-admin` | none (off) | **Experimental.** An admin API on its own address. It needs `-admin-read-token-file`; an address that is not loopback also needs `-admin-tls-cert` and `-admin-tls-key`. It must differ from `-http`. See [admin-api.md](admin-api.md). |
 | `-admin-read-token-file` | none | File holding the admin read token: one line of at least 32 printable characters, mode 0600 (refused when group or others can read it, except on Windows). Read again on SIGHUP. Must differ from `-http-token`. |
-| `-admin-write-token-file` | none (actions off) | Separate file for the moderation token (`RE_PSN_ADMIN_WRITE_TOKEN_FILE`), at least 32 characters, mode 0600. Needs `-admin` and `-admin-ban-file`. Read again on SIGHUP. The same token sends players a notice, such as a restart warning ([admin-api.md](admin-api.md#notices)). |
-| `-admin-ban-file` | none | Persistent ban file (`RE_PSN_ADMIN_BAN_FILE`), mode 0600. Create an empty file before first use. Needs `-admin-write-token-file`. Read again on SIGHUP. |
+| `-admin-write-token-file` | none (actions off) | Separate file for the moderation token (`OPEN_NET_ADMIN_WRITE_TOKEN_FILE`), at least 32 characters, mode 0600. Needs `-admin` and `-admin-ban-file`. Read again on SIGHUP. The same token sends players a notice, such as a restart warning ([admin-api.md](admin-api.md#notices)). |
+| `-admin-ban-file` | none | Persistent ban file (`OPEN_NET_ADMIN_BAN_FILE`), mode 0600. Create an empty file before first use. Needs `-admin-write-token-file`. Read again on SIGHUP. |
 | `-admin-tls-cert`, `-admin-tls-key` | none | Certificate and key for the admin listener (TLS 1.2 or newer, HTTP/1.1 only). Both or neither. |
 | `-medius` | off | Enable Medius compatibility. **No Medius protocol, profile or message is implemented** ([scope](medius-scope.md)): with it on, the server opens the Medius port and closes every connection to it without reading or writing, and logs a warning at start. It does not make any Medius title work. |
 | `-medius-port` | `10071` | TCP port of the Medius listener. A value other than the default needs `-medius`; the server refuses to start with one and `-medius` off. |
@@ -79,21 +79,21 @@ docker compose -f docker/docker-compose.yml up -d
 | `-udp-any-source` | off | Accept UDP probes and relay packets from an address other than the player's TCP address. By default they must match; turn this on only for players whose UDP leaves from another public address (some multi-WAN or carrier NAT setups). It weakens the check, and the server warns at start. See [UDP source address](#udp-source-address). |
 | `-relay` | off | Carry traffic between players who can't reach each other directly: streams into a player behind a router, and datagrams when a router won't let punched traffic through. Uses this server's bandwidth. |
 | `-relay-idle` | `600` | With `-relay`, a relay stream (a TCP connection pair that the server copies bytes between) is closed after this many seconds with no bytes in either direction; traffic in one direction keeps it open. 0 means never. A write to a stream leg that a peer does not read is dropped after 30 seconds. Not in v0.5.0. |
-| `-relay-rate` | `1048576` | With `-relay`, bytes per second (`RE_PSN_RELAY_RATE`) through one relay stream in each direction, and through the relay from one player's datagrams. A token bucket with a burst of one second's worth: a stream over it waits before its bytes are passed on, so TCP slows the sender; a datagram over it is dropped and counted under `udp_drops.relay_rate`, so the UDP loop never waits. A datagram larger than one second's worth is always dropped. The default, 1 MiB/s (8 Mbit/s), is a generous bound chosen without measuring any game's peer traffic. 0 means no limit; a negative value stops the server at start. Not in v0.12.0. |
-| `-relay-rate-total` | `0` | With `-relay`, bytes per second (`RE_PSN_RELAY_RATE_TOTAL`) through the relay in total, every stream and datagram together, with the same burst and the same behaviour over it. Streams and datagrams share it fairly: datagrams have a share of half the total (a burst of half a second's worth) that streams never use, so a busy stream cannot shut datagrams out, and every byte, stream or datagram, still counts against the total, so streams wait for the datagrams' bytes. While both are busy datagrams get up to half and streams the rest; alone, either gets the whole rate. A datagram larger than half the total passes only when the total has room. Set it below your uplink or what your transfer allowance can carry; there is no default because it depends on the host. 0 means no limit; a negative value stops the server at start. `/api/stats` shows both caps under `limits` and what they held back in `relay_throttled_bytes` and `relay_dropped_bytes`. Not in v0.12.0. |
-| `-relay-rate-room` | `0` | With `-relay`, bytes per second (`RE_PSN_RELAY_RATE_ROOM`) through the relay for one room, all its streams and datagrams together, with the same burst and the same behaviour over it. It is one bucket per room, charged before the total, so one room cannot take the whole relay; a datagram it drops is counted as `relay_rate`. 0 means no limit; a negative value stops the server at start. Shown under `limits` in `/api/stats`; see [UDP guardrails](udp-guardrails.md#relay-byte-caps-and-load). |
-| `-dev-titles` | off | Accept development titles in HELLO: `DEVL`, five digits and `_00`, such as `DEVL00001_00`, the shape of an NP communication ID (`RE_PSN_DEV_TITLES`). Off, a HELLO with a title that starts with `DEVL` gets ERROR 1 and the server logs why. Rooms and boards of a development title are marked `"dev": true` in `/api/stats` and `/api/rooms`. For a throwaway test server; [`re-psn dev`](dev-server.md) turns it on, and a public server should leave it off. |
+| `-relay-rate` | `1048576` | With `-relay`, bytes per second (`OPEN_NET_RELAY_RATE`) through one relay stream in each direction, and through the relay from one player's datagrams. A token bucket with a burst of one second's worth: a stream over it waits before its bytes are passed on, so TCP slows the sender; a datagram over it is dropped and counted under `udp_drops.relay_rate`, so the UDP loop never waits. A datagram larger than one second's worth is always dropped. The default, 1 MiB/s (8 Mbit/s), is a generous bound chosen without measuring any game's peer traffic. 0 means no limit; a negative value stops the server at start. Not in v0.12.0. |
+| `-relay-rate-total` | `0` | With `-relay`, bytes per second (`OPEN_NET_RELAY_RATE_TOTAL`) through the relay in total, every stream and datagram together, with the same burst and the same behaviour over it. Streams and datagrams share it fairly: datagrams have a share of half the total (a burst of half a second's worth) that streams never use, so a busy stream cannot shut datagrams out, and every byte, stream or datagram, still counts against the total, so streams wait for the datagrams' bytes. While both are busy datagrams get up to half and streams the rest; alone, either gets the whole rate. A datagram larger than half the total passes only when the total has room. Set it below your uplink or what your transfer allowance can carry; there is no default because it depends on the host. 0 means no limit; a negative value stops the server at start. `/api/stats` shows both caps under `limits` and what they held back in `relay_throttled_bytes` and `relay_dropped_bytes`. Not in v0.12.0. |
+| `-relay-rate-room` | `0` | With `-relay`, bytes per second (`OPEN_NET_RELAY_RATE_ROOM`) through the relay for one room, all its streams and datagrams together, with the same burst and the same behaviour over it. It is one bucket per room, charged before the total, so one room cannot take the whole relay; a datagram it drops is counted as `relay_rate`. 0 means no limit; a negative value stops the server at start. Shown under `limits` in `/api/stats`; see [UDP guardrails](udp-guardrails.md#relay-byte-caps-and-load). |
+| `-dev-titles` | off | Accept development titles in HELLO: `DEVL`, five digits and `_00`, such as `DEVL00001_00`, the shape of an NP communication ID (`OPEN_NET_DEV_TITLES`). Off, a HELLO with a title that starts with `DEVL` gets ERROR 1 and the server logs why. Rooms and boards of a development title are marked `"dev": true` in `/api/stats` and `/api/rooms`. For a throwaway test server; [`open-net dev`](dev-server.md) turns it on, and a public server should leave it off. |
 | `-relay-force` | off | With `-relay`, send every stream through the relay, even between players on one network or with a public address, so a test can exercise the relay without two networks. Needs `-relay` (the server refuses to start without it) and logs a warning at start. For testing only; it uses this server's bandwidth. Datagrams are not forced: a client still switches a peer to the relay only after it has punched and heard nothing. |
-| `-no-peer-titles` | none | Comma-separated communication IDs (`RE_PSN_NO_PEER_TITLES`) of titles that use no peer traffic, for a title that runs its own game server or never uses peer sockets. For their players the server answers no UDP probe (so it records no UDP endpoint and nobody punches toward them), refuses relay datagrams and streams from or to them (a stream gets the "no relay" error and a datagram counts under `relay_disabled`), sends no relay route, and clears the relay flag in HELLO_ACK. Rooms, scores and everything else work as usual, and other titles on the server are unaffected. Each ID is 1 to 12 printable ASCII bytes; anything else stops startup. Not in v0.5.0. |
-| `-title-rules` | none | File of per-title rules (`RE_PSN_TITLE_RULES`): one JSON object, `{"version": 1, "defaults": {...}, "titles": {"<communication ID>": {...}}}`, at most 64 KiB and 256 titles, no access for group or others (0600, or 0400 on a container mount). A title entry may hold `max_rooms` (1 to 100000), `max_room_size` (1 to 255), `max_player_rooms` (1 to 64), `max_players` (1 to 100000), `peer` and `relay` (true or false) and a `note` for you (up to 80 printable ASCII bytes, never shown). An unknown field, a repeated key, a wrong `version` or a value out of range rejects the whole file. **`peer: false` treats a title as if it were in `-no-peer-titles` (no UDP probe, no relay, no relay route); `relay: false` turns off only the relay for that title (the probe still works). A title's own entry replaces `defaults` as a whole; `defaults` apply to every title with no entry. Rules only turn things off: `peer` or `relay` true never undoes `-no-peer-titles` or `-relay` off. `max_rooms` caps the open rooms of the title, `max_room_size` refuses a CREATE_ROOM that asks for more players, and `max_player_rooms` caps the rooms one player of the title may be in (create and join); each is refused with error 6, like `-max-rooms` and `-max-player-rooms`. The effective value is the smaller of the rule and the server's own (`-max-player-rooms 0` lets the rule apply as written), and `-max-rooms` still caps all titles together. `max_players` is read and shown but not applied.** The rules are read at each decision, so a reload applies to the next HELLO_ACK, GET_CAPS, probe, relay route, stream, relayed datagram, room create and room join; rooms already open stay open even above a lowered limit, and players stay in them; what was already sent or set up (a HELLO_ACK, a route, an open relay stream, a UDP endpoint already recorded) keeps what it got, and nobody is disconnected. The communication ID is what the client says in HELLO and is not checked, so rules limit honest titles and cap accidents; they are not access control. The status page's Game rules table (Host view) lists them and says whether the file is loaded. A bad file at start stops the server with a one-line error naming the file; on SIGHUP a bad file keeps the last good rules, logs a warning and the status page says the reload failed. First in v0.11.0. |
-| `-pass-key-file` | none | File of public keys (`RE_PSN_PASS_KEY_FILE`) that sign-in passes are checked against: one `<kid> <base64url key>` per line, at most 16, blank and `#` lines ignored, no access for group or others (0600, or 0400 on a container mount). Read again on SIGHUP; a bad file at reload keeps the old keys, and a key taken out of the file ends the passes it signed and the relay streams they cover (their holders need a new one). Needs `-pass-issuer` and `-pass-audience`. See [Sign-in passes](api.md#sign-in-passes). Not in v0.8.0. |
-| `-pass-issuer`, `-pass-audience` | none | The issuer and audience a pass must carry exactly (`RE_PSN_PASS_ISSUER`, `RE_PSN_PASS_AUDIENCE`), so a pass from another service or made for another server is refused. Both are required with `-pass-key-file`. |
-| `-require-pass` | none | What needs a pass (`RE_PSN_REQUIRE_PASS`): a comma-separated list of `relay` and `connect`. With `relay`, the relay carries streams and datagrams only between players who both hold a pass with the `relay` scope; everything else works as before (it does nothing without `-relay`). With `connect`, a connection is not a player until it has sent HELLO and then AUTH with a pass that has the `connect` scope: before that only AUTH, HEARTBEAT and GET_CAPS (the pass bit only) are answered, every other request gets ERROR 10, HELLO reserves no name, and the connection is closed 30 seconds after it was accepted if it has not signed in (a HEARTBEAT does not extend this). A client that predates AUTH is refused on purpose. See [Connect mode](api.md#connect-mode). Needs `-pass-key-file`. |
-| `-pass-revoked-file` | none | File of accounts to refuse (`RE_PSN_PASS_REVOKED_FILE`), one `github:<number>` or `discord:<number>` per line, at most 1 MiB, no access for group or others. Read again on SIGHUP: a listed account is refused at sign-in and its live control connections and open relay streams are closed. A file that group or others can access (anything but 0600 or 0400) fails the reload with a warning and the old list stays. |
-| `-pass-max-conns-per-sub` | 2 | Connections one signed-in account may hold (`RE_PSN_PASS_MAX_CONNS_PER_SUB`; 0 for no limit). |
-| `-pass-max-unauth-conns` | 64 | With `-require-pass connect`: connections that have not signed in yet, in total (`RE_PSN_PASS_MAX_UNAUTH_CONNS`; 0 for no limit, a negative value stops the server at start). A connection over the limit is closed when it is accepted. These connections also count against `-max-conns` and `-max-conns-per-addr`. Has no effect without `-require-pass connect`. |
-| `-pass-max-unauth-per-addr` | 4 | The same per remote address (`RE_PSN_PASS_MAX_UNAUTH_PER_ADDR`; an IPv6 address counts as its /64, behind a trusted proxy the address in the PROXY header). Players who share one public address (a LAN event, carrier NAT) share this allowance while they connect; raise it if that is a problem. A relay stream connection counts until its first frame arrives. |
-| `-lan-public-addr` | off | An IPv4 address (`RE_PSN_LAN_PUBLIC_ADDR`). For a server on a LAN with players on the internet: a player who connected from a private, carrier-grade NAT (100.64/10) or link-local address is given to players on public addresses as this address and that player's P2P port, instead of an address they cannot reach. The host must forward each such P2P port to the player. Players on private addresses are unaffected. An invalid value stops the server at start; logs the address at start. |
+| `-no-peer-titles` | none | Comma-separated communication IDs (`OPEN_NET_NO_PEER_TITLES`) of titles that use no peer traffic, for a title that runs its own game server or never uses peer sockets. For their players the server answers no UDP probe (so it records no UDP endpoint and nobody punches toward them), refuses relay datagrams and streams from or to them (a stream gets the "no relay" error and a datagram counts under `relay_disabled`), sends no relay route, and clears the relay flag in HELLO_ACK. Rooms, scores and everything else work as usual, and other titles on the server are unaffected. Each ID is 1 to 12 printable ASCII bytes; anything else stops startup. Not in v0.5.0. |
+| `-title-rules` | none | File of per-title rules (`OPEN_NET_TITLE_RULES`): one JSON object, `{"version": 1, "defaults": {...}, "titles": {"<communication ID>": {...}}}`, at most 64 KiB and 256 titles, no access for group or others (0600, or 0400 on a container mount). A title entry may hold `max_rooms` (1 to 100000), `max_room_size` (1 to 255), `max_player_rooms` (1 to 64), `max_players` (1 to 100000), `peer` and `relay` (true or false) and a `note` for you (up to 80 printable ASCII bytes, never shown). An unknown field, a repeated key, a wrong `version` or a value out of range rejects the whole file. **`peer: false` treats a title as if it were in `-no-peer-titles` (no UDP probe, no relay, no relay route); `relay: false` turns off only the relay for that title (the probe still works). A title's own entry replaces `defaults` as a whole; `defaults` apply to every title with no entry. Rules only turn things off: `peer` or `relay` true never undoes `-no-peer-titles` or `-relay` off. `max_rooms` caps the open rooms of the title, `max_room_size` refuses a CREATE_ROOM that asks for more players, and `max_player_rooms` caps the rooms one player of the title may be in (create and join); each is refused with error 6, like `-max-rooms` and `-max-player-rooms`. The effective value is the smaller of the rule and the server's own (`-max-player-rooms 0` lets the rule apply as written), and `-max-rooms` still caps all titles together. `max_players` is read and shown but not applied.** The rules are read at each decision, so a reload applies to the next HELLO_ACK, GET_CAPS, probe, relay route, stream, relayed datagram, room create and room join; rooms already open stay open even above a lowered limit, and players stay in them; what was already sent or set up (a HELLO_ACK, a route, an open relay stream, a UDP endpoint already recorded) keeps what it got, and nobody is disconnected. The communication ID is what the client says in HELLO and is not checked, so rules limit honest titles and cap accidents; they are not access control. The status page's Game rules table (Host view) lists them and says whether the file is loaded. A bad file at start stops the server with a one-line error naming the file; on SIGHUP a bad file keeps the last good rules, logs a warning and the status page says the reload failed. First in v0.11.0. |
+| `-pass-key-file` | none | File of public keys (`OPEN_NET_PASS_KEY_FILE`) that sign-in passes are checked against: one `<kid> <base64url key>` per line, at most 16, blank and `#` lines ignored, no access for group or others (0600, or 0400 on a container mount). Read again on SIGHUP; a bad file at reload keeps the old keys, and a key taken out of the file ends the passes it signed and the relay streams they cover (their holders need a new one). Needs `-pass-issuer` and `-pass-audience`. See [Sign-in passes](api.md#sign-in-passes). Not in v0.8.0. |
+| `-pass-issuer`, `-pass-audience` | none | The issuer and audience a pass must carry exactly (`OPEN_NET_PASS_ISSUER`, `OPEN_NET_PASS_AUDIENCE`), so a pass from another service or made for another server is refused. Both are required with `-pass-key-file`. |
+| `-require-pass` | none | What needs a pass (`OPEN_NET_REQUIRE_PASS`): a comma-separated list of `relay` and `connect`. With `relay`, the relay carries streams and datagrams only between players who both hold a pass with the `relay` scope; everything else works as before (it does nothing without `-relay`). With `connect`, a connection is not a player until it has sent HELLO and then AUTH with a pass that has the `connect` scope: before that only AUTH, HEARTBEAT and GET_CAPS (the pass bit only) are answered, every other request gets ERROR 10, HELLO reserves no name, and the connection is closed 30 seconds after it was accepted if it has not signed in (a HEARTBEAT does not extend this). A client that predates AUTH is refused on purpose. See [Connect mode](api.md#connect-mode). Needs `-pass-key-file`. |
+| `-pass-revoked-file` | none | File of accounts to refuse (`OPEN_NET_PASS_REVOKED_FILE`), one `github:<number>` or `discord:<number>` per line, at most 1 MiB, no access for group or others. Read again on SIGHUP: a listed account is refused at sign-in and its live control connections and open relay streams are closed. A file that group or others can access (anything but 0600 or 0400) fails the reload with a warning and the old list stays. |
+| `-pass-max-conns-per-sub` | 2 | Connections one signed-in account may hold (`OPEN_NET_PASS_MAX_CONNS_PER_SUB`; 0 for no limit). |
+| `-pass-max-unauth-conns` | 64 | With `-require-pass connect`: connections that have not signed in yet, in total (`OPEN_NET_PASS_MAX_UNAUTH_CONNS`; 0 for no limit, a negative value stops the server at start). A connection over the limit is closed when it is accepted. These connections also count against `-max-conns` and `-max-conns-per-addr`. Has no effect without `-require-pass connect`. |
+| `-pass-max-unauth-per-addr` | 4 | The same per remote address (`OPEN_NET_PASS_MAX_UNAUTH_PER_ADDR`; an IPv6 address counts as its /64, behind a trusted proxy the address in the PROXY header). Players who share one public address (a LAN event, carrier NAT) share this allowance while they connect; raise it if that is a problem. A relay stream connection counts until its first frame arrives. |
+| `-lan-public-addr` | off | An IPv4 address (`OPEN_NET_LAN_PUBLIC_ADDR`). For a server on a LAN with players on the internet: a player who connected from a private, carrier-grade NAT (100.64/10) or link-local address is given to players on public addresses as this address and that player's P2P port, instead of an address they cannot reach. The host must forward each such P2P port to the player. Players on private addresses are unaffected. An invalid value stops the server at start; logs the address at start. |
 | `-db` | `off` | Score storage: `off` or `memory`, which both keep scores in memory, or `file:PATH`, which keeps them in a JSON file at that absolute path across restarts. See [Storage](#storage). |
 | `-db-file` | none | Read the `-db` setting from this file instead. Set `-db` or `-db-file`, not both. |
 | `-log-level` | `info` | `debug` (room and relay events), `info` (connects, hellos, disconnects), `warn` (refusals and warnings) or `error`. UDP drops use aggregate counters; see [UDP guardrails](udp-guardrails.md#drop-counters). |
@@ -140,7 +140,7 @@ The same suite checks
 escaping, authentication and the actual rendered hashes. `python3 -m unittest tools.test_status` checks palette parity;
 `node --test tools/status.test.js` checks custom colour validation and stored settings. The optional
 `tools/status_browser_check.mjs` uses the existing Chromium DevTools helper against an owned loopback
-`TestStatusBrowserFixture` (set `RE_PSN_STATUS_BROWSER_READY` to a fresh ready-file path). This fixture creates a room
+`TestStatusBrowserFixture` (set `OPEN_NET_STATUS_BROWSER_READY` to a fresh ready-file path). This fixture creates a room
 and score over real loopback TCP, writes its ephemeral HTTP URL to that file, and exits when the file is removed or after
 two minutes. Its token is the public synthetic string `synthetic-status-token`, never a deployment credential.
 The check takes a Chromium debug port, that URL with the synthetic token, and an artifact directory. Do not aim it at
@@ -148,7 +148,7 @@ a deployed server: it changes browser preferences and tests deliberate refresh f
 
 ### Public rooms feed
 
-To publish the room list, enable `-public-rooms` or set `RE_PSN_PUBLIC_ROOMS=true` alongside `-http`. The option is off
+To publish the room list, enable `-public-rooms` or set `OPEN_NET_PUBLIC_ROOMS=true` alongside `-http`. The option is off
 by default, and the server refuses to start if you enable it without a status address. Anyone who can reach `/api/rooms`
 can see the online IDs of public-room members, just as token holders see them on the status page. Invite-only rooms are
 excluded. The status token still protects every other path, including `/api/stats`.
@@ -162,7 +162,7 @@ See [Public rooms](api.md#public-rooms) for the HTTP contract.
 
 ### Metrics
 
-`-metrics` (or `RE_PSN_METRICS=true`) adds `/metrics` to the status listener, in the Prometheus text format, for a
+`-metrics` (or `OPEN_NET_METRICS=true`) adds `/metrics` to the status listener, in the Prometheus text format, for a
 Prometheus server or any scraper that reads it. It is off by default, and the server refuses to start if you enable it
 without `-http`. It follows the same token rule as `/api/stats`: with `-http-token` set, a scrape must send
 `Authorization: Bearer <token>` (in Prometheus, `authorization: { credentials: ... }` or `credentials_file`), and
@@ -175,7 +175,7 @@ replies), accepted UDP probes, relayed datagrams and relay bytes. No online ID, 
 communication ID or token appears in it, as a value or as a label; the only labels are `visibility` and `reason`, from
 fixed lists. Every value is read into the same one-second snapshot as `/api/stats`, so a value both report agrees; some,
 such as open connections, relay streams and accepted probes, are not in `/api/stats`. Counters reset when the server restarts;
-`re_psn_start_time_seconds` says when that was. [Metrics](api.md#metrics) lists every metric.
+`open_net_start_time_seconds` says when that was. [Metrics](api.md#metrics) lists every metric.
 
 ## UDP source address
 
@@ -188,7 +188,7 @@ address (the same household or carrier NAT). It also refuses players whose UDP l
 than their TCP (multi-WAN routers that balance per connection, some carrier NAT): their probes go unanswered, so other
 players on other networks get the address TCP shows instead of the router's mapping. The first refused probe per player is
 logged at warn level (`UDP probe refused`, with both addresses and the flag that turns the check off). If you see it for real players, `-udp-any-source` turns the
-check off. The same check means UDP must reach re-psn with the player's own address: published straight to the host (see
+check off. The same check means UDP must reach open-net with the player's own address: published straight to the host (see
 the next section), not through a proxy or port forwarder that rewrites the source. A TCP proxy without `-trusted-proxies`
 makes every player look like the proxy, so every probe is refused.
 
@@ -198,15 +198,15 @@ on the same network, who send UDP to it.
 
 ## Behind a reverse proxy
 
-The release archives carry an `examples/` folder (in this repository, [deploy/](../deploy/README.md)): `re-psn.env.example` (every setting, commented, with its
-default; copy it to `re-psn.env`), `re-psn.service` (a systemd unit, reading `/etc/psnr/psnr.env` then `/etc/re-psn/re-psn.env`) and configs for Traefik, nginx
+The release archives carry an `examples/` folder (in this repository, [deploy/](../deploy/README.md)): `open-net.env.example` (every setting, commented, with its
+default; copy it to `open-net.env`), `open-net.service` (a systemd unit, reading `/etc/psnr/psnr.env` then `/etc/open-net/open-net.env`) and configs for Traefik, nginx
 and HAProxy. A [Caddy status-page example](../deploy/caddy/README.md) is in the v0.4.0 archives and later;
 v0.3.0 and earlier archives do not contain it. Only the Traefik one has been run (see below).
 
 Without a proxy nothing changes. With one, the server must learn the real player address, or every player looks like the proxy
 (`-max-conns-per-addr` trips for everyone, and the address other players receive is wrong).
 
-- **Game TCP port:** have the proxy send a PROXY protocol v2 (or v1) header and start re-psn with `-trusted-proxies <proxy address>
+- **Game TCP port:** have the proxy send a PROXY protocol v2 (or v1) header and start open-net with `-trusted-proxies <proxy address>
   -proxy-protocol`. A peer in the list must send a header: one that sends none is closed, so a misconfigured proxy cannot make
   everyone look like one address. A header from a peer that is not in the list is not believed.
 - **UDP:** not proxied. Publish UDP straight to the host (the address probes need the player's own source address). A
@@ -217,7 +217,7 @@ Without a proxy nothing changes. With one, the server must learn the real player
 - **The list is trust.** Put only your own proxies in it. A list that includes `0.0.0.0/0` lets any client claim any address; the
   server logs a warning at start if it sees one.
 
-Traefik, with a TCP router sending PROXY protocol v2 to re-psn (tested with Traefik 3.1 under Podman: the HELLO reply and the log
+Traefik, with a TCP router sending PROXY protocol v2 to open-net (tested with Traefik 3.1 under Podman: the HELLO reply and the log
 showed the client's own address, and a forged `X-Forwarded-For` on the status page was not believed):
 
 ```yaml
@@ -231,11 +231,11 @@ tcp:
         servers: [{address: "127.0.0.1:36100"}]
 ```
 
-with `RE_PSN_TRUSTED_PROXIES=127.0.0.1` and `RE_PSN_PROXY_PROTOCOL=true`. The example in [deploy/traefik/dynamic.yml](../deploy/traefik/dynamic.yml) has
-re-psn listen behind Traefik on `127.0.0.1:36200` instead, so both fit on one host.
+with `OPEN_NET_TRUSTED_PROXIES=127.0.0.1` and `OPEN_NET_PROXY_PROTOCOL=true`. The example in [deploy/traefik/dynamic.yml](../deploy/traefik/dynamic.yml) has
+open-net listen behind Traefik on `127.0.0.1:36200` instead, so both fit on one host.
 
 nginx (`proxy_protocol on;` in a `stream` block, which sends PROXY protocol **v1**) and HAProxy
-(`send-proxy-v2` on the server line; a health check to re-psn needs `check-send-proxy` as well) work the same way but have not been run here. re-psn
+(`send-proxy-v2` on the server line; a health check to open-net needs `check-send-proxy` as well) work the same way but have not been run here. open-net
 accepts v1 and v2. A v2 header must describe a TCP stream: a datagram or unassigned family or transport is refused and the connection closed.
 
 The [Caddy example](../deploy/caddy/README.md) uses stock Caddy 2 for HTTP only and starts on loopback. It keeps game TCP
@@ -251,20 +251,20 @@ before forwarding and uses the status page's existing token check. It has not be
 
 ## Environment variables
 
-Every flag can be set as `RE_PSN_<FLAG>`, upper case, dashes as underscores: `-max-rooms` is `RE_PSN_MAX_ROOMS`, `-tcp-addr`
-is `RE_PSN_TCP_ADDR`, `-v` is `RE_PSN_V`. A variable that is set but empty counts as set, so `RE_PSN_HTTP=` keeps the status
+Every flag can be set as `OPEN_NET_<FLAG>`, upper case, dashes as underscores: `-max-rooms` is `OPEN_NET_MAX_ROOMS`, `-tcp-addr`
+is `OPEN_NET_TCP_ADDR`, `-v` is `OPEN_NET_V`. A variable that is set but empty counts as set, so `OPEN_NET_HTTP=` keeps the status
 page off even when `PSNR_HTTP` is set. A number or true/false that does not parse stops the server at start with a message naming the variable it read.
 Booleans take `true` or `false` (also `1`, `0`).
 
-The old names, `PSNR_<FLAG>`, still work. The order is: the flag on the command line, then `RE_PSN_<FLAG>`, then
+The old names, `PSNR_<FLAG>`, still work. The order is: the flag on the command line, then `OPEN_NET_<FLAG>`, then
 `PSNR_<FLAG>`, then the default; set-but-empty counts as set for both names. When the server reads an old name it logs a
 warning at start naming the old and the new variable, once per variable. When both are set with different values it uses
-`RE_PSN_<FLAG>` and logs a warning saying so. These warnings name variables only, never their values. Rename the old
+`OPEN_NET_<FLAG>` and logs a warning saying so. These warnings name variables only, never their values. Rename the old
 variables when convenient; nothing else changes. Settings added after the rename, such as
-`RE_PSN_TRUST_CF_CONNECTING_IP`, have no old name: the server ignores `PSNR_TRUST_CF_CONNECTING_IP` and logs a warning.
+`OPEN_NET_TRUST_CF_CONNECTING_IP`, have no old name: the server ignores `PSNR_TRUST_CF_CONNECTING_IP` and logs a warning.
 
 The Docker image has no fixed flags: it is configured only by these variables. The status page is off, and not reachable from
-the host, until you set `RE_PSN_HTTP` (for example `0.0.0.0:36101` inside the container) and `RE_PSN_HTTP_TOKEN`; the compose file
+the host, until you set `OPEN_NET_HTTP` (for example `0.0.0.0:36101` inside the container) and `OPEN_NET_HTTP_TOKEN`; the compose file
 shows the lines. A token set this way is visible to `docker inspect` and to other users on the host (process list, for a
 native run), so treat the token as protecting a status page on a trusted machine, not as a secret that survives a shared host.
 If you change a port, change it in the compose `ports` list as well, and in your firewall rule.
@@ -333,7 +333,7 @@ refuses a fresh pass as `not yet valid`. A clock ahead of the login service's cu
 stops being accepted 3540 s after it was made instead of 3660. Only a clock ahead by the pass's whole life plus 60 s (3660 s for a pass of the longest life) refuses a fresh pass, as `expired`.
 
 **Why a pass was refused.** The player gets only ERROR 10, with no reason. The reason is in the server log, at warn level, so it shows at the default
-`-log-level info`. Read stderr in the terminal, `journalctl -u re-psn.service` for the supplied systemd unit, or the file set by `-log-file`.
+`-log-level info`. Read stderr in the terminal, `journalctl -u open-net.service` for the supplied systemd unit, or the file set by `-log-file`.
 
 ```
 level=WARN msg="pass refused" reason="not yet valid" client=17 skipped_since_last_line=0
@@ -416,8 +416,8 @@ See also [connecting.md](connecting.md): the ways players can reach the server, 
 rules. By hand, from an admin terminal:
 
 ```bat
-netsh advfirewall firewall add rule name=re-psn dir=in action=allow protocol=TCP localport=36100 program="C:\path\to\re-psn\server\re-psn.exe"
-netsh advfirewall firewall add rule name=re-psn dir=in action=allow protocol=UDP localport=36100 program="C:\path\to\re-psn\server\re-psn.exe"
+netsh advfirewall firewall add rule name=open-net dir=in action=allow protocol=TCP localport=36100 program="C:\path\to\open-net\server\open-net.exe"
+netsh advfirewall firewall add rule name=open-net dir=in action=allow protocol=UDP localport=36100 program="C:\path\to\open-net\server\open-net.exe"
 ```
 
 On Linux, `setup.sh` prints the commands if a firewall is on:
@@ -432,7 +432,7 @@ game goes online Windows asks whether to allow it; allow it on the network
 type you play on (private, or public too). Or add the rule ahead of time:
 
 ```bat
-netsh advfirewall firewall add rule name="re-psn game" dir=in action=allow program="C:\path\to\game.exe"
+netsh advfirewall firewall add rule name="open-net game" dir=in action=allow program="C:\path\to\game.exe"
 ```
 
 On Linux: `sudo ufw allow 3658` (both protocols).
@@ -442,17 +442,17 @@ On Linux: `sudo ufw allow 3658` (both protocols).
 
 ## Storage
 
-Scores are kept by a storage backend that `-db` (or `RE_PSN_DB`) picks:
+Scores are kept by a storage backend that `-db` (or `OPEN_NET_DB`) picks:
 
 - `off` (the default) and `memory` are the same thing: scores live in memory and a restart empties every board.
 - `file:PATH` keeps the scores in memory and in a JSON file at `PATH`, which must be an absolute path, so they survive a
-  restart. For the systemd unit use `RE_PSN_DB=file:/var/lib/psnr/scores.json`: its state directory keeps the name
-  `/var/lib/psnr` (`StateDirectory=psnr`) for existing installs. In the Docker image the folder is `/var/lib/re-psn`
+  restart. For the systemd unit use `OPEN_NET_DB=file:/var/lib/psnr/scores.json`: its state directory keeps the name
+  `/var/lib/psnr` (`StateDirectory=psnr`) for existing installs. In the Docker image the folder is `/var/lib/open-net`
   instead ([public-compose.md](public-compose.md#optional-scores-across-restarts)).
 
 A setting that starts with `sqlite:`, `postgres://`, `postgresql://` or `mysql://` stops the server at start with a message
 saying that backend is not built yet; anything else stops it as a bad setting. Because a connection string can hold a
-password, `-db-file` (or `RE_PSN_DB_FILE`) reads the setting from a file instead, and the server never prints the setting or
+password, `-db-file` (or `OPEN_NET_DB_FILE`) reads the setting from a file instead, and the server never prints the setting or
 the file's contents: errors name the variable, the scheme and the file's path only. If the score store fails, a score
 request gets ERROR 6 and the failure is logged at warn level.
 
@@ -491,14 +491,14 @@ A save never writes into the score file: it writes a new file beside it and rena
   to 30 seconds old). Do not copy the `.scores.json.tmp-*` files: they are saves in progress. Keep the copies private:
   they hold every player's online ID and comments. On Windows, a save can fail while a copy program holds the file
   open; the server logs it at warn level and tries again 30 seconds later.
-- **Backup with nothing missing:** stop the server (SIGINT or SIGTERM; `sudo systemctl stop re-psn` for the unit), which
+- **Backup with nothing missing:** stop the server (SIGINT or SIGTERM; `sudo systemctl stop open-net` for the unit), which
   saves the last scores, copy the file, then start it again.
 - **Restore:** stop the server first. A running server keeps the boards in memory, and its next save would replace the
   file you put back. Put the backup at `PATH` as root, as a regular file (not a symbolic link), owned by the user the
   server runs as and not writable by group or others. The systemd unit runs as a dynamic user, so copy it in and give
   it the state folder's owner: `sudo install -m 600 /srv/backup/scores-DATE.json /var/lib/psnr/scores.json` and then
   `sudo chown --reference=/var/lib/psnr/ /var/lib/psnr/scores.json`. In the Docker image the file goes in the
-  `re-psn-scores` volume, mode 600 and owned by 10001. Then start the server: it reads the file, and one it cannot use
+  `open-net-scores` volume, mode 600 and owned by 10001. Then start the server: it reads the file, and one it cannot use
   stops the start with a message naming the fault and is left as it is, so you can put another copy in its place.
 - These steps follow how the server writes the file (`server/store/file.go`); they have not been run on a real system.
 - **Empty boards instead:** move the file away while the server is stopped; the next start creates a new one.
@@ -517,21 +517,21 @@ listeners within a bounded cleanup period. Rooms are lost on restart, and scores
 for probe responses, supervisor settings and the limits of this check.
 
 Once the game ports are bound, the server writes a pidfile, `<port>.pid` (the TCP port), mode 0600, in
-`$XDG_RUNTIME_DIR/re-psn/`, or in `re-psn-<uid>/` under the temp directory when that variable is not set. The file holds the
+`$XDG_RUNTIME_DIR/open-net/`, or in `open-net-<uid>/` under the temp directory when that variable is not set. The file holds the
 pid, the process start time, the executable and the TCP address; a graceful stop removes it. If the directory is not owned
 by you, is open to other users or is a symlink, the server logs a warning and writes no pidfile. A file left by a process
 that is gone is replaced.
 
-When the port is busy, the server still exits 1, and if the pidfile names a running re-psn of yours the message says so:
-`port 36100 is in use by an earlier re-psn (pid 4242, started ...); stop it, or run with -replace`. With `-replace` it sends
+When the port is busy, the server still exits 1, and if the pidfile names a running open-net of yours the message says so:
+`port 36100 is in use by an earlier open-net (pid 4242, started ...); stop it, or run with -replace`. With `-replace` it sends
 that process SIGTERM, waits up to 10 s for the port, and starts. It signals only a process that passes every check: the
 pidfile parses, the pid is running, it is yours, its start time matches the file's (so a reused pid is not signalled), and
-its program is named like this one or starts with `re-psn`. Anything else, or a port still busy after 10 s, stops the new
+its program is named like this one or starts with `open-net`. Anything else, or a port still busy after 10 s, stops the new
 server with a message naming what it found. It never sends SIGKILL. The same goes for the UDP port. `-replace` is Linux
 only: on Windows and macOS it exits with a message.
 
 The AppImage takes the same flag. Started twice from a file manager, the first copy keeps running without a terminal and
-the second cannot bind; `./re-psn-vX.Y.Z-x86_64.AppImage -replace` stops the first and takes its place.
+the second cannot bind; `./open-net-vX.Y.Z-x86_64.AppImage -replace` stops the first and takes its place.
 
 ## State, backup, upgrade
 

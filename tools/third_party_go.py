@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Write THIRD-PARTY-GO.txt: the licence texts of what the Go programs of a release contain.
 
-Go programs in the release archives (re-psn, re-psn-host and re-psn-app) are built from the Go standard library and,
+Go programs in the release archives (open-net, open-net-host and open-net-app) are built from the Go standard library and,
 for the app, from modules of app/go.mod. This script runs no Go. It reads files that the release workflow made with
 the toolchain that builds, one per program and target:
 
-    GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go list -mod=readonly -deps -json ./cmd/re-psn-app > app-windows-amd64.json
+    GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go list -mod=readonly -deps -json ./cmd/open-net-app > app-windows-amd64.json
 
 and prints, standard library first, one entry for every module that any of the lists links (the main module is left
 out), with the full text of the licence files in the module's directory (the `Dir` that `go list` reports, in the
@@ -175,12 +175,12 @@ def build(lists, requires, sums, goroot_licence, go_version):
         "THIRD-PARTY LICENCES OF THE GO PROGRAMS",
         RULE,
         "",
-        "The Go programs of re-psn (the server, re-psn-host and re-psn-app) are built from the Go standard library",
-        "and, for re-psn-app, from the modules listed here. Each entry gives the module, its version and the full text",
+        "The Go programs of open-net (the server, open-net-host and open-net-app) are built from the Go standard library",
+        "and, for open-net-app, from the modules listed here. Each entry gives the module, its version and the full text",
         "of the licence and notice files that came with it. The list is the union of what the build of every shipped",
         "operating system and architecture links, so one binary can hold fewer modules; the labels after \"Linked in\"",
-        "say which build links a module (app is re-psn-app; server is re-psn and re-psn-host, which use the standard",
-        "library only). The native window program re-psn-window is covered by THIRD-PARTY-WINDOW.txt, the other",
+        "say which build links a module (app is open-net-app; server is open-net and open-net-host, which use the standard",
+        "library only). The native window program open-net-window is covered by THIRD-PARTY-WINDOW.txt, the other",
         "components by NOTICE.md.",
         "",
         "Modules: %d. Built with: %s." % (len(mods), go_version.strip() or "unknown Go version"),

@@ -19,8 +19,8 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/undecuple/re-psn/app/internal/servers"
-	"github.com/undecuple/re-psn/app/internal/tui"
+	"github.com/undecuple/open-net/app/internal/servers"
+	"github.com/undecuple/open-net/app/internal/tui"
 )
 
 var watchedServer = servers.Entry{
@@ -30,7 +30,7 @@ var watchedServer = servers.Entry{
 func partnerTestServer(t *testing.T, entries []servers.Entry, fetch func(context.Context, string) (tui.PartnerFeed, error)) *Server {
 	t.Helper()
 	dir := t.TempDir()
-	path := filepath.Join(dir, "re-psn.ini")
+	path := filepath.Join(dir, "open-net.ini")
 	if err := servers.Save(servers.PathFor(path), &servers.List{Entries: entries}); err != nil {
 		t.Fatal(err)
 	}
@@ -594,7 +594,7 @@ func (l *pollerTestListener) Addr() net.Addr {
 func TestServeStartsPartnerPoller(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		dir := t.TempDir()
-		path := filepath.Join(dir, "re-psn.ini")
+		path := filepath.Join(dir, "open-net.ini")
 		if err := servers.Save(servers.PathFor(path), &servers.List{Entries: []servers.Entry{watchedServer}}); err != nil {
 			t.Fatal(err)
 		}

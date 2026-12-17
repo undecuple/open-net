@@ -1,11 +1,11 @@
-# Add re-psn to a ps3recomp port
+# Add open-net to a ps3recomp port
 
 A one-page start for a developer whose game is a [ps3recomp](https://github.com/sp00nznet/ps3recomp) port. ps3recomp
-already contains the bridge from its NP modules to re-psn and a copy of re-psn's C client; your port mostly has to start
+already contains the bridge from its NP modules to open-net and a copy of open-net's C client; your port mostly has to start
 it with the right settings. Everything about ps3recomp below was read from its source at commit
 [`e85647a3`](https://github.com/sp00nznet/ps3recomp/tree/e85647a3) (2026-11-22). That is source reading, not a game run:
 check your own revision, because later ones can differ. For other runtimes and direct use of the C client, see
-[Integrating re-psn into a recompiled game](integrating.md). A port that adds its own two-player mode, beside the NP
+[Integrating open-net into a recompiled game](integrating.md). A port that adds its own two-player mode, beside the NP
 modules, can use the [pair kit](pair-kit.md) (vendor `psnr_pair.c` and `psnr_peer.c` next to the same `psnr.c`) and, for a deterministic
 game, the [lockstep kit](lockstep-kit.md) on top of it (`psnr_lockstep.c`), or the [room kit](room-kit.md) for up to 8 players.
 
@@ -23,7 +23,7 @@ works. The full list is in [integrating.md](integrating.md#not-covered).
 
 - A ps3recomp revision that has the network bridge: `libs/network/np_psnr.c` and the client copy in
   `libs/network/psnr/`, with [ps3recomp#200](https://github.com/sp00nznet/ps3recomp/pull/200) merged.
-- A re-psn server: a [release](https://github.com/undecuple/re-psn/releases) or a build from this repository.
+- A open-net server: a [release](https://github.com/undecuple/open-net/releases) or a build from this repository.
 - Nothing else from this repository. ps3recomp's CMake already compiles its own `psnr.c`; **do not link a second
   `psnr.c`**, or the two copies' symbols clash.
 
@@ -34,7 +34,7 @@ but this pairing has not been run here. Updating that copy is a change in ps3rec
 
 ## Build
 
-There is no re-psn switch to turn on. ps3recomp's `CMakeLists.txt` collects `libs/network/*.c` recursively, so the bridge
+There is no open-net switch to turn on. ps3recomp's `CMakeLists.txt` collects `libs/network/*.c` recursively, so the bridge
 and the client copy are in the `ps3recomp_runtime` library, and on Windows it links `ws2_32`.
 
 | Platform | Compiler | Notes |
@@ -123,8 +123,8 @@ the game's own menu.
 | `comm_id` | nothing | Not a setting. The bridge takes it from the game's own `sceNpMatching2CreateContext` or `sceNpScoreCreateTitleCtx` call. |
 | `report_rtt` | nothing | Not used: the stock bridge never reports round trips (its client copy has no `psnr_report_rtt`). |
 
-The file name and keys are your port's choice; re-psn's C client and ps3recomp read no ini file. The desktop app's own
-`re-psn.ini` is a different file and no game reads it.
+The file name and keys are your port's choice; open-net's C client and ps3recomp read no ini file. The desktop app's own
+`open-net.ini` is a different file and no game reads it.
 
 ## Title identity
 
@@ -147,7 +147,7 @@ process uses the first one's connection. It is the ID from the game, not a disc 
 
 ## Run locally
 
-The quickest start is [`re-psn dev`](dev-server.md): a throwaway server on this PC with no settings, no token and the relay
+The quickest start is [`open-net dev`](dev-server.md): a throwaway server on this PC with no settings, no token and the relay
 and status page on. The bridge sends the game's own ID (see above), which that server accepts like any other; the `DEVL`
 development IDs matter for a game that picks its own, such as one using the [pair kit](pair-kit.md). The rest of this
 section starts a server by hand, for the settings you choose.
@@ -155,13 +155,13 @@ section starts a server by hand, for the settings you choose.
 Start a server on one machine. With a release (Linux):
 
 ```sh
-./re-psn -addr 127.0.0.1:36100 -v
+./open-net -addr 127.0.0.1:36100 -v
 ```
 
 On Windows, from the unpacked `.zip`:
 
 ```bat
-re-psn.exe -addr 127.0.0.1:36100 -v
+open-net.exe -addr 127.0.0.1:36100 -v
 ```
 
 From a checkout instead: `go run ./server -addr 127.0.0.1:36100 -v`. `-v` (the same as `-log-level debug`) adds room events
@@ -216,9 +216,9 @@ Summarised from ps3recomp's `docs/ONLINE.md`, "What is implemented", at `e85647a
 
 | Module | In the stock bridge |
 |---|---|
-| sceNpMatching2 | Contexts; rooms on re-psn: search, create/join, leave, kick, room data, room messages. One server and one world, answered locally. Callbacks come from `cellSysutilCheckCallback`. |
-| sceNpScore | Title and transaction contexts; record score, ranking by range and by NP ID, sync and async, on re-psn leaderboards. |
-| sceNp manager | Reports ONLINE when re-psn is set; a ticket request fails at once (re-psn issues none). |
+| sceNpMatching2 | Contexts; rooms on open-net: search, create/join, leave, kick, room data, room messages. One server and one world, answered locally. Callbacks come from `cellSysutilCheckCallback`. |
+| sceNpScore | Title and transaction contexts; record score, ranking by range and by NP ID, sync and async, on open-net leaderboards. |
+| sceNp manager | Reports ONLINE when open-net is set; a ticket request fails at once (open-net issues none). |
 | sys_net | P2P sockets become plain UDP and TCP on `PS3_NET_P2P_PORT`. |
 | sceNpLookup, cellSysutilAvc2 | Answered locally; voice carries no audio. |
 
@@ -237,12 +237,12 @@ errors, a dropped connection to not connected, and every other error to a bad re
 - Replies and pushes become guest callbacks inside `np_psnr_pump`, which `cellSysutilCheckCallback` calls (and Score's
   poll and wait calls), so they arrive on the thread the title polls from. Keep it that way: do not call guest callbacks
   from a thread of your own.
-- re-psn's invite codes (SET_ROOM_ACCESS, JOIN_BY_CODE) have no Matching2 mapping in the bridge, and NP room passwords or
+- open-net's invite codes (SET_ROOM_ACCESS, JOIN_BY_CODE) have no Matching2 mapping in the bridge, and NP room passwords or
   flags do not become invite codes.
 
 ## Known limits of the stock bridge
 
-These are in ps3recomp's bridge (`libs/network/np_psnr.c` and its client copy), not in the re-psn server; fixing them is
+These are in ps3recomp's bridge (`libs/network/np_psnr.c` and its client copy), not in the open-net server; fixing them is
 a ps3recomp change.
 
 - **One connection attempt per process, and it blocks.** The first context start connects on the game's thread: name
@@ -250,9 +250,9 @@ a ps3recomp change.
   offline until the game is restarted.
 - **No reconnect.** When the connection drops, pending requests fail and the bridge stays offline for the rest of the run.
 - **8 peers.** The punch and relay table holds 8 peers and entries are never freed, so after 8 different players in one
-  run, new peers get no hole punching and no relay. A re-psn room can hold up to 255 members.
+  run, new peers get no hole punching and no relay. A open-net room can hold up to 255 members.
 - **No source check on relay datagrams.** The bridge unwraps any relay-shaped datagram, whatever address it came from, so a
-  room member can send one that looks like it came from another member. Current re-psn clients check the source with
+  room member can send one that looks like it came from another member. Current open-net clients check the source with
   `psnr_relay_unwrap_from` ([integrating.md](integrating.md#peer-sockets-nat-and-relay)).
 - **No capabilities, sign-in passes or round trips.** The client copy sends no GET_CAPS, AUTH or round-trip report. A server
   run with `-require-pass connect` answers the bridge's requests with error 10, and `-require-pass relay` refuses its
@@ -268,6 +268,6 @@ The [NAT lab](../lab/README.md) reproduces routers in Docker for the transport, 
 ## Licences and credits
 
 The C client in `client/` is under the MIT licence in [client/LICENSE](../client/LICENSE), which carries two copyright
-lines: the original psnr author's and re-psn's. Keep both lines with a client copy inside a port, and keep the credits in
-[NOTICE.md](../NOTICE.md). The rest of re-psn (the server, the app and the tools) is AGPL-3.0-or-later
+lines: the original psnr author's and open-net's. Keep both lines with a client copy inside a port, and keep the credits in
+[NOTICE.md](../NOTICE.md). The rest of open-net (the server, the app and the tools) is AGPL-3.0-or-later
 ([LICENSE](../LICENSE)); a port that only builds in the client is not affected by that. ps3recomp has its own licence and credits in its repository.

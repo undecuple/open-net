@@ -1,21 +1,21 @@
-# re-psn documentation
+# open-net documentation
 
-An index of the pages in this folder and the READMEs in the other folders, grouped by what you want to do. re-psn has
+An index of the pages in this folder and the READMEs in the other folders, grouped by what you want to do. open-net has
 no account of its own. Players and operators choose which servers to use; the project runs one public server,
-[re:psn official](https://re-psn.undecuple.com/). The [project README](../README.md) has the overview.
+[open-net official](https://re-psn.undecuple.com/). The [project README](../README.md) has the overview.
 
 ## Where to start
 
 | You want to | Read first | Then |
 |---|---|---|
 | Play on a server | [Desktop app](../app/README.md) | [Connecting players](connecting.md) if you cannot connect |
-| Test your game's online play on one PC | [The development server](dev-server.md) (`re-psn dev`, no settings) | The [pair kit](pair-kit.md) |
+| Test your game's online play on one PC | [The development server](dev-server.md) (`open-net dev`, no settings) | The [pair kit](pair-kit.md) |
 | Run a server for friends | [Running the server](running.md) | [Connecting players](connecting.md) |
 | Run a server open to the internet | [Running a server that the internet can reach](public-server.md) | [Operating a public server](operating.md) |
-| Add online play to a ps3recomp port | [Add re-psn to a ps3recomp port](recomp-quickstart.md) (one page) | [Integrating](integrating.md#acceptance-checks-before-claiming-a-title-works) for the checks before you call it working |
+| Add online play to a ps3recomp port | [Add open-net to a ps3recomp port](recomp-quickstart.md) (one page) | [Integrating](integrating.md#acceptance-checks-before-claiming-a-title-works) for the checks before you call it working |
 | Add online play to another port | [Integrating](integrating.md) (choose a path), then [Write your own runtime adapter](runtime-adapter.md) | The [SDK guide](sdk-guide.md) as a reference, chapter by chapter |
 | Write a client in another language | [Protocol guide](api.md) | [Protocol specification](protocol.md) |
-| Change re-psn itself | [Developer guide](developers.md) (set up in 10 minutes) | [Code map](code-map.md) to find the code |
+| Change open-net itself | [Developer guide](developers.md) (set up in 10 minutes) | [Code map](code-map.md) to find the code |
 
 Words such as title, online ID, room, push, PROBE, PUNCH, relay and pass are explained in the
 [SDK guide's glossary](sdk-guide.md#18-glossary).
@@ -24,9 +24,9 @@ Words such as title, online ID, room, push, PROBE, PUNCH, relay and pass are exp
 
 - [Connecting players](connecting.md): the ways players can reach a server (one LAN, port forward, public address, VPN, reverse proxy).
 - [Servers you can try](servers.md) lists addresses that operators share for players to add by hand.
-- [Optional desktop client](client-ui.md): run `re-psn-app` to open the Windows/Linux client in its own window when `re-psn-window` is installed beside it, otherwise in your browser.
+- [Optional desktop client](client-ui.md): run `open-net-app` to open the Windows/Linux client in its own window when `open-net-window` is installed beside it, otherwise in your browser.
 - [Desktop app](../app/README.md): the optional app for Play, Host or Both, local trophies and authenticated friends.
-- [Features](features.md): what re-psn does today and what is planned, with the evidence for each row.
+- [Features](features.md): what open-net does today and what is planned, with the evidence for each row.
 
 ## Host a server
 
@@ -40,14 +40,14 @@ Words such as title, online ID, room, push, PROBE, PUNCH, relay and pass are exp
 - [UDP rate limits and drop counters](udp-guardrails.md): the packet allowance per UDP source and its counters.
 - [The xlive listener](xlive.md): an optional listener for Xbox 360 recomps that use the xlive session protocol, and how it maps onto rooms.
 - [fail2ban for the status page](fail2ban.md): an optional example that blocks sources of refused status-page tokens.
-- [Running re-psn beside a title's own server](side-service.md): using re-psn as a side service for the platform layer.
+- [Running open-net beside a title's own server](side-service.md): using open-net as a side service for the platform layer.
 
 ## Add online play to a port
 
-- [Add re-psn to a ps3recomp port](recomp-quickstart.md): the one-page start for a ps3recomp port: launcher settings, the title's ID, two local instances, what the bridge maps and its limits.
-- [The development server](dev-server.md): `re-psn dev`, a one-command local server with no settings or token for testing a game twice on one PC, and the reserved `DEVL` development titles.
+- [Add open-net to a ps3recomp port](recomp-quickstart.md): the one-page start for a ps3recomp port: launcher settings, the title's ID, two local instances, what the bridge maps and its limits.
+- [The development server](dev-server.md): `open-net dev`, a one-command local server with no settings or token for testing a game twice on one PC, and the reserved `DEVL` development titles.
 - [Requesting a title](title-requests.md): what compatibility means here and what to send to ask for a game to be checked.
-- [Integrating re-psn into a recompiled game](integrating.md): choose an integration path for your port.
+- [Integrating open-net into a recompiled game](integrating.md): choose an integration path for your port.
 - [The pair kit](pair-kit.md): two players in a few calls on top of the C client: a room code, UDP punching with relay fallback, a build check and datagrams that hide the path.
 - [The lockstep kit](lockstep-kit.md): delay-based lockstep on top of the pair kit: input exchange with an automatic delay, resends, a state hash check that reports the first desync, and a status for a status line; shaped for rollback later.
 - [The room kit](room-kit.md): the pair kit for up to 8 players: a link to every member (punching with relay fallback, a build check, round trips), events for members joining and leaving, and datagrams to one member or all.
@@ -61,7 +61,7 @@ Words such as title, online ID, room, push, PROBE, PUNCH, relay and pass are exp
 - [Admin API](admin-api.md): an experimental second HTTP listener that reads the server's state, with optional kick and ban actions behind a separate write token.
 - [Medius scope and candidate profile](medius-scope.md): a scope and evidence record, not an implementation.
 
-## Change re-psn itself
+## Change open-net itself
 
 - [Developer guide](developers.md): set up a checkout, add a feature, regenerate files and send a pull request.
 - [Architecture](architecture.md): the server, the C client, the relay and how the parts fit.

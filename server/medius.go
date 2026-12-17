@@ -15,7 +15,7 @@ import (
 // The Medius compatibility switch (-medius). No Medius protocol, profile or
 // message is implemented (docs/medius-scope.md): the listener this opens
 // accepts a TCP connection and closes it at once, without reading or writing a
-// byte. It exists so a title's client can be pointed at a private re-psn and
+// byte. It exists so a title's client can be pointed at a private open-net and
 // the setting, the port and the address rules are in place before a profile is.
 
 const (

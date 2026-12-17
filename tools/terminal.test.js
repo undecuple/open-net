@@ -94,9 +94,9 @@ test('features: filter, detail, errors', () => {
 });
 
 test('settings: list and one by flag or variable', () => {
-  assert.ok(text(T.run('settings', data)).includes('RE_PSN_ADDR'));
+  assert.ok(text(T.run('settings', data)).includes('OPEN_NET_ADDR'));
   assert.ok(text(T.run('settings addr', data)).includes('-addr'));
-  assert.ok(text(T.run('settings RE_PSN_ADDR', data)).includes('-addr'));
+  assert.ok(text(T.run('settings OPEN_NET_ADDR', data)).includes('-addr'));
   assert.match(text(T.run('settings zzz', data)), /no setting named zzz/);
 });
 
@@ -233,7 +233,7 @@ test('there is one dark theme: no theme command, switch or stored choice', () =>
   assert.ok(!source.includes('syncControls'));
   assert.ok(source.includes("document.querySelector('.banner') || document.querySelector('.skip')"));
   assert.ok(!source.includes('setItem'));
-  assert.ok(source.includes("removeItem('re-psn-theme')"));
+  assert.ok(source.includes("removeItem('open-net-theme')"));
 });
 
 // ---------------------------------------------------------------- the numbered file
@@ -267,12 +267,12 @@ test('gutter width follows the digits of the line count', () => {
 test('classify: options, variables, numbers and a leading label; the text is unchanged', () => {
   const t = (spans) => spans.map((s) => (typeof s === 'string' ? s : s.t)).join('');
   const c = (spans) => spans.filter((s) => typeof s === 'object').map((s) => s.c + ':' + s.t);
-  const s = 'Evidence: use -addr or --status with RE_PSN_ADDR on :36100, v0.3.0 and 1.5 but not ps3 or a-b';
+  const s = 'Evidence: use -addr or --status with OPEN_NET_ADDR on :36100, v0.3.0 and 1.5 but not ps3 or a-b';
   const r = T.classify(s, true);
   assert.strictEqual(t(r), s);
-  assert.deepStrictEqual(c(r), ['label:Evidence:', 'opt:-addr', 'opt:--status', 'env:RE_PSN_ADDR', 'num:36100', 'num:v0.3.0', 'num:1.5']);
+  assert.deepStrictEqual(c(r), ['label:Evidence:', 'opt:-addr', 'opt:--status', 'env:OPEN_NET_ADDR', 'num:36100', 'num:v0.3.0', 'num:1.5']);
   assert.deepStrictEqual(c(T.classify('Evidence: x', false)), []);
-  assert.deepStrictEqual(c(T.classify('each is also a RE_PSN_<FLAG> variable', false)), ['env:RE_PSN_<FLAG>']);
+  assert.deepStrictEqual(c(T.classify('each is also a OPEN_NET_<FLAG> variable', false)), ['env:OPEN_NET_<FLAG>']);
   assert.deepStrictEqual(T.classify('', true), []);
 });
 

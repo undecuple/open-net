@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-const sample = `# re-psn settings
+const sample = `# open-net settings
 [app]
 mode = both
 theme = dark
@@ -22,7 +22,7 @@ name = alice_01
 [server]
 server = play.example.org:36100
 status_url = https://play.example.org/status
-status_token_file = /etc/re-psn/status-token
+status_token_file = /etc/open-net/status-token
 retries = 3
 
 [later]
@@ -36,7 +36,7 @@ func TestParse(t *testing.T) {
 	}
 	want := Settings{
 		Mode: ModeBoth, Theme: ThemeDark, Name: "alice_01", Server: "play.example.org:36100",
-		StatusURL: "https://play.example.org/status", StatusTokenFile: "/etc/re-psn/status-token",
+		StatusURL: "https://play.example.org/status", StatusTokenFile: "/etc/open-net/status-token",
 	}
 	if f.Settings != want {
 		t.Fatalf("got %+v\nwant %+v", f.Settings, want)
@@ -138,10 +138,10 @@ func TestPathFor(t *testing.T) {
 		env        map[string]string
 		home, want string
 	}{
-		{"xdg", "linux", map[string]string{"XDG_CONFIG_HOME": "/x"}, "/h", filepath.Join("/x", "re-psn", FileName)},
-		{"relative xdg is ignored", "linux", map[string]string{"XDG_CONFIG_HOME": "rel"}, "/h", filepath.Join("/h", ".config", "re-psn", FileName)},
-		{"home", "darwin", nil, "/h", filepath.Join("/h", ".config", "re-psn", FileName)},
-		{"windows", "windows", map[string]string{"AppData": `C:\Users\a\AppData\Roaming`, "XDG_CONFIG_HOME": "/x"}, "", filepath.Join(`C:\Users\a\AppData\Roaming`, "re-psn", FileName)},
+		{"xdg", "linux", map[string]string{"XDG_CONFIG_HOME": "/x"}, "/h", filepath.Join("/x", "open-net", FileName)},
+		{"relative xdg is ignored", "linux", map[string]string{"XDG_CONFIG_HOME": "rel"}, "/h", filepath.Join("/h", ".config", "open-net", FileName)},
+		{"home", "darwin", nil, "/h", filepath.Join("/h", ".config", "open-net", FileName)},
+		{"windows", "windows", map[string]string{"AppData": `C:\Users\a\AppData\Roaming`, "XDG_CONFIG_HOME": "/x"}, "", filepath.Join(`C:\Users\a\AppData\Roaming`, "open-net", FileName)},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -160,7 +160,7 @@ func TestPathFor(t *testing.T) {
 }
 
 func TestSaveAndLoad(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "re-psn", FileName)
+	path := filepath.Join(t.TempDir(), "open-net", FileName)
 	if _, err := Load(path); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("missing file: %v, want ErrNotExist", err)
 	}

@@ -2,11 +2,11 @@
 
 What is known not to work, or not to have been checked, in the newest release. Each line points to the page that says it in full;
 the [features list](docs/features.md) gives every feature's status and evidence. Problems you find belong in an
-[issue](https://github.com/undecuple/re-psn/issues/new/choose).
+[issue](https://github.com/undecuple/open-net/issues/new/choose).
 
 ## Early software
 
-- re-psn is an alpha pre-release. No shipped game is claimed to work with it yet: a game has to be recompiled to use the
+- open-net is an alpha pre-release. No shipped game is claimed to work with it yet: a game has to be recompiled to use the
   [client](client/psnr.c) first ([README](README.md#quick-start-host-a-server)).
 - The server has no account of its own. By default a name is not authenticated, and anyone who can reach TCP 36100 can join; only a host that sets `-require-pass connect` with its own login service (none exists yet) can change that ([README](README.md#security-and-privacy)).
 
@@ -48,4 +48,4 @@ the [features list](docs/features.md) gives every feature's status and evidence.
   coverage are planned ([features list](docs/features.md)).
 - The Go client package (`app/`) does not yet cover room data and messages, kicks, invite-only rooms, relay streams or UDP.
 
-Newer than this file: check the [CHANGELOG](CHANGELOG.md) and the [releases page](https://github.com/undecuple/re-psn/releases).
+Newer than this file: check the [CHANGELOG](CHANGELOG.md) and the [releases page](https://github.com/undecuple/open-net/releases).

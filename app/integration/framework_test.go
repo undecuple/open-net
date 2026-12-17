@@ -23,7 +23,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/undecuple/re-psn/app/framework"
+	"github.com/undecuple/open-net/app/framework"
 )
 
 func nativeExample(t *testing.T) string {
@@ -74,7 +74,7 @@ func nativeExample(t *testing.T) string {
 func writeGrant(t *testing.T, port int, token [32]byte) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "grant.txt")
-	if err := os.WriteFile(path, []byte(fmt.Sprintf("re-psn-app-grant-v1\nport=%d\ntoken=%s\n", port, hex.EncodeToString(token[:]))), 0600); err != nil {
+	if err := os.WriteFile(path, []byte(fmt.Sprintf("open-net-app-grant-v1\nport=%d\ntoken=%s\n", port, hex.EncodeToString(token[:]))), 0600); err != nil {
 		t.Fatal(err)
 	}
 	return path

@@ -1,6 +1,6 @@
-# Integrating re-psn into a recompiled game
+# Integrating open-net into a recompiled game
 
-Start with the runtime your port already uses. re-psn supplies matchmaking rooms, room data/messages, leaderboards,
+Start with the runtime your port already uses. open-net supplies matchmaking rooms, room data/messages, leaderboards,
 peer endpoints and optional relay transport. The runtime adapter translates the game's online calls and delivers
 callbacks; the game/runtime still implements its gameplay protocol. A successful room join does not establish that
 the game's peer traffic, synchronization or proprietary backend works.
@@ -9,10 +9,10 @@ the game's peer traffic, synchronization or proprietary backend works.
 
 | Your project | Start here |
 |---|---|
-| A ps3recomp port using its NP modules | [Add re-psn to a ps3recomp port](recomp-quickstart.md): keep its existing `np_psnr` bridge and client copy, start it with the right settings and test that path. Do not link a second client copy. |
+| A ps3recomp port using its NP modules | [Add open-net to a ps3recomp port](recomp-quickstart.md): keep its existing `np_psnr` bridge and client copy, start it with the right settings and test that path. Do not link a second client copy. |
 | Another recomp runtime, a hand decompilation or PC port, or a custom HLE layer | Vendor the C client and follow [Write your own runtime adapter](runtime-adapter.md): a worker thread that owns the client, queues to and from the game thread, error mapping, peer transport and shutdown, with a tested example. |
 | A two-player game that only needs a session: a room code, punching, relay fallback and a build check | Use the [pair kit](pair-kit.md), a few calls on top of the C client instead of your own glue. |
-| A title that has its own game server | Use re-psn as a side service for rooms and leaderboards only: [Running re-psn beside a title's own server](side-service.md). |
+| A title that has its own game server | Use open-net as a side service for rooms and leaderboards only: [Running open-net beside a title's own server](side-service.md). |
 | A tool inspecting a running server | Use the optional [HTTP status API](api.md#http); it is separate from the game protocol. |
 | A recomp reporting local trophies to the desktop app | Use the separate [desktop framework and trophy SDK](app-framework.md); the adapter still owns its game/HLE semantics. |
 
@@ -26,7 +26,7 @@ runtime and title-build revisions when testing; later versions can differ.
 flowchart LR
   game[Guest online calls] --> adapter[Runtime adapter and callback queue]
   adapter --> client[C client: psnr.c]
-  client -->|TCP rooms and scores| server[re-psn server]
+  client -->|TCP rooms and scores| server[open-net server]
   adapter --> sockets[Game-owned peer sockets]
   sockets <-->|Direct UDP or TCP| peer[Other player's peer sockets]
   sockets -.->|UDP probes / optional relay| server
@@ -36,7 +36,7 @@ flowchart LR
 The desktop app is not a game-control proxy: games connect to the server directly. Its Play can start a game the player
 saved with a program, passing `PSNR_SERVER`, `PSNR_TITLE` and `PSNR_ROOM` in the environment; a game reads them as
 [Started by the desktop app](sdk-guide.md#started-by-the-desktop-app) describes.
-The app's `re-psn.ini` is not loaded by the C client or by ps3recomp. LAN discovery exists (`psnr_discover`; the app's LAN search),
+The app's `open-net.ini` is not loaded by the C client or by ps3recomp. LAN discovery exists (`psnr_discover`; the app's LAN search),
 but the app has no wide-area server discovery and no provider verification, and the
 Anonymous/Verified/Both relay admission modes remain planned. Relay sign-in passes (`-require-pass relay`) are a separate,
 server-side feature.
@@ -56,8 +56,8 @@ go run ./server -addr 127.0.0.1:36100 -http "" -db off
 Terminal 2, build and run the [minimal C example](../client/examples/minimal.c):
 
 ```sh
-cc -std=gnu11 -Wall -Wextra -Iclient client/psnr.c client/examples/minimal.c -o /tmp/re-psn-minimal
-/tmp/re-psn-minimal 127.0.0.1 36100 demo_one
+cc -std=gnu11 -Wall -Wextra -Iclient client/psnr.c client/examples/minimal.c -o /tmp/open-net-minimal
+/tmp/open-net-minimal 127.0.0.1 36100 demo_one
 ```
 
 Success prints `HELLO user=...` and `ROOM_LIST total=... count=...`, then closes the connection. The example uses the
@@ -88,7 +88,7 @@ reachability. These commands were exercised on Linux; use the PR's hosted result
 
 ps3recomp already contains the bridge and a copy of the C client. Setup, launcher glue, finding the communication ID,
 running two instances, what the bridge maps and its known limits are on one page:
-[Add re-psn to a ps3recomp port](recomp-quickstart.md).
+[Add open-net to a ps3recomp port](recomp-quickstart.md).
 
 ## Direct C/C++ integration
 
@@ -105,13 +105,13 @@ local trophy SDK adds `psnr_app.c` and `psnr_app.h`; the optional `make install`
 For a CMake target, adapt the paths and existing executable target:
 
 ```cmake
-add_library(re_psn_client STATIC vendor/re-psn/psnr.c)
-target_include_directories(re_psn_client PUBLIC vendor/re-psn)
-set_target_properties(re_psn_client PROPERTIES C_STANDARD 11 C_EXTENSIONS ON)  # gnu11, as the Makefile
+add_library(open_net_client STATIC vendor/open-net/psnr.c)
+target_include_directories(open_net_client PUBLIC vendor/open-net)
+set_target_properties(open_net_client PROPERTIES C_STANDARD 11 C_EXTENSIONS ON)  # gnu11, as the Makefile
 if(WIN32)
-  target_link_libraries(re_psn_client PUBLIC ws2_32)
+  target_link_libraries(open_net_client PUBLIC ws2_32)
 endif()
-target_link_libraries(your_game_target PRIVATE re_psn_client)
+target_link_libraries(your_game_target PRIVATE open_net_client)
 ```
 
 The public C declarations are the integration surface. The desktop Go client lives under `app/internal/client`;
@@ -241,7 +241,7 @@ marked the connection dead, so go straight to step 2.
 
 ### Mapping the NP calls
 
-This section says which re-psn messages a title's NP calls would map onto. It names API families, not individual
+This section says which open-net messages a title's NP calls would map onto. It names API families, not individual
 functions. No NP function name was confirmed against this repository or a public SDK reference, so the exact `sce*`
 names and `SCE_NP_*` constants must come from the title's own SDK headers and the port's bridge code. The
 [ps3recomp quickstart](recomp-quickstart.md#what-the-bridge-maps) says what the stock ps3recomp bridge already does.
@@ -249,9 +249,9 @@ names and `SCE_NP_*` constants must come from the title's own SDK headers and th
 Every row below is **suggested, not tested in a title**. Neither this file nor [features.md](features.md) records a title
 run of this mapping. The room and score rows are covered by server tests, which test the server, not a title.
 
-#### NP call -> re-psn message -> notes
+#### NP call -> open-net message -> notes
 
-| NP call family | re-psn message | Notes | Status | Source |
+| NP call family | open-net message | Notes | Status | Source |
 |---|---|---|---|---|
 | Matching2 context start; Score title-context creation (connection start) | HELLO (0x01) -> HELLO_ACK (0x81) | Sends the 12-byte communication ID and the 16-byte online ID. A name held by another player gets ERROR 8. HELLO_ACK grants no identity proof or PSN ticket. | suggested, not tested in a title | [api.md](api.md), Session; this file, Direct C/C++ integration |
 | Matching2 create room | CREATE_ROOM (0x10) -> ROOM_JOINED (0x90) | Creator becomes owner. Each external, internal and member-data blob is at most 4096 bytes (else ERROR 1). | suggested, not tested in a title | [api.md](api.md), Rooms|
@@ -271,7 +271,7 @@ run of this mapping. The room and score rows are covered by server tests, which 
 Three calls have messages of their own (after 0.17.0, GET_CAPS bit 10 / `PSNR_CAP_MATCHING2`; layouts and checks in
 [api.md](api.md#matching2-calls) and [protocol.md](protocol.md#76-matching2-calls)). Like the rows above they are suggested, not tested in a title.
 
-| NP call | re-psn message | Notes |
+| NP call | open-net message | Notes |
 |---|---|---|
 | `SetRoomMemberDataInternal` | SET_MEMBER_DATA (0x1A) -> OK (0x93) | Only the caller's own member entry. The other members get MEMBER_DATA (0xAA) with the member id and the new data (map it to the member-data-updated room event); the caller does not. Same 4096-byte limit as the data at join, and error 6 when the room's ROOM_JOINED reply would no longer fit. |
 | `GetRoomDataExternalList` | GET_ROOMS_EXTERNAL (0x1B) -> ROOMS_EXTERNAL (0x98) | 1 to 20 room ids; one result per id, in order, `found` 0 for an unknown room or one the player cannot see (another title or compatibility key, an invite-only room it is not in). A full room is found. Not paged: ask for fewer ids on error 6. |
@@ -308,7 +308,7 @@ service or stay offline for them.
 - **Voice audio, rollback or synchronization, and a publisher's backend**: not offered (this file, Direct C/C++ integration).
 - **Hosting for friends on your own machine**: this guide covers a local server smoke test and pointing a recompiled game
   at the host with `PSNR_SERVER`. For deployment and making the host reachable from another machine, see [Running the server](running.md)
-  and [Connecting](connecting.md). re-psn offers no account of its own.
+  and [Connecting](connecting.md). open-net offers no account of its own.
 
 #### Error codes for a bridge
 

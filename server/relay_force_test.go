@@ -55,22 +55,22 @@ func TestRelayForceNeedsRelay(t *testing.T) {
 		t.Skip("starts the server in a subprocess")
 	}
 	cmd := exec.Command(os.Args[0], "-test.run=^TestMainProcess$")
-	cmd.Env = append(cleanEnv(), "RE_PSN_TEST_MAIN=1", "RE_PSN_ADDR=127.0.0.1:0", "RE_PSN_TEST_ARGS=-relay-force")
+	cmd.Env = append(cleanEnv(), "OPEN_NET_TEST_MAIN=1", "OPEN_NET_ADDR=127.0.0.1:0", "OPEN_NET_TEST_ARGS=-relay-force")
 	out, err := cmd.CombinedOutput()
 	if err == nil || !strings.Contains(string(out), "-relay-force needs -relay") {
 		t.Fatalf("want a refusal naming -relay, got %v:\n%s", err, out)
 	}
 }
 
-// TestRelayForceFlagAndEnv: the flag and RE_PSN_RELAY_FORCE both turn it on,
+// TestRelayForceFlagAndEnv: the flag and OPEN_NET_RELAY_FORCE both turn it on,
 // and the start-up log warns that it is for testing.
 func TestRelayForceFlagAndEnv(t *testing.T) {
 	for name, c := range map[string]struct {
 		env  []string
 		args []string
 	}{
-		"flag": {[]string{"RE_PSN_RELAY=true"}, []string{"-relay-force"}},
-		"env":  {[]string{"RE_PSN_RELAY=true", "RE_PSN_RELAY_FORCE=true"}, nil},
+		"flag": {[]string{"OPEN_NET_RELAY=true"}, []string{"-relay-force"}},
+		"env":  {[]string{"OPEN_NET_RELAY=true", "OPEN_NET_RELAY_FORCE=true"}, nil},
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, log := startMain(t, c.env, c.args...)

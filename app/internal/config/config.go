@@ -1,5 +1,5 @@
 // Package config reads and writes the app's per-user settings file,
-// re-psn.ini. The format is fixed and small: [section] lines, key = value
+// open-net.ini. The format is fixed and small: [section] lines, key = value
 // lines, and whole-line comments starting with # or ;. There are no
 // includes, escapes, quotes or variable expansion. Lines the package does not
 // know (other keys, other sections, comments) are kept and written back.
@@ -21,7 +21,7 @@ import (
 )
 
 // FileName is the settings file's name.
-const FileName = "re-psn.ini"
+const FileName = "open-net.ini"
 
 // Mode is what the app does: play, host or both.
 type Mode string
@@ -345,25 +345,25 @@ func Path() (string, error) {
 	return pathFor(runtime.GOOS, os.Getenv, home)
 }
 
-// pathFor: %AppData%\re-psn on Windows; elsewhere $XDG_CONFIG_HOME/re-psn
-// (when absolute), else ~/.config/re-psn.
+// pathFor: %AppData%\open-net on Windows; elsewhere $XDG_CONFIG_HOME/open-net
+// (when absolute), else ~/.config/open-net.
 func pathFor(goos string, getenv func(string) string, home string) (string, error) {
 	if goos == "windows" {
 		dir := getenv("AppData")
 		if dir == "" {
 			return "", errors.New("settings file: %AppData% is not set")
 		}
-		return filepath.Join(dir, "re-psn", FileName), nil
+		return filepath.Join(dir, "open-net", FileName), nil
 	}
 	// Not filepath.IsAbs: this branch is for non-Windows systems, where absolute means a leading slash, whatever
 	// system the code runs on (the tests run it on Windows too).
 	if dir := getenv("XDG_CONFIG_HOME"); strings.HasPrefix(dir, "/") {
-		return filepath.Join(dir, "re-psn", FileName), nil
+		return filepath.Join(dir, "open-net", FileName), nil
 	}
 	if home == "" {
 		return "", errors.New("settings file: neither $XDG_CONFIG_HOME nor a home directory is set")
 	}
-	return filepath.Join(home, ".config", "re-psn", FileName), nil
+	return filepath.Join(home, ".config", "open-net", FileName), nil
 }
 
 // Load reads the settings file at path. A missing file gives an empty File

@@ -12,8 +12,8 @@ const source = fs.readFileSync(path.join(root, 'site', 'discuss.js'), 'utf8');
 const page = fs.readFileSync(path.join(root, 'site', 'discuss.html'), 'utf8');
 
 test('only the listed names are passed on, in order, with plain short values', () => {
-  const all = { repo: 'a/b', 'repo-id': 'R_x1', evil: 'x', src: 'https://evil.example/x.js', term: 're-psn' };
-  assert.deepStrictEqual(D.attrsFor((n) => (n in all ? all[n] : null)), [['repo', 'a/b'], ['repo-id', 'R_x1'], ['term', 're-psn']]);
+  const all = { repo: 'a/b', 'repo-id': 'R_x1', evil: 'x', src: 'https://evil.example/x.js', term: 'open-net' };
+  assert.deepStrictEqual(D.attrsFor((n) => (n in all ? all[n] : null)), [['repo', 'a/b'], ['repo-id', 'R_x1'], ['term', 'open-net']]);
   assert.deepStrictEqual(D.attrsFor(() => null), []);
 });
 

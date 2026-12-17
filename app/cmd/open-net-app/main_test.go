@@ -31,7 +31,7 @@ func TestRun(t *testing.T) {
 		code int
 		out  string
 	}{
-		{[]string{"version"}, 0, "re-psn-app " + version + "\n"}, {nil, 2, ""}, {[]string{"--no-tui"}, 2, ""}, {[]string{"unknown"}, 2, ""}, {[]string{"check"}, 2, ""}, {[]string{"check", "-timeout", "2s", closed}, 1, "FAIL dial " + closed},
+		{[]string{"version"}, 0, "open-net-app " + version + "\n"}, {nil, 2, ""}, {[]string{"--no-tui"}, 2, ""}, {[]string{"unknown"}, 2, ""}, {[]string{"check"}, 2, ""}, {[]string{"check", "-timeout", "2s", closed}, 1, "FAIL dial " + closed},
 	} {
 		var out, errs bytes.Buffer
 		if code := run(c.args, &out, &errs); code != c.code || !strings.HasPrefix(out.String(), c.out) {
@@ -81,10 +81,10 @@ func TestOpenURLPassesOnlyACheckedAddLink(t *testing.T) {
 	restoreStartupHooks(t)
 	var got [][]string
 	startUI = func(args []string, _ io.Writer, _ io.Writer) int { got = append(got, args); return 0 }
-	want := []string{"--add-link", "re-psn://add?server=play.example.org&port=36100&name=Friends"}
+	want := []string{"--add-link", "open-net://add?server=play.example.org&port=36100&name=Friends"}
 	for _, args := range [][]string{
-		{"open-url", "re-psn://add?server=Play.Example.org&name=Friends"},
-		{"re-psn://add?server=play.example.org&port=36100&name=Friends"},
+		{"open-url", "open-net://add?server=Play.Example.org&name=Friends"},
+		{"open-net://add?server=play.example.org&port=36100&name=Friends"},
 		{"RE-PSN://add?name=Friends&server=play.example.org."},
 	} {
 		got = nil
@@ -95,8 +95,8 @@ func TestOpenURLPassesOnlyACheckedAddLink(t *testing.T) {
 	// Wrong use of the command line opens nothing.
 	for _, args := range [][]string{
 		{"open-url"},
-		{"open-url", "re-psn://add?server=play.example.org", "--browser"},
-		{"re-psn://add?server=play.example.org", "--browser"},
+		{"open-url", "open-net://add?server=play.example.org", "--browser"},
+		{"open-net://add?server=play.example.org", "--browser"},
 	} {
 		got = nil
 		var errs bytes.Buffer
@@ -107,10 +107,10 @@ func TestOpenURLPassesOnlyACheckedAddLink(t *testing.T) {
 	// A refused link opens the app with only the refused note: the link's text is not passed on.
 	for _, args := range [][]string{
 		{"open-url", "https://play.example.org/"},
-		{"open-url", "re-psn://join?server=play.example.org"},
-		{"re-psn://connect?server=play.example.org"},
-		{"re-psn://add?server=play.example.org&port=0"},
-		{"re-psn://add?server=play.example.org/../x"},
+		{"open-url", "open-net://join?server=play.example.org"},
+		{"open-net://connect?server=play.example.org"},
+		{"open-net://add?server=play.example.org&port=0"},
+		{"open-net://add?server=play.example.org/../x"},
 	} {
 		got = nil
 		var errs bytes.Buffer
@@ -119,7 +119,7 @@ func TestOpenURLPassesOnlyACheckedAddLink(t *testing.T) {
 		}
 	}
 	var errs bytes.Buffer
-	run([]string{"re-psn://settings?server=play.example.org"}, io.Discard, &errs)
+	run([]string{"open-net://settings?server=play.example.org"}, io.Discard, &errs)
 	if !strings.Contains(errs.String(), "ignored") || !strings.Contains(errs.String(), "only add") {
 		t.Fatalf("unknown action message %q", errs.String())
 	}
@@ -129,10 +129,10 @@ func TestOpenURLPassesOnlyACheckedJoinLink(t *testing.T) {
 	restoreStartupHooks(t)
 	var got [][]string
 	startUI = func(args []string, _ io.Writer, _ io.Writer) int { got = append(got, args); return 0 }
-	want := []string{"--join-link", "re-psn://join?server=play.example.org%3A36100&title=NPWR00860_00&room=7"}
+	want := []string{"--join-link", "open-net://join?server=play.example.org%3A36100&title=NPWR00860_00&room=7"}
 	for _, args := range [][]string{
-		{"open-url", "re-psn://join?server=play.example.org&title=npwr00860_00&room=7"},
-		{"re-psn://join?server=Play.Example.org:36100&title=NPWR00860_00&room=7"},
+		{"open-url", "open-net://join?server=play.example.org&title=npwr00860_00&room=7"},
+		{"open-net://join?server=Play.Example.org:36100&title=NPWR00860_00&room=7"},
 		{"RE-PSN://JOIN?room=7&title=NPWR00860_00&server=play.example.org."},
 	} {
 		got = nil
@@ -142,11 +142,11 @@ func TestOpenURLPassesOnlyACheckedJoinLink(t *testing.T) {
 	}
 	// A refused join link opens the app with only the refused note, like a refused add link; its text is not passed on.
 	for _, args := range [][]string{
-		{"re-psn://join?server=play.example.org&title=T"},
-		{"re-psn://join?server=play.example.org&title=T&room=0"},
-		{"re-psn://join?server=play.example.org&title=T&room=1&exec=x"},
-		{"re-psn://join?server=play.example.org:0&title=T&room=1"},
-		{"open-url", "re-psn://join?server=play.example.org&title=%3Cb%3E&room=1"},
+		{"open-net://join?server=play.example.org&title=T"},
+		{"open-net://join?server=play.example.org&title=T&room=0"},
+		{"open-net://join?server=play.example.org&title=T&room=1&exec=x"},
+		{"open-net://join?server=play.example.org:0&title=T&room=1"},
+		{"open-url", "open-net://join?server=play.example.org&title=%3Cb%3E&room=1"},
 	} {
 		got = nil
 		var errs bytes.Buffer
@@ -157,7 +157,7 @@ func TestOpenURLPassesOnlyACheckedJoinLink(t *testing.T) {
 	// Wrong use of the command line opens nothing.
 	got = nil
 	var errs bytes.Buffer
-	if code := run([]string{"open-url", "re-psn://join?server=play.example.org&title=T&room=1", "--browser"}, io.Discard, &errs); code != 2 || got != nil || errs.Len() == 0 {
+	if code := run([]string{"open-url", "open-net://join?server=play.example.org&title=T&room=1", "--browser"}, io.Discard, &errs); code != 2 || got != nil || errs.Len() == 0 {
 		t.Fatalf("open-url with an extra argument code%d startUI%q", code, got)
 	}
 }

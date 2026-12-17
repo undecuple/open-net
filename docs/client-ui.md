@@ -1,6 +1,6 @@
 # Optional desktop client
 
-Run `re-psn-app` or `re-psn-app ui` to open the Windows/Linux client. When `re-psn-window` is installed beside it, as in the
+Run `open-net-app` or `open-net-app ui` to open the Windows/Linux client. When `open-net-window` is installed beside it, as in the
 release archives, the client opens in that window (see [The native window](#the-native-window)); otherwise, or with
 `--browser`, it opens in your browser. The app serves its own
 interface on a private loopback address; no website account, frontend package manager or external asset is needed.
@@ -82,7 +82,7 @@ that is not 1 to 12 letters, digits, `-` or `_` is refused.
 | Step | What the app does | What it can say |
 |---|---|---|
 | Server address | looks up the name (IPv4 is needed) | not found, no answer in time, only IPv6, or the addresses found |
-| Game port (TCP) | connects and says hello under a throwaway name and the title ID above, as Check does | refused (wrong port or server not running), no answer in time (a firewall may be blocking), or not a re-psn server |
+| Game port (TCP) | connects and says hello under a throwaway name and the title ID above, as Check does | refused (wrong port or server not running), no answer in time (a firewall may be blocking), or not a open-net server |
 | UDP probe | sends a few UDP probes ([protocol](protocol.md#92-probe)) from a socket of its own to the same port, and takes a reply only from the server's address and that port | answered, or no answer; with no answer it lists the likely causes (this computer's firewall, a network that blocks UDP, the server's UDP port, direct connections turned off for the game on the server, or UDP leaving from another address than the game connection, as on some VPNs) because it cannot tell which |
 | Address the server sees | compares the address the server reports with this computer's own addresses | no router in between, a server on the local network, behind a router (NAT), or an address in 100.64.0.0/10 (carrier-grade NAT or a VPN overlay) |
 | UDP port kept | compares the port the server saw with the one the probe left from | kept or changed. One server cannot show whether a router gives each other player a new port (symmetric NAT), so the doctor says so instead of guessing |
@@ -117,7 +117,7 @@ needs no extra step to open.
 
 See [Servers you can try](servers.md) for addresses you can copy and add by hand.
 
-A website can also offer a `re-psn://add?server=...` link. Clicking it opens the app on Play with the **Add server** form
+A website can also offer a `open-net://add?server=...` link. Clicking it opens the app on Play with the **Add server** form
 filled in and a note saying so (in a Host only workspace, or on first run before you choose one, it only says where Saved
 servers are; choose Play or Both and open the link again). No server or setting is saved, and nothing contacts the link's server,
 until you press **Add server**; starting the app still does its usual refresh of the servers you chose to watch. **Cancel**
@@ -125,7 +125,7 @@ clears the form.
 Links can only fill in this form. How they are checked, registered and turned off:
 [Add-server links](../app/README.md#add-server-links).
 
-A room list can offer a `re-psn://join?server=...&title=...&room=...` link. It opens Play with the Game server box and the
+A room list can offer a `open-net://join?server=...&title=...&room=...` link. It opens Play with the Game server box and the
 title communication ID preselected, the Public rooms table set to show only that room ID once a check of the link's server
 has listed rooms ("Room N will be shown after Save & check server" until then, with no rows; "Showing room N from a link",
 with **Show all rooms**, after; the typed filter is left alone), and a **Join a room from a link** panel that says what the
@@ -225,7 +225,7 @@ that answers with a redirect counts as unavailable: it is not followed.
 A check that is cut short (you close the page) records nothing, so it never replaces an earlier result. Stopping the app waits
 for a running Check all to finish, which takes at most five seconds per server in the batch.
 
-The list is stored in `servers.json` beside `re-psn.ini` (private, mode 0600, replaced atomically). If that file cannot be
+The list is stored in `servers.json` beside `open-net.ini` (private, mode 0600, replaced atomically). If that file cannot be
 read, the panel says so and leaves the file as it is. Names are shown as plain text.
 
 ## Games
@@ -285,7 +285,7 @@ started the app, a copied token is not enough either: see [Window key](#window-k
 A game points at a saved server by its address and status URL, not by a copy. If you remove that server, the game stays in the
 list marked "Server removed from your saved servers" and **Use** is refused until you add the server again or remove the game.
 
-The list is stored in `games.json` beside `re-psn.ini` (private, mode 0600, replaced atomically). It holds no keys or tokens.
+The list is stored in `games.json` beside `open-net.ini` (private, mode 0600, replaced atomically). It holds no keys or tokens.
 Which game you last started for each title ID is kept beside it in `games-last.json`, so a join link chooses that game
 first; it never starts anything by itself.
 If that file cannot be read, the panel says so and leaves the file as it is. Names are shown as plain text.
@@ -294,7 +294,7 @@ If that file cannot be read, the panel says so and leaves the file as it is. Nam
 
 ![Host: the app's own server running on 127.0.0.1:37100, with its listen address, what to give friends and a warning that a loopback address lets only this computer in](img/app-host.png)
 
-Keep the app's matching `re-psn-host` component beside it (`re-psn-host.exe` on Windows). In Host, choose a literal
+Keep the app's matching `open-net-host` component beside it (`open-net-host.exe` on Windows). In Host, choose a literal
 IP and port, such as `127.0.0.1:36100`, optionally enable relay traffic and choose **Save & start host**. A LAN/public
 bind asks for confirmation; the app makes no firewall or router changes.
 
@@ -324,13 +324,13 @@ its arguments (see [Games](#games)). Advanced source setups can explicitly selec
 trusted compatible component through `ui --server-binary PATH`.
 
 **Stop owned host** disconnects its players and ends that child only. Its current rooms/scores use memory storage and
-are lost when it stops; local profile/trophy data is separate. Independently started `re-psn` servers remain untouched.
+are lost when it stops; local profile/trophy data is separate. Independently started `open-net` servers remain untouched.
 Both keeps the remote Play address separate from the host bind; switching to Play while hosting requires stop confirmation.
 
 For explicit terminal-managed hosting without the browser:
 
 ```sh
-re-psn-app host serve --listen 127.0.0.1:36100
+open-net-app host serve --listen 127.0.0.1:36100
 ```
 
 It runs until that controller stops. It needs the trusted server component, not a player profile or account.
@@ -423,7 +423,7 @@ nothing is saved until you press Save colours. The text looks like this:
 
 ```json
 {
- "re_psn_colours": 1,
+ "open_net_colours": 1,
  "dark": {"background": "#101113", "surface": "#161719", "text": "#9f9e99", "muted": "#7a837c",
   "accent": "#a7d8b0", "good": "#a7d8b0", "warn": "#d9c27e", "bad": "#ac7f7b"},
  "light": {"background": "#fbf1c7", "surface": "#f4e8be", "text": "#654735", "muted": "#654735",
@@ -441,28 +441,28 @@ without duplicating the host. An authenticated local exchange creates a fresh on
 or server-component selections that do not match the running controller are refused rather than silently ignored.
 
 Use **Stop app** to stop its owned server, revoke local game reporting and close the controller. Process Ctrl+C also
-shuts down what that process owns. The advanced `re-psn-app tui` interface has terminal controls for the same roles;
+shuts down what that process owns. The advanced `open-net-app tui` interface has terminal controls for the same roles;
 quitting that terminal controller stops its own host. Neither controller gains authority over an independently started server.
 
 ## The native window
 
-`re-psn-window` (`re-psn-window.exe` on Windows, in the app archives next to `re-psn-app`) shows the same interface in a
+`open-net-window` (`open-net-window.exe` on Windows, in the app archives next to `open-net-app`) shows the same interface in a
 window of its own, with no tabs or address bar. It is a small [Tauri](https://tauri.app/) program in `app/shell/`: it
-starts `re-psn-app ui --no-open --exit-with-parent --window` from its own folder (and nothing else; any `re-psn-app ui` flags it
+starts `open-net-app ui --no-open --exit-with-parent --window` from its own folder (and nothing else; any `open-net-app ui` flags it
 is given, such as `--config` or `--profile-dir`, are passed on), reads the private one-use launch link from a new private file, shows it in the system web view and deletes the file. The interface, its token
 exchange and its limits are those of the browser version, plus the [window key](#window-key).
 
 - **Closing the window stops the app**, like **Stop app**: the window closes the app's standard input, the app stops what
   it owns, and the window waits 8 seconds before it ends the app by force. If the window program itself dies, the
   closed input stops the app too. If the app stops on its own (**Stop app**), the window closes.
-- **Starting it:** with `re-psn-window` beside it, `re-psn-app` (or `re-psn-app ui`) opens the window and passes its flags on, so
+- **Starting it:** with `open-net-window` beside it, `open-net-app` (or `open-net-app ui`) opens the window and passes its flags on, so
   one command opens the same app everywhere. `--browser` opens a browser tab instead; `--no-open` and `--url-file` keep their
-  headless meaning. If the window program ends with an error within 5 seconds (no web view installed, no display), `re-psn-app`
-  says so and opens your browser instead. The install scripts put `re-psn-window` beside the app.
-- Running a second `re-psn-window` while one is open opens another window onto the same app; closing it leaves the app
+  headless meaning. If the window program ends with an error within 5 seconds (no web view installed, no display), `open-net-app`
+  says so and opens your browser instead. The install scripts put `open-net-window` beside the app.
+- Running a second `open-net-window` while one is open opens another window onto the same app; closing it leaves the app
   running.
 - It needs the system's web view: WebKitGTK 4.1 on Linux (for example `libwebkit2gtk-4.1-0`), the WebView2 runtime on
-  Windows (part of Windows 10 and 11). Without it, `re-psn-app` still opens in your browser.
+  Windows (part of Windows 10 and 11). Without it, `open-net-app` still opens in your browser.
 - It keeps no settings, profile or credentials of its own. The system web view is Chromium (WebView2) on Windows and
   WebKit on Linux, so small differences in how a page looks or behaves are possible and have been checked on Linux only.
 - It is not signed. Building it: [BUILDING.md](../BUILDING.md).
@@ -482,7 +482,7 @@ running app gets its own key through the authenticated reopen exchange; the app 
 
 - **A browser tab onto a window-started app can look but not change anything.** It says so, and the app answers an
   action with a 403 that says why. To use a browser tab, close the window and start the app with
-  `re-psn-app ui --browser`.
+  `open-net-app ui --browser`.
 - **An app started in a browser** (no window installed, `--browser`, or a window that failed to start) keeps the
   token-only rules described in [Games](#games), and a window opened onto it later works as before.
 - **What it protects against:** a session token copied out of a browser tab or its storage, a session-restore file, a
@@ -511,7 +511,7 @@ No remote scripts, fonts or game assets are loaded. This is a local control surf
 Advanced automation can use a new private file for a short-lived launch link:
 
 ```sh
-re-psn-app ui --config /private/re-psn.ini --profile-dir /private/profile \
+open-net-app ui --config /private/open-net.ini --profile-dir /private/profile \
   --no-open --url-file /private/new-launch-link.txt
 ```
 
@@ -520,16 +520,16 @@ uses the selected settings location; reopening uses the existing controller for 
 
 ## Install and update
 
-App archives built from this source contain the app, its matching host component and (from v0.8.0) `re-psn-window`. Keep them together; do
+App archives built from this source contain the app, its matching host component and (from v0.8.0) `open-net-window`. Keep them together; do
 not rename the component to overwrite an independent standalone server. The current `--app`/`-App` installers check
-the archive against SHA256SUMS and require the app and host members (the window is optional). Older app archives without `re-psn-host` are refused.
+the archive against SHA256SUMS and require the app and host members (the window is optional). Older app archives without `open-net-host` are refused.
 The historical pinned installer examples for older releases describe those older scripts, not this paired update path.
 
 Stop the app and its host before updating. All executables are staged first; reported replacement failures trigger
 best-effort rollback. **Several flat files are not a crash-atomic update.** If rollback fails, the installer preserves
 recovery files and a lock and reports their location. Inspect/recover manually; do not blindly remove a stale lock.
 Metadata and optional PATH changes are separate, so the entire installer is not transactional. It never starts,
-stops or kills a process for you. A separately installed `re-psn` is preserved.
+stops or kills a process for you. A separately installed `open-net` is preserved.
 
 ## Platform evidence
 

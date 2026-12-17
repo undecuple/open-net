@@ -14,7 +14,7 @@ import xml.etree.ElementTree as ET
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent
-_spec = importlib.util.spec_from_file_location("re_psn_project_facts", HERE / "project_facts.py")
+_spec = importlib.util.spec_from_file_location("open_net_project_facts", HERE / "project_facts.py")
 pf = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(pf)
 

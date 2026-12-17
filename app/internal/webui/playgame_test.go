@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/undecuple/re-psn/app/internal/addlink"
-	"github.com/undecuple/re-psn/app/internal/games"
-	"github.com/undecuple/re-psn/app/internal/launch"
+	"github.com/undecuple/open-net/app/internal/addlink"
+	"github.com/undecuple/open-net/app/internal/games"
+	"github.com/undecuple/open-net/app/internal/launch"
 )
 
 // starts records what Play would have started, instead of starting it.
@@ -293,7 +293,7 @@ func TestGamePlayFromALinkMatchesTheCurrentPreselection(t *testing.T) {
 		f.server.mu.Unlock()
 		openJoinReply(t, f, f.nonce)
 	}
-	offer("re-psn://join?server=friend.example.org:36101&title=NPWR00860_00&room=42")
+	offer("open-net://join?server=friend.example.org:36101&title=NPWR00860_00&room=42")
 	// The link's server is not saved yet: refused, with the reason.
 	if b := callUI(t, f, f.token, "/api/games/play", linkPlay("friend.example.org:36101", "42"), 400); !strings.Contains(string(b), "saved servers") {
 		t.Fatalf("an unsaved link server: %s", b)
@@ -314,18 +314,18 @@ func TestGamePlayFromALinkMatchesTheCurrentPreselection(t *testing.T) {
 		t.Fatalf("link environment %q", psnr)
 	}
 	// A second link arrives: the first one's values are refused from then on.
-	offer("re-psn://join?server=friend.example.org:36101&title=NPWR00860_00&room=43")
+	offer("open-net://join?server=friend.example.org:36101&title=NPWR00860_00&room=43")
 	if b := callUI(t, f, f.token, "/api/games/play", linkPlay("friend.example.org:36101", "42"), 400); !strings.Contains(string(b), "open the newest join link") {
 		t.Fatalf("a superseded link: %s", b)
 	}
 	pressPlay(t, f, linkPlay("friend.example.org:36101", "43"), 200)
 	// A room the game cannot be given (above 9007199254740991) is refused with the reason.
-	offer("re-psn://join?server=friend.example.org:36101&title=NPWR00860_00&room=9007199254740992")
+	offer("open-net://join?server=friend.example.org:36101&title=NPWR00860_00&room=9007199254740992")
 	if b := callUI(t, f, f.token, "/api/games/play", linkPlay("friend.example.org:36101", "9007199254740992"), 400); !strings.Contains(string(b), "room") {
 		t.Fatalf("a large room: %s", b)
 	}
 	// A link for another title cannot start this game.
-	offer("re-psn://join?server=friend.example.org:36101&title=NPWR11111_00&room=5")
+	offer("open-net://join?server=friend.example.org:36101&title=NPWR11111_00&room=5")
 	q := linkPlay("friend.example.org:36101", "5")
 	q["title"] = "NPWR11111_00"
 	pressPlay(t, f, q, 400)
@@ -334,16 +334,16 @@ func TestGamePlayFromALinkMatchesTheCurrentPreselection(t *testing.T) {
 	}
 }
 
-// A re-psn:// link has no way to name a program or arguments, and handing one to a page starts and saves nothing.
+// A open-net:// link has no way to name a program or arguments, and handing one to a page starts and saves nothing.
 func TestLinksCannotSetAProgramOrStartAnything(t *testing.T) {
 	for _, raw := range []string{
-		"re-psn://join?server=h.example:1&title=NPWR00860_00&room=1&program=/bin/sh",
-		"re-psn://join?server=h.example:1&title=NPWR00860_00&room=1&args=-c",
-		"re-psn://join?server=h.example:1&title=NPWR00860_00&room=1&env=PSNR_ROOM%3D1",
-		"re-psn://add?server=h.example&program=/bin/sh",
-		"re-psn://add?server=h.example&args=x",
-		"re-psn://join?server=h.example:1&title=NPWR00860_00&room=1&allow_shared=1",
-		"re-psn://add?server=h.example&allow_shared=true",
+		"open-net://join?server=h.example:1&title=NPWR00860_00&room=1&program=/bin/sh",
+		"open-net://join?server=h.example:1&title=NPWR00860_00&room=1&args=-c",
+		"open-net://join?server=h.example:1&title=NPWR00860_00&room=1&env=PSNR_ROOM%3D1",
+		"open-net://add?server=h.example&program=/bin/sh",
+		"open-net://add?server=h.example&args=x",
+		"open-net://join?server=h.example:1&title=NPWR00860_00&room=1&allow_shared=1",
+		"open-net://add?server=h.example&allow_shared=true",
 	} {
 		_, joinErr := addlink.ParseJoin(raw)
 		_, addErr := addlink.Parse(raw)
@@ -355,7 +355,7 @@ func TestLinksCannotSetAProgramOrStartAnything(t *testing.T) {
 	prog := makeProgram(t, "game")
 	callUI(t, f, f.token, "/api/games/add", gameBody("G", prog, nil), 200)
 	before, _ := os.ReadFile(games.PathFor(f.server.opts.ConfigPath))
-	j, _ := addlink.ParseJoin("re-psn://join?server=play.example.org:36100&title=NPWR00860_00&room=1")
+	j, _ := addlink.ParseJoin("open-net://join?server=play.example.org:36100&title=NPWR00860_00&room=1")
 	if err := f.server.OfferJoin(j); err != nil {
 		t.Fatal(err)
 	}

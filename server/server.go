@@ -71,7 +71,7 @@ type Server struct {
 	relayDatagramShare *byteBucket                // datagrams' share of -relay-rate-total, half of it; nil for no limit
 	lanPublic          [4]byte                    // -lan-public-addr: address announced for LAN members to viewers outside the LAN (zero: off)
 
-	devTitles bool // -dev-titles: HELLO may use a development title, DEVL00001_00 (devtitle.go); `re-psn dev` turns it on
+	devTitles bool // -dev-titles: HELLO may use a development title, DEVL00001_00 (devtitle.go); `open-net dev` turns it on
 
 	titleRules atomic.Pointer[titleRulesState] // -title-rules: peer, relay and room limits applied, max_players only shown; nil without the flag (title_rules.go)
 
@@ -718,7 +718,7 @@ func (s *Server) hello(c *client, req uint32, r *reader) (byte, []byte) {
 		return msgError, errReply(req, errBadRequest)
 	}
 	if !s.titleAllowed(commID) { // a development title without -dev-titles, or a malformed one: ERROR 1, nothing parked or reserved
-		s.limitedWarn("hello refused", "development titles are off: start the server with -dev-titles, or use re-psn dev", "client", c.id, "comm_id", commID, "addr", c.addr.String())
+		s.limitedWarn("hello refused", "development titles are off: start the server with -dev-titles, or use open-net dev", "client", c.id, "comm_id", commID, "addr", c.addr.String())
 		return msgError, errReply(req, errBadRequest)
 	}
 	if s.requireConnectPass {

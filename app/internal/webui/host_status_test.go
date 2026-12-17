@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/undecuple/re-psn/app/internal/host"
-	"github.com/undecuple/re-psn/app/internal/tui"
+	"github.com/undecuple/open-net/app/internal/host"
+	"github.com/undecuple/open-net/app/internal/tui"
 )
 
 func u64(v uint64) *uint64 { return &v }

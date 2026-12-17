@@ -9,8 +9,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/undecuple/re-psn/app/internal/servers"
-	"github.com/undecuple/re-psn/app/internal/tui"
+	"github.com/undecuple/open-net/app/internal/servers"
+	"github.com/undecuple/open-net/app/internal/tui"
 )
 
 const (
