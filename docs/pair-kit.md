@@ -1,7 +1,7 @@
 # The pair kit: two players in a few calls
 
 `client/psnr_pair.h` and `client/psnr_pair.c` turn the glue every two-player port writes on top of the C client into a few
-calls: the host creates a room and shows its code, the guest joins by that code, both learn the other's address, punch UDP
+calls: the host creates an invite-only room and shows its 8-character code, the guest joins by that code, both learn the other's address, punch UDP
 directly and fall back to the server's relay if that fails, then move game datagrams without caring which path is in use.
 Before the session starts the two sides compare a 32-byte compat key, so a player with a different build is refused with a
 clear reason. It is MIT, like the rest of the client, and it uses only the public API of [`psnr.h`](../client/psnr.h).
@@ -20,11 +20,8 @@ psnr_pair* p = psnr_pair_start(&cfg);          /* role: host unless PSNR_ROOM wa
 
 int state;
 while ((state = psnr_pair_step(p, 50)) != PSNR_PAIR_READY && state != PSNR_PAIR_FAILED) {
-    if (psnr_pair_is_host(p) && psnr_pair_room(p)) { /* show the code once */
-        char code[PSNR_PAIR_ROOM_TEXT_MAX];
-        psnr_pair_room_text(psnr_pair_room(p), code, sizeof code);
-        show_to_player(code);
-    }
+    char code[PSNR_PAIR_ROOM_TEXT_MAX];          /* the host: show the code once the room is set up */
+    if (psnr_pair_is_host(p) && psnr_pair_room_text(p, code, sizeof code)) show_to_player(code);
 }
 if (state == PSNR_PAIR_FAILED) { show_to_player(psnr_pair_error_text(psnr_pair_error(p))); return; }
 
@@ -36,9 +33,33 @@ for (;;) {                                     /* every frame */
 }
 ```
 
-A runnable version is [`client/examples/pair/pair_chat.c`](../client/examples/pair/pair_chat.c): `pair_chat host` prints a
-room code, `pair_chat join CODE` joins it, and lines typed on one side print on the other with the path and the round trip.
-Build it with the line in its header.
+A runnable version is [`client/examples/pair/pair_chat.c`](../client/examples/pair/pair_chat.c): `pair_chat host` prints an
+invite code, `pair_chat join CODE` joins with it, and lines typed on one side print on the other with the path and the round
+trip. Build it with the line in its header.
+
+## Rooms and codes
+
+The host's room is **invite-only by default**: after CREATE_ROOM the kit sends SET_ROOM_ACCESS with mode 1, so the room is not in
+SEARCH_ROOMS or on the status page and cannot be joined by its numeric ID. The server gives it an 8-character code (the symbols
+`0123456789ABCDEFGHJKMNPQRSTVWXYZ`, random, valid only for as long as the room lives; see "Invite-only rooms" in
+[Protocol](api.md)). A code is short enough to read out or type.
+
+- **Showing it.** `psnr_pair_room_text(p, buf, size)` writes what the host shows the other player: the code if there is one,
+  else the room's decimal ID. `psnr_pair_code(p)` is the code alone, or `""` without one. Both are empty until the room is set
+  up, and so is `psnr_pair_room`, so the numeric ID of a private room is never there before its code. The kit never prints or
+  logs the code: it leaves the kit only through these calls.
+- **Joining.** Set `cfg.code`, or `cfg.room`, or let `psnr_pair_parse_room(text, &cfg.room, cfg.code)` fill the right one from
+  what the player typed. A text of exactly 8 characters from the symbols above is a code, read case-insensitively with `O` as
+  `0` and `I` or `L` as `1` (the server does the same): the guest joins with JOIN_BY_CODE. Decimal digits are a room ID and
+  join with JOIN_ROOM. A wrong or expired code, like an unknown room, ends with `PSNR_PAIR_E_ROOM`. An 8-digit text could be
+  either, so the parser returns it as a code and also fills the ID, and the guest tries the ID if the code is not found.
+- **`PSNR_ROOM`** goes through the same parser in `psnr_pair_config_from_env`, so it can hold a code or a number. The desktop
+  app's Play sets it to a numeric room ID, which keeps working for a **public** room (below); an invite-only room cannot be
+  joined by ID, so a link from Play does not open one.
+- **`public_room`.** `cfg.public_room = 1` keeps the room public: it is listed, joined by its numeric ID, and
+  `psnr_pair_code` is `""`. Use it when the game wants the session in the room list or reached from the desktop app's Play.
+- **Older servers.** A server that answers SET_ROOM_ACCESS with "bad request" has no invite-only rooms: the host stays in a
+  public room and shows its numeric ID, as with `public_room`.
 
 The pair is not thread-safe and starts no threads: one thread drives it. `psnr_pair_recv` is also what reads the socket
 once the pair is READY, so call it every frame even when you expect nothing.
@@ -50,8 +71,8 @@ once the pair is READY, so call it every frame even when you expect nothing.
 
 | State | Meaning |
 |---|---|
-| `PSNR_PAIR_CONNECTING_SERVER` | Connecting to the server, probing its UDP port, creating or joining the room. |
-| `PSNR_PAIR_WAITING_FOR_PEER` | Host only: in the room (its code is `psnr_pair_room`), nobody has joined. |
+| `PSNR_PAIR_CONNECTING_SERVER` | Connecting to the server, probing its UDP port, creating or joining the room (and, for a host, making it invite-only). |
+| `PSNR_PAIR_WAITING_FOR_PEER` | Host only: in the room (its code is `psnr_pair_code`), nobody has joined. |
 | `PSNR_PAIR_PUNCHING` | Both known. PUNCH packets and hellos go directly to the other player's endpoint. |
 | `PSNR_PAIR_RELAYING` | The relay is in use as well: after `fallback_ms` in fallback mode, from the start in relay-only mode. |
 | `PSNR_PAIR_READY` | Hellos exchanged and the keys match. `psnr_pair_send` and `psnr_pair_recv` work. |
@@ -102,7 +123,7 @@ does not set; a game that wants rooms filtered on the server can set it too.
 |---|---|
 | `PSNR_SERVER` | `host` and `port` (`host[:port]`). Unset: the function returns 0, stay offline. |
 | `PSNR_TITLE` | `title`, a title ID such as `NPWR00860_00`. Unset: `PAIR00000_00`. |
-| `PSNR_ROOM` | The room to join, 1 to 9007199254740991; its presence makes the role guest. |
+| `PSNR_ROOM` | The room to join: an 8-character invite code (`code`) or a room ID, 1 to 9007199254740991 (`room`); its presence makes the role guest. |
 | `PSNR_PAIR_RELAY` | `fallback`, `only` or `direct`. Anything else gives -1. |
 
 The name and the compat key are the game's to set. A value that is set but invalid gives -1, as with the `psnr_env_*`
