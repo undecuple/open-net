@@ -23,6 +23,15 @@ All notable changes to this project are documented here. The format follows
   `client/test_lockstep.c` run from `go test` (600 frames direct and relayed, a forced desync, 20% datagram loss, a silent and a
   leaving peer). The CMake `psnr` library and `client/Makefile` include it, the header is installed, and `psnr::lockstep_sources`
   is the opt-in source target.
+- Server: three room calls for a Matching2 bridge, announced by GET_CAPS bit 10. SET_MEMBER_DATA (0x1A) replaces the
+  caller's own member data and pushes MEMBER_DATA (0xAA) to the other members; GET_ROOMS_EXTERNAL (0x1B, 1 to 20 ids,
+  reply ROOMS_EXTERNAL 0x98) reads rooms by id with the visibility of SEARCH_ROOMS (a full room is found, an invite-only one
+  only by its members); GET_USERS (0x1C, 1 to 20 names, reply USERS 0x99) says whether a player shares a room with the
+  caller or owns a room SEARCH_ROOMS would list to it, and reveals nothing else. All three count toward the request rate
+  limit. Client: `PSNR_SET_MEMBER_DATA` and the other new types, `PSNR_CAP_MATCHING2`, `psnr_set_member_data`,
+  `psnr_member_data_parse`, `psnr_rooms_external_parse` with `psnr_room_external_next`, and `psnr_users_parse` with
+  `psnr_user_next`. Docs: api.md, protocol.md (section 7.6) and a "Matching2 calls" note in integrating.md, which also says
+  that ROOM_LIST entries are 30 bytes plus the external blob.
 - Client: the pair kit, `client/psnr_pair.h` and `psnr_pair.c` (MIT, POSIX and Windows), for a two-player session in a few
   calls. A host creates an invite-only room (SET_ROOM_ACCESS mode 1, so it is not in SEARCH_ROOMS or on the status page) and
   shows its 8-character code with `psnr_pair_room_text` or `psnr_pair_code`, a guest joins by it with JOIN_BY_CODE,

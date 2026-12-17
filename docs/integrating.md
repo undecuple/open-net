@@ -160,7 +160,9 @@ lifetime with the host runtime: this C-client snapshot calls `WSAStartup` on con
 ### Read payloads with the decoders
 `psnr.h` has bounds-checked decoders for the payloads titles read most: `psnr_room_joined_parse` (ROOM_JOINED, with a member
 cursor read by `psnr_member_next`), `psnr_member_parse` (one member entry, as in MEMBER_JOINED after its `room_id`),
-`psnr_room_list_parse` with `psnr_room_next` (ROOM_LIST) and `psnr_ranking_parse` with `psnr_rank_next` (RANKING). Each checks every
+`psnr_room_list_parse` with `psnr_room_next` (ROOM_LIST), `psnr_ranking_parse` with `psnr_rank_next` (RANKING),
+`psnr_rooms_external_parse` with `psnr_room_external_next` (ROOMS_EXTERNAL), `psnr_users_parse` with `psnr_user_next` (USERS) and
+`psnr_member_data_parse` (the MEMBER_DATA push). Each checks every
 length against the message before it reads a field and returns 0 for a short, damaged or over-long payload, or a
 message of another type. A cursor starts
 valid and `next` returns 1 per entry, then 0. Blob pointers in a result point into the `psnr_msg` and are valid until
@@ -263,6 +265,19 @@ run of this mapping. The room and score rows are covered by server tests, which 
 | Score record score | RECORD_SCORE (0x20) -> SCORE_RECORDED (0xB0) | Keeps each player's best score; a tie goes to the earlier score. `order` 0 = higher is better, 1 = lower is better. The first record on a board sets its order, so the title must send it. `comment` is at most 64 bytes. Boards are in memory and a restart empties them unless the server runs with `-db file:PATH`; a title has at most 1000 boards, a board 10000 players and the server 100000 players in all, and a record past any of them gets ERROR 6. | suggested, not tested in a title | [api.md](api.md), Leaderboards; [features.md](features.md) `scores-boards` |
 | Score ranking by range | GET_RANKING (0x21) -> RANKING (0xB1) | `start` is a 1-based rank; `count` is at most 100. | suggested, not tested in a title | [api.md](api.md), Leaderboards|
 | Score ranking by online ID | GET_RANKING_BY_ID (0x22) -> RANKING (0xB1) | One row per requested ID, in request order, at most 100 IDs. An ID with no score gets rank 0 and score 0. | suggested, not tested in a title | [api.md](api.md), Leaderboards|
+
+#### Matching2 calls
+
+Three calls have messages of their own (after 0.17.0, GET_CAPS bit 10 / `PSNR_CAP_MATCHING2`; layouts and checks in
+[api.md](api.md#matching2-calls) and [protocol.md](protocol.md#76-matching2-calls)). Like the rows above they are suggested, not tested in a title.
+
+| NP call | re-psn message | Notes |
+|---|---|---|
+| `SetRoomMemberDataInternal` | SET_MEMBER_DATA (0x1A) -> OK (0x93) | Only the caller's own member entry. The other members get MEMBER_DATA (0xAA) with the member id and the new data (map it to the member-data-updated room event); the caller does not. Same 4096-byte limit as the data at join, and error 6 when the room's ROOM_JOINED reply would no longer fit. |
+| `GetRoomDataExternalList` | GET_ROOMS_EXTERNAL (0x1B) -> ROOMS_EXTERNAL (0x98) | 1 to 20 room ids; one result per id, in order, `found` 0 for an unknown room or one the player cannot see (another title or compatibility key, an invite-only room it is not in). A full room is found. Not paged: ask for fewer ids on error 6. |
+| `GetUserInfoList` | GET_USERS (0x1C) -> USERS (0x99) | 1 to 20 online IDs; `online` 1 only for a player who shares a room with the caller or owns a room SEARCH_ROOMS lists to it, `in_room_count` is how many such rooms. It is no presence service: a player connected and in no room, or only in other people's rooms, shows as offline. No user id, address or room id comes back. |
+
+ROOM_LIST entries are variable length: 30 bytes plus the external blob (a `u16` length and its data), so 32 bytes only when the blob is empty. Read them with `psnr_room_next`, or step by the blob length when decoding by hand.
 
 #### Not covered
 

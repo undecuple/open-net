@@ -74,6 +74,7 @@ sits behind one mutex (`Server.mu`, `server/server.go:90`); the score store has 
 | Sign-in pass | `server/pass.go`: `checkPass`, `handleAuth`, `loadPassKeys`, `reloadPass`, `passAllows` |
 | Caps, peer keys | `server/caps.go` `capsFor`, `getCaps`; `server/peerkey.go` `peerAuth`, `peerKeyPush` |
 | Output queue | `server/output.go`: `clientOutput`, `send`, `writeOutput` (bounded, non-blocking) |
+| Matching2 calls | `server/matching2.go`: `setMemberData`, `getRoomsExternal`, `getUsers`, `visibleTo` (SET_MEMBER_DATA, GET_ROOMS_EXTERNAL, GET_USERS; capability `capMatching2`); tests `server/matching2_test.go`, `client/test_matching2.c` run by `server/client_matching2_test.go` |
 | Operator notice | `server/notice.go`: `sendNotice`, `broadcastNotice`, `current` (the NOTICE text sent to clients that asked for it) |
 | Proxy, logging | `server/proxy.go` (PROXY v1/v2, `-trusted-proxies`); `server/logging.go` (`log/slog`) |
 | Lifecycle | `server/lifecycle.go` (`Shutdown`, `ready`); `server/replace.go` (pid file, `listenGame`, `-replace`); `server/proc_linux.go`, `server/proc_other.go`, `server/sys_unix.go`, `server/sys_windows.go` |

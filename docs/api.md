@@ -72,7 +72,7 @@ the same member:
   connection come from, and the port it sent in HELLO.
 
 `data` is the member's own data (Matching2 member bin attributes), set when it
-creates or joins the room. Game traffic goes between peers directly; the
+creates or joins the room and changed with SET_MEMBER_DATA. Game traffic goes between peers directly; the
 server carries it only with `-relay` (see [Relay](#relay)).
 
 ## Session
@@ -144,6 +144,7 @@ client's `psnr_poll` sends a HEARTBEAT every 20 seconds.
 | 7 | pass for relay | `-relay` and `-require-pass relay` are on, the title is not in `-no-peer-titles` and its `-title-rules` entry sets neither `peer` nor `relay` false (before AUTH under `-require-pass connect` this is the only bit GET_CAPS shows, and its version text is empty): the relay needs a pass (see [Sign-in passes](#sign-in-passes)); bit 5 stays clear until one with the `relay` scope is accepted |
 | 8 | compatibility keys | always, from 0.13.0: SET_COMPAT_KEY is understood and rooms match only players with the same key (see [Compatibility keys](#compatibility-keys)) |
 | 9 | notice | always, from 0.14.0: the server sends NOTICE pushes to a client that asks (see "Notices" below) |
+| 10 | matching2 calls | always, after 0.17.0: SET_MEMBER_DATA, GET_ROOMS_EXTERNAL and GET_USERS are understood, and the MEMBER_DATA push exists (see [Matching2 calls](#matching2-calls)) |
 
 A clear bit means the server does not offer the feature to this player. Ignore bits you do not know: later versions may add them. GET_CAPS before HELLO gets ERROR 7 (no hello). A server that predates GET_CAPS answers it with ERROR 1 (bad request); treat that as "nothing reported". The relay bit matches HELLO_ACK's bit 0, except under `-require-pass relay`, where it stays clear until a pass with the `relay` scope is accepted.
 
@@ -335,6 +336,9 @@ These are modelled on sceNpMatching2 rooms.
 | 0x17 | SET_ROOM_ACCESS | `room_id u64` `mode u8` (0 public, 1 invite-only) | ROOM_ACCESS |
 | 0x18 | JOIN_BY_CODE | `code [8]` `member_data blob` | ROOM_JOINED |
 | 0x19 | GET_ROOM_ACCESS | `room_id u64` | ROOM_ACCESS |
+| 0x1A | SET_MEMBER_DATA | `room_id u64` `member_data blob` | OK; the other members get MEMBER_DATA (after 0.17.0, see [Matching2 calls](#matching2-calls)) |
+| 0x1B | GET_ROOMS_EXTERNAL | `count u8` (1 to 20) `room_id u64 × count` | ROOMS_EXTERNAL (after 0.17.0) |
+| 0x1C | GET_USERS | `count u8` (1 to 20) `online_id [16] × count` | USERS (after 0.17.0) |
 
 **Details:**
 - **Room data:** `external` is shown to searchers. `internal` is shown only to
@@ -378,6 +382,8 @@ These are modelled on sceNpMatching2 rooms.
 | 0x90 | ROOM_JOINED | `room_id u64` `my_member u16` `owner u16` `max u8` `flags u32` `external blob` `internal blob` `count u8` `member × count` |
 | 0x97 | ROOM_ACCESS | `mode u8` `code [8]` (NUL bytes unless mode is 1) |
 | 0x91 | ROOM_LIST | `total u16` `count u16`, then `count` × (`room_id u64` `owner online_id [16]` `cur u8` `max u8` `flags u32` `external blob`) |
+| 0x98 | ROOMS_EXTERNAL | `count u8`, then per requested id, in order: `room_id u64` `found u8` and, when `found` is 1, `owner online_id [16]` `cur u8` `max u8` `flags u32` `external blob` |
+| 0x99 | USERS | per requested name, in order, with no count: `online_id [16]` `online u8` `in_room_count u8` |
 
 **Pushes.** These go to every member except the one who acted, unless noted. Two exceptions: a ROOM_MSG with `to` set goes to that member only, and the owner who kicks a member is told by MEMBER_LEFT, like the rest.
 
@@ -391,7 +397,40 @@ These are modelled on sceNpMatching2 rooms.
 | 0xA6 | STREAM_OFFER | `stream_id u32` `from_user u32` `vport u16`: a relayed stream is waiting for you (see "Relay") |
 | 0xA8 | PEER_KEY | `room_id u64` `user u32` `key [16]`: the key you share with that member in that room (see "Peer keys"); sent only to a member who sent PEER_AUTH, about a member who did too |
 | 0xA9 | NOTICE | `seconds u32` `text blob`: a short text from the operator (see "Notices" under Session); sent only to a client that asked with GET_CAPS `want` bit 0, from 0.14.0 |
+| 0xAA | MEMBER_DATA | `room_id u64` `member_id u16` `member_data blob`: that member replaced its own data (SET_MEMBER_DATA); to every other member, after 0.17.0 |
 | 0xA7 | ROUTE | `room_id u64` `user u32` `flags u8`: how to reach that member; bit 0 set = streams to it go through the relay (the server sets it for a player whose probe came from an address other than the `local_ip` it sent, and who is on another network, and for every player with `-relay-force`; never, even with `-relay-force`, when either player's title is in `-no-peer-titles` or has a `-title-rules` entry with `peer` or `relay` false). Sent to both sides when a member joins, only with `-relay` |
+
+### Matching2 calls
+
+After 0.17.0; GET_CAPS bit 10. Three requests for a bridge that maps sceNpMatching2 onto rooms
+(SetRoomMemberDataInternal, GetRoomDataExternalList, GetUserInfoList; [integrating.md](integrating.md#matching2-calls)
+has the mapping). Each counts toward the request rate limit like any other request, and each needs HELLO (ERROR 7).
+A server from before them answers ERROR 1.
+
+- **SET_MEMBER_DATA** replaces the caller's own member data in a room. Only the caller's own entry can be written. The
+  blob is limited like `member_data` at join (4096 bytes; more is ERROR 1) and by the ROOM_JOINED size rule above (a
+  blob that would make the room's reply too big is ERROR 6 and nothing changes, as for SET_ROOM_DATA). A caller who is not
+  in the room, or a room that does not exist, is ERROR 5. The reply is OK. Every other member gets MEMBER_DATA
+  (0xAA); the sender does not. Later ROOM_JOINED replies and MEMBER_JOINED pushes carry the new data.
+- **GET_ROOMS_EXTERNAL** answers ROOMS_EXTERNAL: one entry per requested id, in order (a repeated id is answered
+  again). `count` outside 1 to 20 or a short body is ERROR 1. An entry is `found` = 1 when the room is in the caller's
+  title, is not an xlive session, and either the caller is a member or the room is public and has the caller's
+  [compatibility key](#compatibility-keys); the fields after `found` are those of a ROOM_LIST entry. Anything else,
+  including an unknown id, another title's room, a room with another key and an invite-only room the caller is not in, is
+  `found` = 0, never an error. This is a lookup by id and not a search: a full room is found, and a room that exists but
+  that SEARCH_ROOMS would not list to this caller for being invite-only or keyed differently is not. The reply must fit
+  one packet; asking for rooms whose external blobs together would not is ERROR 6, and asking for fewer rooms (one
+  always fits) works.
+- **GET_USERS** answers USERS: one 18-byte entry per requested name, in order, with no count (the reply length says how
+  many). `count` outside 1 to 20 or a short body is ERROR 1. The entry repeats the name as asked. The server has no
+  "findable" setting, so a player shows only what SEARCH_ROOMS and the caller's own rooms show already, and `online` is
+  defined from that: a player is online to the caller when, in the caller's title, they share a room with the caller (the
+  caller is a member too, whatever its access), or they own a room that SEARCH_ROOMS would list to the caller (public, not
+  full, the caller's compatibility key, not an xlive session). `in_room_count` is the number of such rooms (at most 255)
+  and `online` is 1 exactly when it is not 0. Everything else is `online` 0, `in_room_count` 0: a player of another
+  title, a player who is only a member of rooms the caller is not in (member names stay private) or who owns only
+  invite-only, full or differently keyed rooms, a player connected and in no room, and a name nobody uses. These cannot be
+  told apart. Names compare without regard to case, as in HELLO. The reply has no user id, address or room id.
 
 ### Compatibility keys
 
