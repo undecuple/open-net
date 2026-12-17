@@ -1,0 +1,155 @@
+# The pair kit: two players in a few calls
+
+`client/psnr_pair.h` and `client/psnr_pair.c` turn the glue every two-player port writes on top of the C client into a few
+calls: the host creates an invite-only room and shows its 8-character code, the guest joins by that code, both learn the other's address, punch UDP
+directly and fall back to the server's relay if that fails, then move game datagrams without caring which path is in use.
+Before the session starts the two sides compare a 32-byte compat key, so a player with a different build is refused with a
+clear reason. It is MIT, like the rest of the client, and it uses only the public API of [`psnr.h`](../client/psnr.h).
+
+This is the layer above the [C client](sdk.md). If you need rooms with more than two players, room lists, scores or your own
+transport, use the client directly ([Integrating](integrating.md), [Protocol](api.md)).
+
+To build it: compile `psnr.c` and `psnr_pair.c` together, link `psnr::psnr` (the static library includes the kit), or with
+FetchContent link `psnr::pair_sources`, which adds the kit on top of `psnr::sources` ([SDK](sdk.md#compile-the-client-with-fetchcontent)).
+
+## A minimal use
+
+```c
+psnr_pair_config cfg;
+psnr_pair_config_from_env(&cfg);               /* PSNR_SERVER, PSNR_TITLE, PSNR_ROOM, PSNR_PAIR_RELAY */
+snprintf(cfg.name, sizeof cfg.name, "%s", player_name);
+memcpy(cfg.compat_key, build_and_settings_hash, PSNR_PAIR_KEY_LEN);
+psnr_pair* p = psnr_pair_start(&cfg);          /* role: host unless PSNR_ROOM was set */
+
+int state;
+while ((state = psnr_pair_step(p, 50)) != PSNR_PAIR_READY && state != PSNR_PAIR_FAILED) {
+    char code[PSNR_PAIR_ROOM_TEXT_MAX];          /* the host: show the code once the room is set up */
+    if (psnr_pair_is_host(p) && psnr_pair_room_text(p, code, sizeof code)) show_to_player(code);
+}
+if (state == PSNR_PAIR_FAILED) { show_to_player(psnr_pair_error_text(psnr_pair_error(p))); return; }
+
+for (;;) {                                     /* every frame */
+    psnr_pair_send(p, &my_input, sizeof my_input);
+    uint8_t buf[PSNR_PAIR_MAX_PAYLOAD];
+    int n = psnr_pair_recv(p, buf, sizeof buf, 0);   /* 0: nothing yet, -1: the pair ended */
+    if (n > 0) apply(buf, n);
+}
+```
+
+A runnable version is [`client/examples/pair/pair_chat.c`](../client/examples/pair/pair_chat.c): `pair_chat host` prints an
+invite code, `pair_chat join CODE` joins with it, and lines typed on one side print on the other with the path and the round
+trip. Build it with the line in its header.
+
+## Rooms and codes
+
+The host's room is **invite-only by default**: after CREATE_ROOM the kit sends SET_ROOM_ACCESS with mode 1, so the room is not in
+SEARCH_ROOMS or on the status page and cannot be joined by its numeric ID. The server gives it an 8-character code (the symbols
+`0123456789ABCDEFGHJKMNPQRSTVWXYZ`, random, valid only for as long as the room lives; see "Invite-only rooms" in
+[Protocol](api.md)). A code is short enough to read out or type.
+
+- **Showing it.** `psnr_pair_room_text(p, buf, size)` writes what the host shows the other player: the code if there is one,
+  else the room's decimal ID. `psnr_pair_code(p)` is the code alone, or `""` without one. Both are empty until the room is set
+  up, and so is `psnr_pair_room`, so the numeric ID of a private room is never there before its code. The kit never prints or
+  logs the code: it leaves the kit only through these calls.
+- **Joining.** Set `cfg.code`, or `cfg.room`, or let `psnr_pair_parse_room(text, &cfg.room, cfg.code)` fill the right one from
+  what the player typed. A text of exactly 8 characters from the symbols above is a code, read case-insensitively with `O` as
+  `0` and `I` or `L` as `1` (the server does the same): the guest joins with JOIN_BY_CODE. Decimal digits are a room ID and
+  join with JOIN_ROOM. A wrong or expired code, like an unknown room, ends with `PSNR_PAIR_E_ROOM`. An 8-digit text could be
+  either, so the parser returns it as a code and also fills the ID, and the guest tries the ID if the code is not found.
+- **`PSNR_ROOM`** goes through the same parser in `psnr_pair_config_from_env`, so it can hold a code or a number. The desktop
+  app's Play sets it to a numeric room ID, which keeps working for a **public** room (below); an invite-only room cannot be
+  joined by ID, so a link from Play does not open one.
+- **`public_room`.** `cfg.public_room = 1` keeps the room public: it is listed, joined by its numeric ID, and
+  `psnr_pair_code` is `""`. Use it when the game wants the session in the room list or reached from the desktop app's Play.
+- **Older servers.** A server that answers SET_ROOM_ACCESS with "bad request" has no invite-only rooms: the host stays in a
+  public room and shows its numeric ID, as with `public_room`.
+
+The pair is not thread-safe and starts no threads: one thread drives it. `psnr_pair_recv` is also what reads the socket
+once the pair is READY, so call it every frame even when you expect nothing.
+
+## States
+
+`psnr_pair_step(p, timeout_ms)` does the timed work, reads the UDP socket for at most `timeout_ms` and returns the state;
+`psnr_pair_wait(p, timeout_ms)` is the blocking form that loops until READY, FAILED or the time is up.
+
+| State | Meaning |
+|---|---|
+| `PSNR_PAIR_CONNECTING_SERVER` | Connecting to the server, probing its UDP port, creating or joining the room (and, for a host, making it invite-only). |
+| `PSNR_PAIR_WAITING_FOR_PEER` | Host only: in the room (its code is `psnr_pair_code`), nobody has joined. |
+| `PSNR_PAIR_PUNCHING` | Both known. PUNCH packets and hellos go directly to the other player's endpoint. |
+| `PSNR_PAIR_RELAYING` | The relay is in use as well: after `fallback_ms` in fallback mode, from the start in relay-only mode. |
+| `PSNR_PAIR_READY` | Hellos exchanged and the keys match. `psnr_pair_send` and `psnr_pair_recv` work. |
+| `PSNR_PAIR_FAILED` | `psnr_pair_error` says why; the pair is finished. Close it. |
+
+The errors are `PSNR_PAIR_E_*`, each with a sentence from `psnr_pair_error_text`: the server is unreachable or did not
+answer; the room was not found or is full; the other player runs a different build or settings (`E_INCOMPATIBLE`); nobody
+answered within the overall timeout; the punch failed and the relay is off (`E_PUNCH`); the relay was asked for but the server
+has none (`E_NO_RELAY`); the other player left; the name is taken or the server refused the request; and no socket or memory.
+
+The overall `timeout_ms` counts from `psnr_pair_start` (default 120 s for a host, who may be waiting for a friend, and 30 s for
+a guest). It stops counting at READY. The first `psnr_pair_step` makes one blocking call, the TCP connect and HELLO to the
+server, bounded by `connect_ms` (10 s by default); a host name is also resolved there and no timeout bounds that, so give an IPv4
+address where it matters. `psnr_pair_wait` caps that call at its own timeout instead and retries it on the next call if the
+caller's time ran out first.
+
+## Relay modes
+
+| Mode (`cfg.relay`, `PSNR_PAIR_RELAY=`) | Use it when |
+|---|---|
+| `PSNR_PAIR_RELAY_FALLBACK` (`fallback`, the default) | Almost always. Punch directly; if nothing came back after `fallback_ms` (6 s) also send hellos through the relay. Whichever path first carries the peer's hello wins, and a direct path that opens later replaces a relay one. |
+| `PSNR_PAIR_RELAY_ONLY` (`only`) | The player or the game asks for it: a network where punching is known to fail, privacy of addresses, or testing the relay. Needs a server with `-relay`; without it the pair fails with `E_NO_RELAY`. |
+| `PSNR_PAIR_DIRECT_ONLY` (`direct`) | The game must not cost the server's bandwidth. After `fallback_ms` without a hello the pair fails with `E_PUNCH`; raise `fallback_ms` for slow NATs. |
+
+Relayed traffic costs the host of the server bandwidth ([Protocol](api.md), "What the relay carries"), and adds the path to the
+server and back. `psnr_pair_path` tells the game which path it is on (`PSNR_PAIR_PATH_DIRECT` or `_RELAY`) so it can show it.
+The two players can end up on different paths when direct reaches only one way: each sends on the path it heard the other on,
+and always accepts both.
+
+## The compat key
+
+`cfg.compat_key` is 32 bytes both players must set identically. Put in it what must match for the two games to stay in
+step: a hash of the build (executable or game code and version), of the settings that change the simulation (rules, difficulty,
+region, mod list, patch set) and of the data it depends on. Do not put per-player things in it (name, language, graphics
+options) and nothing secret: it is compared in clear between the peers. A SHA-256 of a canonical string works well; zeros are
+fine for a game with no variants.
+
+The keys are compared in the kit's hello on the pair channel, before READY. A mismatch fails both sides with
+`PSNR_PAIR_E_INCOMPATIBLE`, "the other player runs a different build or settings": the side that sees it first tells the
+other. This check is the kit's own and is separate from the server's room compat key (`psnr_set_compat_key`), which the kit
+does not set; a game that wants rooms filtered on the server can set it too.
+
+## Environment variables
+
+`psnr_pair_config_from_env` reads the variables the desktop app's Play sets, and one more:
+
+| Variable | Sets |
+|---|---|
+| `PSNR_SERVER` | `host` and `port` (`host[:port]`). Unset: the function returns 0, stay offline. |
+| `PSNR_TITLE` | `title`, a title ID such as `NPWR00860_00`. Unset: `PAIR00000_00`. |
+| `PSNR_ROOM` | The room to join: an 8-character invite code (`code`) or a room ID, 1 to 9007199254740991 (`room`); its presence makes the role guest. |
+| `PSNR_PAIR_RELAY` | `fallback`, `only` or `direct`. Anything else gives -1. |
+
+The name and the compat key are the game's to set. A value that is set but invalid gives -1, as with the `psnr_env_*`
+helpers.
+
+## What goes on the wire
+
+Every datagram on the pair channel starts with one tag byte: `0xC1` hello, `0xC2` ping, `0xC3` pong, `0xC4` game datagram.
+A game datagram costs 1 byte directly and 18 relayed (the tag and the relay's 17-byte header); the largest is
+`PSNR_PAIR_MAX_PAYLOAD`, 65489 bytes, though anything over about 1200 bytes is fragmented by IP. The kit accepts a datagram only
+from the other player's endpoint (the first hello must come from the IP address the server gave; its port is then learned and
+fixed) or from the server, unwrapped with `psnr_relay_unwrap_from` and from the other player's user id. `psnr_pair_rtt_ms` is the round trip of
+the kit's own ping, one a second, measured on the pair channel: the path between the two players, not to the server.
+
+## Limits
+
+- Two players, host and guest. A third cannot join; use the client's rooms for more.
+- Datagrams only: no streams, no ordering, no resend. A zero-length datagram cannot be sent.
+- No NAT type detection. The kit punches and, if nothing arrives within `fallback_ms`, relays; it does not tell a player
+  why a punch failed. A router that picks a new port per destination cannot be punched, only relayed.
+- Two players behind one router (the same public address) are not supported on the direct path: their hairpin traffic
+  depends on the router. Use relay only for them.
+- IPv4 only, like the client.
+- The pair does not rejoin: if the server connection drops, a direct session goes on but a relayed one ends (`E_SERVER`), and
+  if the other player leaves the room both end with `E_PEER_LEFT`.
+- The kit never reads the environment on its own, starts no threads and allocates once, in `psnr_pair_start`.

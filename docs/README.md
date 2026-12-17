@@ -45,6 +45,7 @@ Words such as title, online ID, room, push, PROBE, PUNCH, relay and pass are exp
 - [Add re-psn to a ps3recomp port](recomp-quickstart.md): the one-page start for a ps3recomp port: launcher settings, the title's ID, two local instances, what the bridge maps and its limits.
 - [Requesting a title](title-requests.md): what compatibility means here and what to send to ask for a game to be checked.
 - [Integrating re-psn into a recompiled game](integrating.md): choose an integration path for your port.
+- [The pair kit](pair-kit.md): two players in a few calls on top of the C client: a room code, UDP punching with relay fallback, a build check and datagrams that hide the path.
 - [Write your own runtime adapter](runtime-adapter.md): for a port without ps3recomp's NP modules: the worker thread, queues, connecting, mapping, errors, peer transport and shutdown, with a tested example.
 - [Client quick start](sdk.md): build the C client with make or CMake, or use the single-file Python client.
 - [SDK guide (C client)](sdk-guide.md): a detailed, code-first guide to the C client, the Python client and the local trophy SDK: connection, rooms, pushes, scores, NAT traversal, the relay, testing and a checklist.

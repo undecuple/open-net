@@ -1,0 +1,82 @@
+package main
+
+import (
+	"context"
+	"net"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+	"time"
+)
+
+// TestCClientPair runs client/test_pair.c: two pair-kit handles on threads of one native process, against this
+// in-process server with its relay on. It checks the three relay modes (direct on loopback, relay only, direct only), 100
+// datagrams each way in each with an invite-only room joined by its code (typed in lower case), the same with a public room
+// (public_room) joined by its numeric ID, a compat key mismatch refused on both sides, and a guest joining a room that is not
+// there. While an invite-only room is open a third client's SEARCH_ROOMS does not list it (the public room is the control:
+// it is listed), its numeric ID does not open it and a wrong code gives the room-not-found error. It also runs the
+// psnr_pair_parse_room checks (case, O/0, I/L, length, digits).
+func TestCClientPair(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the native pair fixture uses POSIX threads")
+	}
+	cc := ""
+	for _, name := range []string{"cc", "gcc", "clang"} {
+		if path, err := exec.LookPath(name); err == nil {
+			cc = path
+			break
+		}
+	}
+	if cc == "" {
+		t.Skip("no C compiler on PATH; client/test_pair.c not run")
+	}
+	exe := filepath.Join(t.TempDir(), "test_pair")
+	args := []string{"-std=gnu11", "-Wall", "-Wextra", "-pthread", "../client/psnr.c", "../client/psnr_pair.c", "../client/test_pair.c", "-o", exe}
+	if out, err := exec.Command(cc, args...).CombinedOutput(); err != nil {
+		t.Fatalf("build native pair test: %v\n%s", err, out)
+	}
+	// The relay is switched on before serving starts: startRelay sets it afterwards, which races with the native
+	// client's HELLO (the Go-client tests get an ordering edge the separate process does not give).
+	s, addr := startTCPUDPWith(t, func(s *Server) { s.relay = true })
+	_, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, exe, port).CombinedOutput()
+	if err != nil || !strings.Contains(string(out), "native pair passed") {
+		t.Fatalf("native pair: %v (context %v)\n%s", err, ctx.Err(), out)
+	}
+	for _, want := range []string{
+		"fallback: ready, path direct, 100 datagrams each way, joined by code",
+		"relay only: ready, path relay, 100 datagrams each way, joined by code",
+		"direct only: ready, path direct, 100 datagrams each way, joined by code",
+		"public room: ready, path direct, 100 datagrams each way, joined by room ID",
+		"invite-only room: not listed by SEARCH_ROOMS",
+		"public room: listed by SEARCH_ROOMS, no code",
+		"wrong code: the room was not found",
+		"incompatible: both sides refused",
+		"missing room:",
+	} {
+		if !strings.Contains(string(out), want) {
+			t.Errorf("output lacks %q:\n%s", want, out)
+		}
+	}
+	// Closing a pair leaves its room, and the process exit closes the rest: nothing may remain on the server.
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		s.mu.Lock()
+		clean := len(s.clients) == 0 && len(s.rooms) == 0
+		s.mu.Unlock()
+		if clean {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("native pair clients or rooms remained on the server after the test process exited")
+		}
+		time.Sleep(time.Millisecond)
+	}
+}

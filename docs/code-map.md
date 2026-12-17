@@ -90,7 +90,8 @@ sits behind one mutex (`Server.mu`, `server/server.go:90`); the score store has 
 | Trophy SDK (C) | `client/psnr_app.c`, `client/psnr_app.h`: `psnr_app_load_grant`, `psnr_app_unlock`, `psnr_app_status`. Independent of `psnr.c` |
 | Python client | `client/python/psnr_client.py` (`Client`); stdlib only; no relay, UDP probe, pass or peer-key support (docstring, :3-4) |
 | Examples | `client/examples/minimal.c`, `client/examples/app_trophy.c`, `client/examples/app_trophies.json`, `client/examples/guide/` (`first.c`, `lobby.c`, `join_async.c`, `follow.c`, `scores.c`, `unit_test.c` and the shared `psnr_util.h`: the SDK guide's whole programs, checked against it by `server/client_guide_test.go`, and `adapter.c`, the threaded example of [Write your own runtime adapter](runtime-adapter.md), which the same test builds and runs) |
-| Library build | `client/Makefile`, `client/CMakeLists.txt` (both build the static `libpsnr` from `psnr.c` and `psnr_app.c`). CMake also exposes `psnr::sources` for `psnr.c` alone |
+| Library build | `client/Makefile`, `client/CMakeLists.txt` (both build the static `libpsnr` from `psnr.c`, `psnr_app.c` and `psnr_pair.c`). CMake also exposes `psnr::sources` for `psnr.c` and `psnr_pair.c` |
+| Pair kit (C) | `client/psnr_pair.c`, `client/psnr_pair.h`: two players, a room code, punching with relay fallback, a build check ([Pair kit](pair-kit.md)). Example `client/examples/pair/pair_chat.c`; test `client/test_pair.c` run by `server/client_pair_test.go` |
 | FetchContent example | `client/examples/fetchcontent/CMakeLists.txt` builds `minimal.c` with `psnr::sources`. `tools/test_client_cmake.py` tests the offline build on POSIX with CMake 3.28+, make and a C compiler |
 
 ## Desktop app (`app/`)
