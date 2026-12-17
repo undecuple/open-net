@@ -4,6 +4,7 @@
 
 #include <ctype.h>
 #include <pthread.h>
+#include <time.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -123,7 +124,18 @@ static void* run_player(void* arg)
     if (pl->role == PSNR_PAIR_GUEST) {
         size_t i;
         pthread_mutex_lock(&mu);
-        while (!shared_room) pthread_cond_wait(&cv, &mu);
+        {
+            /* a deadline, so a host that never publishes its room ends the test with a message instead of a hang */
+            struct timespec until;
+            clock_gettime(CLOCK_REALTIME, &until);
+            until.tv_sec += 30;
+            while (!shared_room && pthread_cond_timedwait(&cv, &mu, &until) == 0) {}
+            if (!shared_room) {
+                fprintf(stderr, "guest: the host published no room within 30 s\n");
+                pthread_mutex_unlock(&mu);
+            }
+            CHECK(shared_room != 0);
+        }
         if (shared_code[0]) {   /* an invite-only room: join by its code, typed in lower case */
             for (i = 0; i < sizeof(shared_code); i++) cfg.code[i] = (char)tolower((unsigned char)shared_code[i]);
         } else {

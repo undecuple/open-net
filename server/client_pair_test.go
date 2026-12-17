@@ -11,6 +11,23 @@ import (
 	"time"
 )
 
+// TestCClientPairCore runs client/test_pair_core.c: the pair kit's elapsed-time helper with no network. A time stamped
+// after the caller read the clock counts as no time passed, never as a wrapped huge value.
+func TestCClientPairCore(t *testing.T) {
+	cc := nativeCC(t, "client/test_pair_core.c")
+	exe := filepath.Join(t.TempDir(), "test_pair_core")
+	args := []string{"-std=gnu11", "-Wall", "-Wextra", "../client/psnr.c", "../client/test_pair_core.c", "-o", exe}
+	if out, err := exec.Command(cc, args...).CombinedOutput(); err != nil {
+		t.Fatalf("build native pair core test: %v\n%s", err, out)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, exe).CombinedOutput()
+	if err != nil || !strings.Contains(string(out), "native pair core passed") {
+		t.Fatalf("native pair core: %v (context %v)\n%s", err, ctx.Err(), out)
+	}
+}
+
 // TestCClientPair runs client/test_pair.c: two pair-kit handles on threads of one native process, against this
 // in-process server with its relay on. It checks the three relay modes (direct on loopback, relay only, direct only), 100
 // datagrams each way in each with an invite-only room joined by its code (typed in lower case), the same with a public room

@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+- Client: the pair kit could fail a healthy connection at once. A reply or push handled during a step set the punch or
+  phase start time after that step had read the clock, and the unsigned elapsed-time check then wrapped around. Direct-only
+  pairs failed with `PSNR_PAIR_E_PUNCH`, a host could fail with `PSNR_PAIR_E_SERVER` before its room code arrived, and
+  fallback pairs could switch to the relay instead of punching. Elapsed times now never wrap, and the step re-reads the
+  clock after handling replies. The pair and lockstep tests give the guest's wait for the host's room a deadline, so a
+  failing host no longer hangs them.
 - Client: the lockstep kit, `client/psnr_lockstep.h` and `psnr_lockstep.c` (MIT, C99, POSIX and Windows), on top of the pair
   kit, for a deterministic two-player game. Each frame's input goes out with a fixed input delay (automatic from the round
   trip: 1 to 4 frames, or 1 to 8 by hand), every datagram carries all inputs the peer has not acknowledged plus an ack so a lost
