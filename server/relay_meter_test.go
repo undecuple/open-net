@@ -124,6 +124,15 @@ func TestRelayCountsPerRoomAndEnds(t *testing.T) {
 	if n := s.meters.outside.bytes.Load(); n != 0 {
 		t.Fatalf("%d bytes counted outside rooms for traffic inside one", n)
 	}
+	if _, code := setAccess(a.c, room, accessCode).access(t); code == "" {
+		t.Fatal("no room code")
+	}
+	s.mu.Lock()
+	private := s.rooms[room].meter.private.Load()
+	s.mu.Unlock()
+	if !private {
+		t.Fatal("an invite-only room's meter is not marked private")
+	}
 	for _, p := range []player{a, b} {
 		w := &writer{}
 		w.u64(room)
@@ -280,6 +289,23 @@ func TestRelayLoadTopRooms(t *testing.T) {
 	}
 	if l.Rate60s != 2200 {
 		t.Fatalf("total rate %v, want 2200", l.Rate60s)
+	}
+	// an invite-only room is not listed (/api/stats does not list it either), but it still counts in the totals
+	rooms[5].meter.private.Store(true)
+	for tick := 0; tick < 60; tick++ {
+		for i, r := range rooms {
+			s.countRelayed(r.meter, per[i])
+			total += uint64(per[i])
+		}
+		s.meters.sample(total)
+	}
+	l = s.relayLoad()
+	ids = nil
+	for _, r := range l.TopRooms {
+		ids = append(ids, r.ID)
+	}
+	if fmt.Sprint(ids) != "[10 12 13 16 11]" || l.roomsActive != 6 || l.Rate60s != 2200 {
+		t.Fatalf("with the busiest room invite-only: top rooms %v, %d active, rate %v; want [10 12 13 16 11], 6, 2200", ids, l.roomsActive, l.Rate60s)
 	}
 	// fewer than five: all of them, and an empty list is [], not null
 	s2 := NewServer(10, false)

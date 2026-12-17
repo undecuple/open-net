@@ -642,6 +642,9 @@ func (s *Server) setRoomAccess(c *client, req uint32, rd *reader) (byte, []byte,
 		delete(s.byCode, r.code)
 		r.code = ""
 	}
+	if r.meter != nil {
+		r.meter.private.Store(r.code != "")
+	}
 	s.log.Debug("room access", "room", r.id, "mode", mode)
 	return msgRoomAccess, accessReply(req, r), nil
 }

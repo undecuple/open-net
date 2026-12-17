@@ -39,13 +39,17 @@ func (r *rateRing) delta(tick, w int) uint64 {
 }
 
 // roomMeter counts the relayed bytes of one room.
+//
+// An invite-only room (private) is not listed by /api/stats, so top_rooms leaves it out too; it still counts in the rates
+// and in the active rooms.
 type roomMeter struct {
-	id     uint64
-	title  string
-	bytes  atomic.Uint64
-	closed atomic.Bool // the room is gone: a stream that outlives it counts under "outside rooms" from then on
-	bucket *byteBucket // -relay-rate-room, shared by the room's streams and datagrams; nil for no limit
-	ring   *rateRing   // the sampler's; under relayMeters.mu; nil until the room has carried a byte
+	id      uint64
+	title   string
+	bytes   atomic.Uint64
+	closed  atomic.Bool // the room is gone: a stream that outlives it counts under "outside rooms" from then on
+	private atomic.Bool // the room is invite-only (set by setRoomAccess)
+	bucket  *byteBucket // -relay-rate-room, shared by the room's streams and datagrams; nil for no limit
+	ring    *rateRing   // the sampler's; under relayMeters.mu; nil until the room has carried a byte
 }
 
 // roomBucket is the room's -relay-rate-room bucket; nil for no limit, and for a nil meter (outside rooms).
@@ -58,9 +62,10 @@ func (m *roomMeter) roomBucket() *byteBucket {
 
 // roomRate is one room's average rate over the last minute.
 type roomRate struct {
-	id     uint64
-	title  string
-	rate60 float64 // bytes per second
+	id      uint64
+	title   string
+	rate60  float64 // bytes per second
+	private bool    // invite-only: not listed
 }
 
 // relayMeters is the registry of open rooms' meters, the bucket for traffic that belongs to no open room, and the
@@ -122,7 +127,7 @@ func (m *relayMeters) sample(total uint64) {
 		}
 		rm.ring.put(t, b)
 		if d := rm.ring.delta(t, relayWindowLong); d > 0 {
-			busy = append(busy, roomRate{rm.id, rm.title, float64(d) / relayWindowLong})
+			busy = append(busy, roomRate{rm.id, rm.title, float64(d) / relayWindowLong, rm.private.Load()})
 		}
 	}
 	m.active = len(busy)
@@ -139,10 +144,16 @@ func (m *relayMeters) sample(total uint64) {
 		}
 		return 0
 	})
-	if len(busy) > relayTopRooms {
-		busy = busy[:relayTopRooms]
+	top := make([]roomRate, 0, min(len(busy), relayTopRooms))
+	for _, r := range busy {
+		if len(top) == relayTopRooms {
+			break
+		}
+		if !r.private {
+			top = append(top, r)
+		}
 	}
-	m.top = busy
+	m.top = top
 }
 
 // relayRoomMeter is the meter a relayed packet between a and b is counted under: the room both are members of, the
