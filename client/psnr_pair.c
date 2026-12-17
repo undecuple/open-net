@@ -314,6 +314,15 @@ static int send_to(psnr_pair* p, const uint8_t ip[4], uint16_t port, const uint8
     return WOULD_BLOCK() ? 0 : -1;
 }
 
+/* Milliseconds from t to now, 0 if t is later. A stamp can be later than a caller's earlier now_ms(): pump() handles
+ * replies and pushes after advance() read the clock, and those set t_punch and t_phase with a fresh now_ms(). Plain
+ * unsigned now - t then wrapped to a huge value, so the punch window, the relay fallback and the phase wait looked
+ * long over at once (direct-only failed with PSNR_PAIR_E_PUNCH, the host with PSNR_PAIR_E_SERVER before its room). */
+static uint64_t since(uint64_t now, uint64_t t)
+{
+    return now > t ? now - t : 0;
+}
+
 static int peer_addr_ok(const psnr_pair* p)
 {
     return p->peer_known && p->peer_port != 0 && (p->peer_ip[0] | p->peer_ip[1] | p->peer_ip[2] | p->peer_ip[3]) != 0;
@@ -351,7 +360,7 @@ static void fail(psnr_pair* p, int error)
 static int relay_active(const psnr_pair* p, uint64_t now)
 {
     if (p->cfg.relay == PSNR_PAIR_DIRECT_ONLY || !p->relay_avail || !p->peer_known) return 0;
-    return p->cfg.relay == PSNR_PAIR_RELAY_ONLY || now - p->t_punch >= (uint64_t)p->cfg.fallback_ms;
+    return p->cfg.relay == PSNR_PAIR_RELAY_ONLY || since(now, p->t_punch) >= (uint64_t)p->cfg.fallback_ms;
 }
 
 static void begin_peer(psnr_pair* p, uint32_t user, uint16_t member, const uint8_t ip[4], uint16_t port, const char* name)
@@ -431,7 +440,7 @@ static void on_hello(psnr_pair* p, const uint8_t* pkt, size_t len, int via_relay
         p->got_hello = 1;
     }
     if (flags & (HF_ACK | HF_READY)) p->peer_acked = 1;
-    if (!(flags & HF_READY) && now_ms() - p->last_hello >= HELLO_REPLY_MIN_MS)
+    if (!(flags & HF_READY) && since(now_ms(), p->last_hello) >= HELLO_REPLY_MIN_MS)
         send_hello(p, 0, via_relay ? 0 : 1, via_relay ? 1 : 0);   /* answer on the path it came by */
     maybe_ready(p);
 }
@@ -462,7 +471,7 @@ static void on_kit(psnr_pair* p, const uint8_t* pkt, size_t len, int via_relay, 
             send_on(p, via_relay ? PSNR_PAIR_PATH_RELAY : PSNR_PAIR_PATH_DIRECT, pong, sizeof(pong));
         } else if (pkt[0] == TAG_PONG && len == 5) {
             if (psnr_get32(pkt + 1) == p->ping_id && p->ping_id) {
-                uint64_t d = now_ms() - p->ping_t;
+                uint64_t d = since(now_ms(), p->ping_t);
                 p->rtt = d > 60000u ? 60000 : (int)d;
                 p->ping_id = 0;
             }
@@ -612,7 +621,7 @@ static void on_push(psnr_pair* p, const psnr_msg* m)
 static void pump(psnr_pair* p, uint64_t now)
 {
     int i;
-    if (!p->c || p->server_lost || now - p->last_pump < PUMP_EVERY_MS) return;
+    if (!p->c || p->server_lost || since(now, p->last_pump) < PUMP_EVERY_MS) return;
     p->last_pump = now;
     for (i = 0; i < 64; i++) {   /* a flood of pushes cannot hold the caller here */
         psnr_msg m;
@@ -637,7 +646,7 @@ static void do_connect(psnr_pair* p, uint64_t now, int cap)
     int full = p->cfg.connect_ms > 0 ? p->cfg.connect_ms : DEFAULT_CONNECT_MS;
     int budget = full;
     int soft = 0;
-    uint64_t left = (uint64_t)p->cfg.timeout_ms - (now - p->t_start);   /* positive: the overall check ran */
+    uint64_t left = (uint64_t)p->cfg.timeout_ms - since(now, p->t_start);   /* positive: the overall check ran */
     if (cap >= 0 && cap < budget) { budget = cap; soft = 1; }
     if ((uint64_t)budget > left) { budget = (int)left; soft = 0; }
     if (budget < 1) budget = 1;
@@ -700,7 +709,7 @@ static void peer_tick(psnr_pair* p, uint64_t now)
     }
     if (!p->peer_known) { p->state = PSNR_PAIR_WAITING_FOR_PEER; return; }
     p->state = relay_active(p, now) ? PSNR_PAIR_RELAYING : PSNR_PAIR_PUNCHING;
-    if (p->cfg.relay == PSNR_PAIR_DIRECT_ONLY && now - p->t_punch >= (uint64_t)p->cfg.fallback_ms) {
+    if (p->cfg.relay == PSNR_PAIR_DIRECT_ONLY && since(now, p->t_punch) >= (uint64_t)p->cfg.fallback_ms) {
         fail(p, PSNR_PAIR_E_PUNCH);
         return;
     }
@@ -728,7 +737,7 @@ static void advance(psnr_pair* p, int cap)
     uint64_t now;
     if (p->state == PSNR_PAIR_FAILED) return;
     now = now_ms();
-    if (p->state != PSNR_PAIR_READY && now - p->t_start >= (uint64_t)p->cfg.timeout_ms) { timeout_fail(p); return; }
+    if (p->state != PSNR_PAIR_READY && since(now, p->t_start) >= (uint64_t)p->cfg.timeout_ms) { timeout_fail(p); return; }
     if (p->phase == PH_CONNECT) {
         do_connect(p, now, cap);
         now = now_ms();
@@ -737,15 +746,16 @@ static void advance(psnr_pair* p, int cap)
     if (p->state == PSNR_PAIR_FAILED) return;
     pump(p, now);
     if (p->state == PSNR_PAIR_FAILED) return;
+    now = now_ms();   /* pump may have stamped t_punch or t_phase after the read above */
     switch (p->phase) {
     case PH_PROBE:
         if (p->probed) { send_room_request(p, now); break; }
-        if (now - p->t_phase >= PHASE_WAIT_MS) { fail(p, PSNR_PAIR_E_SERVER); break; }
+        if (since(now, p->t_phase) >= PHASE_WAIT_MS) { fail(p, PSNR_PAIR_E_SERVER); break; }
         if (now >= p->next_probe) { send_probe(p); p->next_probe = now + PROBE_RETRY_MS; }
         break;
     case PH_ROOM:
     case PH_ACCESS:
-        if (now - p->t_phase >= PHASE_WAIT_MS) fail(p, PSNR_PAIR_E_SERVER);
+        if (since(now, p->t_phase) >= PHASE_WAIT_MS) fail(p, PSNR_PAIR_E_SERVER);
         break;
     case PH_PEER:
         peer_tick(p, now);
