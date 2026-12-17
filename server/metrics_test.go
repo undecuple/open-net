@@ -133,6 +133,15 @@ func parseMetrics(t *testing.T, body string) ([]sample, map[string]string) {
 	if !strings.HasSuffix(body, "\n") {
 		t.Fatal("the body does not end in a newline")
 	}
+	// Served /metrics carries the families twice for one release: under open_net_, then under the old re_psn_
+	// names (withLegacyMetrics). The old block must be the new one with the prefix swapped; the rest checks the new.
+	if i := strings.Index(body, "# HELP re_psn_"); i >= 0 {
+		body, legacy := body[:i], body[i:]
+		if want := strings.ReplaceAll(body, "open_net_", "re_psn_"); legacy != want {
+			t.Fatalf("the re_psn_ block is not the open_net_ block with the old prefix")
+		}
+		return parseMetrics(t, body)
+	}
 	help, types := map[string]bool{}, map[string]string{}
 	var out []sample
 	current := ""

@@ -117,6 +117,15 @@ func (s *Server) serveMetrics(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", metricsContentType)
 	if r.Method == http.MethodGet {
-		w.Write(metricsText(s.statsView()))
+		w.Write(withLegacyMetrics(metricsText(s.statsView())))
 	}
+}
+
+// withLegacyMetrics appends the same families under their names from before the open-net rename (re_psn_ in place
+// of open_net_), so dashboards and alerts keep working for one release while they move to the new names. The old
+// names go away in the release after open-net 0.18.0.
+func withLegacyMetrics(text []byte) []byte {
+	out := make([]byte, 0, 2*len(text))
+	out = append(out, text...)
+	return append(out, bytes.ReplaceAll(text, []byte("open_net_"), []byte("re_psn_"))...)
 }
