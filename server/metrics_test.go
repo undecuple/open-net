@@ -349,6 +349,7 @@ func TestMetricsMatchStats(t *testing.T) {
 		Throttled       uint64       `json:"relay_throttled_bytes"`
 		Dropped         uint64       `json:"relay_dropped_bytes"`
 		TCPRefusals     refusalsJSON `json:"tcp_refusals"`
+		XLive           xliveJSON    `json:"xlive"`
 	}
 	if err := json.NewDecoder(metricsGet(t, s, "GET", "/api/stats", "").Body).Decode(&st); err != nil {
 		t.Fatal(err)
@@ -385,6 +386,8 @@ func TestMetricsMatchStats(t *testing.T) {
 		"re_psn_relay_bytes_total":                             st.RelayBytes,
 		"re_psn_relay_throttled_bytes_total":                   st.Throttled,
 		"re_psn_relay_dropped_bytes_total":                     st.Dropped,
+		"re_psn_xlive_connections":                             uint64(st.XLive.Connections),
+		"re_psn_xlive_sessions":                                uint64(st.XLive.Sessions),
 
 		// not in /api/stats
 		"re_psn_tcp_refusals_total{reason=banned}":                   21,
