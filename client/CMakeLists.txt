@@ -12,7 +12,7 @@ endif()
 project(psnr VERSION ${PSNR_VERSION} LANGUAGES C)
 
 # The client needs POSIX clock calls, so keep compiler extensions on (gnu11).
-add_library(psnr STATIC psnr.c psnr_app.c)
+add_library(psnr STATIC psnr.c psnr_app.c psnr_pair.c)
 add_library(psnr::psnr ALIAS psnr)
 set_target_properties(psnr PROPERTIES C_STANDARD 11 C_EXTENSIONS ON)
 target_include_directories(psnr PUBLIC
@@ -22,7 +22,7 @@ target_include_directories(psnr PUBLIC
 # Build-tree only. Compile the networking client with the consumer's flags.
 add_library(psnr_sources INTERFACE)
 add_library(psnr::sources ALIAS psnr_sources)
-target_sources(psnr_sources INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/psnr.c")
+target_sources(psnr_sources INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/psnr.c" "${CMAKE_CURRENT_SOURCE_DIR}/psnr_pair.c")
 target_include_directories(psnr_sources INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_features(psnr_sources INTERFACE c_std_11)
 
@@ -32,6 +32,6 @@ if(WIN32)
 endif()
 
 install(TARGETS psnr EXPORT psnrTargets ARCHIVE DESTINATION lib)
-install(FILES psnr.h psnr_app.h DESTINATION include)
+install(FILES psnr.h psnr_app.h psnr_pair.h DESTINATION include)
 install(EXPORT psnrTargets NAMESPACE psnr:: DESTINATION lib/cmake/psnr)
 install(FILES psnrConfig.cmake DESTINATION lib/cmake/psnr)

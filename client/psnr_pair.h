@@ -1,0 +1,277 @@
+/* SPDX-License-Identifier: MIT (see LICENSE) */
+/**
+ * @file psnr_pair.h
+ * @brief psnr_pair.h - the pair kit: two players, one game session, in a few calls (docs/pair-kit.md).
+ *
+ * It sits on top of psnr.h and does what every two-player port writes again: the host creates a room and shows its code,
+ * the guest joins by that code, both learn the other's address, punch UDP directly, fall back to the server's relay when
+ * that fails, refuse a peer with a different build, and then move game datagrams without caring which path is in use.
+ *
+ * The pair owns ONE UDP socket (the P2P socket, psnr.h) and one psnr_client. Everything is driven by the caller:
+ * no threads, nothing happens between calls. Call psnr_pair_step (or psnr_pair_wait) until READY, then
+ * psnr_pair_send and psnr_pair_recv; psnr_pair_recv is also what reads the socket, so keep calling it (heartbeats, pings
+ * and the peer's control datagrams are handled there).
+ *
+ * Not thread-safe: one thread per psnr_pair at a time. IPv4 only, two players, whole datagrams only.
+ *
+ * Framing. Every datagram on the pair channel starts with one tag byte the game never sees:
+ *   0xC1 hello, 0xC2 ping, 0xC3 pong, 0xC4 game datagram.
+ * A game datagram is therefore the payload plus 1 byte directly, and plus 1 byte and the relay's 17-byte header
+ * (psnr.h, PSNR_RELAY_MAX_PAYLOAD) when relayed: the overhead is PSNR_PAIR_OVERHEAD_DIRECT (1) or PSNR_PAIR_OVERHEAD_RELAY
+ * (18) bytes. The largest game datagram is PSNR_PAIR_MAX_PAYLOAD (65489) bytes on either path; keep it far below the
+ * path MTU (about 1200 bytes) unless you accept IP fragmentation. No tag byte is 'P', so the kit's datagrams never look
+ * like the library's own "PSNR" control packets.
+ *
+ * What it touches. The pair opens one UDP socket, binds it to an ephemeral port on all IPv4 interfaces and owns it. On
+ * Windows psnr_pair_start calls WSAStartup (2.2) and the library never calls WSACleanup. It makes the psnr_client
+ * connection itself (psnr_connect_timeout), so the host's connect policy (psnr_set_connect_policy) applies to it.
+ */
+#ifndef PSNR_PAIR_H
+#define PSNR_PAIR_H
+
+#include "psnr.h"
+
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/**
+ * @defgroup psnr_pair Pair kit
+ * @brief Two players, one session: rooms, punching, relay fallback, build check and datagrams.
+ * @{
+ */
+
+/** @brief Length of the compatibility key in bytes. */
+#define PSNR_PAIR_KEY_LEN 32
+/** @brief Bytes a game datagram grows by on the direct path (the tag byte). */
+#define PSNR_PAIR_OVERHEAD_DIRECT 1
+/** @brief Bytes a game datagram grows by on the relay path (the tag byte and the relay's 17-byte header). */
+#define PSNR_PAIR_OVERHEAD_RELAY 18
+/** @brief Largest datagram psnr_pair_send takes, in bytes: what the relay carries less the tag byte. */
+#define PSNR_PAIR_MAX_PAYLOAD (PSNR_RELAY_MAX_PAYLOAD - 1)
+/** @brief Size of the buffer psnr_pair_room_text needs for any room code: 16 digits and the NUL. */
+#define PSNR_PAIR_ROOM_TEXT_MAX 17
+
+/** @brief Which side of the pair this player is (psnr_pair_config::role). */
+enum {
+    PSNR_PAIR_HOST = 0,  /**< creates a room and waits; show psnr_pair_room() to the other player (the default) */
+    PSNR_PAIR_GUEST = 1  /**< joins the room named by psnr_pair_config::room */
+};
+
+/** @brief How the peers reach each other (psnr_pair_config::relay). */
+enum {
+    /** punch directly; after psnr_pair_config::fallback_ms also send through the server's relay (the default) */
+    PSNR_PAIR_RELAY_FALLBACK = 0,
+    PSNR_PAIR_RELAY_ONLY = 1,   /**< never punch: everything goes through the relay (the server must run -relay) */
+    PSNR_PAIR_DIRECT_ONLY = 2   /**< never relay: a failed punch fails the pair with PSNR_PAIR_E_PUNCH */
+};
+
+/** @brief The states psnr_pair_step and psnr_pair_wait return. */
+enum {
+    PSNR_PAIR_CONNECTING_SERVER = 0, /**< connecting, probing the server's UDP port, entering the room */
+    PSNR_PAIR_WAITING_FOR_PEER = 1,  /**< host: in the room, nobody has joined yet */
+    PSNR_PAIR_PUNCHING = 2,          /**< both known: punching and exchanging hellos directly */
+    PSNR_PAIR_RELAYING = 3,          /**< the relay is in use too (fallback after fallback_ms, or relay only) */
+    PSNR_PAIR_READY = 4,             /**< hellos exchanged, build matches: send and recv work */
+    PSNR_PAIR_FAILED = 5             /**< see psnr_pair_error; the pair is finished */
+};
+
+/** @brief The path datagrams take (psnr_pair_path). */
+enum {
+    PSNR_PAIR_PATH_NONE = 0,    /**< not READY yet */
+    PSNR_PAIR_PATH_DIRECT = 1,  /**< straight to the peer's UDP endpoint */
+    PSNR_PAIR_PATH_RELAY = 2    /**< wrapped and sent through the server */
+};
+
+/** @brief Error codes of psnr_pair_error (0 is no error); text from psnr_pair_error_text. */
+enum {
+    PSNR_PAIR_E_NONE = 0,
+    PSNR_PAIR_E_ARG = 1,          /**< the config is not usable (a missing name, host, or room for a guest) */
+    PSNR_PAIR_E_SERVER = 2,       /**< the server is unreachable, did not answer, or the connection was lost */
+    PSNR_PAIR_E_ROOM = 3,         /**< the room was not found (or has no other player) */
+    PSNR_PAIR_E_ROOM_FULL = 4,    /**< the room is full */
+    PSNR_PAIR_E_INCOMPATIBLE = 5, /**< the other player runs a different build or settings (the compat key differs) */
+    PSNR_PAIR_E_TIMEOUT = 6,      /**< nobody joined, or the peer never answered, within the overall timeout */
+    PSNR_PAIR_E_PUNCH = 7,        /**< no direct path could be opened, and the relay is off or not allowed */
+    PSNR_PAIR_E_NO_RELAY = 8,     /**< the relay was asked for but the server does not offer it */
+    PSNR_PAIR_E_PEER_LEFT = 9,    /**< the other player left the room */
+    PSNR_PAIR_E_REFUSED = 10,     /**< the server refused the title, the sign-in or the request */
+    PSNR_PAIR_E_NAME_TAKEN = 11,  /**< another player on the server has this name */
+    PSNR_PAIR_E_SYSTEM = 12       /**< no socket, or out of memory */
+};
+
+/**
+ * @brief What psnr_pair_start needs. Zero it, or call psnr_pair_config_init / psnr_pair_config_from_env.
+ *
+ * A zeroed struct is valid apart from host, port, name and (for a guest) room: role 0 is host, relay 0 is fallback and a
+ * zero timeout or fallback_ms means the default.
+ */
+typedef struct psnr_pair_config {
+    char     host[PSNR_HOST_MAX + 1];            /**< server host name or IPv4 address */
+    uint16_t port;                               /**< server port (TCP and UDP); 0 means PSNR_DEFAULT_PORT */
+    char     title[PSNR_TITLE_ID_LEN + 1];       /**< title ID (comm_id); empty means "PAIR00000_00" */
+    char     name[PSNR_ONLINE_ID_MAX + 1];       /**< this player's name, 1 to 16 bytes; the server needs it unique */
+    int      role;                               /**< PSNR_PAIR_HOST or PSNR_PAIR_GUEST */
+    uint64_t room;                               /**< guest: the room to join, 1 to PSNR_ROOM_MAX (the host's code) */
+    uint8_t  compat_key[PSNR_PAIR_KEY_LEN];      /**< the game's build and settings hash; both sides must match exactly */
+    int      relay;                              /**< PSNR_PAIR_RELAY_FALLBACK, _ONLY or PSNR_PAIR_DIRECT_ONLY */
+    int      fallback_ms;                        /**< fallback: punch this long before relaying; direct only: before giving up; 0 = 6000 */
+    int      timeout_ms;                         /**< overall limit from psnr_pair_start; 0 = 120000 (host) or 30000 (guest) */
+    int      connect_ms;                         /**< budget of the one blocking TCP connect and HELLO; 0 = 10000 */
+} psnr_pair_config;
+
+/** @brief A pair (opaque); made by psnr_pair_start, freed by psnr_pair_close. */
+typedef struct psnr_pair psnr_pair;
+
+/**
+ * @brief Fills cfg with the defaults: PSNR_DEFAULT_PORT, host role, fallback relay mode, fallback_ms 6000, and the
+ * timeouts of the zero values above. host, name and compat_key stay empty/zero.
+ *
+ * @param cfg The config; NULL does nothing.
+ */
+void psnr_pair_config_init(psnr_pair_config* cfg);
+
+/**
+ * @brief psnr_pair_config_init, then PSNR_SERVER, PSNR_TITLE, PSNR_ROOM and PSNR_PAIR_RELAY from the environment.
+ *
+ * PSNR_SERVER, PSNR_TITLE and PSNR_ROOM are the variables the desktop app's Play sets (see psnr_env_server); a valid
+ * PSNR_ROOM makes the role PSNR_PAIR_GUEST, otherwise it stays host. PSNR_PAIR_RELAY is "fallback", "only" or "direct"
+ * (lower case, nothing else), for a player or a test that wants to force a path. The name and the compat key are the
+ * game's to set. getenv is not thread-safe: call it before starting threads.
+ *
+ * @param cfg The config to fill.
+ * @return 1 if PSNR_SERVER was set and every variable valid; 0 if PSNR_SERVER is unset (stay offline: the other values are
+ *         still filled in); -1 if a variable is set but invalid, or cfg is NULL.
+ */
+int psnr_pair_config_from_env(psnr_pair_config* cfg);
+
+/**
+ * @brief Starts a pair: opens the UDP socket and makes the first state, without waiting for anything.
+ *
+ * The connection to the server is made by the first psnr_pair_step. A config that cannot work (see PSNR_PAIR_E_ARG) still
+ * gives a pair, already FAILED, so one check of psnr_pair_error covers every failure.
+ *
+ * @param cfg The config; copied.
+ * @return The pair, or NULL if cfg is NULL or memory ran out.
+ */
+psnr_pair* psnr_pair_start(const psnr_pair_config* cfg);
+
+/**
+ * @brief Moves the pair on and returns its state; waits at most timeout_ms.
+ *
+ * Reads the UDP socket until READY or FAILED and, before that, does the timed work (probes, punches, hellos, the room
+ * request, the fallback). timeout_ms 0 never waits. Once READY it does nothing and does not read the socket (psnr_pair_recv
+ * does), so no game datagram is lost.
+ *
+ * The one thing it cannot slice is the first call's TCP connect and HELLO to the server: that is one blocking call of at
+ * most config.connect_ms (and the overall timeout). A host name is also looked up there, which no timeout bounds; give an
+ * IPv4 address to avoid it, or use psnr_pair_wait, which caps the connect at its own timeout.
+ *
+ * @param p          The pair.
+ * @param timeout_ms The longest to wait, in milliseconds; 0 or less does not wait.
+ * @return A PSNR_PAIR_* state; PSNR_PAIR_FAILED for a NULL pair.
+ */
+int psnr_pair_step(psnr_pair* p, int timeout_ms);
+
+/**
+ * @brief Steps until READY or FAILED, or until timeout_ms has passed.
+ *
+ * @param p          The pair.
+ * @param timeout_ms The longest to wait in total, in milliseconds.
+ * @return The state at that point: PSNR_PAIR_READY, PSNR_PAIR_FAILED, or an earlier state if the time ran out.
+ */
+int psnr_pair_wait(psnr_pair* p, int timeout_ms);
+
+/** @brief The current state, as psnr_pair_step returned it. */
+int psnr_pair_state(const psnr_pair* p);
+
+/**
+ * @brief The room's number: the code the host shows to the guest. 0 until the room exists (and for a NULL pair).
+ *
+ * @param p The pair.
+ * @return The room, 1 to PSNR_ROOM_MAX.
+ */
+uint64_t psnr_pair_room(const psnr_pair* p);
+
+/**
+ * @brief Writes a room as decimal digits, the form psnr_room_parse64 reads back.
+ *
+ * @param room The room (psnr_pair_room).
+ * @param buf  Receives the text and a NUL; PSNR_PAIR_ROOM_TEXT_MAX bytes always fit.
+ * @param size Size of buf in bytes.
+ * @return The length written without the NUL, or 0 (and buf untouched if size is 0) if it does not fit.
+ */
+size_t psnr_pair_room_text(uint64_t room, char* buf, size_t size);
+
+/**
+ * @brief Sends one game datagram to the peer, direct or through the relay (see psnr_pair_path).
+ *
+ * UDP semantics: nothing is queued, acknowledged or resent.
+ *
+ * @param p    The pair; it must be READY.
+ * @param data The datagram, 1 to PSNR_PAIR_MAX_PAYLOAD bytes.
+ * @param len  Its length in bytes.
+ * @return 1 sent, 0 dropped because the socket's buffer was full, -1 on an error (not READY, bad length, a lost relay).
+ */
+int psnr_pair_send(psnr_pair* p, const void* data, size_t len);
+
+/**
+ * @brief Receives the next game datagram from the peer, waiting at most timeout_ms.
+ *
+ * Reads the UDP socket and handles every kit datagram itself (hellos, pings, pongs, the server's replies and pushes);
+ * only the peer's game datagrams come out, from the learned peer address or unwrapped from the server (psnr_relay_unwrap_from).
+ * A datagram longer than cap is dropped. Call it regularly even when the game has nothing to read: it also keeps the
+ * connection to the server alive (psnr_poll's heartbeat) and measures the round trip.
+ *
+ * @param p          The pair; it must be READY.
+ * @param buf        Receives the datagram.
+ * @param cap        Size of buf in bytes; PSNR_PAIR_MAX_PAYLOAD always fits.
+ * @param timeout_ms The longest to wait, in milliseconds; 0 or less does not wait.
+ * @return The datagram's length (1 or more), 0 if none arrived in time, -1 on an error (not READY, or the pair FAILED
+ *         since: the peer left, or the relay's server connection was lost).
+ */
+int psnr_pair_recv(psnr_pair* p, void* buf, size_t cap, int timeout_ms);
+
+/** @brief PSNR_PAIR_PATH_DIRECT or PSNR_PAIR_PATH_RELAY once READY, PSNR_PAIR_PATH_NONE before. It can change from relay to direct if the punch works late. */
+int psnr_pair_path(const psnr_pair* p);
+
+/**
+ * @brief The round trip to the peer in milliseconds, from the kit's own pings on the pair channel (one a second, sent by
+ * psnr_pair_recv), or -1 before the first answer. This is the path between the two players, not psnr_rtt_ms's trip to the server.
+ */
+int psnr_pair_rtt_ms(const psnr_pair* p);
+
+/** @brief Nonzero if this player is the host. */
+int psnr_pair_is_host(const psnr_pair* p);
+
+/** @brief The other player's name from the hello, NUL-terminated; "" until known. Valid until psnr_pair_close. */
+const char* psnr_pair_peer_name(const psnr_pair* p);
+
+/** @brief The reason the pair FAILED (a PSNR_PAIR_E_* code); PSNR_PAIR_E_NONE otherwise. */
+int psnr_pair_error(const psnr_pair* p);
+
+/**
+ * @brief A short sentence for an error code, such as "the other player runs a different build or settings".
+ *
+ * @param error A PSNR_PAIR_E_* code.
+ * @return A static string, never NULL.
+ */
+const char* psnr_pair_error_text(int error);
+
+/**
+ * @brief Leaves the room, closes the server connection and the UDP socket, and frees the pair.
+ *
+ * @param p The pair; NULL does nothing.
+ */
+void psnr_pair_close(psnr_pair* p);
+
+/** @} */
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* PSNR_PAIR_H */
