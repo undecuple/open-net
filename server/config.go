@@ -42,6 +42,7 @@ var newOnlyEnv = map[string]bool{
 	"relay-rate-total":       true,
 	"relay-rate-room":        true,
 	"metrics":                true,
+	"xlive":                  true,
 }
 
 // lookupEnv returns the variable for flag and the name it came from:

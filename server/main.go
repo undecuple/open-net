@@ -43,6 +43,7 @@ func main() {
 	addr := flag.String("addr", envStr("addr", ":36100"), "TCP and UDP address for game clients")
 	tcpAddr := flag.String("tcp-addr", envStr("tcp-addr", ""), "TCP address for game clients (default: -addr)")
 	udpAddr := flag.String("udp-addr", envStr("udp-addr", ""), "UDP address for game clients (default: -addr)")
+	xliveAddr := flag.String("xlive", envStr("xlive", ""), "TCP address of the optional xlive session listener for Xbox 360 recomps (36000 is the port of the protocol, for example :36000), off unless set; xlive sessions count as rooms and its connections in the connection limits (see docs/xlive.md)")
 	httpAddr := flag.String("http", envStr("http", ""), "HTTP status page, /api/stats, /api/rooms (with -public-rooms), /metrics (with -metrics) and /healthz, off unless set (for example 127.0.0.1:36101)")
 	adminAddr := flag.String("admin", envStr("admin", ""), "EXPERIMENTAL admin API on this address, off unless set; needs -admin-read-token-file, and an address that is not loopback also needs -admin-tls-cert and -admin-tls-key (see docs/admin-api.md)")
 	adminRead := flag.String("admin-read-token-file", envStr("admin-read-token-file", ""), "file holding the admin read token (at least 32 characters, mode 0600); read again on SIGHUP")
@@ -297,6 +298,18 @@ func main() {
 		fatal(err)
 	}
 	s.tcpPort = uint16(ln.Addr().(*net.TCPAddr).Port)
+	var xln net.Listener
+	if *xliveAddr != "" {
+		if xln, err = net.Listen("tcp", *xliveAddr); err != nil {
+			ln.Close()
+			pc.Close()
+			fatal(err)
+		}
+		logger.Info("xlive listener", "addr", xln.Addr().String())
+		if reachable(*xliveAddr) {
+			logger.Warn("the xlive listener has no sign-in: anyone who can reach it can register sessions and see the session list, with each host's XNADDR")
+		}
+	}
 	if s.discover {
 		logDiscoveryOn(logger, s.name)
 	}
@@ -307,7 +320,7 @@ func main() {
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, stopSignals()...)
 	defer signal.Stop(stop)
-	errc := make(chan error, 5)
+	errc := make(chan error, 6)
 	go func() { errc <- s.ServeUDP(pc) }()
 	logger.Info("started", "version", version, "clients", ln.Addr().String(), "udp", pc.LocalAddr().String(), "relay", *relay)
 	if *relay {
@@ -361,6 +374,9 @@ func main() {
 	if med != nil {
 		go func() { errc <- med.Serve() }()
 	}
+	if xln != nil {
+		go func() { errc <- s.ServeXLive(xln) }()
+	}
 	go func() { errc <- s.Serve(ln) }()
 	var serveErr error
 	clean := false
@@ -382,6 +398,9 @@ func main() {
 	// startup failure, so also close the descriptors opened by main.
 	ln.Close()
 	pc.Close()
+	if xln != nil {
+		xln.Close()
+	}
 	if med != nil {
 		med.Shutdown()
 	}
