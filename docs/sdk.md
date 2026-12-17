@@ -3,7 +3,8 @@
 How to build the C client, or use the single-file Python client, against a re-psn server. This is unofficial fan
 work. The server has no account of its own: run your own server on loopback while you develop.
 For what the messages mean see [Protocol](api.md); for wiring a client into a recompiled game see
-[Integrating re-psn into a recompiled game](integrating.md).
+[Integrating re-psn into a recompiled game](integrating.md). For two-player sessions in a few calls (a room by code, UDP
+punching, relay fallback, a build check) see the [pair kit](pair-kit.md).
 
 All commands run from the repository root. The repository's `nix develop` shell supplies Go, a C compiler and make only. The pkg-config and CMake steps below need
 `pkg-config` (or `pkgconf`) and `cmake` from your system, or from a shell that adds them.
