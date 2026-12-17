@@ -1,0 +1,239 @@
+/*
+ * test_matching2 - SET_MEMBER_DATA, GET_ROOMS_EXTERNAL and GET_USERS: the decoders on hand-built payloads, then the
+ * requests against a live server. The server's Go test (TestCClientMatching2) starts this:
+ *
+ *   test_matching2 <port>
+ */
+#include "psnr.h"
+
+#include <assert.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#ifdef _WIN32
+#  include <windows.h>
+#  define sleep_ms(n) Sleep(n)
+#else
+#  include <unistd.h>
+#  define sleep_ms(n) usleep((n) * 1000)
+#endif
+
+#define COMM "NPWR00001_00"
+
+static psnr_msg make_msg(uint8_t type, uint8_t* data, uint32_t len)
+{
+    psnr_msg m;
+    m.type = type;
+    m.req = 0;
+    m.data = data;
+    m.len = len;
+    return m;
+}
+
+static void decoder_tests(void)
+{
+    uint8_t b[128];
+    psnr_msg m;
+    psnr_member_data md;
+    psnr_cursor c;
+    psnr_room_external re;
+    psnr_user u;
+
+    /* MEMBER_DATA: room u64 | member u16 | blob */
+    memset(b, 0, sizeof b);
+    psnr_put64(b, 0x1122334455ull);
+    psnr_put16(b + 8, 7);
+    psnr_put16(b + 10, 3);
+    memcpy(b + 12, "abc", 3);
+    m = make_msg(PSNR_MEMBER_DATA, b, 15);
+    assert(psnr_member_data_parse(&m, &md) && md.room_id == 0x1122334455ull && md.member_id == 7 && md.data_len == 3 &&
+           memcmp(md.data, "abc", 3) == 0);
+    m.len = 14;
+    assert(!psnr_member_data_parse(&m, &md));     /* blob cut short */
+    m.len = 16;
+    assert(!psnr_member_data_parse(&m, &md));     /* a byte left over */
+    m.len = 9;
+    assert(!psnr_member_data_parse(&m, &md));     /* no room for the member */
+    m = make_msg(PSNR_ROOM_DATA, b, 15);
+    assert(!psnr_member_data_parse(&m, &md));     /* another type */
+
+    /* ROOMS_EXTERNAL: count u8, then room u64 | found u8 [| owner [16] | cur | max | flags u32 | blob] */
+    memset(b, 0, sizeof b);
+    b[0] = 2;
+    psnr_put64(b + 1, 99);
+    b[9] = 1;
+    memcpy(b + 10, "alice", 5);
+    b[26] = 2;
+    b[27] = 4;
+    psnr_put32(b + 28, 0x0A0B0C0Du);
+    psnr_put16(b + 32, 2);
+    memcpy(b + 34, "ex", 2);
+    psnr_put64(b + 36, 5);                        /* second entry: not found */
+    b[44] = 0;
+    m = make_msg(PSNR_ROOMS_EXTERNAL, b, 45);
+    assert(psnr_rooms_external_parse(&m, &c) && c.count == 2);
+    assert(psnr_room_external_next(&c, &re) && re.room_id == 99 && re.found == 1 && re.room.room_id == 99 &&
+           strcmp(re.room.owner, "alice") == 0 && re.room.cur == 2 && re.room.max == 4 && re.room.flags == 0x0A0B0C0Du &&
+           re.room.external_len == 2 && memcmp(re.room.external, "ex", 2) == 0);
+    assert(psnr_room_external_next(&c, &re) && re.room_id == 5 && re.found == 0 && re.room.external_len == 0);
+    assert(!psnr_room_external_next(&c, &re));    /* the end */
+    m.len = 44;
+    assert(!psnr_rooms_external_parse(&m, &c));   /* the last entry cut short */
+    m.len = 46;
+    assert(!psnr_rooms_external_parse(&m, &c));   /* a byte left over */
+    m.len = 35;
+    b[0] = 1;
+    assert(!psnr_rooms_external_parse(&m, &c));   /* blob cut short */
+    m.len = 36;
+    assert(psnr_rooms_external_parse(&m, &c) && c.count == 1);   /* the first entry alone */
+    m.len = 37;
+    assert(!psnr_rooms_external_parse(&m, &c));   /* a byte left over after one entry */
+    m.len = 36;
+    b[9] = 2;
+    assert(!psnr_rooms_external_parse(&m, &c));   /* found is 0 or 1 */
+    m = make_msg(PSNR_USERS, b, 0);
+    assert(!psnr_rooms_external_parse(&m, &c));   /* another type */
+
+    /* USERS: 18 bytes per name, no count */
+    memset(b, 0, sizeof b);
+    memcpy(b, "alice", 5);
+    b[16] = 1;
+    b[17] = 3;
+    memcpy(b + 18, "zed", 3);
+    m = make_msg(PSNR_USERS, b, 36);
+    assert(psnr_users_parse(&m, &c) && c.count == 2);
+    assert(psnr_user_next(&c, &u) && strcmp(u.online_id, "alice") == 0 && u.online == 1 && u.in_room_count == 3);
+    assert(psnr_user_next(&c, &u) && strcmp(u.online_id, "zed") == 0 && u.online == 0 && u.in_room_count == 0);
+    assert(!psnr_user_next(&c, &u));
+    m.len = 35;
+    assert(!psnr_users_parse(&m, &c));            /* not a whole number of entries */
+    m.len = 0;
+    assert(!psnr_users_parse(&m, &c));            /* the server never sends none */
+    m = make_msg(PSNR_ROOMS_EXTERNAL, b, 36);
+    assert(!psnr_users_parse(&m, &c));            /* another type */
+    b[16] = 2;
+    m = make_msg(PSNR_USERS, b, 36);
+    assert(psnr_users_parse(&m, &c) && !psnr_user_next(&c, &u)); /* online is 0 or 1 */
+
+    /* arguments */
+    assert(psnr_set_member_data(NULL, 1, "x", 1, 1000) == PSNR_AUTH_E_ARG);
+}
+
+/* Polls c for up to ms milliseconds for a push of the given type; 1 with *out filled, 0 if none came. */
+static int wait_push(psnr_client* c, uint8_t type, int ms, psnr_msg* out)
+{
+    for (; ms > 0; ms -= 10) {
+        int r = psnr_poll(c, out);
+        assert(r >= 0);
+        if (r == 0) {
+            sleep_ms(10);
+            continue;
+        }
+        if (out->type == type) return 1;
+        psnr_msg_free(out);
+    }
+    return 0;
+}
+
+/* CREATE_ROOM with the given external blob and no internal or member data; returns the room id. */
+static uint64_t create_room(psnr_client* c, uint8_t max, const char* external)
+{
+    uint8_t body[64];
+    size_t n = strlen(external);
+    psnr_msg m;
+    psnr_room_joined rj;
+    uint64_t id;
+    body[0] = max;
+    psnr_put32(body + 1, 0);
+    psnr_put16(body + 5, (uint16_t)n);
+    memcpy(body + 7, external, n);
+    psnr_put16(body + 7 + n, 0);
+    psnr_put16(body + 9 + n, 0);
+    assert(psnr_call(c, PSNR_CREATE_ROOM, body, (uint32_t)(11 + n), &m, 2000) == 1);
+    assert(psnr_room_joined_parse(&m, &rj));
+    id = rj.room_id;
+    psnr_msg_free(&m);
+    return id;
+}
+
+int main(int argc, char** argv)
+{
+    uint16_t port = (uint16_t)(argc > 1 ? atoi(argv[1]) : 36100);
+    uint32_t id;
+    uint8_t ip[4];
+    uint8_t body[8 + 2 + 3 * 16 + 1];
+    psnr_client *a, *b, *x;
+    psnr_msg m;
+    psnr_caps caps;
+    psnr_member_data md;
+    psnr_cursor cur;
+    psnr_room_external re;
+    psnr_user u;
+    psnr_room_joined rj;
+    uint64_t room;
+
+    decoder_tests();
+    a = psnr_connect("127.0.0.1", port, COMM, "alice", 0, &id, ip);
+    b = psnr_connect("127.0.0.1", port, COMM, "bob", 0, &id, ip);
+    x = psnr_connect("127.0.0.1", port, COMM, "xavier", 0, &id, ip);
+    assert(a && b && x);
+
+    /* the capability bit: bit 10 on the wire */
+    assert(PSNR_CAP_MATCHING2 == 0x400u);
+    assert(psnr_call(a, PSNR_GET_CAPS, NULL, 0, &m, 2000) == 1);
+    assert(psnr_caps_parse(&m, &caps) && (caps.bits & PSNR_CAP_MATCHING2));
+    psnr_msg_free(&m);
+
+    /* alice hosts, bob joins; alice reads the MEMBER_JOINED */
+    room = create_room(a, 4, "stage");
+    psnr_put64(body, room);
+    psnr_put16(body + 8, 2);
+    memcpy(body + 10, "b0", 2);
+    assert(psnr_call(b, PSNR_JOIN_ROOM, body, 12, &m, 2000) == 1);
+    assert(psnr_room_joined_parse(&m, &rj));
+    psnr_msg_free(&m);
+    assert(wait_push(a, PSNR_MEMBER_JOINED, 2000, &m));
+    psnr_msg_free(&m);
+
+    /* bob changes his data: alice gets the push, bob does not */
+    assert(psnr_set_member_data(b, room, "new data", 8, 2000) == 0);
+    assert(wait_push(a, PSNR_MEMBER_DATA, 2000, &m));
+    assert(psnr_member_data_parse(&m, &md) && md.room_id == room && md.member_id != 0 && md.data_len == 8 &&
+           memcmp(md.data, "new data", 8) == 0);
+    psnr_msg_free(&m);
+    assert(!wait_push(b, PSNR_MEMBER_DATA, 200, &m));
+    assert(psnr_set_member_data(b, room, NULL, 0, 2000) == 0);   /* empty is allowed */
+
+    /* someone who is not a member cannot */
+    assert(psnr_set_member_data(x, room, "no", 2, 2000) == PSNR_E_NOT_IN_ROOM);
+
+    /* xavier looks at alice's room by id: found, with its external data; an unknown id is not found */
+    body[0] = 2;
+    psnr_put64(body + 1, room);
+    psnr_put64(body + 9, 424242);
+    assert(psnr_call(x, PSNR_GET_ROOMS_EXTERNAL, body, 17, &m, 2000) == 1);
+    assert(psnr_rooms_external_parse(&m, &cur) && cur.count == 2);
+    assert(psnr_room_external_next(&cur, &re) && re.found && re.room_id == room && strcmp(re.room.owner, "alice") == 0 &&
+           re.room.cur == 2 && re.room.max == 4 && re.room.external_len == 5 && memcmp(re.room.external, "stage", 5) == 0);
+    assert(psnr_room_external_next(&cur, &re) && re.room_id == 424242 && !re.found);
+    psnr_msg_free(&m);
+
+    /* xavier asks who is around: alice owns a public room, bob is only a member of it, zed does not exist */
+    body[0] = 3;
+    memset(body + 1, 0, 3 * 16);
+    memcpy(body + 1, "alice", 5);
+    memcpy(body + 17, "bob", 3);
+    memcpy(body + 33, "zed", 3);
+    assert(psnr_call(x, PSNR_GET_USERS, body, 1 + 3 * 16, &m, 2000) == 1);
+    assert(psnr_users_parse(&m, &cur) && cur.count == 3);
+    assert(psnr_user_next(&cur, &u) && strcmp(u.online_id, "alice") == 0 && u.online == 1 && u.in_room_count == 1);
+    assert(psnr_user_next(&cur, &u) && strcmp(u.online_id, "bob") == 0 && u.online == 0 && u.in_room_count == 0);
+    assert(psnr_user_next(&cur, &u) && strcmp(u.online_id, "zed") == 0 && u.online == 0);
+    psnr_msg_free(&m);
+
+    psnr_close(a);
+    psnr_close(b);
+    psnr_close(x);
+    printf("matching2 test passed\n");
+    return 0;
+}

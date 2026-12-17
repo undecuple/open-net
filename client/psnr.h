@@ -100,6 +100,9 @@ enum {
     PSNR_SET_ROOM_ACCESS = 0x17,/**< request: SET_ROOM_ACCESS */
     PSNR_JOIN_BY_CODE = 0x18,   /**< request: JOIN_BY_CODE */
     PSNR_GET_ROOM_ACCESS = 0x19,/**< request: GET_ROOM_ACCESS, answered by PSNR_ROOM_ACCESS */
+    PSNR_SET_MEMBER_DATA = 0x1A,/**< request: SET_MEMBER_DATA (see psnr_set_member_data and PSNR_CAP_MATCHING2) */
+    PSNR_GET_ROOMS_EXTERNAL = 0x1B, /**< request: GET_ROOMS_EXTERNAL, answered by PSNR_ROOMS_EXTERNAL */
+    PSNR_GET_USERS = 0x1C,      /**< request: GET_USERS, answered by PSNR_USERS */
     PSNR_RECORD_SCORE = 0x20,   /**< request: RECORD_SCORE, answered by PSNR_SCORE_RECORDED */
     PSNR_GET_RANKING = 0x21,    /**< request: GET_RANKING, answered by PSNR_RANKING */
     PSNR_GET_RANKING_BY_ID = 0x22, /**< request: GET_RANKING_BY_ID, answered by PSNR_RANKING */
@@ -109,6 +112,8 @@ enum {
     PSNR_ROOM_JOINED = 0x90,    /**< reply: ROOM_JOINED (see psnr_room_joined_parse) */
     PSNR_ROOM_LIST = 0x91,      /**< reply: ROOM_LIST (see psnr_room_list_parse) */
     PSNR_ROOM_ACCESS = 0x97,    /**< reply: ROOM_ACCESS, to PSNR_GET_ROOM_ACCESS */
+    PSNR_ROOMS_EXTERNAL = 0x98, /**< reply: ROOMS_EXTERNAL (see psnr_rooms_external_parse) */
+    PSNR_USERS = 0x99,          /**< reply: USERS (see psnr_users_parse) */
     PSNR_OK = 0x93,             /**< reply: OK */
     PSNR_SCORE_RECORDED = 0xB0, /**< reply: SCORE_RECORDED, to PSNR_RECORD_SCORE */
     PSNR_RANKING = 0xB1,        /**< reply: RANKING (see psnr_ranking_parse) */
@@ -121,6 +126,7 @@ enum {
     PSNR_KICKED = 0xA5,         /**< push: this player was kicked from the room */
     PSNR_PEER_KEY = 0xA8,       /**< push: PEER_KEY (see PSNR_CAP_PEER_KEYS) */
     PSNR_NOTICE = 0xA9,         /**< push: NOTICE, a short text from the operator (see psnr_notice_parse) */
+    PSNR_MEMBER_DATA = 0xAA,    /**< push: a member's own data changed (see psnr_member_data_parse) */
 
     /** the relay (docs/api.md, "Relay") - request STREAM_CONNECT (see psnr_stream_connect) */
     PSNR_STREAM_CONNECT = 0x30,
@@ -928,6 +934,103 @@ int psnr_room_list_parse(const psnr_msg* m, psnr_cursor* c, uint16_t* total);
  */
 int psnr_room_next(psnr_cursor* c, psnr_room* out);
 
+/**
+ * @brief Replaces this player's own member data in a room (Matching2 SetRoomMemberDataInternal).
+ *
+ * Sends SET_MEMBER_DATA and waits up to timeout_ms for the reply. The other members get a PSNR_MEMBER_DATA push (see
+ * psnr_member_data_parse); the sender does not. Later ROOM_JOINED and MEMBER_JOINED messages carry the new data. The
+ * blob may be empty, and is limited like the member data given at join (4096 bytes; the server answers PSNR_E_BAD_REQUEST
+ * for more), and by the size of the room's ROOM_JOINED reply (PSNR_E_LIMIT, nothing changed). Check
+ * PSNR_CAP_MATCHING2 in GET_CAPS first: a server from before it answers PSNR_E_BAD_REQUEST.
+ *
+ * @param c          The connection, after HELLO.
+ * @param room_id    The room; the caller must be a member (else PSNR_E_NOT_IN_ROOM).
+ * @param data       The new member data; may be NULL when len is 0.
+ * @param len        Length of data in bytes.
+ * @param timeout_ms How long to wait for the reply, in milliseconds; 0 or less is refused.
+ * @return 0 when the server accepted it, a positive ERROR code from the server, or a negative PSNR_AUTH_E_* value
+ *         (PSNR_AUTH_E_ARG for a NULL c, data NULL with len above 0, or a timeout_ms of 0 or less; nothing is sent).
+ */
+int psnr_set_member_data(psnr_client* c, uint64_t room_id, const void* data, uint16_t len, int timeout_ms);
+
+/** @brief A MEMBER_DATA push, decoded by psnr_member_data_parse. */
+typedef struct {
+    uint64_t room_id;         /**< the room */
+    uint16_t member_id;       /**< the member whose data changed */
+    const uint8_t* data;      /**< the member's new data blob; points into the message */
+    uint16_t data_len;        /**< length of data in bytes */
+} psnr_member_data;
+
+/**
+ * @brief Decodes a MEMBER_DATA push.
+ *
+ * @param m   The push.
+ * @param out Receives the decoded push; data points into m's data.
+ * @return 1 ok, 0 bad (short, bytes left over, or m is not a MEMBER_DATA push).
+ */
+int psnr_member_data_parse(const psnr_msg* m, psnr_member_data* out);
+
+/** @brief One entry of a ROOMS_EXTERNAL reply, read with psnr_room_external_next. */
+typedef struct {
+    uint64_t room_id;         /**< the room id that was asked for */
+    uint8_t  found;           /**< 1 if the room is there and this player may see it, else 0 */
+    psnr_room room;           /**< when found: the room as in a ROOM_LIST entry (room.room_id is room_id); else all zero */
+} psnr_room_external;
+
+/**
+ * @brief Decodes a ROOMS_EXTERNAL reply, the answer to GET_ROOMS_EXTERNAL.
+ *
+ * GET_ROOMS_EXTERNAL's body is `count u8` (1 to 20) then `room_id u64` x count, sent with psnr_call. The reply has one
+ * entry per id, in the order asked. An unknown room, another title's, one with another compatibility key and an
+ * invite-only room this player is not in are all found = 0. A full room is found. Unlike SEARCH_ROOMS this is a lookup
+ * by id, so it is not paged.
+ *
+ * @param m   The reply.
+ * @param c   Receives a cursor to read with psnr_room_external_next.
+ * @return 1 ok, 0 bad (also when m is not a ROOMS_EXTERNAL reply).
+ */
+int psnr_rooms_external_parse(const psnr_msg* m, psnr_cursor* c);
+
+/**
+ * @brief Reads the next entry from a cursor.
+ *
+ * @param c   The cursor from psnr_rooms_external_parse.
+ * @param out Receives the entry.
+ * @return 1 per entry, then 0 at the end.
+ */
+int psnr_room_external_next(psnr_cursor* c, psnr_room_external* out);
+
+/** @brief One entry of a USERS reply, read with psnr_user_next. */
+typedef struct {
+    char     online_id[PSNR_ONLINE_ID_MAX + 1]; /**< the name, as asked, NUL-terminated */
+    uint8_t  online;          /**< 1 if the player is found (see psnr_users_parse), else 0 */
+    uint8_t  in_room_count;   /**< how many rooms make the player found for this client */
+} psnr_user;
+
+/**
+ * @brief Decodes a USERS reply, the answer to GET_USERS.
+ *
+ * GET_USERS's body is `count u8` (1 to 20) then `online_id [16]` x count (NUL-padded), sent with psnr_call. The reply has
+ * one 18-byte entry per name, in the order asked, and no count of its own. The server has no "findable" setting, so
+ * `online` shows what SEARCH_ROOMS and the rooms this client is in show already: it is 1 when the player is in a room with
+ * this client, or owns a room that SEARCH_ROOMS would list to it, and in_room_count is the number of such rooms. A player
+ * of another title, one who only sits in other people's rooms, and a name nobody uses are all offline (0, 0).
+ *
+ * @param m   The reply.
+ * @param c   Receives a cursor to read with psnr_user_next.
+ * @return 1 ok, 0 bad (also when m is not a USERS reply).
+ */
+int psnr_users_parse(const psnr_msg* m, psnr_cursor* c);
+
+/**
+ * @brief Reads the next entry from a cursor.
+ *
+ * @param c   The cursor from psnr_users_parse.
+ * @param out Receives the entry.
+ * @return 1 per entry, then 0 at the end.
+ */
+int psnr_user_next(psnr_cursor* c, psnr_user* out);
+
 /** @} */
 
 /** @addtogroup psnr_scores
@@ -977,7 +1080,8 @@ enum {
     PSNR_CAP_DISCOVER = 1u << 6,   /**< the server answers LAN discovery */
     PSNR_CAP_PASS_RELAY = 1u << 7, /**< the relay needs a sign-in pass (-require-pass relay); a hint, see psnr_auth */
     PSNR_CAP_COMPAT_KEY = 1u << 8, /**< SET_COMPAT_KEY: rooms match only players with the same key (see psnr_set_compat_key) */
-    PSNR_CAP_NOTICE = 1u << 9      /**< the server sends PSNR_NOTICE pushes to a client that asks with PSNR_WANT_NOTICE */
+    PSNR_CAP_NOTICE = 1u << 9,     /**< the server sends PSNR_NOTICE pushes to a client that asks with PSNR_WANT_NOTICE */
+    PSNR_CAP_MATCHING2 = 1u << 10  /**< SET_MEMBER_DATA, GET_ROOMS_EXTERNAL and GET_USERS, and the PSNR_MEMBER_DATA push */
 };
 
 /**

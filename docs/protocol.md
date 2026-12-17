@@ -111,6 +111,9 @@ The first column is the type byte. Replies are listed in [4.2](#42-replies).
 | 0x17 | SET_ROOM_ACCESS | `room_id u64` `mode u8` | ROOM_ACCESS |
 | 0x18 | JOIN_BY_CODE | `code [8]` `member_data blob` | ROOM_JOINED |
 | 0x19 | GET_ROOM_ACCESS | `room_id u64` | ROOM_ACCESS |
+| 0x1A | SET_MEMBER_DATA | `room_id u64` `member_data blob` | OK |
+| 0x1B | GET_ROOMS_EXTERNAL | `count u8` then `count` x `room_id u64` | ROOMS_EXTERNAL |
+| 0x1C | GET_USERS | `count u8` then `count` x `online_id [16]` | USERS |
 | 0x20 | RECORD_SCORE | `board u32` `order u8` `score s64` `comment blob` | SCORE_RECORDED |
 | 0x21 | GET_RANKING | `board u32` `start u32` `count u16` | RANKING |
 | 0x22 | GET_RANKING_BY_ID | `board u32` `n u16` then `n` x `online_id [16]` | RANKING |
@@ -132,6 +135,8 @@ request's own section says there is no reply.
 | 0x94 | CAPS | `bits u32` `version blob` | 10 + length of version |
 | 0x96 | STREAM_READY | none | 4 |
 | 0x97 | ROOM_ACCESS | `mode u8` `code [8]` | 13 |
+| 0x98 | ROOMS_EXTERNAL | `count u8` then `count` x result | 5 + results |
+| 0x99 | USERS | `count` x user (no count field) | 4 + 18 x count |
 | 0xB0 | SCORE_RECORDED | `rank u32` | 8 |
 | 0xB1 | RANKING | `total u32` `count u16` then `count` x row | 10 + rows |
 
@@ -140,9 +145,15 @@ request's own section says there is no reply.
 
 `entry` (ROOM_LIST): `room_id u64` `owner online_id [16]` `cur u8` `max u8` `flags u32` `external blob`.
 
+`result` (ROOMS_EXTERNAL): `room_id u64` `found u8`, and when `found` is 1 also `owner online_id [16]` `cur u8` `max u8`
+`flags u32` `external blob` (the fields of an `entry` after its `room_id`). It is 9 bytes when `found` is 0, else 33 plus
+the blob.
+
+`user` (USERS): `online_id [16]` (as requested) `online u8` (0 or 1) `in_room_count u8`. It is 18 bytes.
+
 `row` (RANKING): `rank u32` `online_id [16]` `score s64` `comment blob` `recorded_unix u64`.
 
-Types 0x92 and 0x95 are unassigned.
+Types 0x92, 0x95 and 0x9A to 0x9F are unassigned.
 
 HELLO_ACK `flags`:
 
@@ -171,9 +182,10 @@ Sent by the server with no request. They carry no `req`.
 | 0xA7 | ROUTE | `room_id u64` `user u32` `flags u8` | 13 |
 | 0xA8 | PEER_KEY | `room_id u64` `user u32` `key [16]` | 28 |
 | 0xA9 | NOTICE | `seconds u32` `text blob` | 6 + text (7 to 206) |
+| 0xAA | MEMBER_DATA | `room_id u64` `member_id u16` `member_data blob` | 12 + data |
 
 ROUTE `flags` bit 0: a stream to that user goes through the relay. NOTICE is sent only to a client that asked for it
-([6.6](#66-notice-0xa9)). Types 0xA0 and 0xAA to 0xAF are unassigned. A client
+([6.6](#66-notice-0xa9)). MEMBER_DATA answers a SET_MEMBER_DATA ([7.6](#76-matching2-calls)). Types 0xA0 and 0xAB to 0xAF are unassigned. A client
 SHOULD treat any type from 0xA0 to 0xAF as a push with no `req`, and any other type as a reply with one.
 
 ### 4.4 Type map
@@ -181,12 +193,12 @@ SHOULD treat any type from 0xA0 to 0xAF as a push with no `req`, and any other t
 | Range | Use |
 |---|---|
 | 0x01 to 0x06 | session requests |
-| 0x10 to 0x19 | room requests |
+| 0x10 to 0x1C | room requests |
 | 0x20 to 0x22 | score requests |
 | 0x30 to 0x31 | stream legs |
 | 0x81, 0x8F | HELLO_ACK, ERROR |
-| 0x90 to 0x97 | room, caps and stream replies |
-| 0xA1 to 0xA9 | pushes |
+| 0x90 to 0x99 | room, caps and stream replies |
+| 0xA1 to 0xAA | pushes |
 | 0xB0 to 0xB1 | score replies |
 
 A request type the server does not know, and a reply or push type sent to it as a request, gets ERROR 1 after HELLO and
@@ -289,9 +301,10 @@ is newer than GET_CAPS: a server from 0.13.0 or before ignores it, as it ignores
 | 7 | 0x80 | pass needed for relay | `-relay`, `-require-pass relay`, the title is not in `-no-peer-titles` and its `-title-rules` entry sets neither `peer` nor `relay` false |
 | 8 | 0x100 | compatibility keys | always (from 0.13.0): SET_COMPAT_KEY is understood and rooms are matched by key, see [7.5](#75-compatibility-keys) |
 | 9 | 0x200 | notice | always (from 0.14.0): the server sends NOTICE to a client that sets `want` bit 0 |
+| 10 | 0x400 | matching2 calls | always (after 0.17.0): SET_MEMBER_DATA, GET_ROOMS_EXTERNAL and GET_USERS are understood, see [7.6](#76-matching2-calls) |
 
 Bit 7 needs `-relay` as well as `-require-pass relay`. Under connect mode, before AUTH, `bits` is 0x80 or 0 and the
-version blob is empty; the whole set is returned after AUTH. A server with no optional settings answers 0x31F. A `want` sent before AUTH is kept for after it: if it sets
+version blob is empty; the whole set is returned after AUTH. A server with no optional settings answers 0x71F. A `want` sent before AUTH is kept for after it: if it sets
 bit 0 and a notice is kept, the first AUTH that is accepted sends that notice immediately before its OK.
 
 Only bit 5 says whether this player can use the relay now. A client MUST NOT treat any capability bit, or an ERROR 1 in
@@ -392,9 +405,9 @@ protocol to send one.
 - The owner is the creator. When the owner leaves or disconnects, the first remaining member in join order becomes
   owner. An empty room closes and frees its code.
 - A blob a player puts in a room (CREATE_ROOM `external`, `internal` and `member_data`, JOIN_ROOM and JOIN_BY_CODE
-  `member_data`, SET_ROOM_DATA `data`, ROOM_MESSAGE `data`) is at most 4096 bytes; more is ERROR 1.
+  `member_data`, SET_ROOM_DATA `data`, SET_MEMBER_DATA `member_data`, ROOM_MESSAGE `data`) is at most 4096 bytes; more is ERROR 1.
 - A ROOM_JOINED reply MUST fit 65535 payload bytes: 26 + `external` + `internal` + 31 + data per member. A JOIN or a
-  SET_ROOM_DATA that would make it larger gets ERROR 6.
+  SET_ROOM_DATA or SET_MEMBER_DATA that would make it larger gets ERROR 6.
 
 ### 7.2 Requests
 
@@ -502,6 +515,41 @@ Example: `req` 7 and the key `b7-3f9a`, in hex:
 
 The reply is `93 0004 00000007`. A JOIN_ROOM with `req` 8 into a room with another key is answered
 `8f 0008 00000008 0000000b`.
+
+### 7.6 Matching2 calls
+
+After 0.17.0; CAPS bit 10 ([6.3](#63-get_caps-0x04)). Three requests and one push. A server from before them answers the
+requests ERROR 1 (an unknown type). Like every request they count toward the per-connection request rate, and before
+HELLO they get ERROR 7.
+
+**SET_MEMBER_DATA (0x1A).** `room_id u64` `member_data blob`. Replaces the data of the caller's own member entry in that
+room. Checks in order: body (ERROR 1 when short), blob over 4096 bytes (ERROR 1), room exists and the caller is a member
+(ERROR 5), the new ROOM_JOINED size, which is the current size minus the old data plus the new, over 65535 (ERROR 6; nothing
+changes). The reply is OK. Every other member gets MEMBER_DATA (0xAA) `room_id u64` `member_id u16` `member_data blob`
+(the caller's member id and the new data); the caller does not. An empty blob is valid. Later ROOM_JOINED replies and
+MEMBER_JOINED pushes carry the new data.
+
+**GET_ROOMS_EXTERNAL (0x1B).** `count u8` then `count` x `room_id u64`. `count` 0 or over 20, or a body shorter than
+`count` ids, is ERROR 1. The reply, ROOMS_EXTERNAL (0x98), is `count u8` and one `result` ([4.2](#42-replies)) per id in the
+order asked, repeats included. `found` is 1 only when all of these hold, and 0 otherwise (never an error, so an unknown id
+and a room the caller may not see look the same):
+
+1. the room exists, belongs to the caller's title and is not an xlive session;
+2. the caller is a member, or the room is public and its compatibility key is the caller's ([7.5](#75-compatibility-keys)).
+
+Unlike SEARCH_ROOMS, fullness is not tested: a full room is found by its id. The reply MUST fit 65535 payload bytes; if the
+results would not, the answer is ERROR 6 and the caller can ask for fewer ids (a single result always fits).
+
+**GET_USERS (0x1C).** `count u8` then `count` x `online_id [16]`. `count` 0 or over 20, or a short body, is ERROR 1. The
+reply, USERS (0x99), is one `user` per name in the order asked, with no count field. The server has no per-player
+"findable" setting, so `online` is derived from what SEARCH_ROOMS and the caller's own rooms already show. For the caller's
+title, a room counts for player P when either: the caller and P are both members of it (any access, any key); or P is its
+owner and SEARCH_ROOMS would list it to the caller (public, not full, the caller's compatibility key, not an xlive
+session). `in_room_count` is the number of rooms that count, capped at 255; `online` is 1 exactly when that number is
+not 0. A member who is not the owner of a room the caller is not in does not count, so member names of other rooms stay
+private. A player of another title, a name nobody uses, and a player who counts for no room are all `online` 0,
+`in_room_count` 0. Names compare without regard to case, as in HELLO; the entry carries the name as the caller wrote it.
+The reply carries no user id, address, token or room id.
 
 ## 8. Scores
 
@@ -647,12 +695,12 @@ ERROR (0x8F): `req u32` `code u32`.
 
 | Code | Name | Used for |
 |---|---|---|
-| 1 | bad request | a malformed or short body; an unknown request type; a second HELLO; an empty `comm_id`; a SET_COMPAT_KEY key that is empty, over 64 bytes or outside 0x21 to 0x7E, a second different key, or a first key while in a room; CREATE_ROOM `max` 0 or an over-limit blob; SET_ROOM_DATA `which` over 2, or `flags` not 4 bytes; SET_ROOM_ACCESS `mode` over 1; JOIN_BY_CODE with a code that is not 8 valid symbols; RECORD_SCORE comment over 64; GET_RANKING `start` 0 or `count` over 100; GET_RANKING_BY_ID `n` over 100 or with fewer names than `n`; AUTH on a server with no pass settings; a stream leg under 12 bytes |
+| 1 | bad request | a malformed or short body; an unknown request type; a second HELLO; an empty `comm_id`; a SET_COMPAT_KEY key that is empty, over 64 bytes or outside 0x21 to 0x7E, a second different key, or a first key while in a room; CREATE_ROOM `max` 0 or an over-limit blob; SET_ROOM_DATA `which` over 2, or `flags` not 4 bytes; SET_ROOM_ACCESS `mode` over 1; SET_MEMBER_DATA with a blob over 4096 bytes; GET_ROOMS_EXTERNAL or GET_USERS with `count` 0, over 20 or more than the body holds; JOIN_BY_CODE with a code that is not 8 valid symbols; RECORD_SCORE comment over 64; GET_RANKING `start` 0 or `count` over 100; GET_RANKING_BY_ID `n` over 100 or with fewer names than `n`; AUTH on a server with no pass settings; a stream leg under 12 bytes |
 | 2 | not found | JOIN_ROOM for an unknown id, another title's room, or an invite-only room the caller is not in; JOIN_BY_CODE with an unknown code; KICK_MEMBER for a member that is not there or for oneself; any stream failure that is not 1, 9 or 10 |
 | 3 | room full | JOIN_ROOM or JOIN_BY_CODE when members equal `max` |
 | 4 | not owner | SET_ROOM_DATA, KICK_MEMBER, SET_ROOM_ACCESS by a member who is not the owner |
-| 5 | not in room | LEAVE_ROOM, SET_ROOM_DATA, ROOM_MESSAGE, KICK_MEMBER, SET_ROOM_ACCESS, GET_ROOM_ACCESS for a room that does not exist or that the caller is not in |
-| 6 | limit reached | a room limit or a per-player room limit, the server's or a title's from `-title-rules` (`max_rooms`, `max_player_rooms`); a CREATE_ROOM `max` above the title's `max_room_size`; a join or SET_ROOM_DATA that would not fit one ROOM_JOINED; a failed room-code random source; a score store limit or failure |
+| 5 | not in room | LEAVE_ROOM, SET_ROOM_DATA, SET_MEMBER_DATA, ROOM_MESSAGE, KICK_MEMBER, SET_ROOM_ACCESS, GET_ROOM_ACCESS for a room that does not exist or that the caller is not in |
+| 6 | limit reached | a room limit or a per-player room limit, the server's or a title's from `-title-rules` (`max_rooms`, `max_player_rooms`); a CREATE_ROOM `max` above the title's `max_room_size`; a join, SET_ROOM_DATA or SET_MEMBER_DATA that would not fit one ROOM_JOINED; a GET_ROOMS_EXTERNAL whose results would not fit one packet; a failed room-code random source; a score store limit or failure |
 | 7 | no hello | any request, HEARTBEAT, AUTH, GET_CAPS and unknown types included, before HELLO; AUTH in connect mode if the connection was taken over |
 | 8 | name taken | HELLO (or AUTH under connect mode) when another address holds the name, case-insensitively |
 | 9 | no relay | a stream leg on a server without `-relay`, or a STREAM_CONNECT for a title in `-no-peer-titles` (or with a `-title-rules` entry with `peer` or `relay` false) that passed every other check (see [10.2](#102-streams)) |
