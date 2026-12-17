@@ -256,7 +256,7 @@ func runFramework(args []string, stdout, stderr io.Writer) int {
 			}
 			defer ln.Close()
 			cleanup, err := createPrivate(*grantFile, func(w io.Writer) error {
-				_, err := fmt.Fprintf(w, "open-net-app-grant-v1\nport=%d\ntoken=%s\n", ln.Addr().(*net.TCPAddr).Port, hex.EncodeToString(grant.Token[:]))
+				_, err := fmt.Fprintf(w, "re-psn-app-grant-v1\nport=%d\ntoken=%s\n", ln.Addr().(*net.TCPAddr).Port, hex.EncodeToString(grant.Token[:]))
 				return err
 			})
 			if err != nil {

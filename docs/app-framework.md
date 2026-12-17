@@ -49,7 +49,7 @@ from `open-net.ini` and game saves. On Unix an existing directory must be privat
 ```sh
 /tmp/open-net-app profile create --dir /tmp/demo-profile --name 'Demo player'
 /tmp/open-net-app trophies install --dir /tmp/demo-profile --input client/examples/app_trophies.json
-/tmp/open-net-app profile serve --dir /tmp/demo-profile --title RE-PSN-SDK-DEMO --grant-file /tmp/demo-game-grant.txt
+/tmp/open-net-app profile serve --dir /tmp/demo-profile --title OPEN-NET-SDK-DEMO --grant-file /tmp/demo-game-grant.txt
 ```
 
 Keep that process running. In another terminal:
@@ -119,7 +119,7 @@ The SDK uses one absolute network deadline across connect/send/receive; opening 
 The grant file is ASCII, at most 512 bytes, with exactly these three newline-terminated lines:
 
 ```text
-open-net-app-grant-v1
+re-psn-app-grant-v1
 port=12345
 token=64-lowercase-hex-digits
 ```

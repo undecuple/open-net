@@ -47,7 +47,7 @@ Failure never implies an unlock. The SDK does not implement Sony trophy containe
 award platinum. The [synthetic example](../client/examples/app_trophy.c) and [catalog](../client/examples/app_trophies.json)
 contain no extracted game metadata. Windows links `ws2_32`.
 
-The descriptor is at most 512 bytes: `open-net-app-grant-v1`, `port=DECIMAL`, `token=HEX64`, each newline terminated.
+The descriptor is at most 512 bytes: `re-psn-app-grant-v1`, `port=DECIMAL`, `token=HEX64`, each newline terminated.
 Keep it private, remove it at session shutdown and never log its contents or put tokens in arguments. It contains
 no identity key and is invalid after broker restart. A same-user descriptor thief can report that title's trophies.
 
