@@ -16,20 +16,22 @@
 #  endif
 #endif
 
+#ifdef _WIN32
+#  if !defined(_WIN32_WINNT) || _WIN32_WINNT < 0x0600
+#    undef _WIN32_WINNT
+#    define _WIN32_WINNT 0x0600   /* GetTickCount64, as in psnr_pair.c */
+#  endif
+#  ifndef WIN32_LEAN_AND_MEAN
+#    define WIN32_LEAN_AND_MEAN
+#  endif
+#  include <winsock2.h>
+#endif
+
 #include "psnr_lockstep.h"
 
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
-
-#ifdef _WIN32
-#  if !defined(_WIN32_WINNT) || _WIN32_WINNT < 0x0600
-#    undef _WIN32_WINNT
-#    define _WIN32_WINNT 0x0600   /* GetTickCount64 */
-#  endif
-#  define WIN32_LEAN_AND_MEAN
-#  include <winsock2.h>
-#endif
 
 #define RING 64                 /* frames of input kept per player (a power of two is not needed; this is the window) */
 #define HSLOTS 16               /* hash reports kept per side */
