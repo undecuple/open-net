@@ -40,6 +40,7 @@ typedef struct {
     uint32_t desync_frame;
     uint64_t desync_local, desync_remote;
     int timeout_waited, left_error;
+    int after_end, late;   /* set once this player has played every frame: a goodbye or timeout after that is the normal end */
 } evlog;
 
 typedef struct {
@@ -74,6 +75,10 @@ static long ms_now(void)
 static void on_event(void* user, const psnr_lockstep_event* ev)
 {
     evlog* l = (evlog*)user;
+    if (l->after_end && (ev->type == PSNR_LS_EVENT_PEER_LEFT || ev->type == PSNR_LS_EVENT_PEER_TIMEOUT)) {
+        l->late++;   /* the other side finished first and closed while this side was still answering resends */
+        return;
+    }
     switch (ev->type) {
     case PSNR_LS_EVENT_WAITING: l->waiting++; break;
     case PSNR_LS_EVENT_RESUMED: l->resumed++; break;
@@ -182,6 +187,7 @@ out:
         ls = NULL;
         while (finished_count() < 1) usleep(5000);
     } else {
+        pl->ev.after_end = 1;
         settle();   /* keep answering resends until both have all the frames */
         while (finished_count() < 2) {
             if (psnr_lockstep_service(ls, 5) != PSNR_LS_OK) break;
