@@ -1,0 +1,85 @@
+package main
+
+import (
+	"context"
+	"net"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+	"time"
+)
+
+// TestCClientRoom runs client/test_room.c: four room-kit handles on threads of one native process, against this in-process
+// server with its relay on, in two modes (fallback, which is direct on loopback, and relay only). Per mode it checks that one
+// member hosts and three join by the invite code, that all 12 directed links come up on the expected path, that every member
+// sends 50 datagrams to each other member and one broadcast and all arrive intact, that a fifth member with another compat
+// key is MEMBER_INCOMPATIBLE to the four and linked with none, that a member leaving gives the others MEMBER_LEFT while the
+// rest keep working, and that the owner leaving gives OWNER_CHANGED. It also runs the parsing, environment and argument
+// checks, and a join to a room that is not there. Nothing may remain on the server when the process has exited.
+func TestCClientRoom(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the native room fixture uses POSIX threads")
+	}
+	cc := ""
+	for _, name := range []string{"cc", "gcc", "clang"} {
+		if path, err := exec.LookPath(name); err == nil {
+			cc = path
+			break
+		}
+	}
+	if cc == "" {
+		t.Skip("no C compiler on PATH; client/test_room.c not run")
+	}
+	exe := filepath.Join(t.TempDir(), "test_room")
+	args := []string{"-std=gnu11", "-Wall", "-Wextra", "-pthread", "../client/psnr.c", "../client/psnr_peer.c", "../client/psnr_room.c", "../client/test_room.c", "-o", exe}
+	if out, err := exec.Command(cc, args...).CombinedOutput(); err != nil {
+		t.Fatalf("build native room test: %v\n%s", err, out)
+	}
+	// The relay is switched on before serving starts, as in TestCClientPair: startRelay sets it afterwards, which races
+	// with the native client's HELLO.
+	s, addr := startTCPUDPWith(t, func(s *Server) { s.relay = true })
+	_, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 150*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, exe, port).CombinedOutput()
+	if err != nil || !strings.Contains(string(out), "native room passed") {
+		t.Fatalf("native room: %v (context %v)\n%s", err, ctx.Err(), out)
+	}
+	for _, want := range []string{
+		"room kit: parsing, environment and argument checks",
+		"missing room: the room was not found",
+		"fallback: 4 members, 12 links direct",
+		"fallback: 50 datagrams to each member and one broadcast, all intact",
+		"fallback: the member with another compat key is incompatible to all four and linked with none",
+		"fallback: one member left, MEMBER_LEFT reached the others, the rest keep working",
+		"fallback: the owner left, OWNER_CHANGED reached the others, the last two keep working",
+		"relay only: 4 members, 12 links relay",
+		"relay only: 50 datagrams to each member and one broadcast, all intact",
+		"relay only: the member with another compat key is incompatible to all four and linked with none",
+		"relay only: one member left, MEMBER_LEFT reached the others, the rest keep working",
+		"relay only: the owner left, OWNER_CHANGED reached the others, the last two keep working",
+	} {
+		if !strings.Contains(string(out), want) {
+			t.Errorf("output lacks %q:\n%s", want, out)
+		}
+	}
+	// Closing a room leaves it, and the process exit closes the rest: nothing may remain on the server.
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		s.mu.Lock()
+		clean := len(s.clients) == 0 && len(s.rooms) == 0
+		s.mu.Unlock()
+		if clean {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("native room clients or rooms remained on the server after the test process exited")
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
