@@ -25,6 +25,9 @@ import (
 var version = "0.17.0"
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "dev" { // re-psn dev: a throwaway server for game developers (dev.go)
+		os.Exit(runDev(os.Args[2:]))
+	}
 	var bad error
 	num := func(name string, def int, usage string) *int {
 		n, err := envInt(name, def)
