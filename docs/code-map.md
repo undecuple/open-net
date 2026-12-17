@@ -134,7 +134,8 @@ sits behind one mutex (`Server.mu`, `server/server.go:90`); the score store has 
   take the app and status page screenshots.
 - `site/` holds the hand-written front end (`terminal.js`, `action.js`, `discuss.js`, `nav.js`, `style.css`,
   `favicon.svg`); the pages and `site/data.json` are generated.
-- Checkers: `tools/repo_check.py` (tracked layout, links; policy in `tools/repo_layout.json`),
+- Checkers: `tools/repo_check.py` (tracked layout, links, and the old-name rule: the pre-rename project name, `OLD_NAME`, only where
+  `OLD_NAME_ALLOWED` lists it; policy in `tools/repo_layout.json`),
   `tools/check_conformance.py` (requires named Go tests to pass), `tools/loopback.py`, `tools/check_fail2ban.py`.
 - `scripts/`: `bump-version.sh`, `check-release.sh`, `release-build.sh`, `release-notes.sh`, `build-appimage.sh`,
   `check-deploy.sh`, `install.sh`/`install.ps1` with their tests, `test-shell-window.sh`, `build-docs.sh` (the C API
@@ -304,7 +305,7 @@ Commands run from the repository root. [BUILDING.md](../BUILDING.md) and [testin
 | Fuzz | `FuzzReadPacket`, `FuzzHandle` in `server/fuzz_test.go`, `FuzzAdminAuth` in `server/admin_test.go`, `FuzzReadProxyHeader` in `server/proxy_test.go` | `go test -fuzz` by hand |
 | Store backends | `server/store/store_test.go` runs `storetest.Run` (`server/store/storetest/storetest.go`) against the memory and file backends; `file_test.go`, `file_unix_test.go` and `memory_limit_test.go` test each backend's own behaviour | part of `go test ./...` |
 | Pass vectors | `TestPassVectors`, `TestPassVectorsFileIsCurrent` (rewrite with `PASS_VECTORS_UPDATE=1`) | part of `go test ./...` |
-| Repo layout and links | `python3 tools/repo_check.py` | `ci.yml` job `test` |
+| Repo layout, links and the old name | `python3 tools/repo_check.py` (the old-name rule: `OLD_NAME_ALLOWED`, tested in `tools/test_repo_check.py`) | `ci.yml` job `test` |
 | Generated files current | `tools/features.py --check`, `tools/badges.py --check`, `tools/site.py --check` | `ci.yml` job `test` |
 | Python tools | `python3 -m unittest -v` | `ci.yml` job `test` |
 | Site and status scripts | `node --test` on `terminal`, `status`, `status_role`, `action`, `discuss`, `nav` tests in `tools/` | `ci.yml` job `test` |

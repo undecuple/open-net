@@ -77,7 +77,10 @@ difference; CI runs it.
 Do not edit an output by hand. `site/style.css` and `site/terminal.js` are written by hand. The art script needs Pillow
 and a pinned font that `--fetch-fonts` downloads, so run it only when you change the art inputs; CI checks the rest.
 Stage new files before running `repo_check.py`: it reads the list of tracked files and checks local links, and every page
-in `docs/` must be linked from [docs/README.md](README.md).
+in `docs/` must be linked from [docs/README.md](README.md). It also fails on the old project name (the four spellings in
+`OLD_NAME`, see [the rename page](renamed.md)) in any tracked text file, and reports each as `file:line`. The places where the old name has to
+stay (the aliases, the rename page, the release history) are listed with a reason each in `OLD_NAME_ALLOWED` in
+`tools/repo_check.py`; add an entry there only when the old name must stay, and say why.
 
 ## Tests to run
 

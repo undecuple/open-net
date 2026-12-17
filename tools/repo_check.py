@@ -29,6 +29,10 @@ defaults and step working-directory overrides are supported); YAML aliases/merge
 are not supported; unsupported
 syntax in a recognized path field fails with a diagnostic. No commands in a
 workflow are executed and no external links are fetched.
+
+Old-name rule: no tracked text file may contain re-psn, re_psn, RE_PSN or re:psn (the name before the open-net rename,
+docs/renamed.md) except where OLD_NAME_ALLOWED says so. Each allowlist entry names a file, a directory or a pattern
+inside a file, and carries a one-line reason. Matches are reported as file:line. Files that are not UTF-8 text are skipped.
 """
 
 import argparse
@@ -51,6 +55,48 @@ LABEL = re.compile(r"(?<!\\)\[((?:\\.|[^\[\]\\]|\[[^\[\]]*\])*)\]")
 DEFINITION = re.compile(r"^ {0,3}\[([^\]]+)\]:[ \t]*(.*)$", re.MULTILINE)
 LINK_TAIL = re.compile(r'''\s*(?:(?:"[^"\n]*"|'[^'\n]*'|\([^\n]*\))\s*)?\)''')
 EXTERNAL = re.compile(r"^(?:[a-zA-Z][a-zA-Z0-9+.-]*:|//)")
+
+# The name before the open-net rename, in the four spellings the rename used (case-sensitive, as written).
+OLD_NAME = re.compile(r"re-psn|re_psn|RE_PSN|re:psn")
+
+# Where the old name may still appear. Each entry is (where, pattern, reason):
+#   where    a tracked path ("docs/renamed.md"), a directory prefix ending in "/", or None for every file;
+#   pattern  None allows the whole file or directory; a regular expression allows only the text it matches, so another
+#            old name on the same line, or elsewhere in the file, still fails;
+#   reason   one line saying why the old name has to stay there; a test requires one for every entry.
+# Adding an entry is a decision about the rename: say why the old name has to stay.
+OLD_NAME_ALLOWED = [
+    # whole files
+    ("CHANGELOG.md", None, "release history stays as it was written, under the names of the time"),
+    ("docs/renamed.md", None, "the rename page: it lists the old names that still work and until when"),
+    ("tools/rename_open_net.py", None, "the script that applied the rename; it names what it replaced"),
+    ("tools/repo_check.py", None, "this rule and its allowlist have to spell the old names to look for them"),
+    ("tools/test_repo_check.py", None, "the rule's tests plant old names to show that it fails on them"),
+    ("server/config.go", None, "reads the old RE_PSN_ and PSNR_ settings as aliases until 1.0"),
+    ("server/config_test.go", None, "tests the old-setting aliases"),
+    ("server/metrics.go", None, "serves the re_psn_ metric names beside open_net_ for 0.18.x"),
+    ("server/metrics_test.go", None, "tests the legacy metric names"),
+    ("app/internal/addlink/", None, "still reads re-psn:// links until 1.0 (code and tests)"),
+    ("app/internal/config/", None, "moves the old re-psn settings folder and re-psn.ini to open-net on first start (code and tests)"),
+    # one literal, anywhere
+    (None, re.escape("re-psn.undecuple.com"), "the public server's DNS name stays until the host itself is renamed"),
+    (None, re.escape("re-psn-app-grant-v1"), "header of the app grant file: a file format, so older games keep working"),
+    (None, re.escape("re-psn sign-in pass test vectors") + "|" + re.escape("re-psn sign-in pass vectors 1"),
+     "the seed text derives the pass test vectors' key and the format label names that file; renaming either changes published test data"),
+    (None, re.escape("(formerly re-psn)"), "the project's own statement of its old name"),
+    (None, re.escape("Renamed from re-psn"), "title of docs/renamed.md, in the links that point at it"),
+    (None, re.escape("RE_PSN_<FLAG>"), "the documented old setting-name pattern, which the server still reads"),
+    # named lines
+    ("README.md", re.escape("**open-net was called re-psn**") + "|" + re.escape("`re-psn://`"), "the README's renamed note"),
+    (".github/workflows/container.yml", r"ghcr\.io/\S*re-psn", "keeps tagging the old container image name while people move"),
+    ("scripts/install.sh", r"x-scheme-handler/re-psn", "registers the old re-psn:// link scheme beside open-net://"),
+    ("scripts/install.sh", r"old re-psn file names", "tells people on pre-0.18 releases which installer to use"),
+    ("scripts/test-install.sh", r"x-scheme-handler/re-psn", "checks the desktop entry still handles the old re-psn:// scheme"),
+    ("scripts/install.ps1", r"Software\\Classes\\re-psn", "registry key of the old re-psn:// link scheme, still registered and removed"),
+    ("scripts/install.ps1", r"old re-psn file names", "tells people on pre-0.18 releases which installer to use"),
+    ("app/share/applications/open-net.desktop", r"x-scheme-handler/re-psn", "the desktop entry still handles the old re-psn:// scheme"),
+]
+OLD_NAME_COMPILED = [(where, None if pattern is None else re.compile(pattern), reason) for where, pattern, reason in OLD_NAME_ALLOWED]
 
 
 def blank(text):
@@ -493,6 +539,7 @@ class Checker:
             except (ValueError, OSError, RuntimeError) as exc:
                 self.error(name, 1, str(exc))
                 continue
+            self.old_name(name, input_path)
             if name.endswith(".md"):
                 text = input_path.read_text(encoding="utf-8")
                 for line, value, error in links(text):
@@ -515,6 +562,36 @@ class Checker:
                         self.target(name, line, value, base=base, glob=True)
         self.docs_index()
         return sorted(self.errors)
+
+    def old_name(self, name, path):
+        """Report each line of a tracked text file that still says re-psn, re_psn, RE_PSN or re:psn.
+
+        Text the allowlist covers is blanked first, so an allowed phrase never hides another old name on its line.
+        Files that are not UTF-8 text (a NUL byte, or bytes that do not decode) are skipped.
+        """
+        patterns = []
+        for where, pattern, _ in OLD_NAME_COMPILED:
+            if where is not None and name != where and not (where.endswith("/") and name.startswith(where)):
+                continue
+            if pattern is None:
+                return
+            patterns.append(pattern)
+        try:
+            data = path.read_bytes()
+            if b"\0" in data:
+                return
+            text = data.decode("utf-8")
+        except (OSError, UnicodeDecodeError):
+            return
+        if not OLD_NAME.search(text):
+            return
+        for number, line in enumerate(text.splitlines(), 1):
+            for pattern in patterns:
+                line = pattern.sub(lambda m: " " * len(m[0]), line)
+            found = OLD_NAME.search(line)
+            if found:
+                self.error(name, number, f"old name {found[0]!r}: the project is open-net (see docs/renamed.md); "
+                                         "allow it only in OLD_NAME_ALLOWED in tools/repo_check.py, with a reason")
 
     def docs_index(self):
         """When docs/README.md exists, every other docs/*.md page must be linked from it."""

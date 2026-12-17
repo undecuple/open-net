@@ -6,7 +6,9 @@ import contextlib
 import io
 import json
 from pathlib import Path
+import re
 import subprocess
+import tarfile
 import tempfile
 import unittest
 
@@ -461,6 +463,122 @@ updates:
     def test_empty_index_is_error(self):
         self.git("rm", "--cached", "-r", ".")
         self.bad("repository has no tracked files")
+
+    # The old-name rule: re-psn, re_psn, RE_PSN and re:psn stay out of tracked text except where the allowlist says.
+
+    def test_old_name_in_a_new_docs_file_fails(self):
+        self.write("docs/new.md", "# New page\n\nRun re-psn to start it.\n")
+        self.track()
+        err = self.bad("docs/new.md:3: old name 're-psn'")
+        self.assertIn("OLD_NAME_ALLOWED", err)
+        self.assertEqual(len(err.splitlines()), 1)
+
+    def test_every_old_spelling_is_reported_with_its_line(self):
+        self.write("docs/new.md", "# New\nre-psn\nre_psn_rooms\nset RE_PSN_HTTP=1\nre:psn://add\nopen-net is fine\n")
+        self.track()
+        err = self.bad("docs/new.md:2: old name 're-psn'")
+        for needle in ("docs/new.md:3: old name 're_psn'", "docs/new.md:4: old name 'RE_PSN'", "docs/new.md:5: old name 're:psn'"):
+            self.assertIn(needle, err)
+        self.assertEqual(len(err.splitlines()), 4)
+
+    def test_other_names_are_not_old_names(self):
+        self.write("docs/new.md", "# New\nopen-net, open_net_rooms, OPEN_NET_HTTP, PSNR_ADDR, psnr.c, RePSN, repsn.org\n")
+        self.track()
+        self.good()
+
+    def test_old_name_in_any_text_file_type_fails(self):
+        self.write("scripts/run.sh", "#!/bin/sh\nsystemctl restart re-psn\n")
+        self.write("tools/gen.py", "NAME = 're_psn'\n")
+        self.track()
+        err = self.bad("scripts/run.sh:2: old name 're-psn'")
+        self.assertIn("tools/gen.py:1: old name 're_psn'", err)
+
+    def test_allowlisted_line_passes(self):
+        self.write("docs/guide.md", "# Guide\nSee [open-net official](https://re-psn.undecuple.com/).\nopen-net (formerly re-psn) began as a fork.\n"
+                   "Old header: re-psn-app-grant-v1\nSee [Renamed from re-psn](renamed.md).\n")
+        self.write("docs/renamed.md", "# Renamed from re-psn\n")
+        self.track()
+        self.good()
+
+    def test_allowed_text_does_not_hide_another_old_name_on_its_line(self):
+        self.write("docs/guide.md", "# Guide\nre-psn.undecuple.com is fine, but re-psn alone is not.\n")
+        self.track()
+        self.bad("docs/guide.md:2: old name 're-psn'")
+
+    def test_allowlisted_files_and_directories_pass_whole(self):
+        self.write("CHANGELOG.md", "# Changelog\n- re-psn 0.17.0, RE_PSN_HTTP and re_psn_players\n")
+        self.write("docs/renamed.md", "# Renamed from re-psn\nre-psn:// links\n")
+        self.write("server/config.go", "package main\n// RE_PSN_ is read as an alias\n")
+        self.write("app/internal/addlink/addlink.go", 'package addlink\nconst OldScheme = "re-psn"\n')
+        self.track()
+        self.good()
+
+    def test_named_line_allowlist_is_scoped_to_its_own_file(self):
+        self.write("README.md", "# Fixture\n> **open-net was called re-psn** up to v0.17.0; `re-psn://` links still work.\n")
+        self.track()
+        self.good()
+        self.write("README.md", "# Fixture\n> **open-net was called re-psn** up to v0.17.0; run re-psn to start.\n")
+        self.track()
+        self.bad("README.md:2: old name 're-psn'")
+        self.write("README.md", "# Fixture\n")
+        self.write("docs/guide.md", "# Guide\n> **open-net was called re-psn** up to v0.17.0.\n")
+        self.track()
+        self.bad("docs/guide.md:2: old name 're-psn'")
+
+    def test_binary_and_non_utf8_files_are_skipped(self):
+        (self.root / "docs").mkdir(exist_ok=True)
+        (self.root / "docs" / "blob.bin").write_bytes(b"re-psn\0\xff\xfe")
+        (self.root / "docs" / "latin1.txt").write_bytes("re-psn caf\xe9\n".encode("latin-1"))
+        self.track()
+        self.good()
+
+    def test_allowlist_entries_have_a_one_line_reason(self):
+        self.assertGreater(len(repo_check.OLD_NAME_ALLOWED), 10)
+        for where, pattern, reason in repo_check.OLD_NAME_ALLOWED:
+            with self.subTest(where=where, pattern=pattern):
+                self.assertTrue(where is None or (isinstance(where, str) and where))
+                self.assertTrue(pattern is None or re.compile(pattern))
+                self.assertTrue(reason.strip(), "an allowlist entry needs a reason")
+                self.assertNotIn("\n", reason)
+                self.assertTrue(where is not None or pattern is not None, "an entry for every file and every text would allow everything")
+
+
+class RealTreeTest(unittest.TestCase):
+    """The old-name rule against this repository's own tracked files."""
+
+    ROOT = Path(repo_check.__file__).resolve().parent.parent
+
+    def tracked(self):
+        try:
+            out = subprocess.run(["git", "-C", str(self.ROOT), "ls-files", "-z"], check=True, capture_output=True).stdout
+        except (OSError, subprocess.CalledProcessError):
+            self.skipTest("not a Git checkout")
+        return out.decode("utf-8").split("\0")[:-1]
+
+    def old_name_errors(self, root):
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+            repo_check.main(["--root", str(root)])
+        return [line for line in err.getvalue().splitlines() if ": old name " in line]
+
+    def test_this_tree_has_no_unallowed_old_names(self):
+        self.tracked()
+        self.assertEqual(self.old_name_errors(self.ROOT), [])
+
+    def test_no_allowlist_entry_is_dead(self):
+        files = self.tracked()
+        texts = {}
+        for name in files:
+            try:
+                texts[name] = (self.ROOT / name).read_bytes().decode("utf-8")
+            except (OSError, UnicodeDecodeError):
+                pass
+        for where, pattern, reason in repo_check.OLD_NAME_ALLOWED:
+            with self.subTest(where=where, pattern=pattern):
+                scope = [n for n in texts if where is None or n == where or (where.endswith("/") and n.startswith(where))]
+                self.assertTrue(scope, f"no tracked file matches {where!r}: remove the entry ({reason})")
+                if pattern is not None:
+                    self.assertTrue(any(re.search(pattern, texts[n]) for n in scope), f"{pattern!r} matches nothing in {where!r}: remove the entry ({reason})")
 
 
 if __name__ == "__main__":
