@@ -40,6 +40,8 @@ type roomJSON struct {
 	Compat string `json:"compat_key"`
 	// XLive marks a session of the xlive listener (xlive.go); Title is then XL and the title ID in hex. Its host's XNADDR is never shown.
 	XLive bool `json:"xlive,omitempty"`
+	// Dev marks a room of a development title (DEVL00001_00, devtitle.go).
+	Dev bool `json:"dev,omitempty"`
 }
 
 // CompatShort is the key as the status page shows it.
@@ -56,6 +58,7 @@ type publicRoomJSON struct {
 	Age      string   `json:"age"`
 	Compat   string   `json:"compat_key"`
 	XLive    bool     `json:"xlive,omitempty"`
+	Dev      bool     `json:"dev,omitempty"`
 }
 
 type publicRoomsJSON struct {
@@ -73,6 +76,7 @@ type boardJSON struct {
 	Entries int      `json:"entries"`
 	Leader  string   `json:"leader"`
 	Best    int64    `json:"best"`
+	Dev     bool     `json:"dev,omitempty"` // a development title's board
 }
 
 type statsJSON struct {
@@ -169,7 +173,7 @@ func (s *Server) boardStats() []boardJSON {
 		return out
 	}
 	for _, b := range boards {
-		bj := boardJSON{Title: b.Key.Title, Board: b.Key.Board, Entries: b.Entries}
+		bj := boardJSON{Title: b.Key.Title, Board: b.Key.Board, Entries: b.Entries, Dev: isDevTitle(b.Key.Title)}
 		bj.Label, bj.Game, bj.Serials = titleLabel(b.Key.Title)
 		if b.Entries > 0 {
 			bj.Leader, bj.Best = b.Leader.OnlineID, b.Leader.Score
@@ -236,7 +240,7 @@ func (s *Server) statusSnapshot() statsJSON {
 		for i, r := range st.Rooms {
 			feed.Rooms[i] = publicRoomJSON{
 				ID: r.ID, Title: r.Title, Label: r.Label, Max: r.Max, Members: r.Members, Tags: r.Tags, SignedIn: r.SignedIn,
-				Age: r.Age, Compat: r.Compat, XLive: r.XLive,
+				Age: r.Age, Compat: r.Compat, XLive: r.XLive, Dev: r.Dev,
 			}
 		}
 		b, _ := json.Marshal(feed) // strings, numbers and slices only: it cannot fail
@@ -300,7 +304,7 @@ func (s *Server) snapshot() statsJSON {
 			continue
 		}
 		rj := roomJSON{ID: r.id, seq: r.seq, Title: r.commID, Max: r.max,
-			Age: time.Since(r.created).Round(time.Second).String(), Compat: r.compatKey, XLive: r.xlive != nil}
+			Age: time.Since(r.created).Round(time.Second).String(), Compat: r.compatKey, XLive: r.xlive != nil, Dev: isDevTitle(r.commID)}
 		rj.Label, rj.Game, rj.Serials = titleLabel(r.commID)
 		for _, m := range r.members {
 			rj.Members = append(rj.Members, m.c.onlineID)
