@@ -31,7 +31,7 @@ func nativeCC(t *testing.T, what string) string {
 func TestCClientLockstepCore(t *testing.T) {
 	cc := nativeCC(t, "client/test_lockstep_core.c")
 	exe := filepath.Join(t.TempDir(), "test_lockstep_core")
-	args := []string{"-std=gnu11", "-Wall", "-Wextra", "../client/psnr.c", "../client/psnr_pair.c", "../client/test_lockstep_core.c", "-o", exe}
+	args := []string{"-std=gnu11", "-Wall", "-Wextra", "../client/psnr.c", "../client/psnr_peer.c", "../client/psnr_pair.c", "../client/test_lockstep_core.c", "-o", exe}
 	if out, err := exec.Command(cc, args...).CombinedOutput(); err != nil {
 		t.Fatalf("build native lockstep core test: %v\n%s", err, out)
 	}
@@ -51,7 +51,7 @@ func TestCClientLockstepCore(t *testing.T) {
 func TestCClientLockstep(t *testing.T) {
 	cc := nativeCC(t, "client/test_lockstep.c")
 	exe := filepath.Join(t.TempDir(), "test_lockstep")
-	args := []string{"-std=gnu11", "-Wall", "-Wextra", "-pthread", "../client/psnr.c", "../client/psnr_pair.c", "../client/test_lockstep.c", "-o", exe}
+	args := []string{"-std=gnu11", "-Wall", "-Wextra", "-pthread", "../client/psnr.c", "../client/psnr_peer.c", "../client/psnr_pair.c", "../client/test_lockstep.c", "-o", exe}
 	if out, err := exec.Command(cc, args...).CombinedOutput(); err != nil {
 		t.Fatalf("build native lockstep test: %v\n%s", err, out)
 	}
