@@ -42,7 +42,7 @@ func (s *Server) Shutdown(ctx context.Context) error {
 		s.stopping = true
 		close(s.stopped)
 	}
-	ln, pc := s.tcp, s.udp
+	ln, pc, xln := s.tcp, s.udp, s.xliveLn
 	conns := make([]*ownedConn, 0, len(s.owned))
 	for conn := range s.owned {
 		conns = append(conns, conn)
@@ -53,6 +53,9 @@ func (s *Server) Shutdown(ctx context.Context) error {
 	}
 	if pc != nil {
 		pc.Close()
+	}
+	if xln != nil {
+		xln.Close()
 	}
 	for _, conn := range conns {
 		conn.Close()
