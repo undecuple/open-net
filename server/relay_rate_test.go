@@ -78,7 +78,7 @@ func splicedOn(t *testing.T, s *Server, quit chan struct{}) (net.Conn, net.Conn,
 	ca, sa := tcpPair(t)
 	cb, sb := tcpPair(t)
 	done := make(chan struct{})
-	go func() { s.splice(sa, sb, quit); close(done) }()
+	go func() { s.splice(sa, sb, quit, nil); close(done) }()
 	return ca, cb, done
 }
 
@@ -224,7 +224,7 @@ func TestRelayRateTotalFairShare(t *testing.T) {
 	start, before := time.Now(), streamed.Load()
 	var passed int
 	for time.Since(start) < 2*time.Second { // 20000 B/s offered, the whole total
-		if s.relayAllowDatagram(nil, 500) {
+		if s.relayAllowDatagram(nil, nil, 500) {
 			passed += 500
 		}
 		time.Sleep(25 * time.Millisecond)

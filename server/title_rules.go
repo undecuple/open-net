@@ -360,11 +360,13 @@ func (s *Server) limitsFor(commID string) roomLimits {
 	return s.limitsIn(s.rulesNow(), commID)
 }
 
-// roomAdded and roomRemoved keep titleRooms, the open rooms per title, in step with s.rooms. They are the only places a
-// room enters or leaves s.rooms (createRoom and leave). The caller holds s.mu.
+// roomAdded and roomRemoved keep titleRooms, the open rooms per title, in step with s.rooms, and the room's relay meter
+// (relay_meter.go) with its life. They are the only places a room enters or leaves s.rooms (createRoom and leave). The
+// caller holds s.mu.
 func (s *Server) roomAdded(r *room) {
 	s.rooms[r.id] = r
 	s.titleRooms[r.commID]++
+	r.meter = s.meters.add(r.id, r.commID, s.relayRateRoom)
 }
 
 func (s *Server) roomRemoved(r *room) {
@@ -372,6 +374,9 @@ func (s *Server) roomRemoved(r *room) {
 		return
 	}
 	delete(s.rooms, r.id)
+	if r.meter != nil {
+		s.meters.remove(r.meter)
+	}
 	if s.titleRooms[r.commID]--; s.titleRooms[r.commID] <= 0 {
 		delete(s.titleRooms, r.commID)
 	}

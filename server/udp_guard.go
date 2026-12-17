@@ -93,7 +93,7 @@ type udpDropStats struct {
 	WriteError      uint64 `json:"write_error"`
 	DiscoverRefused uint64 `json:"discover_refused"`
 	RelayNoPass     uint64 `json:"relay_no_pass"`
-	RelayRate       uint64 `json:"relay_rate"` // relayed datagrams dropped by -relay-rate or -relay-rate-total
+	RelayRate       uint64 `json:"relay_rate"` // relayed datagrams dropped by -relay-rate, -relay-rate-room or -relay-rate-total
 }
 
 func (c *udpDropCounters) snapshot() udpDropStats {

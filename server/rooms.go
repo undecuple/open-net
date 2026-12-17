@@ -43,6 +43,7 @@ type room struct {
 	nextMember uint16
 	created    time.Time
 	srv        *Server
+	meter      *roomMeter // the relay's byte count for the room; made by roomAdded, ended by roomRemoved (relay_meter.go)
 }
 
 type member struct {

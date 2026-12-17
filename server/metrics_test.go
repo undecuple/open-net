@@ -275,6 +275,7 @@ func TestMetricsFormat(t *testing.T) {
 		"re_psn_relay_bytes_total": "counter", "re_psn_relay_throttled_bytes_total": "counter", "re_psn_relay_dropped_bytes_total": "counter",
 		"re_psn_requests_refused_before_sign_in_total": "counter", "re_psn_udp_probes_accepted_total": "counter",
 		"re_psn_relay_datagrams_total": "counter",
+		"re_psn_relay_rate_bytes": "gauge", "re_psn_relay_cap_bytes": "gauge", "re_psn_relay_rooms_active": "gauge",
 	}
 	if len(types) != len(want) {
 		t.Errorf("families %v, want %v", types, want)
@@ -284,7 +285,7 @@ func TestMetricsFormat(t *testing.T) {
 			t.Errorf("%s: type %q, want %q", f, types[f], typ)
 		}
 	}
-	if len(samples) != len(want)-3+2+8+10 {
+	if len(samples) != len(want)-4+2+2+8+10 { // rooms, window, tcp_refusals and udp_drops have one sample per label value
 		t.Errorf("%d samples", len(samples))
 	}
 	// an empty server parses too
@@ -394,6 +395,12 @@ func TestMetricsMatchStats(t *testing.T) {
 		"re_psn_requests_refused_before_sign_in_total":               26,
 		"re_psn_udp_probes_accepted_total":                           27,
 		"re_psn_relay_datagrams_total":                               28,
+
+		// the relay's own load, nothing carried in this state
+		"re_psn_relay_rate_bytes{window=10s}": 0,
+		"re_psn_relay_rate_bytes{window=60s}": 0,
+		"re_psn_relay_cap_bytes":              0,
+		"re_psn_relay_rooms_active":           0,
 	}
 	var drops map[string]uint64
 	j, _ := json.Marshal(st.UDPDrops)
