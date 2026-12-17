@@ -6,6 +6,17 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+- Client: the lockstep kit, `client/psnr_lockstep.h` and `psnr_lockstep.c` (MIT, C99, POSIX and Windows), on top of the pair
+  kit, for a deterministic two-player game. Each frame's input goes out with a fixed input delay (automatic from the round
+  trip: 1 to 4 frames, or 1 to 8 by hand), every datagram carries all inputs the peer has not acknowledged plus an ack so a lost
+  datagram is covered by the next, `psnr_lockstep_frame_inputs` waits with a timeout and raises WAITING, RESUMED, PEER_TIMEOUT
+  and PEER_LEFT events, and a state hash every `hash_every` frames is compared so both sides report the first differing frame
+  once (DESYNC). `psnr_lockstep_status` fills a struct for a status line. The config and callbacks (save, load, free,
+  advance) are shaped for rollback, which is declared (`PSNR_LOCKSTEP_ROLLBACK`) and returns `PSNR_LS_E_UNSUPPORTED` for now.
+  See `docs/lockstep-kit.md` and `client/examples/pair/lockstep_demo.c`; `client/test_lockstep_core.c` and
+  `client/test_lockstep.c` run from `go test` (600 frames direct and relayed, a forced desync, 20% datagram loss, a silent and a
+  leaving peer). The CMake `psnr` library and `client/Makefile` include it, the header is installed, and `psnr::lockstep_sources`
+  is the opt-in source target.
 - Client: the pair kit, `client/psnr_pair.h` and `psnr_pair.c` (MIT, POSIX and Windows), for a two-player session in a few
   calls. A host creates an invite-only room (SET_ROOM_ACCESS mode 1, so it is not in SEARCH_ROOMS or on the status page) and
   shows its 8-character code with `psnr_pair_room_text` or `psnr_pair_code`, a guest joins by it with JOIN_BY_CODE,

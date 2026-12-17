@@ -132,6 +132,9 @@ does not set; a game that wants rooms filtered on the server can set it too.
 The name and the compat key are the game's to set. A value that is set but invalid gives -1, as with the `psnr_env_*`
 helpers.
 
+For a deterministic game that wants input exchange, a resend and a desync report on top of this, see the
+[lockstep kit](lockstep-kit.md).
+
 ## What goes on the wire
 
 Every datagram on the pair channel starts with one tag byte: `0xC1` hello, `0xC2` ping, `0xC3` pong, `0xC4` game datagram.
