@@ -48,7 +48,7 @@ The app is its own Go 1.26 module, `github.com/undecuple/open-net/app`. The game
 | `shell/` | Tauri window program (`open-net-window`) |
 | `share/` | Desktop entry and icons |
 | `internal/servers/` | Saved-servers list (`servers.json`) |
-| `internal/games/` | Games list (`games.json`) and last-started game per title (`games-last.json`) |
+| `internal/games/` | Games list (`games.json`) last-started game per title (`games-last.json`) and trophy list chosen per game (`games-trophies.json`) |
 | `internal/history/` | Check history (`check-history.json`) |
 | `cmd/open-net-app/` | Browser app, terminal interface and CLI commands |
 
@@ -391,19 +391,19 @@ Check or list change writes the file again.
 
 `games.json` sits beside `open-net.ini` and holds the Play screen's games list:
 `{"version": 1, "games": [{"name": "...", "server": "host:port", "status_url": "...", "player_name": "..."}]}`, version 2 with a
-`"title_id": "..."` on some entries, version 3 with a `"program"` and `"args"`, or version 4 with a manual `"trophy_id"` choice.
-The choice is a catalog ID (1 to 64 letters, digits, dots, dashes or underscores). It only selects the list to
-display when no title ID matches. It never changes the title sent to a game or server. Older builds refuse version 4.
-Clearing the choice on every game returns the file to the oldest format that holds its contents. At most 64
+`"title_id": "..."` on some entries, or version 3 with a `"program"` and `"args"` on some entries. At most 64
 entries and no two with the same name; a name of 1 to 64 characters without control or text-direction characters; `server` and `status_url` the
 address pair of a saved server, valid as in the saved-servers file, with `server` made only of letters, digits, dots, dashes, underscores, colons and square brackets; an optional `player_name` that the settings file would accept
 as an online ID (3 to 16 letters, digits, `-` or `_`), and an optional `title_id`, a title communication ID of up to 12 letters,
-digits, `-` or `_`, for matching watched rooms; letters are stored in upper case. A title ID requires at least version 2. `program` is the full path of the program **Play** starts for that game
+digits, `-` or `_`, for matching watched rooms; letters are stored in upper case. While any game has a title ID the file is version 2, which needs this app
+version or newer: older builds refuse it whole and report it as unreadable. With no title IDs the app still writes version 1,
+and a version 1 file with `title_id` is refused. `program` is the full path of the program **Play** starts for that game
 (on Windows a drive-letter path to an `.exe`), and `args` its arguments, 1 to 1024 bytes each, at most 32, without
 control, text-direction, line-separator or invisible characters (the same rule as `program`). `allow_shared: true` (written only when on, and only with a `program`) is the per-game option to
 allow a program others can change (see [Play](#play)); it, too, needs version 3. `program_confirmed` (the program's resolved path, size, modification time and an identity of the
 file: device, inode and change time on Linux, volume serial number, file index and change time on Windows) is written
-by the app after you confirm a program at Play. Program fields require at least version 3.
+by the app after you confirm a program at Play. While any game has a program the file is version 3, which needs this app
+version or newer; without one the app writes version 2 or 1 as before, and an older version with these fields is refused.
 The file is at most 64 KiB, mode 0600, written by atomic replacement,
 and read strictly (unknown fields, a different version or trailing data are refused). An unreadable file is reported and never
 overwritten. It holds no keys or tokens. The app starts a program from it only when you press Play (below). See
@@ -415,6 +415,13 @@ in its list; you still press **Play**, and a program is still confirmed as above
 renamed, or no longer has that title ID or a program is ignored and dropped at the next start; a missing or unreadable
 file counts as empty and is replaced at the next start. It is written the same way as `games.json` (mode 0600, atomic
 replacement) and holds only title IDs and game names.
+
+`games-trophies.json`, beside it, remembers the trophy list you chose on a game page for a game whose title ID matches
+no approved list: `{"version": 1, "trophy_lists": {"game name": "catalog ID"}}`, a catalog ID being 1 to 64 letters,
+digits, dots, `-` or `_`. It only picks the list the game page shows; it never changes the title ID sent to a game or
+server. It is a separate file so that `games.json` keeps the format older app builds read: they never open this one.
+It is written only when a choice changes (mode 0600, atomic replacement); a choice follows its game through a rename
+and goes when the game is removed. An unreadable file is left as it is: no choice is shown and a new one is refused.
 
 ### Play
 

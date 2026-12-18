@@ -32,10 +32,10 @@ import (
 const FileName = "games.json"
 
 const (
-	// Version adds a separate trophy list ID. Write the oldest format that
-	// holds the list, so earlier builds still work until a choice is saved.
-	Version             = 4
-	versionWithProgram  = 3
+	// Version is the file format version that supports a program per game, with its arguments, AllowShared and its
+	// confirmation. It is written only while some entry has one, so a list without programs stays readable by app builds
+	// that know only versions 1 and 2.
+	Version             = 3
 	versionWithoutTitle = 1
 	// versionWithTitle is the file format with a title communication ID but no program. A list is written in the oldest
 	// version that holds it, so app builds that know only that version can still read it.
@@ -77,7 +77,6 @@ type Entry struct {
 	Args        []string `json:"args,omitempty"`
 	AllowShared bool     `json:"allow_shared,omitempty"`
 	Confirmed   *Stamp   `json:"program_confirmed,omitempty"`
-	TrophyID    string   `json:"trophy_id,omitempty"` // optional catalog ID for display only, never passed to the game
 }
 
 // Stamp identifies a program file as the player confirmed it: its resolved path, size in bytes, modification time in
@@ -404,12 +403,6 @@ func Validate(e Entry) error {
 			return errors.New("the title communication ID may hold only letters, digits, - and _")
 		}
 	}
-	// Catalog IDs follow framework.titleOK, which also allows dots and mixed case.
-	if len(e.TrophyID) > 64 || strings.IndexFunc(e.TrophyID, func(r rune) bool {
-		return !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-' || r == '_' || r == '.')
-	}) >= 0 {
-		return errors.New("invalid trophy list ID")
-	}
 	if e.Program == "" {
 		if e.Args != nil {
 			return errors.New("arguments need a program to pass them to")
@@ -484,8 +477,8 @@ func (l *List) Remove(name string) bool {
 	return true
 }
 
-// Parse reads a list from r. It accepts only this package's own format: versions 1 to 4 (a title ID from 2, a program, its
-// arguments, AllowShared and its confirmation from 3, a trophy list choice from 4), known fields only, valid
+// Parse reads a list from r. It accepts only this package's own format: versions 1 to 3 (a title ID from 2, a program, its
+// arguments, AllowShared and its confirmation only in 3), known fields only, valid
 // entries, no duplicate names, at most MaxEntries entries and MaxFileBytes bytes, and nothing after the JSON value.
 func Parse(r io.Reader) (*List, error) {
 	data, err := io.ReadAll(io.LimitReader(r, MaxFileBytes+1))
@@ -532,11 +525,8 @@ func Parse(r io.Reader) (*List, error) {
 			}
 			e.TitleID = *title
 		}
-		if f.Version < Version && e.TrophyID != "" {
-			return nil, fmt.Errorf("game %d has a trophy list that requires version %d", i+1, Version)
-		}
-		if f.Version < versionWithProgram && (e.Program != "" || e.Args != nil || e.AllowShared || e.Confirmed != nil) {
-			return nil, fmt.Errorf("game %d has a program that requires version %d", i+1, versionWithProgram)
+		if f.Version < Version && (e.Program != "" || e.Args != nil || e.AllowShared || e.Confirmed != nil) {
+			return nil, fmt.Errorf("game %d has a program that requires version %d", i+1, Version)
 		}
 		// A confirmation for another path, or with no program, was never written by the app: refuse the file. One whose
 		// launch key no longer matches (arguments or the folder option edited by hand, or a key from an earlier build
@@ -564,13 +554,11 @@ func (l *List) Marshal() ([]byte, error) {
 	}
 	version := versionWithoutTitle
 	for _, e := range games {
-		if e.TrophyID != "" {
+		if e.Program != "" || e.Args != nil || e.AllowShared || e.Confirmed != nil {
 			version = Version
 			break
 		}
-		if e.Program != "" || e.Args != nil || e.AllowShared || e.Confirmed != nil {
-			version = versionWithProgram
-		} else if e.TitleID != "" && version < versionWithTitle {
+		if e.TitleID != "" {
 			version = versionWithTitle
 		}
 	}

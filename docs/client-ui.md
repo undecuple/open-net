@@ -285,7 +285,8 @@ program you trust and press **Save changes**. The first Play asks you to confirm
   the server on Play when a matching room has players and the server is not already selected. It starts nothing.
 - **Trophies for this game** shows the approved list with the same title ID. If none matches, choose one of your
   lists or open **Trophies** to add one. The choice affects only this display. It never changes the game ID or
-  enables reporting. A matching list takes priority if you add one later. **Friends** opens your cached lists.
+  enables reporting. A matching list takes priority if you add one later. The choice is kept in its own file,
+  `games-trophies.json`, so `games.json` stays readable by older app builds. **Friends** opens your cached lists.
 - **Details** starts closed. Open it for **Edit**, **Remove**, the program and arguments, the shared program option,
   title communication ID, **Copy line** and the [connection doctor](#connection-doctor). The line is available
   without changing settings. **Remove** asks first and keeps the server.
@@ -298,8 +299,9 @@ program you trust and press **Save changes**. The first Play asks you to confirm
 On Play below the saved servers, **Games** remembers which saved server each of your games uses and, if you want, the online ID to
 play under there. **Add game** takes a name you choose (1 to 64 characters), one of your saved servers, and an optional online ID
 (3 to 16 letters, digits, `-` or `_`). **Optional title communication ID** (up to 12 letters, digits, `-` or `_`, such as
-`NPWR00001_00`, stored in upper case) lets Play match this game to watched rooms. Title IDs require at least version 2 of `games.json`.
-Older builds refuse a format they cannot read and leave the file alone.
+`NPWR00001_00`, stored in upper case) lets Play match this game to watched rooms. While any game has one, `games.json` is version 2, which needs
+this app version or newer: older builds refuse the whole list and report it as unreadable. Remove the title IDs before going
+back to an older build; with none the app writes version 1 again.
 The list holds at most 64 games and no two share a name. **Use** copies the game's saved
 server and status URL into the Play target and, when the game has an online ID, into your settings; a game with none leaves your
 saved online ID alone. Like **Use** for a server it forgets the status-reader token file when the status URL changes, asks first
@@ -336,8 +338,7 @@ handles; other Unix systems are not covered), and gives it
 `PSNR_SERVER` (the game's saved server) and `PSNR_TITLE` (its title ID, when it has one in the `NPWR00860_00` form), with
 any other `PSNR_*` variable removed. "Without a shell" is only about how Play starts the program: you can choose a shell or
 interpreter as the program (`cmd.exe`, `powershell.exe`, `wsl.exe`, `/bin/sh`), and its arguments then do what they say.
-A program requires at least version 3 of `games.json`. A manual trophy list choice requires version 4. The app writes
-the oldest version that can hold all your games. See
+While any game has a program, `games.json` is version 3, which needs this app version or newer. Details:
 [Play](../app/README.md#play).
 
 Session token: since Play can start programs, anyone holding the app's session token can run a program as you; the app

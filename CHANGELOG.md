@@ -8,8 +8,8 @@ All notable changes to this project are documented here. The format follows
 
 - Desktop app: open a [game page](docs/client-ui.md#game-page) from the sidebar or Games table to play, choose
   and check a server, see matching rooms and trophies, or run the connection doctor on that game’s saved server.
-  Add game can save a new server first. Choosing a trophy list manually writes version 4 of `games.json`, which
-  older builds cannot read.
+  Add game can save a new server first. A trophy list chosen for a game is kept in `games-trophies.json`, so
+  `games.json` keeps its format and older builds still read it.
 - Desktop app: the [sidebar](docs/client-ui.md#sidebar) lists saved games and servers. Search by name without contacting
   a server, jump to a server on Play or open either Add form. The Play, Host and Both buttons moved to Settings. Home
   stays the start page. This is the first step in the [layout design](docs/app-layout-design.md).
