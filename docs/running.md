@@ -63,6 +63,7 @@ Each row pairs a command-line flag with its environment variable. See
 | `-xlive` | `OPEN_NET_XLIVE` | none (off) | TCP address of the optional xlive session listener for Xbox 360 recomps, for example `:36000`; sessions count as rooms, no game traffic is carried ([docs/xlive.md](xlive.md)) |
 | `-http` | `OPEN_NET_HTTP` | none (off) | Status page, `/api/stats`, `/api/rooms` (with `-public-rooms`), `/metrics` (with `-metrics`) and `/healthz` on this address, for example `127.0.0.1:36101` |
 | `-http-token` | `OPEN_NET_HTTP_TOKEN` | none | Required outside loopback. Send `Authorization: Bearer` or `?token=` |
+| `-http-addr-file` | `OPEN_NET_HTTP_ADDR_FILE` | none | After the `-http` listener binds, write the address it bound (`host:port`) to this file (mode 0600, written whole or not at all, removed at stop), for a program that starts the server with `-http 127.0.0.1:0`. Requires `-http`; the folder must not be writable by group or others |
 | `-public-rooms` | `OPEN_NET_PUBLIC_ROOMS` | off | Serve `/api/rooms` without a token, including public-room members' online IDs. Requires `-http`. |
 | `-metrics` | `OPEN_NET_METRICS` | off | Serve `/metrics` in the Prometheus text format, behind `-http-token` like `/api/stats`: aggregate counts only, no names, addresses, rooms or tokens. Requires `-http` |
 | `-admin` | `OPEN_NET_ADMIN` | none (off) | **Experimental.** An admin API on its own address; needs `-admin-read-token-file`, and an address that is not loopback also needs `-admin-tls-cert` and `-admin-tls-key` ([admin-api.md](admin-api.md)) |

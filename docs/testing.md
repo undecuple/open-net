@@ -11,6 +11,7 @@ pull request are in [CONTRIBUTING.md](../CONTRIBUTING.md).
 - [Room delivery ordering](#room-delivery-ordering)
 - [Fuzzing the Go client](#fuzzing-the-go-client)
 - [Fuzzing the Python client's decoders](#fuzzing-the-python-clients-decoders)
+- [The status address file and the app's host start](#the-status-address-file-and-the-apps-host-start)
 - [Coverage of the code that reads input or checks rights](#coverage-of-the-code-that-reads-input-or-checks-rights)
 - [Soak test](#soak-test)
 - [Weekly race run](#weekly-race-run)
@@ -215,6 +216,20 @@ at trailing NULs, not at the first NUL; `get_ranking_by_id` accepted rows that d
 **Cannot see.** The reference and the client share one reading of the layouts, so a mistake in `protocol.md` is not found
 here. Since the reply-type check, the frame test also requires that a reply of any type other than the request's one reply type
 (or ERROR) with the right request id is a `ValueError`. Timeouts in the middle of a frame are covered by the older `OfflineTest`, not here.
+
+## The status address file and the app's host start
+
+`server/addrfile_test.go` checks `-http-addr-file`. `TestHTTPAddrFileNamesBoundListener` starts the real server in a
+subprocess with `-http 127.0.0.1:0` (by flag and by `OPEN_NET_HTTP_ADDR_FILE`), reads the file as fast as it can from the
+moment the process starts (every read must find no file or a whole line), then checks that the file names 127.0.0.1 and a
+port where this server's `/healthz` answers at once, that it is mode 0600, that no temporary file is left, and that a clean
+stop removes it. `TestHTTPAddrFileRefusals` checks that a folder group or others can write, a missing folder and the
+setting without `-http` stop the server at start with an error that does not show the path, and write nothing.
+`TestWriteAddrFileWholeOrNothing` rewrites the file 500 times while another goroutine reads it.
+
+Calibrated with 6 planted faults in the server (writing the configured address instead of the bound one, a wrong port,
+mode 0644, writing in place without the rename, no folder mode check, the file left at stop): all caught. The in-place
+write is caught by the concurrent reader, which depends on timing; it was caught in each of 4 runs on Linux.
 
 ## Coverage of the code that reads input or checks rights
 
