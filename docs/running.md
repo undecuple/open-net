@@ -199,7 +199,7 @@ on the same network, who send UDP to it.
 ## Behind a reverse proxy
 
 The release archives carry an `examples/` folder (in this repository, [deploy/](../deploy/README.md)): `open-net.env.example` (every setting, commented, with its
-default; copy it to `open-net.env`), `open-net.service` (a systemd unit, reading `/etc/psnr/psnr.env` then `/etc/open-net/open-net.env`) and configs for Traefik, nginx
+default; copy it to `open-net.env`), `open-net.service` (a systemd unit, reading `/etc/psnr/psnr.env`, then `/etc/re-psn/re-psn.env`, then `/etc/open-net/open-net.env`) and configs for Traefik, nginx
 and HAProxy. A [Caddy status-page example](../deploy/caddy/README.md) is in the v0.4.0 archives and later;
 v0.3.0 and earlier archives do not contain it. Only the Traefik one has been run (see below).
 

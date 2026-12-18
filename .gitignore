@@ -1,12 +1,16 @@
 # Build output (the psnr names are builds from before the rename)
 /server/open-net
 /server/open-net.exe
+/server/re-psn
+/server/re-psn.exe
 /server/psnr
 /server/psnr.exe
 /server/server
 /server/server.exe
 /open-net
 /open-net.exe
+/re-psn
+/re-psn.exe
 /psnr
 /psnr.exe
 *.o
@@ -20,6 +24,10 @@ __pycache__/
 /app/open-net-app.exe
 /app/cmd/open-net-app/open-net-app
 /app/cmd/open-net-app/open-net-app.exe
+/app/re-psn-app
+/app/re-psn-app.exe
+/app/cmd/re-psn-app/re-psn-app
+/app/cmd/re-psn-app/re-psn-app.exe
 
 # The xlive checkout kept alongside for reference; it is its own repo.
 /xlive/
@@ -30,10 +38,13 @@ __pycache__/
 setup.log
 /Start open-net.cmd
 /start-open-net.sh
+/Start re-psn.cmd
+/start-re-psn.sh
 /Start psnr.cmd
 /start-psnr.sh
 /dist/
 open-net.env
+re-psn.env
 psnr.env
 *.env.local
 
@@ -42,3 +53,4 @@ psnr.env
 /app/shell/target/
 /app/shell/gen/
 /docker/open-net.public.env
+/docker/re-psn.public.env

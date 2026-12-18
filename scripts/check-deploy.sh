@@ -42,8 +42,8 @@ done
 unit="$root/deploy/open-net.service"
 grep -qx 'ExecStart=/usr/local/bin/open-net' "$unit" || { echo "deploy/open-net.service does not start /usr/local/bin/open-net" >&2; exit 1; }
 envfiles="$(sed -n 's/^EnvironmentFile=//p' "$unit" | tr '\n' ' ')"
-[ "$envfiles" = "-/etc/psnr/psnr.env -/etc/open-net/open-net.env " ] || {
-  echo "deploy/open-net.service must read -/etc/psnr/psnr.env then -/etc/open-net/open-net.env, got: $envfiles" >&2; exit 1; }
+[ "$envfiles" = "-/etc/psnr/psnr.env -/etc/re-psn/re-psn.env -/etc/open-net/open-net.env " ] || {
+  echo "deploy/open-net.service must read -/etc/psnr/psnr.env, -/etc/re-psn/re-psn.env, then -/etc/open-net/open-net.env, got: $envfiles" >&2; exit 1; }
 grep -qx 'LimitNOFILE=16384' "$unit" || { echo "deploy/open-net.service must set LimitNOFILE=16384 (default -max-conns is 4096, two sockets per relayed stream)" >&2; exit 1; }
 if grep -rEn '([0-9]{1,3}\.){3}[0-9]{1,3}' "$root/deploy" | grep -Ev '127\.0\.0\.1|0\.0\.0\.0' ; then
   echo "deploy/ names an address other than localhost" >&2; exit 1

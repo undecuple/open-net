@@ -61,7 +61,7 @@ The download is checked against SHA256SUMS before anything is installed. No sudo
 EOF
 }
 
-version="${OPEN_NET_VERSION:-}"
+version="${OPEN_NET_VERSION:-${RE_PSN_VERSION:-}}"   # RE_PSN_VERSION: the name before the open-net rename, until 1.0
 dir="${OPEN_NET_INSTALL_DIR:-}"
 appimage=0
 app=0
