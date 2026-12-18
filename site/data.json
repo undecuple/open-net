@@ -620,7 +620,7 @@
    "detail": "Go fuzz targets for the frame parser, the field reader, every request handler (rooms, Matching2, scores, session, invites), the relay stream legs, the UDP read loop, the XLive packet stream, the PROXY header parser and the operator-file parsers. Their seed inputs run with every `go test`.",
    "status": "available",
    "since": "0.2.0",
-   "evidence": "server/fuzz_test.go, server/fuzz_wire_test.go, FuzzReadPacket, FuzzHandle, FuzzReadProxyHeader, #2",
+   "evidence": "server/fuzz_test.go, server/fuzz_wire_test.go, server/fuzz_auth_test.go, FuzzReadPacket, FuzzHandle, FuzzReadProxyHeader, #2",
    "note": "CI runs the seeds only; longer fuzzing runs are by hand (`go test -run '^$' -fuzz '^FuzzSendInvite$' -fuzztime 10m ./server`). A byte-level fuzzer finds a range or structure bug in minutes but not a bug that needs an exact length or value.",
    "status_label": "available",
    "status_class": "ok"
