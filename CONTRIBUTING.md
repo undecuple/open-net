@@ -41,6 +41,8 @@ The repository check is offline and uses Python's standard library plus Git. It 
 top-level directories against `tools/repo_layout.json`, local Markdown links and heading/explicit anchors, and static
 repository input paths in workflows and Dependabot. Stage new source files before checking so they appear in the
 tracked inventory. Update the layout allowlist deliberately when adding a root file or top-level directory.
+It also fails on the project's old name (`re-psn`, `re_psn`, `RE_PSN`, `re:psn`) anywhere it isn't kept on purpose. The kept
+places are listed in `OLD_NAME_ALLOWED` in `tools/repo_check.py`, each with a reason (see `docs/renamed.md`).
 
 It does not fetch external links or interpret arbitrary shell commands or GitHub expressions. Common artifact
 directories such as `dist/` are outside the static input scan. A standalone `python -m venv PATH` declaration also
