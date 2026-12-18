@@ -93,11 +93,10 @@ These checks use synthetic clients and controlled local sockets; real games and 
 `scripts/check-mingw.sh` cross-compiles the C client with MinGW-w64 and, when Wine is available, runs its tests. On NixOS:
 
 ```sh
-M=$(nix build --no-link --print-out-paths nixpkgs#pkgsCross.mingwW64.windows.mcfgthreads)
-MINGW_LDFLAGS=-L$M/lib nix shell nixpkgs#pkgsCross.mingwW64.stdenv.cc nixpkgs#wineWow64Packages.stable -c scripts/check-mingw.sh
+nix shell nixpkgs#pkgsCross.mingwW64.stdenv.cc nixpkgs#wineWow64Packages.stable -c scripts/check-mingw.sh
 ```
 
-(The nixpkgs toolchain links `libmcfgthread`, which a static link needs on the library path; other MinGW toolchains do not.) It
+(The nixpkgs toolchain links `libmcfgthread`, which a static link needs on the library path; the script tries a link first and, if that fails on it, asks nix for the library itself. `MINGW_LDFLAGS` overrides this.) It
 compiles `psnr.c`, `psnr_app.c`, `psnr_peer.c`, `psnr_pair.c`, `psnr_lockstep.c` and `psnr_room.c` with `-Wall -Wextra -Werror` at
 `-O0`, `-O1`, `-O2`, `-O3` and `-Os`, and the single header as strict c99 at `-O0` and `-O2`; links eight of the test programs into
 static `.exe` files; and under Wine runs the five that need no server (`test_env`, `test_decoders`, `test_lockstep_core`,

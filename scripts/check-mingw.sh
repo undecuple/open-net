@@ -8,8 +8,9 @@
 #
 #   nix shell nixpkgs#pkgsCross.mingwW64.stdenv.cc nixpkgs#wineWow64Packages.stable -c scripts/check-mingw.sh
 #
-# MINGW_LDFLAGS adds linker flags (the nixpkgs toolchain links libmcfgthread, which a static link needs on the library path:
-# MINGW_LDFLAGS=-L/nix/store/...-mcfgthread-x86_64-w64-mingw32-.../lib).
+# MINGW_LDFLAGS adds linker flags. The nixpkgs toolchain links libmcfgthread, which a static link needs on the library path;
+# if a trial link fails and MINGW_LDFLAGS is not set, the script asks nix for that library
+# (nixpkgs#pkgsCross.mingwW64.windows.mcfgthreads) and adds its -L itself, so the command above is all that is needed.
 #
 # What it does:
 #   1. compiles psnr.c, psnr_app.c, psnr_peer.c, psnr_pair.c, psnr_lockstep.c and psnr_room.c with -Wall -Wextra -Werror at
@@ -32,6 +33,18 @@ cleanup() { [ -n "$SERVER_PID" ] && kill "$SERVER_PID" 2>/dev/null; rm -rf -- "$
 trap cleanup EXIT
 fail=0
 bad() { echo "FAIL: $*"; fail=1; }
+
+# a trial static link; the nixpkgs toolchain needs libmcfgthread on the library path
+printf 'int main(void){return 0;}\n' >"$TMP/trial.c"
+if ! "$CC" "$TMP/trial.c" -static $LDFLAGS -lws2_32 -o "$TMP/trial.exe" 2>"$TMP/trial.err"; then
+  if [ -z "$LDFLAGS" ] && grep -q mcfgthread "$TMP/trial.err" && command -v nix >/dev/null; then
+    m=$(nix build --no-link --print-out-paths nixpkgs#pkgsCross.mingwW64.windows.mcfgthreads 2>/dev/null | head -n1)
+    [ -n "$m" ] && LDFLAGS="-L$m/lib"
+    "$CC" "$TMP/trial.c" -static $LDFLAGS -lws2_32 -o "$TMP/trial.exe" 2>"$TMP/trial.err" || { cat "$TMP/trial.err" >&2; echo "check-mingw: a static link fails" >&2; exit 2; }
+  else
+    cat "$TMP/trial.err" >&2; echo "check-mingw: a static link fails; set MINGW_LDFLAGS" >&2; exit 2
+  fi
+fi
 
 for opt in -O0 -O1 -O2 -O3 -Os; do
   for f in psnr psnr_app psnr_peer psnr_pair psnr_lockstep psnr_room; do
