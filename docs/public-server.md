@@ -45,6 +45,71 @@ OPEN_NET_LOG_FILE=/var/lib/psnr/open-net.log
 # OPEN_NET_RELAY=true            # only if you accept the bandwidth, see "The relay" below
 ```
 
+## Set a server up with open-net init
+
+`open-net init` asks four questions and writes a settings file plus a systemd unit or a Docker Compose snippet, so a new host
+does not start from the full example file. It reads nothing from the environment and starts nothing.
+
+```sh
+open-net init -out ./my-server                 # asks what you leave out
+open-net init -address play.example.org -port 36100 -who friends -data disk -format systemd -out ./my-server
+```
+
+| Question | Flag | Answers |
+|---|---|---|
+| Public host name or IP address | `-address` | The name players use to reach this server. Checked by the rules of the app's add link. |
+| Port | `-port` | TCP and UDP, 36100 by default. |
+| Who may join | `-who` | `open`: anyone who finds the address. `friends`: a pass from you is needed (below). |
+| Where scores are kept | `-data` | `memory` (lost on restart), `disk` (the folder the snippet prepares), or a full path. |
+| Snippet | `-format` | `systemd` or `docker`. |
+
+The files are `open-net.env` (the `OPEN_NET_` settings: address, JSON log, the score file, and for friends-only the pass
+settings), `open-net.service` or `docker-compose.open-net.yml`, and for friends-only `pass-keys` (the public key file the server reads) and
+`pass-signing.key` (the secret). With no `-out` the settings and the snippet are printed and nothing is written; a friends-only
+server needs `-out`, because its key is never printed. Files are written with mode 0600 into a folder made with mode 0700.
+`init` never replaces a file that exists: it stops before writing anything and says which file, and `-force` replaces it. A folder
+others can enter is refused when a secret would go in it. With systemd the data folder is under `/var/lib/<name>` (the unit's
+`StateDirectory`); with Docker it is `/var/lib/open-net`, the folder the image prepares; the unit and the snippet say which files
+to copy where. The unit carries the sandboxing of [`deploy/open-net.service`](../deploy/open-net.service); a test keeps the two in step.
+
+### Friends-only servers
+
+A friends-only server uses the [sign-in passes](api.md#sign-in-passes) the server already has: `-pass-key-file`, `-pass-issuer`,
+`-pass-audience` (the public address and port) and `-require-pass connect`, so a connection is a player only after it
+sends a pass. Nothing new is on the wire. The secret is the signing key in `pass-signing.key`; keep it with the admin. You hand
+a friend a pass, not the key:
+
+```sh
+open-net pass -key ./my-server/pass-signing.key       # a pass on stdout, valid for an hour
+open-net pass -key ./my-server/pass-signing.key -friend 7 -minutes 30
+```
+
+A pass is made for one friend number (random unless you give `-friend`; the server only accepts `github:<number>` or
+`discord:<number>` names, and here the number is only a label nothing looks up), carries the connect and relay scopes and lives
+at most 60 minutes. Whoever holds it can use it until it runs out, so give it to one friend. The connection closes shortly after the
+pass runs out unless the client sends a new one, so a friend asks for a new pass for each hour of play; the passes are not
+a shared password. To refuse one friend list `github:<number>` in a `-pass-revoked-file` and reload; to refuse every pass made so
+far, replace the key. The pass crosses the game port in the clear like every token ([What you are taking on](#what-you-are-taking-on)).
+The clients' side, [what a game sends](api.md#sign-in-passes) in AUTH, is up to the game or tool; the app has no place to type a pass today.
+
+## Try a friends-only server with open-net host
+
+`open-net host` starts the same kind of server in one command, for a few friends, and prints the link that adds it:
+
+```sh
+open-net host -public play.example.org                  # port 36100, nothing saved
+open-net host -public play.example.org -port 40000 -data ~/open-net-host
+```
+
+It prints `Join link: open-net://add?server=play.example.org&port=36100`, the form of the app's add links
+(`app/internal/addlink` reads it): the public address and port, and the `-name` label if you gave one, and nothing
+secret. Friends open the link, then need a pass from you: type `pass` and press Enter in the running command, and it prints one
+(valid for an hour, shown on that screen only, never logged), or run `open-net pass -key FILE` in another terminal. Without
+`-data` nothing is saved: the scores and the signing key last as long as the process. With `-data FOLDER` (made with mode 0700) the scores and
+`pass-signing.key` are kept there and a restart on the same address and port still accepts passes from `open-net pass -key`. The
+default `-public 127.0.0.1` is for trying it on one PC. `-relay` turns the relay on. Like `open-net dev`, `host` refuses to start with `OPEN_NET_`
+settings in the environment (`-ignore-env` overrides) and does not read them. For anything that should survive reboots, use `init`.
+
 ## Settings
 
 | Setting | Recommended | Why |
