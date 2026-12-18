@@ -9,6 +9,12 @@ All notable changes to this project are documented here. The format follows
 - **Server upgrade.** A status listener outside loopback now requires `OPEN_NET_HTTP_TOKEN` or `-http-token`
   before startup. This includes wildcard binds inside containers. [Check your configuration](docs/running.md#flags)
   before restarting. Leave `-public-rooms` off unless you intend to publish public-room members.
+- Client: a C room kit room can now be keyed, opt-in: with `psnr_room_config::server_key` set, the kit sends it with
+  `psnr_set_compat_key` right after connecting, before it creates or joins the room, so the server refuses a joiner with
+  another key (or none) with `PSNR_ROOM_E_INCOMPATIBLE` before it takes a seat, and lists a public room only to players with
+  the same key. Empty, the default, changes nothing. A key with a byte outside `0x21` to `0x7E` fails with `PSNR_ROOM_E_ARG`;
+  a server from before compatibility keys does not filter and the kit goes on. The new field is at the end of the struct;
+  rebuild code that uses it. See docs/room-kit.md.
 
 - Maintainers: `tools/privacy_scan.py` scans a branch's commits before a push for author and committer identities,
   attribution lines, private terms (kept outside the repository) and secrets ([Privacy scan](CONTRIBUTING.md#privacy-scan)); CI runs it on every pull request (`privacy-scan.yml`).

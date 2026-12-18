@@ -70,6 +70,10 @@ from the list in `ci.yml`.
 The Python client's tests (`client/python/test_psnr_client.py`) build the server from this tree. A failed build is an
 error, not a skip; they skip only when neither `PSNR_SERVER` nor `go` is available.
 
+The native room test (`TestCClientRoom`) also checks the room kit's server key: a joiner with another key
+or none is refused with `PSNR_ROOM_E_INCOMPATIBLE` before it takes a seat, by code and by ID, and a search with another key does
+not list a keyed public room. It fails when the `psnr_set_compat_key` call in `client/psnr_room.c` is taken out.
+
 ### Isolation and cleanup
 
 The existing fixtures explicitly bind loopback: the C test uses `127.0.0.1`, and the app tests select free TCP/UDP
