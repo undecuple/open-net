@@ -570,7 +570,10 @@ func TestEncodeIsDeterministic(t *testing.T) {
 // parseSVG reads the path the encoder writes back into a matrix, written independently of SVG.
 func parseSVG(t *testing.T, svg string, size int) [][]bool {
 	t.Helper()
-	total := size + 2*QuietZone
+	if QuietZone != 4 {
+		t.Fatalf("QuietZone = %d; the standard asks for 4 modules", QuietZone)
+	}
+	total := size + 8 // four light modules on every side
 	if !strings.HasPrefix(svg, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 `+strconv.Itoa(total)+" "+strconv.Itoa(total)+`"`) || !strings.HasSuffix(svg, `"/></svg>`) {
 		t.Fatalf("unexpected SVG frame: %.120s", svg)
 	}
@@ -591,7 +594,7 @@ func parseSVG(t *testing.T, svg string, size int) [][]bool {
 		if _, err := readSegment(seg, &x, &y, &w, &w2); err != nil || w != w2 {
 			t.Fatalf("bad path segment %q: %v", seg, err)
 		}
-		x, y = x-QuietZone, y-QuietZone
+		x, y = x-4, y-4
 		for k := 0; k < w; k++ {
 			if m[y][x+k] {
 				t.Fatalf("module (%d,%d) drawn twice", y, x+k)
