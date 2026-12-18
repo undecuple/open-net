@@ -10,6 +10,7 @@ pull request are in [CONTRIBUTING.md](../CONTRIBUTING.md).
   [isolation and cleanup](#isolation-and-cleanup), [limits](#limits)
 - [Room delivery ordering](#room-delivery-ordering)
 - [Fuzzing the Go client](#fuzzing-the-go-client)
+- [Fuzzing the Python client's decoders](#fuzzing-the-python-clients-decoders)
 - [Coverage of the code that reads input or checks rights](#coverage-of-the-code-that-reads-input-or-checks-rights)
 - [Soak test](#soak-test)
 - [Weekly race run](#weekly-race-run)
@@ -152,6 +153,53 @@ could be lost to a random choice in `call`. Both are fixed, each with a plain te
 **Cannot see.** The reference and the decoder share one reading of the layouts, so a mistake in `docs/protocol.md` itself
 is not found here. The targets do not cross a real socket for the decoders (the conformance tests do), and a hostile server's
 timing (slow, stalled, one byte at a time) is not modelled beyond a reply followed by a hang-up.
+
+## Fuzzing the Python client's decoders
+
+`client/python/test_decoder_fuzz.py` is a seeded, standard-library test of every reply decoder in `psnr_client.py`. It
+needs no server and runs in about 7 seconds as part of `python3 -m unittest discover -s client/python` (and on its own:
+`python3 client/python/test_decoder_fuzz.py`). It has its own reference, written in the test from the field lists in
+[protocol.md](protocol.md) (sections 2, 4.2 and 7.6) without calling the client's helpers. For each decoder it makes random
+valid replies (edge values, empty and 4096-byte blobs, names cut at a NUL with bytes after it, signed scores), checks every
+field against the reference, then truncates (every prefix), extends, corrupts, inserts, deletes and fills with garbage.
+For each variant the reference says "valid, these fields" or "refuse", and the client must agree: the same fields (and
+types), or exactly `ValueError`, never `struct.error`, `IndexError` or `UnicodeDecodeError`, and an answer within 3 seconds.
+
+| Decoder (client method) | Bytes after the last field |
+|---|---|
+| HELLO_ACK (`Client()`), CAPS, ROOM_JOINED with its members, ROOM_LIST, SCORE_RECORDED, RANKING (`get_ranking`, `get_ranking_by_id`), OK with a token (`auth`) | ignored |
+| ROOM_ACCESS, ROOMS_EXTERNAL, USERS | refused (these replies have a fixed size) |
+
+The protocol does not say whether a client ignores bytes after a reply (it says a server must not grow replies without a
+capability bit, [section 13](protocol.md#13-versioning-and-compatibility)); the table pins what the Python client does, so a
+change is deliberate. Replies with a request id are also read through `Client.call` from a byte stream cut into random chunks:
+pushes (0xA0 to 0xAF) are kept in order, replies of under 4 bytes or for another request id are dropped, an ERROR gives
+`ServerError` with its code (a short one `ValueError`), a stream that ends gives `ConnectionError`, and no byte past the answer
+is read. A failed `Client()` (ERROR, short HELLO_ACK, lost connection) must close its socket.
+
+```sh
+PSNR_FUZZ_SEED=7 PSNR_FUZZ_COUNT=3000 python3 client/python/test_decoder_fuzz.py   # another seed, more cases (about 2 minutes)
+```
+
+A failure prints the seed, the count, the decoder, the case number, the variant and the input in hex; the same seed and
+count repeat it. The default seed is fixed, so the default run is the same every time.
+
+**Calibration.** 49 faults were planted one at a time in a scratch copy of the client (a field offset one off, a
+width or signedness slip, a length or bound not checked, a trailing-byte rule dropped, a name or order not compared, a
+push range one short, a socket left open, a token not kept): 11 decoders plus the frame reader and helpers, 2 to 6 each. The
+test catches all 49. Two survived the first run and each showed a gap in the test: a name changed only in case was never
+generated (a case-flip mutation was added), and one plant was dead code, not a fault. The test alone is run; the older
+tests do not help.
+
+**What it found.** On the first run the decoders raised `struct.error` or `IndexError` on short bytes (CAPS, ROOM_LIST,
+ROOM_JOINED cut before its member count, SCORE_RECORDED, HELLO_ACK, an ERROR frame under 8 bytes); text fields were cut only
+at trailing NULs, not at the first NUL; `get_ranking_by_id` accepted rows that did not answer the names asked; a failed
+`Client()` left its socket open; and a 1 to 3 byte OK body to AUTH read as "no token". Each is fixed, with a case in
+`ReplyParserTest` that names the input.
+
+**Cannot see.** The reference and the client share one reading of the layouts, so a mistake in `protocol.md` is not found
+here. The reply type byte is not checked by the client (a CAPS decoder fed a frame of another type with the right request id
+decodes it), so it is not tested. Timeouts in the middle of a frame are covered by the older `OfflineTest`, not here.
 
 ## Coverage of the code that reads input or checks rights
 
