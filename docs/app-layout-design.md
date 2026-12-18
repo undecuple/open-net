@@ -101,14 +101,20 @@ brand, the version and a search box. The activity line becomes small status mark
 
 | Section | Shown | Items | Add |
 |---|---|---|---|
-| Search | always | filters the Games and Servers lists by name as you type; contacts nothing | |
-| **Games** | Play, Both | one row per saved game: its name and a status mark (`▶ ready`, `! no program`, `✕ server removed`) | **+ Add game** |
-| **Servers** | Play, Both | one row per saved server: its name and the last check in words (`✓ answers`, `✕ no answer`, `– not checked`), and `rooms` when you watch it | **+ Add server** |
+| Search | always | finds games and servers by name as you type, including those not shown in the short lists; contacts nothing | |
+| **Games** | Play, Both | the **4 most recent** saved games (by last played; a newly added game counts as recent), each with its name and a status mark (`▶ ready`, `! no program`, `✕ server removed`); then **All games (N) ›** when there are more than 4 | **+ Add game** |
+| **Servers** | Play, Both | the **4 most recent** saved servers (by last check; a newly added server counts as recent), each with its name and the last check in words (`✓ answers`, `✕ no answer`, `– not checked`), and `rooms` when you watch it; then **All servers (N) ›** when there are more than 4 | **+ Add server** |
 | **Your server** | Host, Both | one row: `● running` or `○ stopped` | |
 | (below a rule) | | **Trophies** (count), **Friends** (count), **Profile & backup**, **Settings** | |
 | (bottom) | | **What do these words mean?**, **Stop app** | |
 
 In a Host only workspace the sidebar shows Your server, then Settings, as today's Host workspace hides the player pages.
+
+**Short lists ([decision 9](#8-decisions)).** So the sidebar stays short with many saved items, Games and Servers show
+only the 4 most recent. **All games (N) ›** opens the Games list page: every saved game with its own search, sorting
+(recent, name) and **+ Add game**; **All servers (N) ›** is the Servers section page, which also holds the list-wide
+actions. With 4 or fewer there is no All link. Opening an item that is not among the 4 shows it on its page and makes
+it recent, so it joins the short list. The sidebar search covers every saved item, not just the 4 shown.
 
 ### Game page
 
@@ -498,3 +504,5 @@ The maintainers decided these on 2026-12-18. Steps a to d still wait for their g
 7. **Trophy lists are matched by title ID.** When none matches, the game page offers a choice of trophy list.
 8. **A first-run setup wizard**, not a guided tour: a few skippable screens that do the setup, built with step c
    ([First-run setup wizard](#first-run-setup-wizard)).
+9. **Short sidebar lists:** the 4 most recent games and servers, then an All link to a full list page with its own
+   search; built right after step c, before step d ([Short lists](#sidebar)).
