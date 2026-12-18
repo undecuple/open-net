@@ -837,10 +837,11 @@ being exactly these.
 4. **A server MAY add push types in 0xA0 to 0xAF, and new reply types, without a version change.** A client MUST ignore
    unknown pushes. The Go client hands them on as raw bytes.
 5. **Requests can grow at the end.** A server ignores trailing bytes on every request except AUTH, so a later version can
-   add a field there. Replies are different: the C client's parse functions (`psnr_room_joined_parse`, `psnr_room_list_parse`,
-   `psnr_ranking_parse` and `psnr_caps_parse`) return failure when bytes follow the last entry, so a server MUST NOT grow
-   those replies without a capability bit a client has to ask for. This was read from `client/psnr.c`, not run
-   (untested). The Go client's decoders (`app/internal/client/messages.go`) do the opposite and ignore bytes after the last
+   add a field there. Replies and pushes are different: every parse function of the C client (`psnr_room_joined_parse`,
+   `psnr_room_list_parse`, `psnr_ranking_parse`, `psnr_caps_parse` and the typed decoders for the other replies and pushes,
+   such as `psnr_route_parse` and `psnr_room_msg_parse`) returns failure when bytes follow the last field, so a server MUST NOT
+   grow those messages without a capability bit a client has to ask for. `client/test_decoders.c` runs this on every decoder
+   of the later group: a byte too many is refused. The Go client's decoders (`app/internal/client/messages.go`) do the opposite and ignore bytes after the last
    field; that too was read from the source. A server that grows a reply therefore breaks the C client first.
 6. **Flags and bits.** Ignore the ones you do not know. HELLO_ACK bits 4 to 7, ROUTE bits 1 to 7, CAPS bits 11 and
    up and GET_CAPS `want` bits 1 and up are reserved. CAPS bit 8 and SET_COMPAT_KEY came in 0.13.0, without a protocol

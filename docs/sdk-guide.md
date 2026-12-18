@@ -1537,7 +1537,8 @@ The wire layout of every message in this chapter is in [api.md](api.md#rooms) an
 
 ### There are no request builders in the C client
 
-`psnr.h` has decoders for replies (`psnr_room_joined_parse`, `psnr_room_list_parse`, `psnr_member_parse`) but no
+`psnr.h` has decoders for replies and pushes (`psnr_room_joined_parse`, `psnr_room_list_parse`, `psnr_member_parse`,
+`psnr_room_msg_parse` and the rest of the list in the table below) but no
 function that builds a CREATE_ROOM or JOIN_ROOM request. You write each body by hand with `psnr_put16`,
 `psnr_put32`, `psnr_put64` and `memcpy`, and send it with `psnr_call` (blocks until the reply) or `psnr_send`
 (returns a request id, you read the reply from `psnr_poll`). A blob on the wire is a `u16` length followed by the
@@ -2105,7 +2106,18 @@ Decoders and helpers:
 | `psnr_member_parse(p, len, &member, &used)` | 1 ok, 0 damaged | one member entry; `used` may be `NULL` |
 | `psnr_room_list_parse(msg, &cursor, &total)` | 1 ok, 0 damaged | `total` may be `NULL` |
 | `psnr_room_next(&cursor, &room)` | 1 per room, then 0 | |
-| `psnr_get16`, `psnr_get32`, `psnr_get64` | the value | for the parts that have no decoder |
+| `psnr_member_joined_parse(msg, &j)` | 1 ok, 0 damaged or another type | MEMBER_JOINED: `j.room_id` and `j.member` |
+| `psnr_member_left_parse(msg, &l)` | 1 ok, 0 | MEMBER_LEFT: `room_id`, `member_id`, `owner` (the owner after the leave) |
+| `psnr_room_data_parse(msg, &d)` | 1 ok, 0 | ROOM_DATA: `room_id`, `which` (`PSNR_ROOM_DATA_EXTERNAL`, `_INTERNAL`, `_FLAGS`), `data`; 0 for a `which` over 2 or flags that are not 4 bytes |
+| `psnr_room_msg_parse(msg, &r)` | 1 ok, 0 | ROOM_MSG: `room_id`, `from`, `to`, `data` |
+| `psnr_kicked_parse(msg, &room)` | 1 ok, 0 | KICKED: the room |
+| `psnr_room_access_parse(msg, &a)` | 1 ok, 0 | ROOM_ACCESS: `mode` (0 public, 1 invite-only) and `code`, NUL-terminated, empty when public |
+| `psnr_score_recorded_parse(msg, &rank)` | 1 ok, 0 | SCORE_RECORDED: the rank (1 or more) |
+| `psnr_route_parse(msg, &r)` | 1 ok, 0 | ROUTE: `room_id`, `user`, `flags` (`PSNR_ROUTE_STREAM_RELAY`) |
+| `psnr_peer_key_parse(msg, &k)` | 1 ok, 0 | PEER_KEY: `room_id`, `user`, `key[PSNR_PEER_PUSH_KEY_LEN]` (a secret) |
+| `psnr_stream_offer_parse(msg, &o)` | 1 ok, 0 | STREAM_OFFER: `stream_id`, `from_user`, `vport` |
+| `psnr_stream_ready_parse(msg)` | 1 ok, 0 | STREAM_READY: nothing after the request id |
+| `psnr_get16`, `psnr_get32`, `psnr_get64` | the value | for the parts that have no decoder (HELLO_ACK, ERROR) |
 | `psnr_put16`, `psnr_put32`, `psnr_put64` | pointer after the value | for building bodies |
 
 Limits, in one place (values are server defaults):
@@ -2195,7 +2207,10 @@ ROUTE pushes; then PEER_KEY pushes for pairs that both sent PEER_AUTH. See
 
 ### Decoding each push
 
-Offsets are relative to `msg.data`, which excludes the request id. Check the length before every read.
+Offsets are relative to `msg.data`, which excludes the request id. Check the length before every read. Each push below has a
+decoder (`psnr_member_joined_parse`, `psnr_member_left_parse`, `psnr_room_data_parse`, `psnr_room_msg_parse`,
+`psnr_kicked_parse`); use it rather than the offsets, which are what it implements. The decoders are stricter than this table:
+a byte too many is refused (`len ==` where the table says `>=`), and ROOM_DATA with a `which` over 2 is refused.
 
 | Push | Check | Fields |
 |---|---|---|
@@ -4100,6 +4115,7 @@ connection (the old client's next `psnr_poll` returns -1 with `PSNR_DEAD_PEER_CL
 | `client/test_relay_pair.c`, `TestCClientRelayPair` | POSIX only. Two native clients move 65553 bytes each way through the real relay |
 | `client/test_hardening.c`, `TestCClientHardening` | Linux only. Wraps `send`, `time` and `clock_gettime` with fake clocks: the heartbeat follows the monotonic clock when the wall clock jumps, replies read by `psnr_poll` refresh the round trip and old samples stop being reported, `psnr_connect_error` is per thread, every function taking a client accepts `NULL`, the room, room-list and ranking decoders refuse another type, and `psnr_connect_timeout`'s budget bounds the HELLO write |
 | `client/test_env.c`, `TestCClientEnv` | the `PSNR_SERVER`, `PSNR_TITLE` and `PSNR_ROOM` helpers: valid, edge, invalid, empty and unset values, and that nothing is written unless the value is valid. Needs no server |
+| `client/test_decoders.c`, `TestCClientDecoders`, `TestCClientDecodesLiveFrames` | the typed decoders for ROOM_ACCESS, SCORE_RECORDED, STREAM_READY and the MEMBER_JOINED, MEMBER_LEFT, ROOM_DATA, ROOM_MSG, KICKED, ROUTE, PEER_KEY and STREAM_OFFER pushes: golden bytes cut at every length, given a byte too many and given every other type; and the same messages recorded from a running server, read by the C decoders and by the server's own reader, and compared |
 | `client/test_notice.c`, `TestCClientNotice` | NOTICE: the decoder, a notice that is current when the client asks, a client that did not ask, and a notice sent while connected |
 | `client/test_invites.c`, `TestCClientInvites` | SEND_INVITE and INVITE (draft): the decoder on hand-built payloads (every cut, a byte left over, each limit), the push with its three blobs, the join of an invite-only room by id after an invite, the same OK for a player who did not ask or is not here, the refusals, the SDK's argument checks and the 10-a-minute limit |
 | `client/test_matching2.c`, `TestCClientMatching2` | SEARCH_ROOMS with a flags mask and value (leave out, only, a value outside the mask), GET_USERS with room ids, SET_MEMBER_DATA, GET_ROOMS_EXTERNAL and GET_USERS: the MEMBER_DATA, ROOMS_EXTERNAL and USERS decoders on hand-built payloads (short, long, wrong type), then the three requests against a live server |

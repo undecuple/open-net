@@ -75,7 +75,7 @@ These are the rules the code supports. They come from the header comment of `cli
   failed read change, and `psnr_auth` can replace the UDP token that probes, relay datagrams and streams carry. The one-thread
   rule still applies to them: call them on the owner, or under the same lock.
 - **Pure functions need no client:** the decoders (`psnr_room_joined_parse`, `psnr_member_parse`, `psnr_room_list_parse`,
-  `psnr_ranking_parse`, `psnr_caps_parse`, `psnr_notice_parse` and their `next` functions), `psnr_put*`, `psnr_get*`,
+  `psnr_ranking_parse`, `psnr_caps_parse`, `psnr_notice_parse`, the push and reply decoders such as `psnr_route_parse` and their `next` functions), `psnr_put*`, `psnr_get*`,
   `psnr_is_control`, `psnr_probe_reply` and `psnr_relay_unwrap`. Call them from any thread on data you own.
 
 Which calls block:

@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+- Client (C): typed decoders for the replies and pushes that a game had to read by hand: `psnr_room_access_parse`,
+  `psnr_score_recorded_parse`, `psnr_stream_ready_parse`, `psnr_member_joined_parse`, `psnr_member_left_parse`,
+  `psnr_room_data_parse`, `psnr_room_msg_parse`, `psnr_kicked_parse`, `psnr_route_parse`, `psnr_peer_key_parse` and
+  `psnr_stream_offer_parse`, with the types they fill and `PSNR_ROOM_CODE_LEN`, `PSNR_PEER_PUSH_KEY_LEN` and
+  `PSNR_ROOM_DATA_*`. Like the others they refuse a short payload, a byte too many and another message type. They are
+  unit tested on hand-built bytes, compared with the server's own reader on frames recorded from a running server, and
+  fuzzed with a model of the layouts. Only HELLO_ACK, OK and ERROR still have none.
 - Docs: protocol.md says CAPS bits 11 and up are reserved (it said 10, which is assigned), says the PEER_KEY order at a join is tested, lists the Go client's handling of bytes after a reply, points to the xlive listener's own protocol page, and lists two more tests in section 15. Tests: `TestProtocolLayouts` reads every reply and push of section 4 from a running server and compares the fixed sizes with the tables; `TestProtocolEdgeAnswers` pins small answers section 15.3 listed as untested.
 - **Fixed (C client): a hello's name array.** The pair kit copied the whole name array of a peer's hello, including bytes after
   the name's end that came from the stack; the hello parser now clears the array first. It read nothing outside a buffer.

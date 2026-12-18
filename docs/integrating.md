@@ -162,15 +162,18 @@ lifetime with the host runtime: this C-client snapshot calls `WSAStartup` on con
 cursor read by `psnr_member_next`), `psnr_member_parse` (one member entry, as in MEMBER_JOINED after its `room_id`),
 `psnr_room_list_parse` with `psnr_room_next` (ROOM_LIST), `psnr_ranking_parse` with `psnr_rank_next` (RANKING),
 `psnr_rooms_external_parse` with `psnr_room_external_next` (ROOMS_EXTERNAL), `psnr_users_parse` with `psnr_user_next` (USERS), `psnr_users_room_parse` with `psnr_user_room_next` (USERS with room ids) and
-`psnr_member_data_parse` (the MEMBER_DATA push) and `psnr_invite_parse` (the INVITE push, draft). Each checks every
+`psnr_member_data_parse` (the MEMBER_DATA push) and `psnr_invite_parse` (the INVITE push, draft). The other rooms,
+route and relay messages have one each too: `psnr_room_access_parse` (ROOM_ACCESS), `psnr_score_recorded_parse`,
+`psnr_stream_ready_parse`, and for the pushes `psnr_member_joined_parse`, `psnr_member_left_parse`,
+`psnr_room_data_parse`, `psnr_room_msg_parse`, `psnr_kicked_parse`, `psnr_route_parse`, `psnr_peer_key_parse` and
+`psnr_stream_offer_parse`. Each checks every
 length against the message before it reads a field and returns 0 for a short, damaged or over-long payload, or a
 message of another type. A cursor starts
 valid and `next` returns 1 per entry, then 0. Blob pointers in a result point into the `psnr_msg` and are valid until
 `psnr_msg_free`; `online_id` fields come out NUL-terminated and printable. Names you send are limited to 12 bytes
 (`comm_id`) and 16 (`online_id`): `psnr_connect` returns NULL for a longer one instead of cutting it, and a name read
 from a payload is not necessarily NUL-terminated, so copy it into a `char[PSNR_ONLINE_ID_MAX + 1]` (the decoders do).
-Other payloads (HELLO_ACK, ROOM_ACCESS, PEER_KEY, SCORE_RECORDED, the relay messages) are still read by hand with the
-`psnr_get*` helpers; the layouts are in [api.md](api.md).
+HELLO_ACK, OK and ERROR have no decoder: read them with the `psnr_get*` helpers; the layouts are in [api.md](api.md).
 
 ### Translate operations deliberately
 
