@@ -10,10 +10,9 @@ Its dark colors, local monospace fonts, compact metadata and double frames follo
 
 This guide describes the current source. Published app archives can predate this interface and its paired host
 component. Games still connect directly to the standalone server without this app, a profile or a friend account.
-The sidebar is the first step in the [layout design](app-layout-design.md). Home is still the start page.
+The sidebar and [game page](#game-page) follow the [layout design](app-layout-design.md). Home is still the start page.
 
-**Screenshots are out of date.** The pictures below show the old header and navigation. The three first-run choices
-and the forms on Play and Host still work as shown.
+**Screenshots are out of date.** The pictures below predate the sidebar, game page and new server option in Add game.
 
 ## Choose a workspace
 
@@ -34,9 +33,10 @@ To change workspace later, open **Settings** and press **Play**, **Host** or **B
 here from the header. They switch workspace straight away. The app asks before discarding unsaved Settings edits
 or stopping a running host when switching to Play.
 
-After you choose a workspace for the first time, a short **Getting started** checklist lists what is set (server, name,
-whether the server was checked; for a host, its listen address and whether it is running). It only reads your saved
-settings: its buttons open the matching page and nothing is contacted. **Skip setup** (or **Finish setup** once every
+After you choose a workspace for the first time, **Getting started** shows three steps for an empty Games list in Play
+or Both. Add a server, add a game, then press Play on the game page. The first two buttons open the forms. With games
+already saved, the player checklist covers the server, name and last check. Host steps cover the listen address and
+whether the host is running. Opening a form contacts nothing. **Skip setup** (or **Finish setup** once every
 row is done) hides it for good; if you only open a row's page, the checklist comes back when you reload. A settings file from
 before the checklist never shows it. The Play page also shows how long ago the last check finished and a plain next step; a
 check is still not a game session.
@@ -44,7 +44,7 @@ check is still not a game session.
 ## Sidebar
 
 In Play or Both, open **Home** for the overview or **Play / connect** for the whole Play page. To go straight to
-a saved game or server, choose its name in the sidebar. The app scrolls to its row on Play and puts focus there.
+a [game page](#game-page), choose the game’s name in the sidebar. Choosing a server scrolls to its row on Play and puts focus there.
 **+ Add game** and **+ Add server** take you to the first box of the matching form. These shortcuts start nothing.
 
 - **Games** shows a letter from the name and **▶ ready** (a program and saved server are set), **! no program**
@@ -97,15 +97,18 @@ server, and is never refreshed on its own. A second press while a search runs is
 
 ### Connection doctor
 
-The Play page has a **Connection doctor** panel for a game that cannot connect. **Run connection doctor** checks the
-saved game server (not the unsaved box, and never the status URL) and shows a checklist. Each line has a word and a
+Open **Details** on a game page and press **Run connection doctor** to check that game’s saved server. The app looks up
+the game address and status URL together in Saved servers. If the entry is gone, it refuses the check before looking up
+a host or making a connection. The doctor contacts only the game address. It leaves your Play settings alone.
+
+The same button on **Play / connect** checks the saved Play target. Both pages show a checklist. Each line has a word and a
 sign, not only a colour: OK, Check, Problem, Could not tell or Not tried. A line that fails or looks risky says what to
 try. A run takes up to about 15 seconds; it is never repeated on its own, and the answer is kept only in the page and
-dropped when the saved server changes. While the Play boxes hold unsaved edits the button waits and says to press Save &
+dropped when the saved server changes. On Play only, while the boxes hold unsaved edits the button waits and says to press Save &
 check server first.
 
 A server can have its own rules for each game, such as whether it relays. So the doctor says hello under a title
-communication ID: the one under **Protocol filters** on the Play page (as **Check** does), else the one your saved games
+communication ID. It uses the game’s saved ID on a game page or the ID under **Protocol filters** on Play. If empty, it uses the ID your saved games
 give for this server when they name a single one. Without a title ID it uses a made-up one, so the server applies its
 default rules; the UDP probe and Server relay lines then say so, because your game may get other rules. A title ID
 that is not 1 to 12 letters, digits, `-` or `_` is refused.
@@ -140,7 +143,7 @@ server or refresh a friend relay. Those network actions have their own explicit 
 ## What the words mean
 
 Open **What do these words mean?** at the bottom of the sidebar (below the cards or checklist during setup).
-It explains Ready, Answers, No answer and Your server, along with Play target, game
+It explains Game ID, Your name in this game, Ready, Answers, No answer and Your server, along with Play target, game
 server, status URL, Reachable (the last check completed; not a live game session), saved servers, owned host, Both, the relay
 on a host (game traffic between players who cannot reach each other) and the friend relay (a separate friends service).
 
@@ -261,12 +264,42 @@ read, the panel says so and leaves the file as it is. Names are shown as plain t
 
 ## Games
 
+Use **+ Add game** in the sidebar. Pick a saved server or choose **+ Add a new server** and enter its address and port.
+The app saves a new server first, using the address as its name. If that fails, it stops. If only the game fails to
+save, the new server stays selected so you can correct the game and try again. Adding a game opens its page.
+
+### Game page
+
+Choose a game in the sidebar or press its name in the Games table on Play. Focus moves to the game’s heading.
+Press **Tab** for **Play**. If you see **Set the program**, press it to open **Details**, type the full path of the
+program you trust and press **Save changes**. The first Play asks you to confirm the program and its arguments.
+
+- **Server** saves your choice for this game immediately. **Check server** runs the same check as the saved server’s
+  **Check** button. **Server answers**, **No answer** and **Not checked yet** describe the last saved-server check.
+  Changing the selection and checking the server both leave the separate Play target alone.
+- **Your name in this game** shows the game’s online ID or your default name from Settings.
+- **Rooms for this game** shows rooms with the same game ID from the newest available list for this server, including
+  watched rooms and the matching Play check. Filter by room number or free slots and expand **Members** to see names.
+  A saved-server check can list rooms from a status page. With just a game
+  address, use **Protocol filters** below. An old watched list is marked **Out of date**. **Play there** chooses
+  the server on Play when a matching room has players and the server is not already selected. It starts nothing.
+- **Trophies for this game** shows the approved list with the same title ID. If none matches, choose one of your
+  lists or open **Trophies** to add one. The choice affects only this display. It never changes the game ID or
+  enables reporting. A matching list takes priority if you add one later. **Friends** opens your cached lists.
+- **Details** starts closed. Open it for **Edit**, **Remove**, the program and arguments, the shared program option,
+  title communication ID, **Copy line** and the [connection doctor](#connection-doctor). The line is available
+  without changing settings. **Remove** asks first and keeps the server.
+- In **Protocol filters**, set a board ID and choose whether to include a leaderboard request. **Fill in Play**
+  copies the server, saved title ID and filters into Play. Press **Save & check server** there to request the lists.
+  Return to the game for matching rooms and leaderboard results.
+
+### Games on Play
+
 On Play below the saved servers, **Games** remembers which saved server each of your games uses and, if you want, the online ID to
 play under there. **Add game** takes a name you choose (1 to 64 characters), one of your saved servers, and an optional online ID
 (3 to 16 letters, digits, `-` or `_`). **Optional title communication ID** (up to 12 letters, digits, `-` or `_`, such as
-`NPWR00001_00`, stored in upper case) lets Play match this game to watched rooms. While any game has one, `games.json` is version 2, which needs
-this app version or newer: older builds refuse the whole list and report it as unreadable. Remove the title IDs before going
-back to an older build; with none the app writes version 1 again.
+`NPWR00001_00`, stored in upper case) lets Play match this game to watched rooms. Title IDs require at least version 2 of `games.json`.
+Older builds refuse a format they cannot read and leave the file alone.
 The list holds at most 64 games and no two share a name. **Use** copies the game's saved
 server and status URL into the Play target and, when the game has an online ID, into your settings; a game with none leaves your
 saved online ID alone. Like **Use** for a server it forgets the status-reader token file when the status URL changes, asks first
@@ -277,7 +310,7 @@ for a plain address (letters, digits, dots, dashes, underscores, colons and squa
 characters in its address cannot be given a game, and if one arrives some other way the page shows no line.
 
 **Optional program Play starts** is the full path of the game, or of a launcher you trust, and **Add an argument** adds a box
-for each argument, passed exactly as typed. Only you set these, here; **Edit** on a game fills the form to change them. Saving
+for each argument, passed exactly as typed. Use **Edit** on Play or in the game’s Details to change them. Saving
 checks the path on this computer and saves it with any links resolved: it must exist and be a regular file; on Linux and
 macOS executable, not writable by group or others and owned by you or root, in folders up to `/` that belong to you or
 root and that no one else can write to (a folder with the sticky bit, such as `/tmp`, may be); on Windows an `.exe` (a
@@ -303,7 +336,8 @@ handles; other Unix systems are not covered), and gives it
 `PSNR_SERVER` (the game's saved server) and `PSNR_TITLE` (its title ID, when it has one in the `NPWR00860_00` form), with
 any other `PSNR_*` variable removed. "Without a shell" is only about how Play starts the program: you can choose a shell or
 interpreter as the program (`cmd.exe`, `powershell.exe`, `wsl.exe`, `/bin/sh`), and its arguments then do what they say.
-While any game has a program, `games.json` is version 3, which needs this app version or newer. Details:
+A program requires at least version 3 of `games.json`. A manual trophy list choice requires version 4. The app writes
+the oldest version that can hold all your games. See
 [Play](../app/README.md#play).
 
 Session token: since Play can start programs, anyone holding the app's session token can run a program as you; the app
@@ -314,7 +348,7 @@ Origin and Sec-Fetch checks), and the page's Content Security Policy allows no o
 started the app, a copied token is not enough either: see [Window key](#window-key).
 
 A game points at a saved server by its address and status URL, not by a copy. If you remove that server, the game stays in the
-list marked "Server removed from your saved servers" and **Use** is refused until you add the server again or remove the game.
+list marked "Server removed from your saved servers" and **Use** is refused until you choose another saved server or add the original server again.
 
 The list is stored in `games.json` beside `open-net.ini` (private, mode 0600, replaced atomically). It holds no keys or tokens.
 Which game you last started for each title ID is kept beside it in `games-last.json`, so a join link chooses that game
@@ -435,9 +469,9 @@ colour. Each slot drives these page colours:
 
 | Slot | Page colours it sets | Borders and outlines among them |
 |---|---|---|
-| background | the page and the lettering on the current sidebar button and chosen workspace | none |
+| background | the page and the lettering on Play, the current sidebar button and chosen workspace | none |
 | surface | panels, and the hover and panel-heading shade (surface moved a little toward text) | none |
-| text | body text, brighter headings and the fill of the current sidebar button and chosen workspace | primary, current and chosen button borders, hover borders and focus outlines |
+| text | body text, brighter headings and the fill of Play, the current sidebar button and chosen workspace | primary, current and chosen button borders, hover borders and focus outlines |
 | muted | quiet text, and small labels and summaries | the top rule of the brand mark, role cards, invite rows and doctor steps; the left edge of a callout |
 | accent | links, game letters, highlights and selected text | notice and focused row edges and the navigation focus outline on unselected items |
 | good | good-status words | none |

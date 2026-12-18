@@ -56,8 +56,9 @@ The app is its own Go 1.26 module, `github.com/undecuple/open-net/app`. The game
 
 Choose one of the three cards on first run. To switch later use **Play**, **Host** or **Both** at the top of
 **Settings**. After setup the app opens on **Home**. The [sidebar](../docs/client-ui.md#sidebar) replaces the tabs.
-Search filters saved names locally. A game or server takes you to its row on Play, and **+ Add game** and
-**+ Add server** open the forms there. **Your server** opens Host. In Host alone, **Home** is beside the app
+Search filters saved names locally. Choose a game in the sidebar or Games table for its [game page](../docs/client-ui.md#game-page).
+**+ Add game** can save a new server first and opens the game after saving. A server still takes you to its row on
+Play, and **+ Add server** opens the form there. **Your server** opens Host. In Host alone, **Home** is beside the app
 name. Use **Menu** in a narrow window.
 
 | Workspace | Working actions |
@@ -65,6 +66,15 @@ name. Use **Menu** in a narrow window.
 | **Play / connect** | Save a remote game target, explicitly check it, view public snapshots and use optional Profile/Trophies/Friends. A check is not a live game session or game configuration adapter. The Play page can also search the local network: after one confirmation the app broadcasts a discovery message to this computer's subnets, lists the servers that answer (up to 16, with the name, player count and version each reports) and fills the Game server box when you press Use. The list is kept in memory only; nothing is saved and the server you chose is not contacted until you press Save & check server. **Run connection doctor** checks the saved game server step by step (name, TCP game port, UDP probe, the address the server sees, whether the router kept the UDP port, and whether the server relays) and gives plain advice and a report to copy; see [client-ui.md](../docs/client-ui.md#connection-doctor). |
 | **Host** | Configure a local literal IP/port and explicitly start/stop the owned server component. No player name or profile is required. While it runs, the page lists this computer's addresses with the port, labelled by kind, for friends to try. The list is a guess read from the network interfaces and nothing is contacted; a loopback bind is flagged as reachable only from this computer. A Host status panel reads the owned host's own status page when you press Refresh status: players, rooms, uptime, limits and refusals, with "not reported" for anything an older host does not send. |
 | **Both** | Keep the remote Play target and local host independent. An explicit button can copy the local host address into the Play target. |
+
+On a game page, **Play** starts the saved program after the usual confirmation. **Set the program** opens the
+Games form in **Details**. Changing **Server** saves the game. **Check server** runs the saved-server check. The
+app keeps up to 200 complete public room rows per check in memory (32 KiB per server, omitted if the full view
+exceeds its limit). The game page filters rooms and trophies by title ID.
+
+**Run connection doctor** in **Details** sends the saved pair `server` and `status_url` with the title to
+`POST /api/doctor`. Only a matching saved entry can be checked. The doctor contacts its game address and leaves
+the Play target alone. On Play the same request omits the pair and still checks the saved Play target.
 
 Choosing a role or saving settings starts no server, broker or registration. Closing a browser tab leaves the controller
 and its owned host running; launch the app again to reopen it. Stop owned host affects only that child. Stop app or
@@ -115,7 +125,7 @@ For a Windows browser build, use `open-net-host.exe` beside `open-net-app.exe`; 
 `-ldflags "-H=windowsgui"` to the app so normal launch does not open a console. A console build is useful for
 interactive terminal development. `ui --server-binary PATH` can explicitly select a trusted compatible component;
 the page cannot choose the owned server's program or its arguments. The only program the page can have the app start
-is a saved game's, and that program and its arguments are set only by you in the Games panel; a link, a server, a
+is a saved game's, and that program and its arguments are set only by you in the Games form on Play or in game Details; a link, a server, a
 status page or a watched feed cannot set them (see [Play](#play)).
 
 ```sh
@@ -381,19 +391,19 @@ Check or list change writes the file again.
 
 `games.json` sits beside `open-net.ini` and holds the Play screen's games list:
 `{"version": 1, "games": [{"name": "...", "server": "host:port", "status_url": "...", "player_name": "..."}]}`, version 2 with a
-`"title_id": "..."` on some entries, or version 3 with a `"program"` and `"args"` on some entries. At most 64
+`"title_id": "..."` on some entries, version 3 with a `"program"` and `"args"`, or version 4 with a manual `"trophy_id"` choice.
+The choice is a catalog ID (1 to 64 letters, digits, dots, dashes or underscores). It only selects the list to
+display when no title ID matches. It never changes the title sent to a game or server. Older builds refuse version 4.
+Clearing the choice on every game returns the file to the oldest format that holds its contents. At most 64
 entries and no two with the same name; a name of 1 to 64 characters without control or text-direction characters; `server` and `status_url` the
 address pair of a saved server, valid as in the saved-servers file, with `server` made only of letters, digits, dots, dashes, underscores, colons and square brackets; an optional `player_name` that the settings file would accept
 as an online ID (3 to 16 letters, digits, `-` or `_`), and an optional `title_id`, a title communication ID of up to 12 letters,
-digits, `-` or `_`, for matching watched rooms; letters are stored in upper case. While any game has a title ID the file is version 2, which needs this app
-version or newer: older builds refuse it whole and report it as unreadable. With no title IDs the app still writes version 1,
-and a version 1 file with `title_id` is refused. `program` is the full path of the program **Play** starts for that game
+digits, `-` or `_`, for matching watched rooms; letters are stored in upper case. A title ID requires at least version 2. `program` is the full path of the program **Play** starts for that game
 (on Windows a drive-letter path to an `.exe`), and `args` its arguments, 1 to 1024 bytes each, at most 32, without
 control, text-direction, line-separator or invisible characters (the same rule as `program`). `allow_shared: true` (written only when on, and only with a `program`) is the per-game option to
 allow a program others can change (see [Play](#play)); it, too, needs version 3. `program_confirmed` (the program's resolved path, size, modification time and an identity of the
 file: device, inode and change time on Linux, volume serial number, file index and change time on Windows) is written
-by the app after you confirm a program at Play. While any game has a program the file is version 3, which needs this app
-version or newer; without one the app writes version 2 or 1 as before, and an older version with these fields is refused.
+by the app after you confirm a program at Play. Program fields require at least version 3.
 The file is at most 64 KiB, mode 0600, written by atomic replacement,
 and read strictly (unknown fields, a different version or trailing data are refused). An unreadable file is reported and never
 overwritten. It holds no keys or tokens. The app starts a program from it only when you press Play (below). See
@@ -409,7 +419,7 @@ replacement) and holds only title IDs and game names.
 ### Play
 
 **Play** starts a saved game's program, and only when you press it in the app window. The program is set only by you, in
-the Games panel (**Add game** or **Edit**); no link, server, status page, watched feed or import can set or change it or
+the Games form (**Add game** or **Edit**, also available in game Details); no link, server, status page, watched feed or import can set or change it or
 its arguments.
 
 - Saving a program checks it on this computer. Links in the path are resolved, and the resolved path is what is saved,
@@ -429,7 +439,7 @@ its arguments.
   Play would then run their code as you. Use it only for a drive or folder no one you do not trust can write to, and
   prefer fixing the mount or the folder when you can: for an NTFS or exFAT drive, mount it as yours with
   `uid=<your uid>,gid=<your gid>,umask=022` (or `fmask=022,dmask=022`) in `/etc/fstab`, which keeps the files
-  executable but lets only you change them; for a folder you own, `chmod go-w`. In the app only the Games panel sets the option;
+  executable but lets only you change them; for a folder you own, `chmod go-w`. In the app only the Games form sets the option;
   no link, server or import can (a hand edit of `games.json` can, like any other field). While the program or a folder
   above it is still open to others, the option cannot be turned off: saving the game without it is refused, as adding it
   would be. While it is on, the Play confirmation says that other users of this computer may be

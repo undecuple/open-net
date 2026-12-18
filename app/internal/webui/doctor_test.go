@@ -6,11 +6,16 @@ import (
 	"encoding/json"
 	"io"
 	"net"
+	"net/http/httptest"
 	"net/netip"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/undecuple/open-net/app/internal/config"
+	"github.com/undecuple/open-net/app/internal/games"
+	"github.com/undecuple/open-net/app/internal/servers"
 )
 
 var (
@@ -624,5 +629,47 @@ func TestDoctorRoute(t *testing.T) {
 	want := []string{"", "NPWR00860_00", "", "NPWR00001_00", "NPWR00860_00", ""}
 	if strings.Join(titles, ",") != strings.Join(want, ",") {
 		t.Fatalf("titles %q, want %q", titles, want)
+	}
+}
+
+// Exercise the actual route with a recorder and the same fake measurement as
+// TestDoctorRoute. No listener or resolver is needed.
+func TestDoctorSavedServer(t *testing.T) {
+	const target = "target.example.org:1"
+	const saved = "saved.example.org:2"
+	const status = "https://saved.example.org/status"
+	s := &Server{
+		file:    &config.File{Settings: config.Settings{Mode: config.ModePlay, Server: target}},
+		servers: &serverStore{list: &servers.List{Entries: []servers.Entry{{Name: "Saved", Server: saved, StatusURL: status}}}},
+		games:   &gameStore{list: &games.List{Entries: []games.Entry{{Name: "Sample", Server: saved, StatusURL: status, TitleID: "SAMPLE"}}}},
+	}
+	var asked []string
+	s.doctor = func(_ context.Context, server, title string, _ addrLister) doctorFacts {
+		asked = append(asked, server+"/"+title)
+		return docFacts(func(x *doctorFacts) { x.Server, x.Title = server, title })
+	}
+	for _, tc := range []struct{ name, body, want string }{
+		{"named", `{"server":"SAVED.example.org:2","status_url":"https://saved.example.org/status","title":"TEST"}`, saved + "/TEST"},
+		{"infer title", `{"server":"saved.example.org:2","status_url":"https://saved.example.org/status"}`, saved + "/SAMPLE"},
+		{"unknown", `{"server":"other.example.org:1"}`, ""},
+		{"wrong pair", `{"server":"saved.example.org:2"}`, ""},
+		{"target not saved", `{"server":"target.example.org:1"}`, ""},
+		{"empty", `{"server":""}`, ""},
+		{"null", `{"server":null}`, ""},
+		{"status only", `{"status_url":"https://saved.example.org/status"}`, ""},
+		{"original target", `{}`, target + "/"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			asked = nil
+			w := httptest.NewRecorder()
+			err := s.actionRequest(w, httptest.NewRequest("POST", "/api/doctor", strings.NewReader(tc.body)))
+			if tc.want == "" {
+				if err == nil || !strings.Contains(err.Error(), "saved servers") || len(asked) != 0 {
+					t.Fatalf("expected refusal without a check, got %v, asked %v", err, asked)
+				}
+			} else if err != nil || len(asked) != 1 || asked[0] != tc.want || w.Code != 200 {
+				t.Fatalf("want %s, got %v, asked %v, status %d", tc.want, err, asked, w.Code)
+			}
+		})
 	}
 }

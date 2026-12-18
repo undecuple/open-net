@@ -1164,3 +1164,22 @@ th{
 
 /* The confirm dialog keeps line breaks and spaces as given, such as one program argument per line with its spaces. */
 #confirm-description{white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* Saved game. Play uses the same checked colour pair as the current sidebar item. */
+#page-game{overflow-wrap:anywhere}
+#game-heading{min-width:0;text-transform:none;letter-spacing:normal;font-size:1.3rem}
+#game-heading::before{display:none}
+#game-heading .nav-letter{width:2.25rem}
+#game-play{min-height:60px;min-width:min(100%,14rem);font-size:1.25rem;margin-bottom:1.2rem}
+#game-play::before{content:"▶ ";font-size:.8em}
+#game-pick-note{margin:-.6rem 0 0}
+.game-status-row{margin:.75rem 0}
+#game-details-toggle::before{content:"▸ "}
+#game-details-toggle[aria-expanded="true"]::before{content:"▾ "}
+#game-details,#game-filters,#game-line-box{border-top:1px dashed var(--frame);padding-top:1rem;margin:1rem 0}
+#game-editor fieldset{min-width:0}
+.game-values dt{color:var(--muted);font-size:.85rem}
+.game-values dd{margin:.2rem 0 .7rem;color:var(--strong);white-space:pre-wrap}
+#game-trophy-table{max-height:18rem}
+#games-body .game-open{max-width:100%;overflow-wrap:anywhere}
+@media(max-width:719px){#game-play{width:100%}}

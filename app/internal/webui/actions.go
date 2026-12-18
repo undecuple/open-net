@@ -116,9 +116,7 @@ func (s *Server) actionRequest(w http.ResponseWriter, r *http.Request) error {
 				if q.Title != "" && room.Title != q.Title {
 					continue
 				}
-				tags, signed := room.MemberTags()
-				play.Rooms = append(play.Rooms, Room{ID: strconv.FormatUint(room.ID, 10), Title: room.Title, Current: len(room.Members), Max: room.Max,
-					Members: room.Members, Compat: tui.CompatShort(room.Compat), Tags: tags, SignedIn: signed})
+				play.Rooms = append(play.Rooms, publicRoom(room))
 				if len(play.Rooms) >= 200 {
 					break
 				}
@@ -230,24 +228,20 @@ func (s *Server) actionRequest(w http.ResponseWriter, r *http.Request) error {
 			return err
 		}
 	case "/api/doctor":
-		// One explicit run of the connection doctor against the saved game server, only when the person presses its button.
-		// The answer goes to the page and is not kept. The title is the Play page's title ID; without one, the saved games'
-		// title ID for this server is used when they agree on one, else the server's default rules.
 		if err := s.role(false); err != nil {
 			return err
 		}
-		var q struct {
-			Title string `json:"title"`
-		}
+		var q doctorRequest
 		if err := decode(r, &q); err != nil {
 			return err
 		}
 		if q.Title != "" && !validDoctorTitle(q.Title) {
 			return errors.New("The title communication ID must be 1 to 12 letters, digits, - or _")
 		}
-		s.mu.Lock()
-		server, statusURL := s.file.Settings.Server, s.file.Settings.StatusURL
-		s.mu.Unlock()
+		server, statusURL, err := s.doctorTarget(q)
+		if err != nil {
+			return err
+		}
 		if server == "" {
 			return errors.New("Save a game server address first; the doctor checks the game server, not a status URL")
 		}

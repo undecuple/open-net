@@ -107,7 +107,8 @@
           <div id="play-copy" class="actions" hidden><label>Game server address<input id="play-copy-text" readonly maxlength="255" autocomplete="off"></label><button type="button" id="play-copy-btn">Copy address</button><span class="muted" id="play-copy-note" role="status"></span></div>
           <div id="play-hints" class="muted" hidden><p>This check failed. These are things to look at, not a diagnosis. It may be that:</p><ul id="play-hints-list"></ul></div>
           <div class="panel" id="doctor-panel" aria-labelledby="doctor-title"><h2 id="doctor-title">Connection doctor</h2>
-            <p class="muted">If your game cannot connect, this checks the saved game server step by step and says what to try. It contacts only that server: one name lookup, one game connection and a few small UDP messages. Many servers run with their relay off, so players must reach each other directly; the doctor shows what may stop that. It checks for the title communication ID under Protocol filters, or for your saved game on this server; without one it checks the server's default rules, and a game may have its own.</p>
+            <p class="muted" id="doctor-play-help">If your game cannot connect, this checks the saved game server step by step and says what to try. It contacts only that server: one name lookup, one game connection and a few small UDP messages. Many servers run with their relay off, so players must reach each other directly; the doctor shows what may stop that. It checks for the title communication ID under Protocol filters, or for your saved game on this server; without one it checks the server's default rules, and a game may have its own.</p>
+            <p class="muted" id="doctor-game-help" hidden>This checks the saved server for this game with one name lookup, one game connection and a few small UDP messages. When no game ID is set, it uses the one other games on this server agree on, or the server’s default rules.</p>
             <div class="actions"><button type="button" id="doctor-run" data-mutates>Run connection doctor</button></div>
             <p class="muted" id="doctor-dirty" hidden></p>
             <p class="muted" id="doctor-status" role="status" aria-live="polite"></p>
@@ -143,7 +144,7 @@
           <div class="panel table-panel" id="games-panel"><div class="panel-heading"><h2 id="games-title">Games</h2><span class="muted" id="games-count">0 of 64</span></div>
             <div class="panel-pad"><p class="section-note">Remember which saved server each of your games uses, and the online ID to use there. The list stays on this computer. Use fills the Play server and your online ID and contacts nothing, and shows the line to give the game. To have Play start a game, set its program: the full path of the game or of a launcher you trust, checked on this computer when you save. Play shows the program and its arguments and asks before it first starts them, and again if either changes or the file is replaced or written to. A link can never set a program or start anything.</p>
             <p class="callout" id="games-error" role="alert" hidden></p>
-            <form id="games-form"><div class="form-grid"><label>Game<input id="game-name" maxlength="64" autocomplete="off" placeholder="My game"></label><label>Saved server<select id="game-server"><option value="">Choose a saved server</option></select></label><label>Optional online ID for this game<input id="game-player" maxlength="16" autocomplete="off" placeholder="3 to 16 letters, digits, - or _"></label><label>Optional title communication ID<input id="game-title-id" maxlength="12" autocomplete="off" placeholder="Such as NPWR00860_00"></label><label>Optional program Play starts (full path)<input id="game-program" maxlength="4096" autocomplete="off" spellcheck="false" placeholder="Such as /home/me/games/game or C:\Games\game.exe"></label></div>
+            <form id="games-form"><div class="form-grid"><label>Game<input id="game-name" maxlength="64" autocomplete="off" placeholder="My game"></label><label>Saved server<select id="game-server"><option value="">Choose a saved server</option></select></label><label id="game-new-box" hidden>New server address (host and port)<input id="game-new-address" maxlength="255" autocomplete="off" placeholder="play.example.org:36100"></label><label>Optional online ID for this game<input id="game-player" maxlength="16" autocomplete="off" placeholder="3 to 16 letters, digits, - or _"></label><label>Optional title communication ID<input id="game-title-id" maxlength="12" autocomplete="off" placeholder="Such as NPWR00860_00"></label><label>Optional program Play starts (full path)<input id="game-program" maxlength="4096" autocomplete="off" spellcheck="false" placeholder="Such as /home/me/games/game or C:\Games\game.exe"></label></div>
             <fieldset id="game-args-box"><legend>Optional arguments for the program, one per box, passed exactly as typed</legend><div id="game-args" class="actions"></div><p class="muted" id="game-args-none">No arguments.</p><div class="actions"><button type="button" id="game-args-add">Add an argument</button></div></fieldset>
             <label class="checkbox"><input id="game-allow-shared" type="checkbox" aria-describedby="game-allow-shared-note">Allow this program even though other users can change it or its folders</label><p class="muted" id="game-allow-shared-note">Only for a program the app refuses because others can change it, such as on a shared NTFS or exFAT drive, in a group-writable home folder or in /Applications on a Mac. Anyone who can change the program or its folders can then decide what Play runs. Windows has no such check, so there it lifts nothing; it is still saved, and turning it on or off asks you to confirm the program again.</p>
             <div class="actions"><button class="primary" type="submit" id="game-save" data-mutates>Add game</button><button type="button" id="game-edit-cancel" hidden>Cancel edit</button></div></form>
@@ -153,6 +154,67 @@
           <p class="section-note" id="play-message">A successful check is a completed snapshot request, not a live game session.</p>
           <div class="panel table-panel"><div class="panel-heading"><h2>Public rooms</h2><span class="muted">Read-only snapshot</span></div><div class="actions" id="rooms-filter"><label>Filter by game or room<input id="rooms-filter-text" type="search" maxlength="64" autocomplete="off" placeholder="Title or room ID"></label><label class="checkbox"><input id="rooms-filter-free" type="checkbox">Has free slots</label><span class="muted" id="rooms-filter-note" role="status"></span></div><div class="actions" id="rooms-linked" hidden><span class="tag" id="rooms-linked-note" role="status"></span><button type="button" id="rooms-linked-clear">Show all rooms</button></div><div class="table-scroll"><table><thead><tr><th scope="col">Room</th><th scope="col">Title</th><th scope="col">Players</th><th scope="col">Members</th></tr></thead><tbody id="rooms-body"></tbody></table></div></div>
           <div class="panel table-panel"><div class="panel-heading"><h2>Leaderboards</h2><span class="muted">Reported scores</span></div><div class="table-scroll"><table><thead><tr><th scope="col">Title / board</th><th scope="col">Entries</th><th scope="col">Leader</th><th scope="col">Best</th></tr></thead><tbody id="boards-body"></tbody></table></div></div>
+        </section>
+
+        <section id="page-game" class="page" aria-labelledby="game-heading" hidden>
+          <div class="page-heading"><h1 id="game-heading" tabindex="-1"><span id="game-letter" class="nav-letter" aria-hidden="true"></span><span id="game-heading-name"></span></h1></div>
+          <div class="panel">
+            <button type="button" class="primary" id="game-play" data-mutates>Play</button>
+            <label>Server<select id="game-pick" aria-describedby="game-pick-note" data-mutates></select></label>
+            <p class="muted" id="game-pick-note">Choosing a server saves it for this game.</p>
+            <div class="actions game-status-row">
+              <span id="game-status" role="status" aria-live="polite"></span>
+              <span class="muted" id="game-age"></span>
+              <button type="button" id="game-check" data-mutates>Check server</button>
+            </div>
+            <p id="game-notice" class="callout server-notice" role="status" hidden></p>
+            <p>Your name in this game · <strong id="game-online-name"></strong></p>
+            <button type="button" id="game-details-toggle" aria-controls="game-details" aria-expanded="false">Details</button>
+            <span class="muted">Program, game ID, connection doctor, edit or remove</span>
+            <div id="game-details" hidden>
+              <p id="game-check-detail"></p>
+              <p class="muted">A check is not a game session. Your online ID is not checked or protected by a password.</p>
+              <div id="game-saved-details">
+                <dl class="game-values">
+                  <dt>Program path</dt><dd id="game-path"></dd>
+                  <dt>Arguments</dt><dd id="game-arguments"></dd>
+                  <dt>Allow this program even though other users can change it or its folders</dt><dd id="game-shared"></dd>
+                  <dt>Title communication ID</dt><dd id="game-id"></dd>
+                </dl>
+                <div class="actions"><button type="button" id="game-edit" data-mutates>Edit</button><button type="button" id="game-remove" data-mutates>Remove</button></div>
+              </div>
+              <div id="game-editor"></div>
+              <div id="game-line-box" hidden>
+                <label>Give your game this line<input id="game-line" readonly></label>
+                <button type="button" id="game-copy">Copy line</button> <span class="muted" id="game-copy-note" role="status"></span>
+              </div>
+              <form id="game-filters">
+                <h2>Protocol filters</h2>
+                <div class="form-grid"><label>Board ID<input id="game-board-id" type="number" min="0" max="4294967295" step="1" value="0"></label>
+                <label class="checkbox"><input id="game-boards" type="checkbox">Include leaderboard request</label></div>
+                <p class="muted">Fill in this server, the saved title communication ID and these filters on Play. Press Save &amp; check server there to request rooms and scores.</p>
+                <button type="submit" id="game-fill-play">Fill in Play</button>
+              </form>
+              <div id="game-doctor"></div>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="panel-heading"><h2>Rooms for this game</h2><button type="button" id="game-there" hidden data-mutates>Play there</button></div>
+            <div class="form-grid" id="game-room-filter" hidden>
+              <label>Filter by room<input type="search" id="game-room-text" maxlength="64" autocomplete="off"></label>
+              <label class="checkbox"><input type="checkbox" id="game-room-free">Has free slots</label>
+            </div>
+            <p id="game-rooms-note" class="muted" role="status"></p>
+            <ul id="game-rooms" class="watched-rooms"></ul>
+            <div id="game-scores" hidden><h3>Leaderboards</h3><ul id="game-boards-list"></ul></div>
+          </div>
+          <div class="panel">
+            <div class="panel-heading"><h2>Trophies for this game</h2><button type="button" data-page="trophies">Trophies →</button></div>
+            <label id="game-list-label" hidden>Choose a trophy list for this game<select id="game-list" data-mutates></select></label>
+            <p id="game-trophies-note" role="status"></p>
+            <div class="table-scroll" id="game-trophy-table" hidden><table><thead><tr><th scope="col">Trophy</th><th scope="col">Grade</th><th scope="col">Status</th></tr></thead><tbody id="game-trophies"></tbody></table></div>
+          </div>
+          <button type="button" data-page="friends">Friends →</button>
         </section>
 
         <section id="page-host" class="page" aria-labelledby="host-title" hidden>
@@ -235,6 +297,8 @@
       <details id="glossary" class="words">
         <summary id="nav-words">What do these words mean?</summary>
         <dl>
+          <dt>Game ID</dt><dd>The title communication ID used to match rooms, scores and trophy lists. A trophy list you choose does not change it.</dd>
+          <dt>Your name in this game</dt><dd>The online ID for this game, or your default name from Settings. It is not checked or protected by a password.</dd>
           <dt>Ready</dt><dd>The game has a program and a saved server. Play still checks the program before starting it.</dd>
           <dt>Answers / no answer</dt><dd>Reachable / Unavailable at the last saved-server check. The rooms mark means you chose to watch this server.</dd>
           <dt>Your server</dt><dd>The owned host. Running means this app has started it.</dd>

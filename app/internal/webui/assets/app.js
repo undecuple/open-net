@@ -558,8 +558,16 @@
     $('host-stop').disabled = blocked || !state.host.running;
     $('overview-host-stop').hidden = !state.host.running; $('overview-host-stop').disabled = blocked || !state.host.running;
     $('overview-check').disabled = blocked;
-    $('doctor-run').disabled = blocked || !state.settings.server || playDirty;
-    text('doctor-dirty', doctorGate(playDirty)); show('doctor-dirty', playDirty);
+    if (currentPage === 'game') {
+      const game = activeGame(), missing = !gameServer(game);
+      $('game-play').disabled = blocked || (missing && !!game?.program);
+      $('doctor-run').disabled = $('game-check').disabled = $('game-fill-play').disabled = blocked || missing;
+      $('game-pick').disabled = blocked || editingHere();
+      $('game-list').disabled = blocked || missing || editingHere();
+    } else {
+      $('doctor-run').disabled = blocked || !state.settings.server || playDirty;
+    }
+    text('doctor-dirty', doctorGate(playDirty)); show('doctor-dirty', currentPage !== 'game' && playDirty);
     $('use-host').disabled = blocked || state.settings.mode !== 'both' || !state.host.running;
   }
   async function action(fn, success) {
@@ -599,7 +607,7 @@
   }
   function syncNavigation() {
     const items = navItems(), page = items.find(b => b.dataset.page === currentPage);
-    const current = items.includes(selected) ? selected : page;
+    const current = (items.includes(selected) || currentPage === 'game') ? selected : page;
     const homeButton = home.querySelector('button');
     if (!nav.contains(homeButton)) {
       if (currentPage === 'home') homeButton.setAttribute('aria-current', 'page');
@@ -631,9 +639,12 @@
   }
   function showPage(page) {
     if (!state) return;
-    if (['play', 'trophies', 'friends', 'profile'].includes(page) && !personal(state.settings.mode)) page = 'home';
+    if (['play', 'game', 'trophies', 'friends', 'profile'].includes(page) && !personal(state.settings.mode)) page = 'home';
     if (page === 'host' && !hosting(state.settings.mode)) page = 'home';
+    if (page === 'game' && !activeGame()) page = 'play';
+    if (currentPage === 'game' && page !== 'game') leaveGame();
     currentPage = page;
+    if (page === 'game') renderGamePage();
     for (const section of document.querySelectorAll('.page')) section.hidden = section.id !== 'page-' + page;
     renderInvite(); renderHostStatus();
   }
@@ -641,11 +652,16 @@
     showPage(page);
     selected = tabStop = item;
     sidebarScreen(false);
+    controls();
     if (focus) focusPage();
   }
   function openRow(group, index, button) {
+    if (group === 'Games') {
+      openGame(button.dataset.item);
+      return;
+    }
     navigate('play', false, button);
-    const row = $(group === 'Games' ? 'games-body' : 'servers-body').rows[index];
+    const row = $('servers-body').rows[index];
     row.tabIndex = -1;
     row.focus({preventScroll: true});
     row.scrollIntoView({block: 'center', inline: 'start'});
@@ -1086,19 +1102,28 @@
   // lives in the page's memory and is dropped when the saved game server changes.
   let doctor = null, doctorServer = '', doctorRunning = false, doctorShown = '';
   async function runDoctor() {
-    const server = state.settings.server;
-    doctorRunning = true; doctor = null; doctorServer = server; text('doctor-copy-note', ''); renderDoctor();
-    try { const result = await api.post('/api/doctor', {title: $('play-title-id').value.trim()}); if (doctorServer === server && !stopped) doctor = result; }
+    const game = currentPage === 'game' && activeGame(), server = game && gameServer(game);
+    if (game && !server) return null;
+    const body = game ? {...ref(server), title: game.title_id || ''} : {title: $('play-title-id').value.trim()};
+    const target = doctorTarget();
+    doctorRunning = true; doctor = null; doctorServer = target; text('doctor-copy-note', ''); renderDoctor();
+    try { const result = await api.post('/api/doctor', body); if (doctorTarget() === target && !stopped) doctor = result; }
     catch (error) { if (error.status === 401) throw error; doctor = {error: clean(error.message) || 'The doctor could not run. Try again.'}; }
     finally { doctorRunning = false; renderDoctor(); }
     return null;
   }
+  function doctorTarget() {
+    const game = currentPage === 'game' && activeGame();
+    return game ? JSON.stringify([game.name, ref(game), game.title_id, !!gameServer(game)]) : state.settings.server || '';
+  }
   function renderDoctor() {
     if (!state) return;
-    const server = state.settings.server || '';
-    if (!doctorRunning && doctor && doctorServer !== server) doctor = null;
-    const key = JSON.stringify([server, doctor, doctorRunning]); if (key === doctorShown) return; doctorShown = key;
-    text('doctor-status', doctorNote(doctor, doctorRunning, server));
+    const target = doctorTarget(), game = currentPage === 'game' && activeGame();
+    const server = game ? gameServer(game)?.server : state.settings.server;
+    if (doctorServer !== target) doctor = null;
+    const running = doctorRunning && doctorServer === target;
+    const key = JSON.stringify([target, doctor, running]); if (key === doctorShown) return; doctorShown = key;
+    text('doctor-status', doctorNote(doctor, running, server));
     const steps = doctor && !doctor.error ? doctorSteps(doctor) : [];
     $('doctor-list').replaceChildren(...steps.map(s => {
       const [word, tone] = doctorWord(s.result), li = node('li', undefined, 'doctor-step'), head = node('div', undefined, 'doctor-head');
@@ -1184,18 +1209,38 @@
     applyColours();
   }
   function coloursEdited() { coloursDirty = true; fillColours(); }
+  function emptyGameSteps() {
+    return [
+      {title: 'Add a server', detail: 'Save the address your game uses.', done: !!savedServers().entries.length, button: '+ Add server', add: 'add-server'},
+      {title: 'Add a game', detail: 'Choose its server and type the full program path.', button: '+ Add game', add: 'add-game'},
+      {title: 'Press Play', detail: 'Open the game and press Play when you are ready.'}
+    ];
+  }
   function renderSetup() {
     const showing = !!state.settings.mode && !state.settings.setup_done && !setupLeft;
     show('setup', showing); show('workspace', !!state.settings.mode && !showing);
     if (!showing) return;
-    const steps = setupSteps(state), key = JSON.stringify(steps); if (key === setupKey) return; setupKey = key;
+    const empty = personal(state.settings.mode) && !savedGames().entries.length && !savedGames().error;
+    text('setup-title', empty ? 'Games · No games yet' : 'Set up your network.');
+    const steps = setupSteps(state);
+    if (empty) steps.splice(0, 3, ...emptyGameSteps());
+    const key = JSON.stringify(steps); if (key === setupKey) return; setupKey = key;
     const done = steps.filter(s => s.done).length, rows = document.createDocumentFragment();
     text('setup-count', done + ' of ' + steps.length + ' done'); text('setup-skip', done === steps.length ? 'Finish setup' : 'Skip setup');
     for (const [i, step] of steps.entries()) {
       const row = node('li', undefined, 'setup-step'), body = node('div'), go = node('button', step.button);
       body.append(node('strong', (step.done ? 'Done: ' : 'To do: ') + (i + 1) + '. ' + step.title), node('span', step.detail, 'muted'));
-      go.type = 'button'; go.dataset.setupPage = step.page; go.addEventListener('click', () => { setupLeft = true; render(state); navigate(step.page); });
-      row.append(body, go); rows.append(row);
+      row.append(body);
+      if (step.button) {
+        go.type = 'button';
+        go.addEventListener('click', () => {
+          setupLeft = true; render(state);
+          if (step.add) $(step.add).click();
+          else navigate(step.page);
+        });
+        row.append(go);
+      }
+      rows.append(row);
     }
     $('setup-list').replaceChildren(rows);
   }
@@ -1353,7 +1398,7 @@
   // Games: a name, a saved server, an optional online ID and an optional program. Use fills the Play target and the online
   // ID; nothing is contacted. Play asks the app to start the saved program; the page itself never starts anything.
   const savedGames = () => state.games || {entries: [], error: '', max: 64};
-  let editingGame = null;
+  let editingGame = null, gameServerEntries = [];
   const MAX_GAME_ARGS = 32;
   function argBox(value) {
     const input = node('input'); input.className = 'game-arg'; input.maxLength = 1024; input.autocomplete = 'off'; input.value = value; input.setAttribute('aria-label', 'Argument');
@@ -1363,17 +1408,20 @@
   const argValues = () => [...$('game-args').querySelectorAll('input.game-arg')].map(input => input.value);
   function resetGameForm() {
     editingGame = null; $('games-form').reset(); setArgBoxes([]);
+    show('game-new-box', false);
+    restoreGameForm();
     text('game-save', 'Add game'); show('game-edit-cancel', false);
   }
-  function editGame(e) {
+  function editGame(e, program = false) {
     editingGame = e.name;
+    show('game-new-box', false);
     const entries = savedServers().entries || [], index = entries.findIndex(s => s.server === e.server && (s.status_url || '') === (e.status_url || ''));
     $('game-name').value = e.name; $('game-server').value = index >= 0 ? String(index) : ''; $('game-player').value = e.player_name || ''; $('game-title-id').value = e.title_id || '';
     $('game-program').value = e.program || ''; setArgBoxes(Array.isArray(e.args) ? e.args : []); $('game-allow-shared').checked = e.allow_shared === true;
-    text('game-save', 'Save changes'); show('game-edit-cancel', true); $('game-name').focus();
+    text('game-save', 'Save changes'); show('game-edit-cancel', true); $(program ? 'game-program' : 'game-name').focus();
     return null;
   }
-  // Play from the Games table: the game's own saved server and title ID, no room. The app shows the full program path and
+  // Play from the game page or the Games table: the game's own saved server and title ID, no room. The app shows the full program path and
   // asks once before it first starts a program, and again after the path or the file changes.
   async function playGame(e, values = {server: e.server, title: e.title_id || '', room: ''}, link = false) {
     const body = playBody(e, values, link);
@@ -1391,7 +1439,10 @@
     const list = savedGames(), key = JSON.stringify(list); if (key === gamesKey) return; gamesKey = key;
     text('games-count', list.entries.length + ' of ' + list.max); text('games-error', list.error); show('games-error', !!list.error);
     tableRows('games-body', list.entries, 4, 'No games yet. Add one above.', e => {
-      const name = node('span', e.name), server = node('span', e.server_name || 'Server removed from your saved servers');
+      const open = node('button', e.name, 'game-open'); open.type = 'button';
+      open.addEventListener('click', () => openGame(e.name));
+      const name = node('span'), server = node('span', e.server_name || 'Server removed from your saved servers');
+      name.append(open);
       if (e.title_id) name.append(node('br'), node('small', e.title_id, 'muted'));
       if (e.program) name.append(node('br'), node('small', 'Starts ' + e.program + (e.allow_shared ? ' (other users may be able to change it)' : ''), 'muted'));
       if (e.server_name) { server.append(node('br'), node('span', e.server, 'muted')); }
@@ -1401,16 +1452,234 @@
       buttons.append(gameButton('Use', e, useGame), edit, gameButton('Remove', e, removeGame));
       return [name, server, e.player_name || 'App setting', buttons];
     });
+    for (const [index, row] of [...$('games-body').rows].entries()) {
+      const game = list.entries[index];
+      if (game) row.addEventListener('click', event => {
+        if (!event.target.closest('button')) openGame(game.name);
+      });
+    }
     controls();
   }
   // The server drop-down of the add form: rebuilt only when the saved servers' names or addresses change.
   function renderGameServers() {
     const list = savedServers(), entries = (list.entries || []).slice(0, list.max || 64), key = JSON.stringify(entries.map(e => [e.name, e.server, e.status_url || '']));
     if (key === gameServerKey) return; gameServerKey = key;
-    const select = $('game-server'), chosen = select.value, fragment = document.createDocumentFragment(), prompt = node('option', 'Choose a saved server'); prompt.value = ''; fragment.append(prompt);
-    for (const [i, e] of entries.entries()) { const option = node('option', e.name + ' \u00b7 ' + e.server); option.value = String(i); fragment.append(option); }
-    select.replaceChildren(fragment); select.value = chosen !== '' && Number(chosen) < entries.length ? chosen : '';
+    const select = $('game-server'), chosen = select.value;
+    const previous = chosen !== '' && gameServerEntries[Number(chosen)];
+    const kept = previous ? entries.findIndex(e => sameTarget(e, previous.server, previous.status_url || '')) : -1;
+    gameServerEntries = entries;
+    const choices = entries.map((s, i) => [String(i), serverChoiceLabel(s)]);
+    choices.push(['new', '+ Add a new server']);
+    fillChoices(select, choices, 'Choose a saved server', chosen === 'new' ? chosen : kept >= 0 ? String(kept) : '');
   }
+  function serverChoiceLabel(s) {
+    return s.name + ' · ' + s.server + (s.status_url ? ' · ' + s.status_url : '') + (s.local ? ' · local network address' : '');
+  }
+  // Resolve the page by saved name on each refresh. A server is identified by
+  // both addresses, even when two rows have the same name or game address.
+  let gameName = '', gameRoomsKey = '', gameTrophiesKey = '';
+  const activeGame = () => savedGames().entries.find(g => g.name === gameName);
+  const gameServer = game => game && savedServers().entries.find(s => sameTarget(s, game.server, game.status_url || ''));
+  const editingHere = () => $('game-editor').contains($('games-form'));
+  function gameDetails(open) {
+    show('game-details', open);
+    $('game-details-toggle').setAttribute('aria-expanded', String(open));
+  }
+  function restoreGameForm() {
+    if (editingHere()) {
+      const line = $('games-line-box');
+      line.parentNode.insertBefore($('games-form'), line);
+      show('game-saved-details', true);
+    }
+  }
+  function leaveGame() {
+    restoreGameForm();
+    gameName = '';
+    const lan = $('lan-panel');
+    lan.parentNode.insertBefore($('doctor-panel'), lan);
+    show('doctor-play-help', true); show('doctor-game-help', false);
+    renderDoctor();
+  }
+  function openGame(name) {
+    const button = [...$('nav-games').children].find(li => li.firstChild.dataset.item === name)?.firstChild;
+    if (!button) return;
+    if (button.parentNode.hidden) { search.value = ''; filterSidebar(); }
+    restoreGameForm();
+    gameName = name;
+    gameDetails(false);
+    $('game-room-text').value = ''; $('game-room-free').checked = false;
+    $('game-board-id').value = '0'; $('game-boards').checked = false;
+    $('game-doctor').append($('doctor-panel'));
+    show('doctor-play-help', false); show('doctor-game-help', true);
+    text('game-copy-note', '');
+    navigate('game', true, button);
+  }
+  // Edit the same form on either page. Leaving the game returns any draft to Play.
+  async function editHere(program) {
+    const game = activeGame();
+    if (editingGame !== game.name && (editingGame || $('game-name').value || $('game-program').value || $('game-server').value ||
+        $('game-player').value || $('game-title-id').value || argValues().length || $('game-allow-shared').checked)) {
+      if (!await confirm('Discard this edit?', 'Editing this game replaces the unfinished Games form on Play.', 'Discard edit')) return;
+    }
+    gameDetails(true);
+    show('game-saved-details', false);
+    $('game-editor').append($('games-form'));
+    if (editingGame !== game.name) editGame(game, program);
+    else $(program ? 'game-program' : 'game-name').focus();
+  }
+  function fillChoices(select, choices, prompt, value) {
+    const key = JSON.stringify([choices, prompt]);
+    if (select.dataset.key !== key) {
+      select.dataset.key = key;
+      select.replaceChildren(...[['', prompt], ...choices].map(([id, label]) => {
+        const option = node('option', label); option.value = id; return option;
+      }));
+    }
+    if (select.value !== value) select.value = value;
+  }
+  function renderGameTrophies(game) {
+    const titles = state.profile?.titles || [];
+    const key = JSON.stringify([game.title_id, game.trophy_id, titles]);
+    if (key === gameTrophiesKey) return;
+    gameTrophiesKey = key;
+    // Catalog IDs can be mixed case and longer than a communication ID.
+    // Prefer an exact match, folding case only for an unambiguous match.
+    const matches = titles.filter(t => game.title_id && titleKey(t.catalog.title_id) === titleKey(game.title_id));
+    const matched = matches.find(t => t.catalog.title_id === game.title_id) || (matches.length === 1 && matches[0]);
+    const chosen = titles.find(t => t.catalog.title_id === game.trophy_id), title = matched || chosen;
+    show('game-list-label', !matched && titles.length > 0);
+    fillChoices($('game-list'), titles.map(({catalog: c}) => [c.title_id, c.name + ' · ' + c.title_id]), 'Choose a trophy list', chosen?.catalog.title_id || '');
+    show('game-trophy-table', !!title);
+    const count = (title?.unlocks || []).filter(u => u.unlocked).length;
+    text('game-trophies-note', title ? title.catalog.name + ' · ' + count + ' of ' + title.catalog.trophies.length + ' reported' :
+      titles.length ? 'No matching list. Your choice is saved with this game.' : 'Add a trophy list in Trophies.');
+    trophyRows('game-trophies', title);
+  }
+  let gameMembers = new Map();
+  function renderGameRooms(game, server) {
+    const id = titleKey(game.title_id), check = server?.check;
+    const here = e => server && sameTarget(e, server.server, server.status_url || '');
+    const target = here(state.settings);
+    const play = target && state.play.address === server.server && state.play.checked_at ? state.play : null;
+    const feed = (state.partners || []).find(here);
+    // Pick the newest list, never combining duplicates from a check and a feed.
+    const sources = [];
+    if (check?.status === 'reachable' && !check.no_room_list) {
+      const rows = check.room_list || [];
+      sources.push({rooms: rows, checked_at: check.checked_at, more: check.rooms > rows.length});
+    }
+    if (play?.status === 'reachable' && (play.titled || play.source === 'status_page') &&
+        (!play.titled || !play.rooms?.length || play.rooms.some(r => titleKey(r.title) === id))) sources.push(play);
+    if (feed && ['reachable', 'out_of_date'].includes(feed.status)) sources.push(feed);
+    const list = sources.sort((a, b) => (b.checked_at || 0) - (a.checked_at || 0))[0];
+    const matching = (list?.rooms || []).filter(r => id && titleKey(r.title) === id);
+    const rooms = filterRooms(matching, $('game-room-text').value, $('game-room-free').checked);
+    show('game-room-filter', !!matching.length);
+    const boards = (play?.boards || []).filter(b => id && titleKey(b.title) === id);
+    const stale = list?.status === 'out_of_date';
+    const recent = play && play.checked_at > (check?.checked_at || 0) ? play : check;
+    const notice = noticeLine(recent?.notice, Date.now());
+    text('game-notice', notice); show('game-notice', !!notice);
+    const hint = !server ? 'Choose a saved server to see rooms.' : !id ? 'Set the game ID in Details to match rooms.' : !list ? 'No room list yet. Use Protocol filters in Details to check for this game.' :
+      (stale ? 'Out of date · ' : '') + 'Checked ' + stamp(list.checked_at) + (matching.length ? '' : ' · No matching rooms listed.') + (list.more ? ' Only part of the list is shown.' : '');
+    text('game-rooms-note', hint + (rooms.length < matching.length ? ' Showing ' + rooms.length + ' of ' + matching.length + '.' : ''));
+    show('game-there', !target && rooms.some(r => (r.current ?? r.members?.length) > 0));
+    const key = JSON.stringify([game.name, ref(game), id, rooms, stale, boards]);
+    if (key === gameRoomsKey) return;
+    gameRoomsKey = key;
+    $('game-rooms').className = stale ? 'watched-rooms watched-rooms-stale' : 'watched-rooms';
+    const nextMembers = new Map();
+    let focus;
+    $('game-rooms').replaceChildren(...rooms.map(r => {
+      const row = node('li', 'Room ' + r.id + ' · ' + r.current + ' of ' + r.max + ' players' + buildWords(r.compat_key));
+      if (r.members?.length) {
+        const key = JSON.stringify([game.name, ref(game), id, r.id]);
+        const old = gameMembers.get(key), details = node('details'), summary = node('summary', 'Members');
+        details.open = old?.open === true;
+        if (old && old.firstChild === document.activeElement) focus = summary;
+        details.append(summary, memberList('p', r, 'muted'));
+        nextMembers.set(key, details);
+        row.append(details);
+      }
+      return row;
+    }));
+    gameMembers = nextMembers;
+    if (focus) focus.focus();
+    show('game-scores', boards.length > 0);
+    $('game-boards-list').replaceChildren(...boards.map(b => node('li', 'Board ' + b.id + ' · ' + b.entries + ' entries · ' + (b.leader ? displayName(b.leader) : '—') + ' · ' + b.best)));
+  }
+  function renderGamePage() {
+    const game = activeGame(), server = gameServer(game), check = server?.check;
+    text('game-heading-name', game.name);
+    text('game-letter', (Array.from(clean(game.name))[0] || '?').toUpperCase());
+    text('game-play', game.program ? 'Play' : 'Set the program');
+    const label = (game.program ? 'Play ' : 'Set the program for ') + clean(game.name);
+    if ($('game-play').getAttribute('aria-label') !== label) $('game-play').setAttribute('aria-label', label);
+    const choices = savedServers().entries.map((s, i) => [String(i), serverChoiceLabel(s)]);
+    fillChoices($('game-pick'), choices, 'Choose a saved server', server ? String(savedServers().entries.indexOf(server)) : '');
+    const status = check?.status, answers = status === 'reachable';
+    text('game-status', !server ? '✕ Server removed. Choose a saved server.' : answers ? '✓ Server answers' : status === 'unavailable' ? '✕ No answer at the last check' : '– Not checked yet');
+    $('game-status').className = server ? statusTone(status) : 'tone-alert';
+    const ping = answers && pingWord(check.round_trip_ms);
+    text('game-age', check?.checked_at ? 'Checked ' + ageWords(check.checked_at, Date.now()) + (ping ? ' · ' + ping : '') : '');
+    text('game-check-detail', server ? [statusWord(status), ...failureHints(check)].join(' ') : 'Server removed from your saved servers.');
+    text('game-online-name', game.player_name || 'Your default name' + (state.settings.name ? ' (' + state.settings.name + ')' : ''));
+    text('game-path', game.program || 'No program set');
+    const args = game.args?.length ? game.args.map(clean).join('\n') : 'None';
+    if ($('game-arguments').textContent !== args) $('game-arguments').textContent = args;
+    text('game-shared', game.allow_shared ? 'Yes. Other users may be able to change what Play runs.' : 'No');
+    text('game-id', game.title_id || 'Not set');
+    const line = server && gameLine(server.server, game.player_name || state.settings.name) || '';
+    if ($('game-line').value !== line) { $('game-line').value = line; text('game-copy-note', ''); }
+    show('game-line-box', !!line);
+    renderDoctor(); renderGameRooms(game, server); renderGameTrophies(game);
+  }
+  // A quick change is an Edit of the saved values, never of a draft or a
+  // confirmation. Restore the saved selection on a refused request.
+  function changeGameChoice(server, trophyID) {
+    const game = activeGame();
+    if (!game) return;
+    if (!server || editingHere()) { renderGamePage(); return; }
+    const body = gameFormBody({name: game.name, server: server.server, statusURL: server.status_url, player: game.player_name || '',
+      title: game.title_id || '', program: game.program || '', args: game.args, allowShared: game.allow_shared}, game.name);
+    if (trophyID) body.trophy_id = trophyID;
+    action(() => api.post('/api/games/add', body), 'Saved ' + game.name + '.').then(() => {
+      if (currentPage === 'game') {
+        gameTrophiesKey = '';
+        renderGamePage();
+      }
+    });
+  }
+  $('game-room-filter').addEventListener('input', () => {
+    const game = activeGame();
+    renderGameRooms(game, gameServer(game));
+  });
+  $('game-pick').addEventListener('change', () => {
+    const value = $('game-pick').value;
+    changeGameChoice(value !== '' && savedServers().entries[Number(value)], activeGame().trophy_id);
+  });
+  $('game-list').addEventListener('change', () => changeGameChoice(gameServer(activeGame()), $('game-list').value));
+  $('game-details-toggle').addEventListener('click', () => gameDetails($('game-details').hidden));
+  $('game-play').addEventListener('click', () => action(() => activeGame().program ? playGame(activeGame()) : editHere(true)));
+  $('game-edit').addEventListener('click', () => action(() => editHere(false)));
+  $('game-remove').addEventListener('click', () => action(() => removeGame(activeGame())));
+  $('game-check').addEventListener('click', () => action(() => checkServer(gameServer(activeGame()))));
+  $('game-there').addEventListener('click', () => action(() => useServer(gameServer(activeGame()))));
+  $('game-copy').addEventListener('click', async () => {
+    const field = $('game-line'), result = await copyText(field.value, navigator.clipboard);
+    if (result === 'copied') { text('game-copy-note', 'Line copied.'); return; }
+    field.focus(); field.select(); text('game-copy-note', 'Copying was blocked here. Press Ctrl+C (Cmd+C on a Mac) to copy the selected line.');
+  });
+  submit('game-filters', async () => {
+    const game = activeGame(), server = gameServer(game);
+    if (!server || (playDirty && !await confirm('Replace your unsaved edits?', 'This fills the server and filters on Play.', 'Fill in Play'))) return;
+    $('play-server').value = server.server; $('play-status-url').value = server.status_url || '';
+    $('play-title-id').value = game.title_id || ''; $('play-filters').open = true;
+    $('play-board-id').value = $('game-board-id').value; $('play-boards').checked = $('game-boards').checked;
+    playDirty = true; syncPicked(); renderPartners(); renderJoin(); navigate('play', false);
+    $('play-board-id').focus();
+  });
+
   async function useGame(e) {
     if ((playDirty || settingsDirty) && !await confirm('Replace your unsaved edits?', 'Using ' + e.name + ' replaces the Play server, the status URL and possibly your online ID you are editing.', 'Use this game')) return null;
     const next = await api.post('/api/games/use', {name: e.name}); settingsDirty = playDirty = false; lanAsked = false; lanMessage = '';
@@ -1479,14 +1748,22 @@
     link.href = url; link.download = 'open-net-servers.json'; document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
     message('Server list downloaded. It holds names and addresses only.'); return null;
   }
+  function trophyRows(id, title) {
+    const unlocks = new Map((title?.unlocks || []).map(u => [u.trophy_id, u]));
+    tableRows(id, title?.catalog.trophies, 3, 'No catalog yet. Approve a developer catalog below.', t => {
+      const name = node('span', t.name, 'trophy-name');
+      if (t.description) name.append(node('span', t.description, 'trophy-description'));
+      const u = unlocks.get(t.id);
+      return [name, t.grade, u && u.unlocked ? 'Reported ' + stamp(u.unlocked_at) : 'Locked'];
+    });
+  }
   function renderTrophies(force = false) {
     const titles = state.profile && state.profile.titles || [], key = JSON.stringify(titles);
     if (!force && key === trophiesKey) return; trophiesKey = key;
     const selection = $('trophy-title').value, fragment = document.createDocumentFragment();
     for (const t of titles) { const option = node('option', t.catalog.name + ' · ' + t.catalog.title_id); option.value = t.catalog.title_id; fragment.append(option); }
     $('trophy-title').replaceChildren(fragment); if (titles.some(t => t.catalog.title_id === selection)) $('trophy-title').value = selection;
-    const title = titles.find(t => t.catalog.title_id === $('trophy-title').value), unlocks = new Map((title && title.unlocks || []).map(u => [u.trophy_id, u]));
-    tableRows('trophies-body', title && title.catalog.trophies, 3, 'No catalog yet. Approve a developer catalog below.', t => { const name = node('span', t.name, 'trophy-name'); if (t.description) name.append(node('span', t.description, 'trophy-description')); const u = unlocks.get(t.id); return [name, t.grade, u && u.unlocked ? 'Reported ' + stamp(u.unlocked_at) : 'Locked']; });
+    trophyRows('trophies-body', titles.find(t => t.catalog.title_id === $('trophy-title').value));
     const count = titles.reduce((n, t) => n + (t.unlocks || []).length, 0);
     text('overview-trophies', count + ' reported'); text('trophy-total', count + ' reported across ' + titles.length + ' titles'); text('nav-trophies', count);
   }
@@ -1592,7 +1869,13 @@
   }, null));
   $('rooms-linked-clear').addEventListener('click', () => { clearLinkedRoom(); $('rooms-filter-text').focus(); });
   $('play-saved-manage').addEventListener('click', () => { const title = $('servers-title'); title.tabIndex = -1; title.focus(); });
-  $('doctor-run').addEventListener('click', () => { if (doctorRunning || !state || !state.settings.server || playDirty) return; action(runDoctor, null).then(() => $('doctor-run').focus()); });
+  $('doctor-run').addEventListener('click', () => {
+    if (doctorRunning || !state || $('doctor-run').disabled) return;
+    const target = doctorTarget();
+    action(runDoctor, null).then(() => {
+      if (target === doctorTarget() && !$('doctor-run').closest('[hidden]')) $('doctor-run').focus();
+    });
+  });
   $('doctor-copy').addEventListener('click', async () => {
     const field = $('doctor-report'), result = await copyText(field.value, navigator.clipboard);
     if (result === 'copied') { text('doctor-copy-note', 'Report copied.'); return; }
@@ -1689,23 +1972,43 @@
   });
   $('server-edit-cancel').addEventListener('click', () => { resetServerForm(); $('server-name').focus(); });
   submit('games-form', async () => {
-    const entries = savedServers().entries || [], chosen = $('game-server').value, e = chosen === '' ? null : entries[Number(chosen)];
+    const chosen = $('game-server').value;
+    let e = chosen === '' ? null : savedServers().entries[Number(chosen)];
+    if (chosen === 'new') {
+      const address = $('game-new-address').value.trim();
+      if (!address || !$('game-name').value.trim()) throw new Error('Enter a game name and a new server address.');
+      const server = serverFormBody({name: address.slice(0, 64), server: address, statusURL: '', watching: false});
+      const saved = await api.post('/api/servers/add', server);
+      // Add appends. Select the canonical saved pair even if saving the game
+      // fails, so a corrected program path never tries to add it again.
+      render(saved);
+      const entries = savedServers().entries;
+      e = entries[entries.length - 1];
+      $('game-server').value = String(entries.length - 1);
+      show('game-new-box', false);
+    }
     if (!e) throw new Error('Choose one of your saved servers for this game.');
     const body = gameFormBody({name: $('game-name').value, server: e.server, statusURL: e.status_url || '', player: $('game-player').value, title: $('game-title-id').value, program: $('game-program').value, args: argValues(), allowShared: $('game-allow-shared').checked}, editingGame);
+    const prior = savedGames().entries.find(g => g.name === editingGame);
+    if (prior?.trophy_id) body.trophy_id = prior.trophy_id;
     const next = await api.post('/api/games/add', body);
     const saved = ((next && next.games && next.games.entries) || []).find(g => g.name === body.name);
-    const added = !editingGame && saved && currentPage === 'play';
+    const open = saved && ((!editingGame && currentPage === 'play') || editingHere());
     resetGameForm();
-    if (added) {
+    if (open) {
       search.value = '';
       render(next);
-      const index = next.games.entries.indexOf(saved);
-      openRow('Games', index, $('nav-games').children[index].firstChild);
+      openGame(saved.name);
     }
     message(saved && saved.program ? 'Saved ' + saved.name + '. Play starts ' + saved.program + '.' : 'Saved ' + body.name + '.');
-    return added ? null : next;
+    return open ? null : next;
   });
-  $('game-edit-cancel').addEventListener('click', () => { resetGameForm(); $('game-name').focus(); });
+  $('game-server').addEventListener('change', () => show('game-new-box', $('game-server').value === 'new'));
+  $('game-edit-cancel').addEventListener('click', () => {
+    const here = editingHere();
+    resetGameForm(); controls();
+    $(here ? 'game-edit' : 'game-name').focus();
+  });
   $('game-args-add').addEventListener('click', () => {
     if (argValues().length >= MAX_GAME_ARGS) { message('A game\'s program takes at most ' + MAX_GAME_ARGS + ' arguments.', true); return; }
     const box = argBox(''); $('game-args').append(box); show('game-args-none', false); box.focus();

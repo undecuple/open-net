@@ -2,13 +2,16 @@ package webui
 
 import (
 	"encoding/json"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
 
+	"github.com/undecuple/open-net/app/internal/config"
 	"github.com/undecuple/open-net/app/internal/games"
+	"github.com/undecuple/open-net/app/internal/servers"
 )
 
 func gameState(t *testing.T, f fixture) GameList {
@@ -193,5 +196,26 @@ func TestServerEditMovesItsGames(t *testing.T) {
 	callUI(t, f, f.token, "/api/games/use", map[string]string{"name": "Uses A"}, 200)
 	if v := f.server.file.Settings; v.Server != "play.example.org:36100" || v.StatusURL != "https://play.example.org/new-status" {
 		t.Errorf("Use after the edit: %+v", v)
+	}
+}
+
+func TestGameTrophyEdit(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "app.ini")
+	s := &Server{
+		file:    &config.File{Settings: config.Settings{Mode: config.ModePlay}},
+		servers: &serverStore{list: &servers.List{Entries: []servers.Entry{{Name: "Sample", Server: "play.example.org:1"}}}},
+		games:   newGameStore(path),
+	}
+	for _, body := range []string{
+		`{"name":"Sample","server":"play.example.org:1","title_id":"TEST"}`,
+		`{"replace":"Sample","name":"Sample","server":"play.example.org:1","title_id":"TEST","trophy_id":"other.List"}`,
+	} {
+		if err := s.gameAction(httptest.NewRecorder(), httptest.NewRequest("POST", "/api/games/add", strings.NewReader(body))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	row, ok := newGameStore(path).find("Sample")
+	if !ok || row.TrophyID != "other.List" || row.TitleID != "TEST" {
+		t.Fatalf("wrong game after reopening: %+v", row)
 	}
 }

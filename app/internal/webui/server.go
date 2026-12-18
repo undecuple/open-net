@@ -641,7 +641,12 @@ func fail(w http.ResponseWriter, status int, message string) {
 }
 func writeJSON(w http.ResponseWriter, v any) {
 	b, err := json.Marshal(v)
-	if state, ok := v.(State); ok && err == nil && len(b) > maxInput && len(state.Partners) > 0 {
+	if state, ok := v.(State); ok && err == nil && len(b) > maxInput {
+		// The state owns its server rows. Drop optional saved-check rows
+		// before trimming watched feeds, keeping counts and cached data.
+		for i := range state.Servers.Entries {
+			state.Servers.Entries[i].Check.RoomList = nil
+		}
 		b, err = marshalStateWithRoomBudget(state, maxInput)
 	}
 	if err != nil || len(b) > maxInput {

@@ -11,8 +11,8 @@ import (
 )
 
 func TestNormalizeGivesOneForm(t *testing.T) {
-	got := Normalize(Entry{" Alice's game ", " Play.Example.ORG:036100 ", " HTTPS://Play.Example.ORG:443/status ", " Alice_1 ", " NPWR00860_00 ", "", nil, false, nil})
-	want := Entry{"Alice's game", "play.example.org:36100", "https://play.example.org/status", "Alice_1", "NPWR00860_00", "", nil, false, nil}
+	got := Normalize(Entry{" Alice's game ", " Play.Example.ORG:036100 ", " HTTPS://Play.Example.ORG:443/status ", " Alice_1 ", " NPWR00860_00 ", "", nil, false, nil, ""})
+	want := Entry{"Alice's game", "play.example.org:36100", "https://play.example.org/status", "Alice_1", "NPWR00860_00", "", nil, false, nil, ""}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("Normalize = %+v, want %+v", got, want)
 	}
@@ -36,26 +36,26 @@ func TestNormalizeGivesOneForm(t *testing.T) {
 
 func TestAddRejectsBadEntries(t *testing.T) {
 	bad := []Entry{
-		{"", "h:1", "", "", "", "", nil, false, nil},
-		{strings.Repeat("x", MaxNameRunes+1), "h:1", "", "", "", "", nil, false, nil},
-		{"a\nb", "h:1", "", "", "", "", nil, false, nil},
-		{"a", "no port", "", "", "", "", nil, false, nil},
-		{"a", "h:1", "ftp://h/s", "", "", "", nil, false, nil},
-		{"a", "h:1", "http://u:p@h/s", "", "", "", nil, false, nil},
-		{"a", "h:1", "", "ab", "", "", nil, false, nil},
-		{"a", "h:1", "", "has space", "", "", nil, false, nil},
-		{"a", "h:1", "", strings.Repeat("n", 17), "", "", nil, false, nil},
-		{"a", "a;touch x:1", "", "", "", "", nil, false, nil},
-		{"a", "$(cmd):1", "", "", "", "", nil, false, nil},
-		{"a", "host name:1", "", "", "", "", nil, false, nil},
-		{"a", "h`id`:1", "", "", "", "", nil, false, nil},
-		{"a\u202eb", "h:1", "", "", "", "", nil, false, nil},
-		{"a\u2066b", "h:1", "", "", "", "", nil, false, nil},
-		{"a", "h:1", "", "", "NPWR00860_000", "", nil, false, nil},
-		{"a", "h:1", "", "", "NPWR 0860", "", nil, false, nil},
-		{"a", "h:1", "", "", "NPWR\u202e0860", "", nil, false, nil},
-		{"a", "h:1", "", "", "<b>x</b>", "", nil, false, nil},
-		{"a", "h:1", "", "", "NPWRé0860", "", nil, false, nil},
+		{"", "h:1", "", "", "", "", nil, false, nil, ""},
+		{strings.Repeat("x", MaxNameRunes+1), "h:1", "", "", "", "", nil, false, nil, ""},
+		{"a\nb", "h:1", "", "", "", "", nil, false, nil, ""},
+		{"a", "no port", "", "", "", "", nil, false, nil, ""},
+		{"a", "h:1", "ftp://h/s", "", "", "", nil, false, nil, ""},
+		{"a", "h:1", "http://u:p@h/s", "", "", "", nil, false, nil, ""},
+		{"a", "h:1", "", "ab", "", "", nil, false, nil, ""},
+		{"a", "h:1", "", "has space", "", "", nil, false, nil, ""},
+		{"a", "h:1", "", strings.Repeat("n", 17), "", "", nil, false, nil, ""},
+		{"a", "a;touch x:1", "", "", "", "", nil, false, nil, ""},
+		{"a", "$(cmd):1", "", "", "", "", nil, false, nil, ""},
+		{"a", "host name:1", "", "", "", "", nil, false, nil, ""},
+		{"a", "h`id`:1", "", "", "", "", nil, false, nil, ""},
+		{"a\u202eb", "h:1", "", "", "", "", nil, false, nil, ""},
+		{"a\u2066b", "h:1", "", "", "", "", nil, false, nil, ""},
+		{"a", "h:1", "", "", "NPWR00860_000", "", nil, false, nil, ""},
+		{"a", "h:1", "", "", "NPWR 0860", "", nil, false, nil, ""},
+		{"a", "h:1", "", "", "NPWR\u202e0860", "", nil, false, nil, ""},
+		{"a", "h:1", "", "", "<b>x</b>", "", nil, false, nil, ""},
+		{"a", "h:1", "", "", "NPWRé0860", "", nil, false, nil, ""},
 	}
 	for _, e := range bad {
 		var l List
@@ -64,7 +64,7 @@ func TestAddRejectsBadEntries(t *testing.T) {
 		}
 	}
 	var l List
-	if err := l.Add(Entry{"Game", "h:1", "", "Player_1", "NPWR00860_00", "", nil, false, nil}); err != nil {
+	if err := l.Add(Entry{"Game", "h:1", "", "Player_1", "NPWR00860_00", "", nil, false, nil, ""}); err != nil {
 		t.Errorf("a good entry was refused: %v", err)
 	}
 }
@@ -112,7 +112,7 @@ func TestParseIsStrict(t *testing.T) {
 		t.Fatalf("own format refused: %v", err)
 	}
 	for name, in := range map[string]string{
-		"version":   `{"version":4,"games":[]}`,
+		"version":   `{"version":5,"games":[]}`,
 		"unknown":   `{"version":1,"games":[],"x":1}`,
 		"field":     `{"version":1,"games":[{"name":"A","server":"h:1","token":"t"}]}`,
 		"trailing":  `{"version":1,"games":[]} {}`,
@@ -249,5 +249,37 @@ func TestPlainServer(t *testing.T) {
 		if PlainServer(s) {
 			t.Errorf("%q accepted", s)
 		}
+	}
+}
+
+func TestTrophyListChoice(t *testing.T) {
+	l := &List{}
+	e := Entry{Name: "Sample", Server: "play.example.org:1", TitleID: "SAMPLE", TrophyID: "test.List-1"}
+	if err := l.Add(e); err != nil {
+		t.Fatal(err)
+	}
+	b, err := l.Marshal()
+	if err != nil || !strings.Contains(string(b), `"version": 4`) {
+		t.Fatalf("expected version 4, got %s, %v", b, err)
+	}
+	got, err := Parse(strings.NewReader(string(b)))
+	if err != nil || !reflect.DeepEqual(got, l) {
+		t.Fatalf("round trip: %+v, %v", got, err)
+	}
+	if _, err := Parse(strings.NewReader(strings.Replace(string(b), `"version": 4`, `"version": 3`, 1))); err == nil {
+		t.Fatal("accepted a trophy choice in version 3")
+	}
+	for _, id := range []string{"bad id", strings.Repeat("a", 65)} {
+		e.TrophyID = id
+		if l.Replace(e.Name, e) == nil {
+			t.Error("accepted invalid list ID")
+		}
+	}
+	e.TrophyID = ""
+	if err := l.Replace(e.Name, e); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := l.Marshal(); err != nil || !strings.Contains(string(b), `"version": 2`) || strings.Contains(string(b), "trophy_id") {
+		t.Fatalf("clearing the choice did not restore the older format: %s, %v", b, err)
 	}
 }

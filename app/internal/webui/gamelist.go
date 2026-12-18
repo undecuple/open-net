@@ -189,6 +189,7 @@ type gameForm struct {
 	StatusURL   string   `json:"status_url"`
 	PlayerName  string   `json:"player_name"`
 	TitleID     string   `json:"title_id"`
+	TrophyID    string   `json:"trophy_id"`
 	Program     string   `json:"program"`
 	Args        []string `json:"args"`
 	AllowShared bool     `json:"allow_shared"`
@@ -208,7 +209,7 @@ func (s *Server) gameAction(w http.ResponseWriter, r *http.Request) error {
 		if err := decode(r, &q); err != nil {
 			return err
 		}
-		e := games.Normalize(games.Entry{Name: q.Name, Server: q.Server, StatusURL: q.StatusURL, PlayerName: q.PlayerName, TitleID: q.TitleID, Program: q.Program, Args: q.Args, AllowShared: q.AllowShared})
+		e := games.Normalize(games.Entry{Name: q.Name, Server: q.Server, StatusURL: q.StatusURL, PlayerName: q.PlayerName, TitleID: q.TitleID, TrophyID: q.TrophyID, Program: q.Program, Args: q.Args, AllowShared: q.AllowShared})
 		if _, ok := s.servers.find(games.ServerKey(e)); !ok {
 			return errors.New("Choose one of your saved servers for this game")
 		}

@@ -950,3 +950,35 @@ func TestClearHistoryFailedWriteIsReported(t *testing.T) {
 		t.Fatalf("file after a later save: %v", err)
 	}
 }
+
+type savedRoomFetch struct{ fakeFetch }
+
+func (f *savedRoomFetch) Fetch(ctx context.Context, q tui.Query) (tui.Snapshot, error) {
+	s, err := f.fakeFetch.Fetch(ctx, q)
+	s.HTTP = &tui.HTTPStats{Rooms: []tui.HTTPRoom{
+		{ID: 7, Title: "SAMPLE", Members: []string{"One"}, SignedIn: []bool{true}, Max: 2},
+		{ID: 8, Title: "OTHER", Max: 4},
+	}}
+	return s, err
+}
+
+func TestSavedCheckRooms(t *testing.T) {
+	f := &savedRoomFetch{}
+	s := &Server{fetch: f}
+	e := servers.Entry{Server: "play.example.org:1", StatusURL: "https://play.example.org"}
+	c, ok := s.probe(context.Background(), e)
+	if !ok || c.Rooms != 2 || len(c.RoomList) != 2 || c.RoomList[0].Title != "SAMPLE" || c.RoomList[0].ID != "7" || !c.RoomList[0].SignedIn[0] {
+		t.Fatalf("lost checked rooms: %+v", c)
+	}
+	if len(f.queries) != 1 || f.queries[0] != (tui.Query{Server: e.Server, StatusURL: e.StatusURL}) {
+		t.Fatal("unexpected query")
+	}
+	rows := make([]tui.HTTPRoom, 500)
+	for i := range rows {
+		rows[i].Members = []string{strings.Repeat("x", 256)}
+	}
+	kept := checkedRooms(rows)
+	if b, err := json.Marshal(kept); err != nil || len(kept) == 0 || len(b) > 32<<10 {
+		t.Fatalf("room list size %d, error %v", len(b), err)
+	}
+}
