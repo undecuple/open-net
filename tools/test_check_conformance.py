@@ -101,6 +101,71 @@ class ConformanceCheckTest(unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertIn("required test did not pass", err)
 
+    # --require-prefix: a whole family of tests, none rejected, at least MIN passing.
+    def run_family(self, events, spec="example/app:TestConformance:3", status=0, required=()):
+        args = []
+        for name in required:
+            args.extend(["--require", name])
+        args.extend(["--require-prefix", spec, "--", sys.executable, "-c",
+                     f"import sys; sys.stdout.write({''.join(json.dumps(e) + chr(10) for e in events)!r}); sys.exit({status})"])
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            rc = check_conformance.main(args)
+        return rc, out.getvalue(), err.getvalue()
+
+    def family(self, *names, action="pass"):
+        return [self.event(action, "example/app", n) for n in names]
+
+    def test_family_passes_with_enough_tests(self):
+        rc, out, err = self.run_family(self.family("TestConformanceA", "TestConformanceB", "TestConformanceC", "TestOther"))
+        self.assertEqual(rc, 0, err)
+        self.assertIn("TestConformance* 3 of at least 3", out)
+
+    def test_family_new_test_is_held_to_the_rule_without_a_new_line(self):
+        events = self.family("TestConformanceA", "TestConformanceB", "TestConformanceC") + self.family("TestConformanceNew", action="skip")
+        rc, _, err = self.run_family(events)
+        self.assertEqual(rc, 1)
+        self.assertIn("skipped or failed: TestConformanceNew", err)
+
+    def test_family_failure_is_not_hidden(self):
+        events = self.family("TestConformanceA", "TestConformanceB", "TestConformanceC") + self.family("TestConformanceD", action="fail")
+        rc, _, err = self.run_family(events)
+        self.assertEqual(rc, 1)
+        self.assertIn("TestConformanceD", err)
+
+    def test_family_below_minimum_fails(self):
+        rc, _, err = self.run_family(self.family("TestConformanceA", "TestConformanceB"))
+        self.assertEqual(rc, 1)
+        self.assertIn("2 tests passed, at least 3 required", err)
+
+    def test_family_skip_in_one_repetition_is_not_a_pass(self):
+        events = self.family("TestConformanceA", "TestConformanceB", "TestConformanceC") + self.family("TestConformanceC", action="skip")
+        rc, _, err = self.run_family(events)
+        self.assertEqual(rc, 1)
+        self.assertIn("TestConformanceC", err)
+
+    def test_family_ignores_subtests_and_other_packages(self):
+        events = [self.event("pass", "example/app", "TestConformanceA/sub"), self.event("skip", "example/app", "TestConformanceA/other"),
+                  self.event("pass", "example/other", "TestConformanceB"), self.event("pass", "example/other", "TestConformanceC")]
+        events += self.family("TestConformanceA", "TestConformanceB", "TestConformanceC")
+        rc, _, err = self.run_family(events)
+        self.assertEqual(rc, 0, err)
+        rc, _, err = self.run_family(events[:4] + self.family("TestConformanceA"))
+        self.assertEqual(rc, 1)
+
+    def test_family_spec_must_be_complete(self):
+        for spec in ("example/app:TestConformance", "example/app:TestConformance:0", "example/app::3", ":TestConformance:3"):
+            with contextlib.redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit) as raised:
+                    self.run_family([], spec=spec)
+            self.assertEqual(raised.exception.code, 2, spec)
+
+    def test_family_and_explicit_requirements_combine(self):
+        events = self.family("TestConformanceA", "TestConformanceB", "TestConformanceC")
+        rc, _, err = self.run_family(events, required=("example/server:TestCClient",))
+        self.assertEqual(rc, 1)
+        self.assertIn("example/server:TestCClient", err)
+
     def test_missing_command_fails(self):
         with contextlib.redirect_stderr(io.StringIO()):
             with self.assertRaises(SystemExit) as raised:

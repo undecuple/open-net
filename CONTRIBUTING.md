@@ -86,6 +86,11 @@ output and also fails if the Go command fails or its JSON output is invalid; run
 python3 tools/check_conformance.py --require github.com/sp00nznet/psnr/server:TestCClient -- go test -race -json ./...
 ```
 
+`--require-prefix PACKAGE:PREFIX:MIN` requires a whole family: every top-level test of the package whose name starts with the
+prefix must pass (none failed or skipped, in any repetition) and at least MIN must have passed. The Linux app job uses it for the
+`TestConformance` tests of the Go client (MIN 14), so a new conformance test is held to the rule without a new line in the
+workflow; when you add one, raise MIN in the same commit.
+
 ## Privacy scan
 
 Before pushing a branch, maintainers run the privacy scan over its commits:

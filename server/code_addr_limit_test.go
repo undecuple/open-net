@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/binary"
 	"net"
 	"net/netip"
 	"testing"
@@ -69,4 +70,35 @@ func pipeConn(t *testing.T) net.Conn {
 	a, b := net.Pipe()
 	t.Cleanup(func() { a.Close(); b.Close() })
 	return a
+}
+
+// A code that is no code (a bad symbol, wrong length) is ERROR 1 and counts as a miss too: the Go client refuses such codes
+// before sending them, so only raw packets reach this branch. Five of them close the connection.
+func TestMalformedCodesCountAsMisses(t *testing.T) {
+	_, addr := startServer(t)
+	b := dial(t, addr, "NPWR00001_00", "bob", 3659)
+	defer b.conn.Close()
+	for i := 0; i < maxCodeMisses; i++ {
+		w := &writer{}
+		w.u32(uint32(200 + i))
+		w.str("UUUUUUUU", codeLen) // U is not in the code alphabet
+		w.blob(nil)
+		if err := writePacket(b.conn, msgJoinByCode, w.b); err != nil {
+			t.Fatalf("send %d: %v", i, err)
+		}
+		b.conn.SetReadDeadline(time.Now().Add(2 * time.Second))
+		typ, body, err := readPacket(b.conn)
+		if i < maxCodeMisses-1 && (err != nil || typ != msgError || len(body) < 8 || binary.BigEndian.Uint32(body[4:8]) != errBadRequest) {
+			t.Fatalf("malformed code %d: type 0x%02X body %x err %v, want ERROR bad request", i, typ, body, err)
+		}
+	}
+	// the fifth miss closes the connection: the next read fails, and a sixth request is not answered
+	b.conn.SetReadDeadline(time.Now().Add(2 * time.Second))
+	_, _, err := readPacket(b.conn)
+	if err == nil {
+		t.Fatal("the connection stayed open after five malformed codes")
+	}
+	if ne, ok := err.(net.Error); ok && ne.Timeout() {
+		t.Fatalf("the connection stayed open after five malformed codes (read timed out): %v", err)
+	}
 }
