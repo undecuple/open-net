@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doxygen version="1.17.0">
+  <compounddef kind="file">
+    <sectiondef kind="define">
+      <memberdef kind="define">
+        <name>PSNR_LS_MAX_DELAY</name>
+        <briefdescription><para>Maximum input delay.</para></briefdescription>
+        <detaileddescription/>
+        <location file="client/psnr_lockstep.h" line="59"/>
+      </memberdef>
+    </sectiondef>
+  </compounddef>
+</doxygen>

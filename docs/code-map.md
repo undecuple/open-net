@@ -124,6 +124,7 @@ sits behind one mutex (`Server.mu`, `server/server.go:90`); the score store has 
 
 ## Site, tools and scripts
 
+- [Local documentation index](docs-index.md) uses `tools/docs_index.py` and `tools/docs_index.html` with `docs/Doxyfile.xml` or a header scan. Tests in `tools/test_docs_index.py` and `tools/docs_index.test.js` use `tools/testdata/doxygen/`.
 - `tools/*.py` generators write checked-in outputs, and each takes `--check` to compare bytes: `tools/site.py` (the
   five `site/` files), `tools/features.py` (`docs/features.md` from `docs/features.tsv`), `tools/badges.py`
   (`docs/img/badges/`), `tools/project_facts.py` (`docs/project-facts.svg`), `tools/art/make_art.py` (`docs/img/banner.svg`,

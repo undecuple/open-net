@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doxygen version="1.17.0">
+  <compounddef kind="file">
+    <sectiondef kind="func">
+      <memberdef kind="function">
+        <definition>int psnr_app_status</definition>
+        <argsstring>(const psnr_app_client *client, uint32_t trophy_id, psnr_app_trophy *result)</argsstring>
+        <name>psnr_app_status</name>
+        <briefdescription><para>Read trophy status.</para></briefdescription>
+        <detaileddescription/>
+        <location file="client/psnr_app.h" line="94"/>
+      </memberdef>
+    </sectiondef>
+  </compounddef>
+</doxygen>

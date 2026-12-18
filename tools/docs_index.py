@@ -1,0 +1,192 @@
+#!/usr/bin/env python3
+"""Build the local open-net documentation index. See docs/docs-index.md."""
+
+import argparse
+import json
+from pathlib import Path
+import re
+import tempfile
+from urllib.parse import urlsplit
+import xml.etree.ElementTree as ET
+
+if __package__:
+    from . import features, repo_check
+else:
+    import features
+    import repo_check
+
+ROOT = Path(__file__).resolve().parents[1]
+HEADERS = ("client/psnr.h", "client/psnr_app.h", "client/psnr_room.h",
+           "client/psnr_pair.h", "client/psnr_lockstep.h")
+PROPOSAL = "proposal, not released"
+
+
+def feature_records(root):
+    problems = []
+    rows = features.read_rows(root, problems)
+    # render checks evidence against the files and Go tests, and links in detail/note.
+    features.render(rows, root, problems)
+    features.check_roadmap(rows, root, problems)
+    if problems:
+        raise ValueError("\n".join(problems))
+    return [dict(kind="feature", id=r["id"], area=r["area"], title=r["feature"],
+                 status=r["status"], evidence=r["evidence"], path=features.DATA, line=r["line"])
+            for r in rows]
+
+
+def documents(root, proposals):
+    drafts = {p.resolve() for p in proposals}
+    docs = root / "docs"
+    guides = {p for pattern in ("*.md", "*/*.md") for p in docs.glob(pattern)
+              if p.resolve() not in drafts}
+    for path in sorted(guides | drafts):
+        proposal = path in drafts
+        if path.suffix.lower() != ".md":
+            raise ValueError(f"expected a Markdown proposal: {path.name}")
+        rel = path.relative_to(root).as_posix() if path.is_relative_to(root) else path.name
+        text = path.read_text(encoding="utf-8")
+        headings = list(repo_check.markdown_headings(text)) or [(path.stem, "")]
+        title = headings[0][0] or path.stem
+        for i, (heading, anchor) in enumerate(headings):
+            record = dict(kind="proposal" if proposal else "guide", path=rel,
+                          title=title, heading=heading or title, anchor=anchor)
+            if i == 0:
+                record["sections"] = len(headings) - 1
+            if proposal:
+                record["label"] = PROPOSAL
+            yield record
+
+
+def symbol(path, line, kind, name, signature, description=""):
+    return dict(kind="api", symbol=kind, name=name, path=path, line=line,
+                signature=signature, description=description)
+
+
+def header_lines(root, path):
+    # Preserve line numbers while removing examples and declarations in comments.
+    text = (root / path).read_text(encoding="utf-8")
+    return re.sub(r"/\*.*?\*/|//[^\n]*", lambda m: repo_check.blank(m[0]), text, flags=re.S).splitlines()
+
+
+def enum_constants(lines, path, start, description=""):
+    # These headers put one enumerator on each line.
+    for number in range(start + 1, len(lines) + 1):
+        line = lines[number - 1].strip()
+        if "}" in line:
+            break
+        match = re.match(r"(PSNR_\w+)\b", line)
+        if match:
+            yield symbol(path, number, "enum", match[1], line.rstrip(","), description)
+
+
+def scan_headers(root):
+    for path in HEADERS:
+        lines = header_lines(root, path)
+        for number, line in enumerate(lines, 1):
+            if re.match(r"^enum(?:\s+\w+)?\s*\{", line):
+                yield from enum_constants(lines, path, number)
+            # Require a value, excluding header guards.
+            elif match := re.match(r"^#\s*define\s+(PSNR_\w+)\s+\S", line):
+                yield symbol(path, number, "define", match[1], " ".join(line.split()))
+            elif match := re.match(r"^(?:static inline )?(?:const )?\w+\*?\s+(psnr_\w+)\s*\(", line):
+                signature = line
+                end = number
+                while ")" not in signature and end < len(lines):
+                    signature += " " + lines[end].strip()
+                    end += 1
+                signature = " ".join(signature.partition(")")[0].split()) + ")"
+                yield symbol(path, number, "function", match[1], signature)
+
+
+def xml_text(member, tag):
+    node = member.find(tag)
+    return " ".join("".join(node.itertext()).split()) if node is not None else ""
+
+
+def doxygen_records(root, directory):
+    # A declaration can occur in both the file and a Doxygen group.
+    records = {}
+    lines = {path: header_lines(root, path) for path in HEADERS}
+    for file in sorted(directory.glob("*.xml")):
+        try:
+            tree = ET.parse(file)
+        except ET.ParseError as error:
+            raise ValueError(f"{file.name}: {error}") from error
+        for member in tree.findall("./compounddef/sectiondef/memberdef"):
+            kind = member.get("kind")
+            location = member.find("location")
+            if kind not in ("function", "define", "enum", "typedef") or location is None:
+                continue
+            source = location.get("file", "").replace("\\", "/")
+            path = next((p for p in HEADERS if source == Path(p).name or ("/" + source).endswith("/" + p)), None)
+            if not path:
+                continue
+            line = int(location.get("line", "0"))
+            if line < 1:
+                raise ValueError(f"{file.name}: missing source line for {path}")
+            name = xml_text(member, "name")
+            description = " ".join(filter(None, (xml_text(member, "briefdescription"),
+                                                 xml_text(member, "detaileddescription"))))
+            if kind == "enum" and line <= len(lines[path]) and "{" in lines[path][line - 1]:
+                # Doxygen gives the enum's location. Use the source for the individual constant lines.
+                for record in enum_constants(lines[path], path, line, description):
+                    records[path, record["line"], kind, record["name"]] = record
+            if not name or name.startswith("@"):
+                continue
+            signature = (xml_text(member, "definition") or name) + xml_text(member, "argsstring")
+            records[path, line, kind, name] = symbol(path, line, kind, name, signature, description)
+    missing = sorted(set(HEADERS) - {r["path"] for r in records.values()})
+    if missing:
+        raise ValueError(f"{directory}: no Doxygen members for {', '.join(missing)}")
+    return records.values()
+
+
+def serialize(value):
+    return json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+
+
+def build(output, xml=None, proposals=(), revision="unknown", source_base=""):
+    output = output.resolve()
+    if output.is_relative_to(ROOT):
+        raise ValueError("output directory must be outside the repository checkout")
+    if source_base:
+        url = urlsplit(source_base)
+        if url.scheme not in ("http", "https") or not url.hostname or url.query or url.fragment:
+            raise ValueError("--source-base must be an HTTP(S) repository URL without a query or fragment")
+
+    records = feature_records(ROOT)
+    records.extend(documents(ROOT, proposals))
+    records.extend(scan_headers(ROOT) if xml is None else doxygen_records(ROOT, xml))
+    records.sort(key=lambda r: (r["kind"], (r.get("name") or r.get("heading") or r["title"]).casefold(),
+                                r["path"], r.get("line", 0), serialize(r)))
+    catalog = serialize(dict(schema_version=1, revision=revision, source_base=source_base.rstrip("/"), records=records))
+    template = Path(__file__).with_suffix(".html").read_text(encoding="utf-8")
+    # Keep literal closing script tags in source text out of the HTML parser.
+    page = template.replace("{{CATALOG}}", catalog.replace("<", r"\u003c"))
+    output.mkdir(parents=True, exist_ok=True)
+    # Replace files instead of following any existing links back into the checkout.
+    with tempfile.TemporaryDirectory(dir=output) as staging:
+        for name, content in (("catalog.json", catalog + "\n"), ("index.html", page)):
+            temp = Path(staging) / name
+            temp.write_bytes(content.encode("utf-8"))
+            temp.replace(output / name)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--doxygen-xml", type=Path, metavar="DIR", help="XML from docs/Doxyfile.xml")
+    mode.add_argument("--no-doxygen", action="store_true", help="scan the five C headers instead")
+    parser.add_argument("--out", "--output", type=Path, required=True, metavar="DIR", help="outside the checkout")
+    parser.add_argument("--proposal", type=Path, action="extend", nargs="+", default=[], metavar="FILE.md")
+    parser.add_argument("--revision", default="unknown")
+    parser.add_argument("--source-base", default="", metavar="URL", help="repository file URL prefix for source links")
+    args = parser.parse_args(argv)
+    try:
+        build(args.out, args.doxygen_xml, args.proposal, args.revision, args.source_base)
+    except (OSError, ValueError) as error:
+        parser.error(str(error))
+
+
+if __name__ == "__main__":
+    main()
