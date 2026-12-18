@@ -42,6 +42,39 @@ fragment, and opens with a note that the link was refused. The link fills in the
 URL is never taken from a link: players add one by hand if you give it to them. Players need the app installed with its link
 handler ([Add-server links](../app/README.md#add-server-links)); give the plain address too for everyone else.
 
+### Make the link and a QR code for your own server
+
+If you host with the app, the Host page does it for you. While your host is running, the **What to give friends** panel
+has an **Invite link** button on each address and an **Invite link and QR code** box where you can type the name or
+address friends will use (a DNS name or your public IP address; the app cannot find it for you) and an optional label.
+**Make invite link** shows the link, a **Copy invite link** button and a QR code that a phone camera can read to open
+the same link. The port is always your host's own port.
+
+From a terminal, without the web page:
+
+```sh
+open-net-app invite -name "Friends" play.example.org        # prints the link
+open-net-app invite -port 36105 -qr play.example.org        # the link and a QR code as terminal text
+open-net-app invite -svg play.example.org > invite.svg      # the QR code as an SVG file
+```
+
+The packaged Windows app opens no console, so there these commands may print nothing you can see. Use the Host page on
+Windows, or [a console build](../app/README.md).
+
+What the link holds: your server's address, its port and the label, and nothing else. It never carries a token, key or
+pass, and the app refuses to make or read an add link with any other setting. An address that only your own computer can
+use (`localhost`, `127.x`, `::1`, `0.0.0.0`, a link-local address) is refused, because the link would be useless to
+friends. The Host page also refuses to make a link while your server listens only on this computer. A private-network address works only for people on the same network or VPN.
+
+If your server is friends-only, give people the pass separately (a message, a call); the link only gets them to the
+server. A link that carried the pass would let in anyone who sees the link, a chat history or a photo of the QR code.
+
+The QR code is a version 1 to 7 byte-mode symbol at error correction level M (up to 122 bytes of link), or at level L (up
+to 154 bytes) for a longer link. Letters outside plain English take 6 to 12 bytes each in a link, so a long label in
+another alphabet, or a long host name with a long label, can pass that. Such a link gets its text but no QR code, with a
+plain message; a shorter label helps. The QR encoder is checked by an independent reader written in its tests, and the ZBar decoder has read invite links
+from it. No phone camera has been tried, so scan it once yourself before you print or post it.
+
 ## A link that opens a room
 
 A room list on your website can give each room a Join link:

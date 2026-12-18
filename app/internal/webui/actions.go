@@ -173,6 +173,29 @@ func (s *Server) actionRequest(w http.ResponseWriter, r *http.Request) error {
 		}
 		writeJSON(w, invite)
 		return nil
+	case "/api/host/invite-link":
+		// Read-only: builds the open-net://add link (and its QR code) for the running owned host from an address the person
+		// chose. Nothing is contacted, saved or read from the network.
+		if err := s.role(true); err != nil {
+			return err
+		}
+		var q struct {
+			Address string `json:"address"`
+			Name    string `json:"name"`
+		}
+		if err := decode(r, &q); err != nil {
+			return err
+		}
+		v, _, _ := s.hostSnapshot()
+		if !v.Running {
+			return errors.New("Start your server before making an invite link")
+		}
+		invite, err := buildInviteLink(v.Address, q.Address, q.Name)
+		if err != nil {
+			return err
+		}
+		writeJSON(w, invite)
+		return nil
 	case "/api/host/status":
 		// Read-only: one read of the owned host's own status page, only when the person presses Refresh status. The
 		// token file is read here, on the server side, and the token is never part of any answer.

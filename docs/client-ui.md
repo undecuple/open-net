@@ -528,6 +528,18 @@ which address friends should use. It is read once for each host start, the first
 when you press **Refresh addresses**. If the host listens on a loopback address, the panel says that only this computer can
 connect and friends cannot reach it.
 
+The same panel makes an **invite link** for friends. Press **Invite link** on an address in the list, or type the name
+or public address friends will use and an optional label, then **Make invite link**. The page shows the
+`open-net://add?...` link, a **Copy invite link** button (the link is selected for Ctrl+C if the browser blocks
+copying) and a QR code of the link for a phone camera. The link holds only the server's address, its port and the
+label: never a pass, key or token; if your server asks friends for a pass, give it to them yourself. Loopback and
+link-local addresses get no button, because a link to them reaches only this computer, and no link is made while the
+server listens only on loopback. Enter in either field makes the link too. A shown link goes once the page sees that
+the server has stopped or restarted, since the port may have changed. The link is built by the app on request and
+nothing is contacted. The QR code is checked by this repository's own reader in its tests, and the ZBar decoder has
+read it; no phone camera has been tried. [A link that adds your server](servers.md#a-link-that-fills-in-add-server)
+says more, and `open-net-app invite HOST` prints the same link (and with `-qr` or `-svg` the code) in a terminal.
+
 Below it, the **Host status** panel shows how the app's own host is doing: players connected, public and unlisted rooms,
 how long it has run, the limits in force (rooms in all, rooms per player, players per room, connections per address and
 rates) and what it has refused. It reads the host's own private status page on this

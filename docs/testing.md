@@ -13,6 +13,7 @@ pull request are in [CONTRIBUTING.md](../CONTRIBUTING.md).
 - [Fuzzing the Go client](#fuzzing-the-go-client)
 - [Fuzzing the Python client's decoders](#fuzzing-the-python-clients-decoders)
 - [The status address file and the app's host start](#the-status-address-file-and-the-apps-host-start)
+- [The QR encoder and the invite link](#the-qr-encoder-and-the-invite-link)
 - [Coverage of the code that reads input or checks rights](#coverage-of-the-code-that-reads-input-or-checks-rights)
 - [Soak test](#soak-test)
 - [Weekly race run](#weekly-race-run)
@@ -288,6 +289,38 @@ mode 0644, writing in place without the rename, no folder mode check, the file l
 check, picking the port itself and passing it on as before, skipping the port range check, leaving the child running after
 a refused report, accepting a line without its newline): all caught. The in-place write is caught by the concurrent
 reader, which depends on timing; it was caught in each of 5 runs on Linux.
+
+## The QR encoder and the invite link
+
+`app/internal/qr` is a QR encoder in the standard library (byte mode, levels L and M, versions 1 to 7). There is no QR
+decoder on the build machines and none is a dependency, so its tests carry their own reader, `verify_test.go`. For each
+symbol it reads back only what `Code` exposes (size and modules) and checks: the finder, separator, timing, alignment and
+dark modules; both format information copies (equal, BCH(15,5) valid, equal to the published value for the level and mask)
+and the version 7 information; the data modules in zigzag order after unmasking, counted against the published totals;
+the deinterleaved blocks, each a Reed-Solomon codeword with zero syndromes (field arithmetic done bit by bit, not with
+the encoder's tables); the mode, length, data, terminator and pad bytes against the input; and that the chosen mask has
+the lowest penalty of the eight, scored by a second implementation. `TestEveryLengthVerifiesAtBothLevels` runs it on
+every length from 1 byte to the capacity at both levels. `qr_test.go` holds published reference values (the generator
+polynomials for 7, 10 and 13 error correction codewords, the 1-M "HELLO WORLD" error correction codewords, the format
+information table for L and M, version information for 7 and 8, the byte capacities of versions 1 to 7, the first field
+elements, and the mask formulas) and hand-worked penalty scores. The SVG and text renderings are read back and compared
+with the modules.
+
+`app/internal/addlink/invite_test.go` and `app/internal/webui/invite_link_test.go` cover the invite link: build then
+`addlink.Parse` gives the same server and label, any extra setting (`token=`, `key=`, `pass=`, an unknown key, a repeat)
+is refused by the parser and by `VerifyInvite`, a label that looks like settings stays one escaped label, and hostile or
+unusable hosts (loopback, `localhost` and its hosts file names, unspecified, link-local, reserved and broadcast addresses,
+`127.1`, hex or octal forms, zones, paths, user parts) and ports are refused, each with its own message.
+`tools/client_ui.test.js` runs the page: making a link by button, row and Enter, one at a time, and that a link never stays
+or appears after the host has stopped or restarted.
+
+Limits. The reader and the encoder were written by the same author from the same reading of the standard, so a
+misreading that both share is not caught by the tests; the reference values above are the independent part. Outside the
+tests, the ZBar decoder (0.23.93) read the SVG codes of 28 invite links exactly, each drawn at 256 and 600 pixels: host names
+of 13 to 72 characters, labels of up to 63 characters, accents, Japanese, IPv4 and IPv6 addresses. No phone or camera app has
+been tried, nor the terminal text. Planted faults (wrong penalty weight, wrong generator polynomial, bad format bits, an
+off-by-one in data placement, a wrong alignment position, an accepted extra field, and others) were each confirmed to
+fail a test; two more planted changes could not change the output.
 
 ## Coverage of the code that reads input or checks rights
 

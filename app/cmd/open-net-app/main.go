@@ -85,6 +85,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 0
 	case "check":
 		return check(args[1:], stdout, stderr)
+	case "invite":
+		return invite(args[1:], stdout, stderr)
 	case "help", "-h", "-help", "--help":
 		usage(stdout)
 		return 0
@@ -109,6 +111,10 @@ func usage(w io.Writer) {
                                              is saved and the link's server is not contacted until you press a
                                              button, and no game is started
   open-net-app --no-tui                        do not start it: print a note and exit 2
+  open-net-app invite [-port N] [-name LABEL] [-qr|-svg] HOST
+                                             print the open-net://add link to give friends (address, port and label
+                                             only, no pass or key); -qr adds a QR code as terminal text, -svg prints
+                                             the QR code as an SVG instead; nothing is contacted or saved
   open-net-app check [-timeout 5s] HOST:PORT   connect, say HELLO and report what the server answers
   open-net-app version                         print the version
   open-net-app --profile-dir DIR               open local Profile, Trophies and Friends screens

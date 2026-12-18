@@ -251,6 +251,8 @@ holds a window key on a second line, and an app started that way takes actions o
 
 ## Add-server links
 
+A server's owner can make the link for their own host: see [Make the link and a QR code for your own server](../docs/servers.md#make-the-link-and-a-qr-code-for-your-own-server) (the Host page, or `open-net-app invite HOST`).
+
 A website can offer a link that adds a server to your Saved servers:
 
 ```text
