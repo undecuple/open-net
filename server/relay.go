@@ -329,7 +329,17 @@ func (s *Server) streamLeg(conn net.Conn, t byte, p []byte) (handedOff bool) {
 	s.log.Debug("relay stream", "stream", st.id, "from", from.onlineID, "to", to.onlineID, "vport", vport)
 
 	defer s.endStream(ls)
-	other := s.awaitAccept(st, streamAcceptTimeout)
+	w := watchLeg(conn)
+	other := s.awaitAcceptOr(st, streamAcceptTimeout, w.gone)
+	early := w.stop()
+	select {
+	case <-w.gone: // the connecting side closed while it waited: nothing to carry, nothing to keep
+		if other != nil {
+			other.Close()
+		}
+		return false
+	default:
+	}
 	s.mu.Lock()
 	cut := ls.cut
 	if other != nil {
@@ -357,6 +367,16 @@ func (s *Server) streamLeg(conn net.Conn, t byte, p []byte) (handedOff bool) {
 	}
 	conn.SetDeadline(time.Time{})
 	other.SetDeadline(time.Time{})
+	if len(early) > 0 { // bytes the connecting side sent before READY, read while it waited: they go first
+		other.SetWriteDeadline(time.Now().Add(relayWriteTimeout))
+		n, err := other.Write(early)
+		s.countRelayed(ls.meter, n)
+		other.SetWriteDeadline(time.Time{})
+		if err != nil {
+			other.Close()
+			return false
+		}
+	}
 	s.splice(conn, other, ls.quit, ls.meter)
 	return false
 }
@@ -365,12 +385,18 @@ func (s *Server) streamLeg(conn net.Conn, t byte, p []byte) (handedOff bool) {
 // or the accepting side failed. An accepting side that had already taken the stream out of s.streams when the wait ran out is
 // waited for (it always sends a leg or nil), so its connection is used and not left behind.
 func (s *Server) awaitAccept(st *stream, d time.Duration) net.Conn {
+	return s.awaitAcceptOr(st, d, nil)
+}
+
+// awaitAcceptOr is awaitAccept that also gives up when gone is closed (the offering side hung up), the same way a timeout does.
+func (s *Server) awaitAcceptOr(st *stream, d time.Duration, gone <-chan struct{}) net.Conn {
 	timer := time.NewTimer(d)
 	defer timer.Stop()
 	select {
 	case other := <-st.accept:
 		return other
 	case <-s.stopped:
+	case <-gone:
 	case <-timer.C:
 	}
 	s.mu.Lock()
@@ -504,4 +530,47 @@ func (s *Server) relayUDP(pc net.PacketConn, pkt []byte, sender *net.UDPAddr) {
 	}
 	s.countRelayed(meter, len(pkt)-17)
 	s.relayedDatagrams.Add(1)
+}
+
+// maxLegEarly bounds what a connecting leg may send before its READY and still have it carried; a leg that sends more is
+// not read further until the stream is up (TCP holds the rest), and is then no longer watched for a close.
+const maxLegEarly = 64 << 10
+
+// legWatch reads a connecting leg while its stream waits for the accepting side, so that a hang-up releases the stream at once
+// instead of after the accept timeout. Bytes the client sends early are kept, in order, for the splice.
+type legWatch struct {
+	conn   net.Conn
+	gone   chan struct{} // closed when the leg ended by itself: end of stream or a reset
+	exited chan struct{}
+	pre    []byte
+}
+
+func watchLeg(conn net.Conn) *legWatch {
+	w := &legWatch{conn: conn, gone: make(chan struct{}), exited: make(chan struct{})}
+	conn.SetReadDeadline(time.Time{})
+	go func() {
+		defer close(w.exited)
+		buf := make([]byte, 4096)
+		for len(w.pre) < maxLegEarly {
+			n, err := conn.Read(buf)
+			w.pre = append(w.pre, buf[:n]...)
+			if err != nil {
+				var ne net.Error
+				if !errors.As(err, &ne) || !ne.Timeout() { // a deadline from stop is not the leg ending
+					close(w.gone)
+				}
+				return
+			}
+		}
+	}()
+	return w
+}
+
+// stop ends the watch. When it returns the reading goroutine has exited and the leg's read deadline is clear; it returns the
+// bytes read early.
+func (w *legWatch) stop() []byte {
+	w.conn.SetReadDeadline(time.Unix(1, 0)) // in the past: a Read in progress returns at once
+	<-w.exited
+	w.conn.SetReadDeadline(time.Time{})
+	return w.pre
 }

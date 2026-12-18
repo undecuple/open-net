@@ -6,6 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+- **Fixed: an abandoned relay stream is released at once.** A STREAM_CONNECT whose sender hung up before the target accepted kept its stream entry, its goroutine and its connection for the whole 10 s accept wait (a client cycling them used up its own connection slots); the server now watches the connecting leg and drops the stream when it closes. Bytes the leg sent before STREAM_READY (up to 64 KB) are delivered to the target first, as before.
 - Server: GET_USERS can end with one flags byte (GET_CAPS bit 14); with bit 0 set each USERS entry is 26 bytes, the old 18 and `room_id u64`, the lowest id of the rooms that count for the caller (0 for none), so a friends search can join a friend's room. Without the byte the reply is as before. C client: `PSNR_CAP_USERS_ROOM`, `psnr_users_room_parse`, `psnr_user_room_next`.
 
 - Server: RECORD_SCORE `order` 2 (higher is better) and 3 (lower is better) keep each player's **latest** score, not the best, for a board whose value is a rating or last result; announced by GET_CAPS bit 13. Orders 0 and 1 and every value from 4 up behave as before; a title that sent 2 or 3 by accident now gets latest mode. The store interface gains `PutLatest`. The Go client names them `HigherIsBetterLatest` and `LowerIsBetterLatest` and `CapScoreLatest`; the C client `PSNR_CAP_SCORE_LATEST`.

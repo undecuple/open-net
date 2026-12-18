@@ -209,7 +209,7 @@ flowchart LR
   a --> sl["streamLeg<br/>token, -relay, pass"]
   sl --> off["STREAM_OFFER push<br/>to target"]
   off --> b["target: new TCP conn,<br/>STREAM_ACCEPT"]
-  b --> aw["awaitAccept<br/>(10 s)"]
+  b --> aw["awaitAcceptOr<br/>(10 s, or the connecting<br/>leg closing, see watchLeg)"]
   aw --> rd["STREAM_READY<br/>both ends"]
   rd --> sp["splice<br/>idle cut-off, write timeout"]
   rd --> cut["streamCutReason, rearmStreams<br/>pass lapse or revoke"]

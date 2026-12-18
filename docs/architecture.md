@@ -166,7 +166,9 @@ sequenceDiagram
   S->>B: the same bytes, no framing, copied until either side closes
 ```
 
-Both players must share a room, and B has 10 seconds to accept.
+Both players must share a room, and B has 10 seconds to accept. If A hangs up before B has accepted, the server drops the stream
+at once and B's later STREAM_ACCEPT is answered with ERROR 2 (not found); bytes A sends before STREAM_READY are kept and delivered to B
+first, up to 64 KB.
 
 ## Why rooms and leaderboards first
 
