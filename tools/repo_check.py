@@ -95,6 +95,17 @@ OLD_NAME_ALLOWED = [
     ("scripts/install.ps1", r"Software\\Classes\\re-psn", "registry key of the old re-psn:// link scheme, still registered and removed"),
     ("scripts/install.ps1", r"old re-psn file names", "tells people on pre-0.18 releases which installer to use"),
     ("app/share/applications/open-net.desktop", r"x-scheme-handler/re-psn", "the desktop entry still handles the old re-psn:// scheme"),
+    ("CONTRIBUTING.md", re.escape("(`re-psn`, `re_psn`, `RE_PSN`, `re:psn`)"), "tells contributors which spellings the old-name rule looks for"),
+    # old settings files and names kept by #387 (the rename compat fix)
+    (".gitignore", None, "keeps ignoring the old settings files (re-psn.env holds the status token) and old build outputs"),
+    ("docker/Dockerfile.dockerignore", re.escape("re-psn.env"), "keeps an old settings file out of the image build context"),
+    ("deploy/open-net.service", re.escape("/etc/re-psn/re-psn.env") + "|" + re.escape("re-psn.service") + "|" + re.escape("disable --now re-psn"),
+     "the unit still reads the old env file, and its header says how to move from the old unit"),
+    ("deploy/README.md", re.escape("/etc/re-psn/re-psn.env"), "describes the old env file the unit still reads"),
+    ("docs/running.md", re.escape("/etc/re-psn/re-psn.env"), "describes the old env file the unit still reads"),
+    ("scripts/check-deploy.sh", re.escape("/etc/re-psn/re-psn.env"), "checks the unit still reads the old env file"),
+    ("scripts/install.sh", re.escape("RE_PSN_VERSION"), "the installer still reads the old version variable until 1.0"),
+    ("scripts/install.ps1", re.escape("RE_PSN_VERSION"), "the installer still reads the old version variable until 1.0"),
 ]
 OLD_NAME_COMPILED = [(where, None if pattern is None else re.compile(pattern), reason) for where, pattern, reason in OLD_NAME_ALLOWED]
 
