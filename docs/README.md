@@ -72,6 +72,7 @@ The pages for every kind of port:
 - [Desktop profiles, trophies and authenticated friends](app-framework.md): how the desktop app uses that framework.
 - [Admin API](admin-api.md): an experimental second HTTP listener that reads the server's state, with optional kick and ban actions behind a separate write token.
 - [Medius scope and candidate profile](medius-scope.md): a scope and evidence record, not an implementation.
+- [Design note: per-player storage](tus-design.md): a design only, nothing is built.
 
 ## Change open-net itself
 
