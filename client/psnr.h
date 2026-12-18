@@ -191,7 +191,8 @@ typedef struct {
  * @{
  */
 #define PSNR_COMM_ID_MAX   12  /**< longest comm_id on the wire, in bytes */
-#define PSNR_ONLINE_ID_MAX 16  /**< longest online_id on the wire, in bytes */
+#define PSNR_ONLINE_ID_MAX 16  /**< longest online_id on the wire, in bytes. Decoded names end at the first NUL, keep
+                                    well-formed UTF-8, and have ASCII control bytes and malformed bytes replaced with '?' */
 /** @} */
 
 /**

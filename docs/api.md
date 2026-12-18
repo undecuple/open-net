@@ -918,7 +918,7 @@ before.
 
 Within one server a name is already held by one player at a time (the HELLO name check, ERROR 8), so two members of a room
 never share the same name, compared byte for byte without case. Names that only look alike, such as `Rat_l` and `Rat_I`,
-or two names whose different non-ASCII characters both show as `?`, are different names: two signed-in players can look the
+or two names whose characters look alike in a font (a Latin `a` and a Cyrillic `а`), are different names: two signed-in players can look the
 same, and only a tag tells players apart who have not signed in. Tags appear only where names already do: the status page and `/api/stats` (guarded by `-http-token` when it is set) and
 `/api/rooms` with `-public-rooms`. Besides the tag, those callers now also see whether each player signed in, and when the
 mark turns back into a tag outside connect mode, which is about 60 seconds after the player's pass ran out (to about a
