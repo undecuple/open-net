@@ -66,6 +66,7 @@ var newOnlyEnv = map[string]bool{
 	"http-addr-file":         true,
 	"max-scores-per-addr":    true,
 	"max-scores-per-name":    true,
+	"max-rooms-per-addr":     true,
 }
 
 // lookupEnv returns the variable for flag and the name it came from:

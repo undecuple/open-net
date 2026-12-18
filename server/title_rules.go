@@ -366,6 +366,9 @@ func (s *Server) limitsFor(commID string) roomLimits {
 func (s *Server) roomAdded(r *room) {
 	s.rooms[r.id] = r
 	s.titleRooms[r.commID]++
+	if r.addrKey != "" {
+		s.addrRooms[r.addrKey]++
+	}
 	r.meter = s.meters.add(r.id, r.commID, s.relayRateRoom)
 }
 
@@ -379,6 +382,11 @@ func (s *Server) roomRemoved(r *room) {
 	}
 	if s.titleRooms[r.commID]--; s.titleRooms[r.commID] <= 0 {
 		delete(s.titleRooms, r.commID)
+	}
+	if r.addrKey != "" {
+		if s.addrRooms[r.addrKey]--; s.addrRooms[r.addrKey] <= 0 {
+			delete(s.addrRooms, r.addrKey)
+		}
 	}
 }
 

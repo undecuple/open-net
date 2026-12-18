@@ -74,6 +74,7 @@ Each row pairs a command-line flag with its environment variable. See
 | `-admin-tls-key` | `OPEN_NET_ADMIN_TLS_KEY` | none | Private key file for the admin listener |
 | `-max-rooms` | `OPEN_NET_MAX_ROOMS` | `1000` | Rooms across all titles |
 | `-max-player-rooms` | `OPEN_NET_MAX_PLAYER_ROOMS` | `8` | Rooms one player may be in at once (0: no limit) |
+| `-max-rooms-per-addr` | `OPEN_NET_MAX_ROOMS_PER_ADDR` | `32` | Open rooms the players of one address may have created; an IPv6 address counts as its /64 (0: no limit) |
 | `-max-room-members` | `OPEN_NET_MAX_ROOM_MEMBERS` | `16` | The largest room, 2 to 255 members including the owner; a room asked for larger gets this size |
 | `-max-conns` | `OPEN_NET_MAX_CONNS` | `4096` | Open TCP connections in total, players and relay legs (0: no limit) |
 | `-max-conns-per-addr` | `OPEN_NET_MAX_CONNS_PER_ADDR` | `32` | Open connections per remote address; an IPv6 address counts as its /64 (0: no limit) |

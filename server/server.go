@@ -27,6 +27,10 @@ const clientTimeout = 90 * time.Second // HELLO/HEARTBEAT keep a client alive
 // writeTimeout bounds one queued frame write to a client.
 const writeTimeout = 10 * time.Second
 
+// defaultRoomsPerAddr is the default for -max-rooms-per-addr: as many rooms as -max-conns-per-addr allows connections, one
+// each. A household or a LAN party behind one router hosts far fewer at once.
+const defaultRoomsPerAddr = 32
+
 // defaultMaxConns is the default for -max-conns: a bound on file descriptors, high enough that a normal server never meets it.
 const defaultMaxConns = 4096
 
@@ -107,19 +111,21 @@ type Server struct {
 	statsCache *snapshotCache // all status views share one snapshot per second (api.go); nil: every request builds its own
 	tagRand    io.Reader      // a test aid: where display tags are drawn from; nil: crypto/rand (tags.go)
 
-	maxPlayerRooms int                        // rooms one player may be in at once
-	maxRoomMembers int                        // -max-room-members: the largest room a CREATE_ROOM or xlive REGISTER gets (rooms.go)
-	titleRooms     map[string]int             // open rooms per communication ID, under mu; kept by roomAdded and roomRemoved (title_rules.go)
-	maxConns       int                        // open connections in total, players and relay legs (0: no limit)
-	maxPerAddr     int                        // open connections per remote address
-	maxReqRate     int                        // requests per second per connection
-	addrConns      map[string]int             // open connections by remote host
-	addrMisses     map[string]*addrMisses     // wrong room codes by remote host and window
-	openConns      int                        // open connections in total
-	unauthConns    int                        // connections not yet signed in, in total (connect mode)
-	unauthByAddr   map[string]int             // the same by remote address, keyed as addrConns
-	limitMu        sync.Mutex                 // guards limited
-	limited        map[[2]string]*limitedKind // limitedWarn's state by message and reason
+	maxPlayerRooms  int                        // rooms one player may be in at once
+	maxRoomMembers  int                        // -max-room-members: the largest room a CREATE_ROOM or xlive REGISTER gets (rooms.go)
+	titleRooms      map[string]int             // open rooms per communication ID, under mu; kept by roomAdded and roomRemoved (title_rules.go)
+	addrRooms       map[string]int             // open rooms per creator's address (addrLimitKey), under mu; kept by roomAdded and roomRemoved
+	maxRoomsPerAddr int                        // -max-rooms-per-addr: open rooms the players of one address may have created (0: no limit)
+	maxConns        int                        // open connections in total, players and relay legs (0: no limit)
+	maxPerAddr      int                        // open connections per remote address
+	maxReqRate      int                        // requests per second per connection
+	addrConns       map[string]int             // open connections by remote host
+	addrMisses      map[string]*addrMisses     // wrong room codes by remote host and window
+	openConns       int                        // open connections in total
+	unauthConns     int                        // connections not yet signed in, in total (connect mode)
+	unauthByAddr    map[string]int             // the same by remote address, keyed as addrConns
+	limitMu         sync.Mutex                 // guards limited
+	limited         map[[2]string]*limitedKind // limitedWarn's state by message and reason
 
 	discover bool   // -discover: answer LAN DISCOVER packets (discover.go)
 	name     string // -name: shown in discovery, at most 24 bytes
@@ -239,20 +245,22 @@ func NewServer(maxRooms int, verbose bool) *Server {
 		maxUnauthPerAddr: defaultMaxUnauthPerAddr,
 		unauthByAddr:     map[string]int{},
 		titleRooms:       map[string]int{},
+		addrRooms:        map[string]int{},
 		started:          time.Now(),
 
-		maxPlayerRooms: 8,
-		maxRoomMembers: defaultMaxRoomMembers,
-		maxConns:       defaultMaxConns,
-		relayIdle:      defaultRelayIdle,
-		relayRate:      defaultRelayRate,
-		maxPerAddr:     32,
-		maxReqRate:     200,
-		maxUDPRate:     defaultUDPRate,
-		addrConns:      map[string]int{},
-		addrMisses:     map[string]*addrMisses{},
-		stopped:        make(chan struct{}),
-		owned:          map[*ownedConn]struct{}{},
+		maxPlayerRooms:  8,
+		maxRoomsPerAddr: defaultRoomsPerAddr,
+		maxRoomMembers:  defaultMaxRoomMembers,
+		maxConns:        defaultMaxConns,
+		relayIdle:       defaultRelayIdle,
+		relayRate:       defaultRelayRate,
+		maxPerAddr:      32,
+		maxReqRate:      200,
+		maxUDPRate:      defaultUDPRate,
+		addrConns:       map[string]int{},
+		addrMisses:      map[string]*addrMisses{},
+		stopped:         make(chan struct{}),
+		owned:           map[*ownedConn]struct{}{},
 
 		xliveTimeout:   defaultXLiveIdle,
 		xliveHelloWait: defaultXLiveHelloWait,

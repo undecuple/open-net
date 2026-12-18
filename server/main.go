@@ -62,6 +62,7 @@ func main() {
 	publicRooms := toggle("public-rooms", false, "serve public rooms and their member online IDs without a token at /api/rooms (needs -http)")
 	metrics := toggle("metrics", false, "serve /metrics in the Prometheus text format on the -http listener, behind -http-token like /api/stats; aggregate counts only, no names, addresses, rooms or tokens (needs -http)")
 	maxRooms := num("max-rooms", 1000, "room limit across all titles")
+	roomsPerAddr := num("max-rooms-per-addr", defaultRoomsPerAddr, "open rooms (and xlive sessions) the players of one address may have created; an IPv6 address counts as its /64 (0 for no limit)")
 	playerRooms := num("max-player-rooms", 8, "rooms one player may be in at once (0 for no limit)")
 	roomMembers := num("max-room-members", defaultMaxRoomMembers, "the largest room, 2 to 255 members including the owner: a CREATE_ROOM or xlive REGISTER that asks for more gets a room of this size (each member links to every other, so relay use grows with the square of it)")
 	relayIdle := num("relay-idle", int(defaultRelayIdle/time.Second), "close a relay stream after this many seconds with no bytes in either direction (0 for never; needs -relay)")
@@ -321,6 +322,10 @@ func main() {
 	}
 	s.maxPlayerRooms, s.maxConns, s.maxPerAddr, s.maxReqRate = *playerRooms, *maxConns, *perAddr, *reqRate
 	s.maxRoomMembers = *roomMembers
+	if *roomsPerAddr < 0 {
+		fatal(errors.New("-max-rooms-per-addr must not be negative"))
+	}
+	s.maxRoomsPerAddr = *roomsPerAddr
 	s.maxUDPRate = udpRateN
 	med, err := setupMedius(*medius, *mediusAddr, *mediusPort, *mediusWide, logger)
 	if err != nil {

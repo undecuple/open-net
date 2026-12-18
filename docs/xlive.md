@@ -78,7 +78,7 @@ protocol fixes the layout, not the numbers): 1 bad request, 2 not found, 3 full,
   to the host. When a host goes its session ends; the protocol has no message for the other members, so they are not told.
 - **Expiry.** A session lasts while its host's connection sends something: a HEARTBEAT or any packet. After 90 seconds
   with no packet the connection is closed, and its session and memberships go with it. Send a HEARTBEAT every 20 seconds.
-- **Rooms.** A session is a room: it counts in `-max-rooms` and in the room limits of `-title-rules`, in the room count of
+- **Rooms.** A session is a room: it counts in `-max-rooms`, in `-max-rooms-per-addr` (under the host's address) and in the room limits of `-title-rules`, in the room count of
   `/api/stats`, and it is listed on the status page and in `/api/rooms` with its title and a mark, `"xlive": true` (the
   status page adds " · xlive" to the title). A PS3 client that sends the title string of an xlive title does not find or
   join these rooms with the main protocol.
