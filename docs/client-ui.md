@@ -10,6 +10,8 @@ Its dark colors, local monospace fonts, compact metadata and double frames follo
 
 This guide describes the current source. Published app archives can predate this interface and its paired host
 component. Games still connect directly to the standalone server without this app, a profile or a friend account.
+A proposed library-style layout (a sidebar of games and servers, one page per game) is in the
+[design note](app-layout-design.md); it is not built.
 
 ## Choose a workspace
 
