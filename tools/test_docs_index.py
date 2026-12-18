@@ -5,6 +5,7 @@ import io
 import json
 from pathlib import Path
 import re
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -59,6 +60,29 @@ class DocsIndexTest(unittest.TestCase):
         names = [r["name"] for r in index.doxygen_records(ROOT, self.tmp)]
         self.assertEqual(names.count("psnr_room_broadcast"), 1)
         self.assertNotIn("psnr_peer_internal_broadcast", names)
+
+    def test_catalog_paths_are_repository_relative(self):
+        # Doxygen writes absolute locations when it cannot strip the build directory.
+        xml = self.tmp / "xml"
+        xml.mkdir()
+        build = "/build/checkout-" + self.tmp.name
+        for source in XML.glob("*.xml"):
+            text = source.read_text(encoding="utf-8").replace('file="client/', f'file="{build}/client/')
+            (xml / source.name).write_text(text, encoding="utf-8")
+        draft = self.tmp / "draft.md"
+        draft.write_text("# Draft", encoding="utf-8")
+        index.main(["--doxygen-xml", str(xml), "--out", str(self.out), "--proposal", str(draft)])
+        text = (self.out / "catalog.json").read_text(encoding="utf-8")
+        for private in (build, str(self.tmp), str(ROOT)):
+            self.assertNotIn(private, text)
+        catalog = json.loads(text)
+        api = {r["name"]: r for r in catalog["records"] if r["kind"] == "api"}
+        self.assertEqual(api["psnr_room_broadcast"]["path"], "client/psnr_room.h")
+        for row in catalog["records"]:
+            path = row["path"]
+            self.assertFalse(path.startswith("/") or "\\" in path or ".." in path.split("/"), path)
+            if row["kind"] != "proposal":
+                self.assertTrue((ROOT / path).is_file(), path)
 
     def test_header_scan(self):
         api = {r["name"]: r for r in index.scan_headers(ROOT)}
