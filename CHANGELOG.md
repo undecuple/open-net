@@ -220,6 +220,9 @@ All notable changes to this project are documented here. The format follows
   later), checks it against `SHA256SUMS` (and an optional `sha256` pin), starts the server on 127.0.0.1 with `port`,
   `relay` and `dev-titles` inputs, waits for `/healthz` and outputs `address`, `status-url`, `pid` and `log`. Linux runners
   only; it uses no other action. `.github/actions/server/test.sh` tests it with a stub `curl`. See `docs/ci-action.md`.
+- Docs: the protocol page's compatibility rules no longer call CAPS bit 10 reserved; it is the Matching2 calls bit, after
+  0.17.0. A new test, `TestCapsBitsDocumented`, checks that every bit `server/caps.go` sets has a row in the GET_CAPS table
+  and that the reserved range starts above the highest one.
 
 ## [0.17.0] - 2026-12-15
 
