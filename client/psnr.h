@@ -103,6 +103,7 @@ enum {
     PSNR_SET_MEMBER_DATA = 0x1A,/**< request: SET_MEMBER_DATA (see psnr_set_member_data and PSNR_CAP_MATCHING2) */
     PSNR_GET_ROOMS_EXTERNAL = 0x1B, /**< request: GET_ROOMS_EXTERNAL, answered by PSNR_ROOMS_EXTERNAL */
     PSNR_GET_USERS = 0x1C,      /**< request: GET_USERS, answered by PSNR_USERS */
+    PSNR_SEND_INVITE = 0x1D,    /**< request: SEND_INVITE (see psnr_send_invite and PSNR_CAP_INVITES) */
     PSNR_RECORD_SCORE = 0x20,   /**< request: RECORD_SCORE, answered by PSNR_SCORE_RECORDED */
     PSNR_GET_RANKING = 0x21,    /**< request: GET_RANKING, answered by PSNR_RANKING */
     PSNR_GET_RANKING_BY_ID = 0x22, /**< request: GET_RANKING_BY_ID, answered by PSNR_RANKING */
@@ -127,6 +128,7 @@ enum {
     PSNR_PEER_KEY = 0xA8,       /**< push: PEER_KEY (see PSNR_CAP_PEER_KEYS) */
     PSNR_NOTICE = 0xA9,         /**< push: NOTICE, a short text from the operator (see psnr_notice_parse) */
     PSNR_MEMBER_DATA = 0xAA,    /**< push: a member's own data changed (see psnr_member_data_parse) */
+    PSNR_INVITE = 0xAB,         /**< push: INVITE, another player's invitation (see psnr_invite_parse) */
 
     /** the relay (docs/api.md, "Relay") - request STREAM_CONNECT (see psnr_stream_connect) */
     PSNR_STREAM_CONNECT = 0x30,
@@ -970,6 +972,65 @@ typedef struct {
  */
 int psnr_member_data_parse(const psnr_msg* m, psnr_member_data* out);
 
+/** @brief The longest SEND_INVITE subject (54 bytes), body (512) and attachment (1024); the server answers PSNR_E_BAD_REQUEST for more. */
+#define PSNR_INVITE_SUBJECT_MAX 54
+#define PSNR_INVITE_BODY_MAX 512
+#define PSNR_INVITE_DATA_MAX 1024
+
+/**
+ * @brief Sends an invitation to another player (a carrier for a title's own invite message).
+ *
+ * Sends SEND_INVITE and waits up to timeout_ms for the reply. The server pushes the three blobs unchanged, with this
+ * player's name, as PSNR_INVITE to the player named by `to`, if that player is in this player's title and asked with
+ * PSNR_WANT_INVITE. The reply is OK either way, so 0 does not mean the invite arrived: it shows nothing about who is
+ * connected. For an invite-only room named by room_id, the invited player may join it once, within 10 minutes, with
+ * PSNR_JOIN_ROOM by id and no code (at most 32 invitations open per room). Check PSNR_CAP_INVITES in GET_CAPS first: a
+ * server from before it answers PSNR_E_BAD_REQUEST. At most 10 invites a minute per connection (PSNR_E_LIMIT).
+ * DRAFT: the carrier is a proposal until the server's protocol decisions are made.
+ *
+ * @param c           The connection, after HELLO.
+ * @param to          The recipient's online ID, NUL-terminated, 1 to PSNR_ONLINE_ID_MAX bytes.
+ * @param room_id     0, or a room the caller is a member of (else PSNR_E_NOT_IN_ROOM).
+ * @param subject     The subject, up to PSNR_INVITE_SUBJECT_MAX bytes; may be NULL when subject_len is 0.
+ * @param subject_len Length of subject.
+ * @param body        The body, up to PSNR_INVITE_BODY_MAX bytes; may be NULL when body_len is 0.
+ * @param body_len    Length of body.
+ * @param data        The attachment, up to PSNR_INVITE_DATA_MAX bytes; may be NULL when data_len is 0.
+ * @param data_len    Length of data.
+ * @param timeout_ms  How long to wait for the reply, in milliseconds; 0 or less is refused.
+ * @return 0 when the server accepted it, a positive ERROR code from the server, or a negative PSNR_AUTH_E_* value
+ *         (PSNR_AUTH_E_ARG for a NULL c or to, an empty or too long name, a blob over its limit, a NULL blob with a
+ *         length above 0, or a timeout_ms of 0 or less; nothing is sent).
+ */
+int psnr_send_invite(psnr_client* c, const char* to, uint64_t room_id,
+                     const void* subject, uint16_t subject_len,
+                     const void* body, uint16_t body_len,
+                     const void* data, uint16_t data_len, int timeout_ms);
+
+/** @brief An INVITE push, decoded by psnr_invite_parse. */
+typedef struct {
+    char from[PSNR_ONLINE_ID_MAX + 1]; /**< the sender's online ID, NUL-terminated */
+    uint64_t room_id;         /**< the room the sender named, or 0 */
+    const uint8_t* subject;   /**< points into the message */
+    uint16_t subject_len;     /**< length of subject in bytes */
+    const uint8_t* body;      /**< points into the message */
+    uint16_t body_len;        /**< length of body in bytes */
+    const uint8_t* data;      /**< the attachment; points into the message */
+    uint16_t data_len;        /**< length of data in bytes */
+} psnr_invite;
+
+/**
+ * @brief Decodes an INVITE push.
+ *
+ * INVITE (0xAB) is sent only to a client that set PSNR_WANT_INVITE. The three blobs are the sender's own bytes, carried
+ * unchanged: check them before showing them. A push over the documented limits is refused (the server never sends one).
+ *
+ * @param m   The push.
+ * @param out Receives the decoded push; the blobs point into m's data.
+ * @return 1 ok, 0 bad (short, a blob over its limit, bytes left over, or m is not an INVITE push).
+ */
+int psnr_invite_parse(const psnr_msg* m, psnr_invite* out);
+
 /** @brief One entry of a ROOMS_EXTERNAL reply, read with psnr_room_external_next. */
 typedef struct {
     uint64_t room_id;         /**< the room id that was asked for */
@@ -1112,6 +1173,7 @@ enum {
     PSNR_CAP_COMPAT_KEY = 1u << 8, /**< SET_COMPAT_KEY: rooms match only players with the same key (see psnr_set_compat_key) */
     PSNR_CAP_NOTICE = 1u << 9,     /**< the server sends PSNR_NOTICE pushes to a client that asks with PSNR_WANT_NOTICE */
     PSNR_CAP_MATCHING2 = 1u << 10, /**< SET_MEMBER_DATA, GET_ROOMS_EXTERNAL and GET_USERS, and the PSNR_MEMBER_DATA push */
+    PSNR_CAP_INVITES = 1u << 11, /**< PSNR_SEND_INVITE, and PSNR_INVITE pushes to a client that asks with PSNR_WANT_INVITE */
     PSNR_CAP_SEARCH_FILTER = 1u << 12, /**< PSNR_SEARCH_ROOMS may end with a flags mask and value: `psnr_put32(b + 4, mask); psnr_put32(b + 8, value)` after `start u16 | max u16` (12 bytes in all). Only rooms whose flags AND mask equal value are listed; a value with a bit outside the mask is PSNR_E_BAD_REQUEST. A server from before the bit ignores the extra bytes and lists every room. */
     PSNR_CAP_SCORE_LATEST = 1u << 13, /**< PSNR_RECORD_SCORE order 2 (higher is better) and 3 (lower is better) keep each player's latest score, not the best. Put the order in byte 4 of the body (`board u32 | order u8 | score s64 | comment blob`). Before the bit, 2 and 3 acted as 0. */
     PSNR_CAP_USERS_ROOM = 1u << 14 /**< GET_USERS may end with a byte of 1 and then answers with a room id per player (psnr_users_room_parse) */
@@ -1130,6 +1192,9 @@ enum {
  * queued for psnr_poll when psnr_call returns.
  */
 #define PSNR_WANT_NOTICE 1u
+
+/** @brief GET_CAPS want bit: send this connection PSNR_INVITE pushes (see psnr_invite_parse). OR it with PSNR_WANT_NOTICE for both. */
+#define PSNR_WANT_INVITE 2u
 
 /** @brief The longest NOTICE text, in bytes (200). */
 #define PSNR_NOTICE_MAX 200

@@ -1091,6 +1091,68 @@ int psnr_member_data_parse(const psnr_msg* m, psnr_member_data* out)
     return 1;
 }
 
+int psnr_send_invite(psnr_client* c, const char* to, uint64_t room_id,
+                    const void* subject, uint16_t subject_len,
+                    const void* body, uint16_t body_len,
+                    const void* data, uint16_t data_len, int timeout_ms)
+{
+    uint8_t* msg;
+    size_t n, at, to_len;
+    psnr_msg m;
+    int r, rc;
+    if (!c || !to || timeout_ms <= 0) return PSNR_AUTH_E_ARG;
+    to_len = strlen(to);
+    if (to_len == 0 || to_len > PSNR_ONLINE_ID_MAX) return PSNR_AUTH_E_ARG;
+    if ((!subject && subject_len) || (!body && body_len) || (!data && data_len)) return PSNR_AUTH_E_ARG;
+    if (subject_len > PSNR_INVITE_SUBJECT_MAX || body_len > PSNR_INVITE_BODY_MAX || data_len > PSNR_INVITE_DATA_MAX) return PSNR_AUTH_E_ARG;
+    if (c->dead) return PSNR_AUTH_E_IO;
+    n = 16u + 8u + 3u * 2u + subject_len + body_len + data_len;
+    msg = (uint8_t*)calloc(1, n);
+    if (!msg) return PSNR_AUTH_E_NOMEM;
+    memcpy(msg, to, to_len);                    /* the rest of the 16 bytes stays NUL */
+    psnr_put64(msg + 16, room_id);
+    at = 24;
+    psnr_put16(msg + at, subject_len);
+    if (subject_len) memcpy(msg + at + 2, subject, subject_len);
+    at += 2u + subject_len;
+    psnr_put16(msg + at, body_len);
+    if (body_len) memcpy(msg + at + 2, body, body_len);
+    at += 2u + body_len;
+    psnr_put16(msg + at, data_len);
+    if (data_len) memcpy(msg + at + 2, data, data_len);
+    r = psnr_call(c, PSNR_SEND_INVITE, msg, (uint32_t)n, &m, timeout_ms);
+    free(msg);
+    if (r == 0) return PSNR_AUTH_E_TIMEOUT;
+    if (r < 0) return PSNR_AUTH_E_IO;
+    if (m.type == PSNR_OK) {
+        rc = 0;
+    } else if (m.type == PSNR_ERROR && m.len >= 4 && psnr_get32(m.data) != 0 && psnr_get32(m.data) <= 0x7FFFFFFFu) {
+        rc = (int)psnr_get32(m.data);
+    } else {
+        rc = PSNR_AUTH_E_REPLY;
+    }
+    psnr_msg_free(&m);
+    return rc;
+}
+
+int psnr_invite_parse(const psnr_msg* m, psnr_invite* out)
+{
+    size_t at, used;
+    if (!m || !out || m->type != PSNR_INVITE || m->len < 24) return 0;
+    copy_name(out->from, m->data);
+    out->room_id = psnr_get64(m->data + 16);
+    at = 24;
+    if (!take_blob(m->data + at, m->len - at, &out->subject, &out->subject_len, &used)) return 0;
+    at += used;
+    if (!take_blob(m->data + at, m->len - at, &out->body, &out->body_len, &used)) return 0;
+    at += used;
+    if (!take_blob(m->data + at, m->len - at, &out->data, &out->data_len, &used)) return 0;
+    at += used;
+    if (at != m->len) return 0;
+    if (out->subject_len > PSNR_INVITE_SUBJECT_MAX || out->body_len > PSNR_INVITE_BODY_MAX || out->data_len > PSNR_INVITE_DATA_MAX) return 0;
+    return 1;
+}
+
 int psnr_rooms_external_parse(const psnr_msg* m, psnr_cursor* c)
 {
     psnr_cursor probe;

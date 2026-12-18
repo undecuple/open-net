@@ -2736,7 +2736,7 @@ Where there is no equivalent (do not claim these in a bridge):
 - Room passwords, private slots and join-by-id as a private room. These are planned. The invite code mechanism is
   separate, and [integrating.md](integrating.md#not-covered) says that NP room flags or passwords do not become invite codes.
 - Lobbies, worlds and world lists (the Medius family): not offered.
-- Friends, presence, join-a-friend and block lists (the sceNpBasic family): not in the server. An invite message has a carrier on the server (SEND_INVITE and INVITE, [api.md](api.md#invites)); the C client does not wrap it yet.
+- Friends, presence, join-a-friend and block lists (the sceNpBasic family): not in the server. An invite message has a carrier on the server (SEND_INVITE and INVITE, [api.md](api.md#invites)); the C client wraps it with `psnr_send_invite` and `psnr_invite_parse` (draft).
 - Reading a room's state without joining, and listing members in a search result. The member list comes only in ROOM_JOINED.
 - Durable rooms across a server restart: rooms are in memory. Scores survive one only with `-db file:PATH`.
 - Deleting a score, large attached data, per-title board configuration, or an "around me" query (build it from two
@@ -4101,6 +4101,7 @@ connection (the old client's next `psnr_poll` returns -1 with `PSNR_DEAD_PEER_CL
 | `client/test_hardening.c`, `TestCClientHardening` | Linux only. Wraps `send`, `time` and `clock_gettime` with fake clocks: the heartbeat follows the monotonic clock when the wall clock jumps, replies read by `psnr_poll` refresh the round trip and old samples stop being reported, `psnr_connect_error` is per thread, every function taking a client accepts `NULL`, the room, room-list and ranking decoders refuse another type, and `psnr_connect_timeout`'s budget bounds the HELLO write |
 | `client/test_env.c`, `TestCClientEnv` | the `PSNR_SERVER`, `PSNR_TITLE` and `PSNR_ROOM` helpers: valid, edge, invalid, empty and unset values, and that nothing is written unless the value is valid. Needs no server |
 | `client/test_notice.c`, `TestCClientNotice` | NOTICE: the decoder, a notice that is current when the client asks, a client that did not ask, and a notice sent while connected |
+| `client/test_invites.c`, `TestCClientInvites` | SEND_INVITE and INVITE (draft): the decoder on hand-built payloads (every cut, a byte left over, each limit), the push with its three blobs, the join of an invite-only room by id after an invite, the same OK for a player who did not ask or is not here, the refusals, the SDK's argument checks and the 10-a-minute limit |
 | `client/test_matching2.c`, `TestCClientMatching2` | SEARCH_ROOMS with a flags mask and value (leave out, only, a value outside the mask), GET_USERS with room ids, SET_MEMBER_DATA, GET_ROOMS_EXTERNAL and GET_USERS: the MEMBER_DATA, ROOMS_EXTERNAL and USERS decoders on hand-built payloads (short, long, wrong type), then the three requests against a live server |
 | `TestCClientReportsRTT` (`server/rtt_client_test.go`) | the round trip a client reports reaches the server |
 | `client/python/test_psnr_client.py` | the Python client, against `./server` or the binary named in `PSNR_SERVER`; skips if neither |
