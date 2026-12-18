@@ -35,7 +35,10 @@ func TestCClientRoomCore(t *testing.T) {
 // sends 50 datagrams to each other member and one broadcast and all arrive intact, that a fifth member with another compat
 // key is MEMBER_INCOMPATIBLE to the four and linked with none, that a member leaving gives the others MEMBER_LEFT while the
 // rest keep working, and that the owner leaving gives OWNER_CHANGED. It also runs the parsing, environment and argument
-// checks, and a join to a room that is not there. Nothing may remain on the server when the process has exited.
+// checks, and a join to a room that is not there. With kits stepped in turn it checks the server key (psnr_room_config's
+// server_key): a joiner with another key or none is refused with PSNR_ROOM_E_INCOMPATIBLE before it takes a seat, by code and by
+// ID, a search with another key does not list the room, and the same key joins. Nothing may remain on the server when the
+// process has exited.
 func TestCClientRoom(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the native room fixture uses POSIX threads")
@@ -62,6 +65,7 @@ func TestCClientRoom(t *testing.T) {
 	for _, want := range []string{
 		"room kit: parsing, environment and argument checks",
 		"missing room: the room was not found",
+		"server key: another key or none is refused before taking a seat (by code, by ID, in a search); the same key joins",
 		"fallback: 4 members, 12 links direct",
 		"fallback: 50 datagrams to each member and one broadcast, all intact",
 		"fallback: the member with another compat key is incompatible to all four and linked with none",

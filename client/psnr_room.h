@@ -122,7 +122,7 @@ enum {
     PSNR_ROOM_E_SERVER = 2,       /**< the server is unreachable, did not answer, or the connection was lost */
     PSNR_ROOM_E_NOT_FOUND = 3,    /**< the room was not found */
     PSNR_ROOM_E_FULL = 4,         /**< the room is full */
-    PSNR_ROOM_E_INCOMPATIBLE = 5, /**< the server refused the room's compat settings */
+    PSNR_ROOM_E_INCOMPATIBLE = 5, /**< the server refused the room's compat settings: its server key differs from server_key */
     PSNR_ROOM_E_TIMEOUT = 6,      /**< the room was not entered within the timeout */
     PSNR_ROOM_E_NO_RELAY = 8,     /**< the relay was asked for but the server does not offer it */
     PSNR_ROOM_E_KICKED = 9,       /**< the owner removed this player from the room */
@@ -151,7 +151,14 @@ typedef struct psnr_room_config {
     int      relay;                              /**< PSNR_ROOM_RELAY_FALLBACK, _ONLY or PSNR_ROOM_DIRECT_ONLY */
     int      fallback_ms;                        /**< per link: punch this long before relaying; 0 = 6000 */
     int      timeout_ms;                         /**< limit from psnr_room_start to IN_ROOM; 0 = 30000 */
-    int      connect_ms;                         /**< budget of the one blocking TCP connect and HELLO; 0 = 10000 */
+    int      connect_ms;                         /**< budget of the blocking TCP connect and HELLO, and of SET_COMPAT_KEY; 0 = 10000 */
+    /** Optional: the server-side compatibility key (psnr_set_compat_key), 1 to PSNR_COMPAT_KEY_MAX bytes from 0x21 to 0x7E, for
+     *  example the compat key in hex. When set, the kit sends it right after connecting, before CREATE_ROOM or the join, so
+     *  the server refuses a join between different keys (PSNR_ROOM_E_INCOMPATIBLE) before the player takes a seat, and lists
+     *  a public room only to players with the same key. Empty (the default): no key is sent, as before; such a player joins
+     *  only rooms without one. A server from before compat keys does not filter, and the kit goes on (compat_key is still
+     *  checked per link). A key with a byte outside the range is PSNR_ROOM_E_ARG. */
+    char     server_key[PSNR_COMPAT_KEY_MAX + 1];
 } psnr_room_config;
 
 /** @brief A room (opaque); made by psnr_room_start, freed by psnr_room_close. */

@@ -21,6 +21,7 @@ psnr_room_config cfg;
 psnr_room_config_from_env(&cfg);    /* PSNR_SERVER, PSNR_TITLE, PSNR_ROOM, PSNR_PAIR_RELAY, PSNR_ROOM_MAX */
 snprintf(cfg.name, sizeof cfg.name, "%s", player_name);
 memcpy(cfg.compat_key, build_and_settings_hash, PSNR_ROOMKIT_KEY_LEN);
+snprintf(cfg.server_key, sizeof cfg.server_key, "%s", build_hash_hex);   /* optional: the server matches rooms by it */
 psnr_room_kit* r = psnr_room_start(&cfg);              /* role: host unless PSNR_ROOM was set */
 
 while (psnr_room_step(r, 50) == PSNR_ROOM_CONNECTING_SERVER) {}
@@ -188,6 +189,16 @@ linked: both sides raise `MEMBER_INCOMPATIBLE` for each other, ignore the other 
 unaffected. The incompatible member stays in `psnr_room_member_count` (with link INCOMPATIBLE) until it leaves, so the game can
 say why a player does not show up. Do not put per-player things in the key (name, language). The server cannot check it for the
 room: only members compare.
+
+**The server key** (optional) moves the check to the server, before a player takes a seat. Set `cfg.server_key` to a string of 1
+to 64 bytes from `0x21` to `0x7E`, for example the compat key in lower-case hex (exactly 64 characters). The kit sends it with
+`psnr_set_compat_key` right after connecting, before `CREATE_ROOM` or the join. The room then carries the key: a joiner with
+another key, or with none, is refused with `PSNR_ROOM_E_INCOMPATIBLE` (the server checks the key before the seats, so the
+refusal is the same whether the room is full or not), and `SEARCH_ROOMS` lists a public room only to players with the same key.
+Empty, the default, sends nothing, as before, and such a player joins only rooms without a key. A key with a byte outside the
+range fails the room with `PSNR_ROOM_E_ARG` before it connects. A server from before compatibility keys answers `ERROR 1` and
+does not filter; the kit then goes on, and the per-link check above still applies. Set both: the server key keeps other builds
+out of the room, and `compat_key` still guards each link. The setting call blocks for at most `connect_ms`, like the connect.
 
 ## Datagrams
 

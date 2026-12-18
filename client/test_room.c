@@ -5,7 +5,9 @@
  * Per relay mode (fallback, relay only): one hosts, three join by the code; all 12 directed links come up (DIRECT on loopback
  * in fallback mode, RELAY in relay-only mode); each member sends 50 datagrams to each other member and one broadcast; a fifth
  * member with another compat key is MEMBER_INCOMPATIBLE to the four and linked with none; one member leaves and the rest keep
- * working; the owner leaves, OWNER_CHANGED reaches the rest, and the last two still exchange datagrams. */
+ * working; the owner leaves, OWNER_CHANGED reaches the rest, and the last two still exchange datagrams.
+ * Before that, with kits stepped in turn on the main thread: the server key (psnr_room_config::server_key) keeps players with
+ * another key, or none, out of a room before they take a seat, by code, by ID and in a search. */
 #include "psnr_room.h"
 
 #include <pthread.h>
@@ -451,12 +453,125 @@ static void missing_room(void)
     printf("missing room: the room was not found\n");
 }
 
+/* ---- kits stepped in turn on this thread --------------------------------------------------------------------------- */
+
+static psnr_room_kit* kit(const char* name, int role, const char* server_key, const char* code, uint64_t room, int public_room,
+                          int max_members, int relay)
+{
+    psnr_room_config cfg;
+    psnr_room_kit* r;
+    psnr_room_config_init(&cfg);
+    snprintf(cfg.host, sizeof(cfg.host), "127.0.0.1");
+    cfg.port = (uint16_t)g_port;
+    snprintf(cfg.title, sizeof(cfg.title), "ROOM-TEST");
+    snprintf(cfg.name, sizeof(cfg.name), "%s", name);
+    snprintf(cfg.server_key, sizeof(cfg.server_key), "%s", server_key);
+    cfg.role = role;
+    if (code) snprintf(cfg.code, sizeof(cfg.code), "%s", code);
+    cfg.room = room;
+    cfg.public_room = public_room;
+    cfg.max_members = max_members;
+    cfg.relay = relay;
+    cfg.timeout_ms = 10000;
+    memcpy(cfg.compat_key, KEY_A, sizeof(cfg.compat_key));
+    r = psnr_room_start(&cfg);
+    CHECK(r != NULL);
+    return r;
+}
+
+/* Joins and expects a refusal with error; the refused kit is closed. */
+static void join_refused(const char* name, const char* server_key, const char* code, uint64_t room, int error)
+{
+    psnr_room_kit* r = kit(name, PSNR_ROOM_JOIN, server_key, code, room, 0, 2, PSNR_ROOM_RELAY_FALLBACK);
+    CHECK(psnr_room_wait(r, 10000) == PSNR_ROOM_FAILED);
+    if (psnr_room_error(r) != error) fprintf(stderr, "%s: error %d, want %d\n", name, psnr_room_error(r), error);
+    CHECK(psnr_room_error(r) == error && psnr_room_my_id(r) == 0);
+    psnr_room_close(r);
+}
+
+/* Steps r for about ms, draining its events; returns how many MEMBER_JOINED it saw. */
+static int settle(psnr_room_kit* r, int ms)
+{
+    psnr_room_event ev;
+    int i, joined = 0;
+    for (i = 0; i < ms / 10; i++) {
+        psnr_room_step(r, 10);
+        while (psnr_room_next_event(r, &ev)) if (ev.type == PSNR_ROOM_EV_MEMBER_JOINED) joined++;
+    }
+    return joined;
+}
+
+/* SEARCH_ROOMS by a plain connection with the given server key: 1 if room is listed. */
+static int search_sees(const char* name, const char* server_key, uint64_t room)
+{
+    uint8_t body[4], pub[4];
+    uint32_t user = 0;
+    psnr_msg m;
+    psnr_cursor cur;
+    psnr_room rm;
+    uint16_t total;
+    int seen = 0;
+    psnr_client* c = psnr_connect("127.0.0.1", (uint16_t)g_port, "ROOM-TEST", name, 0, &user, pub);
+    CHECK(c != NULL);
+    CHECK(psnr_set_compat_key(c, server_key, 2000) == 0);
+    psnr_put16(body, 0);
+    psnr_put16(body + 2, 50);
+    CHECK(psnr_call(c, PSNR_SEARCH_ROOMS, body, sizeof(body), &m, 2000) == 1);
+    CHECK(psnr_room_list_parse(&m, &cur, &total));
+    while (psnr_room_next(&cur, &rm)) if (rm.room_id == room) seen = 1;
+    psnr_msg_free(&m);
+    psnr_close(c);
+    return seen;
+}
+
+static void server_keys(void)
+{
+    psnr_room_kit *host, *pub, *ok, *bad;
+    psnr_room_member mem;
+    char code[PSNR_ROOMKIT_CODE_LEN + 1];
+    uint64_t pub_id;
+
+    /* an invite-only room of two whose host set "build-A" */
+    host = kit("keyhost", PSNR_ROOM_HOST, "build-A", NULL, 0, 0, 2, PSNR_ROOM_RELAY_FALLBACK);
+    CHECK(psnr_room_wait(host, 10000) == PSNR_ROOM_IN_ROOM);
+    memcpy(code, psnr_room_code(host), sizeof(code));
+    CHECK(strlen(code) == PSNR_ROOMKIT_CODE_LEN);
+    join_refused("keyb", "build-B", code, 0, PSNR_ROOM_E_INCOMPATIBLE);   /* another key */
+    join_refused("keynone", "", code, 0, PSNR_ROOM_E_INCOMPATIBLE);       /* no key */
+    CHECK(settle(host, 300) == 0 && psnr_room_member_count(host) == 0);    /* neither took a seat: the room is not full */
+    ok = kit("keya", PSNR_ROOM_JOIN, "build-A", code, 0, 0, 2, PSNR_ROOM_RELAY_FALLBACK);
+    CHECK(psnr_room_wait(ok, 10000) == PSNR_ROOM_IN_ROOM);
+    CHECK(settle(host, 300) == 1 && psnr_room_member_count(host) == 1);
+    CHECK(psnr_room_member_info(host, 0, &mem) && strcmp(mem.name, "keya") == 0);
+    join_refused("keyb2", "build-B", code, 0, PSNR_ROOM_E_INCOMPATIBLE);  /* the room is full now; the key is checked first */
+    psnr_room_close(ok);
+    psnr_room_close(host);
+
+    /* a public room with "build-A": listed only to "build-A", joined by ID only with it */
+    pub = kit("keypub", PSNR_ROOM_HOST, "build-A", NULL, 0, 1, 4, PSNR_ROOM_RELAY_FALLBACK);
+    CHECK(psnr_room_wait(pub, 10000) == PSNR_ROOM_IN_ROOM);
+    pub_id = psnr_room_id(pub);
+    CHECK(pub_id != 0);
+    CHECK(!search_sees("seekb", "build-B", pub_id));
+    CHECK(search_sees("seeka", "build-A", pub_id));
+    join_refused("keyb3", "build-B", NULL, pub_id, PSNR_ROOM_E_INCOMPATIBLE);
+    CHECK(settle(pub, 300) == 0 && psnr_room_member_count(pub) == 0);
+    psnr_room_close(pub);
+
+    /* a key the server would refuse never leaves the kit */
+    bad = kit("keybad", PSNR_ROOM_HOST, "has space", NULL, 0, 0, 2, PSNR_ROOM_RELAY_FALLBACK);
+    CHECK(psnr_room_state(bad) == PSNR_ROOM_FAILED && psnr_room_error(bad) == PSNR_ROOM_E_ARG);
+    psnr_room_close(bad);
+    printf("server key: another key or none is refused before taking a seat (by code, by ID, in a search); the same key joins\n");
+}
+
 int main(int argc, char** argv)
 {
     if (argc != 2) { fprintf(stderr, "usage: test_room PORT\n"); return 2; }
     g_port = atoi(argv[1]);
     unit_checks();
     missing_room();
+    server_keys();
     run_mode("fallback", PSNR_ROOM_RELAY_FALLBACK);
     run_mode("relay only", PSNR_ROOM_RELAY_ONLY);
     printf("native room passed\n");

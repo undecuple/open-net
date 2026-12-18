@@ -659,6 +659,15 @@ static void do_connect(psnr_room_kit* r, uint64_t now, int cap)
         fail(r, code == PSNR_E_NAME_TAKEN ? PSNR_ROOM_E_NAME_TAKEN : code != 0 ? PSNR_ROOM_E_REFUSED : PSNR_ROOM_E_SERVER);
         return;
     }
+    if (r->cfg.server_key[0]) {   /* before CREATE_ROOM or the join, so the server matches rooms by it */
+        uint64_t spent = since(now_ms(), r->t_start);
+        uint64_t rest = spent < (uint64_t)r->cfg.timeout_ms ? (uint64_t)r->cfg.timeout_ms - spent : 1;   /* at least 1 */
+        int rc = psnr_set_compat_key(r->c, r->cfg.server_key, (uint64_t)full < rest ? full : (int)rest);
+        if (rc != 0 && rc != (int)PSNR_E_BAD_REQUEST) {   /* BAD_REQUEST: a server from before compat keys, which does not filter */
+            fail(r, rc > 0 ? map_error((uint32_t)rc) : PSNR_ROOM_E_SERVER);
+            return;
+        }
+    }
     psnr_report_rtt(r->c, 1);
     psnr_server_addr(r->c, r->server_ip, &r->server_port);
     /* HELLO advertises a path to try. A pass requirement can still prevent a link. */
@@ -811,6 +820,7 @@ psnr_room_kit* psnr_room_start(const psnr_room_config* cfg)
     r->cfg.title[sizeof(r->cfg.title) - 1] = 0;
     r->cfg.name[sizeof(r->cfg.name) - 1] = 0;
     r->cfg.code[sizeof(r->cfg.code) - 1] = 0;
+    r->cfg.server_key[sizeof(r->cfg.server_key) - 1] = 0;
     r->s = BAD_SOCK;
     r->host = cfg->role != PSNR_ROOM_JOIN;
     r->state = PSNR_ROOM_CONNECTING_SERVER;
@@ -823,6 +833,10 @@ psnr_room_kit* psnr_room_start(const psnr_room_config* cfg)
     if (r->cfg.max_members == 0) r->cfg.max_members = DEFAULT_MAX_MEMBERS;
     if (r->cfg.relay != PSNR_ROOM_RELAY_ONLY && r->cfg.relay != PSNR_ROOM_DIRECT_ONLY) r->cfg.relay = PSNR_ROOM_RELAY_FALLBACK;
     r->cfg.public_room = r->cfg.public_room != 0;
+    for (i = 0; r->cfg.server_key[i]; i++) {
+        unsigned char ch = (unsigned char)r->cfg.server_key[i];
+        if (ch < 0x21 || ch > 0x7E) { fail(r, PSNR_ROOM_E_ARG); return r; }   /* psnr_set_compat_key's rule */
+    }
     for (i = 0; i < sizeof(r->cfg.name) - 1 && r->cfg.name[i]; i++) {}
     if (!r->host && r->cfg.code[0]) {
         uint64_t numeric = 0;
