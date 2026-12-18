@@ -2,6 +2,7 @@
 """Build the local open-net documentation index. See docs/docs-index.md."""
 
 import argparse
+import html
 import json
 from pathlib import Path
 import re
@@ -158,28 +159,73 @@ def serialize(value):
     return json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
 
 
-def build(output, xml=None, proposals=(), revision="unknown", source_base=""):
-    output = output.resolve()
-    if output.is_relative_to(ROOT):
-        raise ValueError("output directory must be outside the repository checkout")
+def catalog(root, xml=None, proposals=(), revision="unknown", source_base="", tracked=None):
+    """The catalog as JSON text, one record per line so a diff shows which records changed. Writes nothing."""
     if source_base:
         url = urlsplit(source_base)
         if url.scheme not in ("http", "https") or not url.hostname or url.query or url.fragment:
             raise ValueError("--source-base must be an HTTP(S) repository URL without a query or fragment")
-
-    records = feature_records(ROOT)
-    records.extend(documents(ROOT, proposals, tracked_docs(ROOT)))
-    records.extend(scan_headers(ROOT) if xml is None else doxygen_records(ROOT, xml))
+    records = feature_records(root)
+    records.extend(documents(root, proposals, tracked))
+    records.extend(scan_headers(root) if xml is None else doxygen_records(root, xml))
     records.sort(key=lambda r: (r["kind"], (r.get("name") or r.get("heading") or r["title"]).casefold(),
                                 r["path"], r.get("line", 0), serialize(r)))
-    catalog = serialize(dict(schema_version=1, revision=revision, source_base=source_base.rstrip("/"), records=records))
-    template = Path(__file__).with_suffix(".html").read_text(encoding="utf-8")
+    head = serialize(dict(schema_version=1, revision=revision, source_base=source_base.rstrip("/")))
+    return head[:-1] + ',"records":[\n' + ",\n".join(map(serialize, records)) + "\n]}"
+
+
+FILTERS = (("all", "All"), ("api", "API"), ("guide", "Guides"), ("feature", "Features"), ("proposal", "Proposals"))
+
+
+def search_html(catalog_text):
+    """The search box, the filters, the result list and the embedded catalog: the part of a page that the script
+    drives. The local page and the website (tools/site.py) both use it. A filter is offered only for a kind present."""
+    kinds = {r["kind"] for r in json.loads(catalog_text)["records"]}
+    buttons = "".join(f'    <button value="{value}" type="button" aria-pressed="{str(value == "all").lower()}">{label}</button>\n'
+                      for value, label in FILTERS if value == "all" or value in kinds)
     # Keep literal closing script tags in source text out of the HTML parser.
-    page = template.replace("{{CATALOG}}", catalog.replace("<", r"\u003c"))
+    embedded = catalog_text.replace("<", r"\u003c")
+    return ('<div class="dsearch">\n'
+            '  <div class="line">\n'
+            '    <label for="query">Search documentation</label>\n'
+            '    <small><kbd>/</kbd> focus &nbsp; <kbd>Esc</kbd> clear</small>\n'
+            '  </div>\n'
+            '  <input type="search" id="query" autocomplete="off" spellcheck="false" aria-controls="results">\n'
+            '  <div class="filters" role="group" aria-label="Filter results">\n'
+            f'{buttons}'
+            '  </div>\n'
+            '  <p id="count" role="status" aria-live="polite"></p>\n'
+            '  <ul id="results" role="list" aria-label="Results"></ul>\n'
+            f'<script id="catalog" type="application/json">{embedded}</script>\n'
+            '</div>\n')
+
+
+def script():
+    """The search script (tools/docs_index.js)."""
+    text = Path(__file__).with_suffix(".js").read_text(encoding="utf-8")
+    if "</script" in text.lower():
+        raise ValueError("tools/docs_index.js must not contain a closing script tag")
+    return text
+
+
+def page(catalog_text, revision):
+    """The local page: one self-contained file with the style and the script inline."""
+    template = Path(__file__).with_suffix(".html").read_text(encoding="utf-8")
+    parts = {"REVISION": html.escape(revision), "SEARCH": search_html(catalog_text), "SCRIPT": script()}
+    return re.sub(r"\{\{(REVISION|SEARCH|SCRIPT)\}\}", lambda m: parts[m[1]], template)
+
+
+def build(output, xml=None, proposals=(), revision="unknown", source_base=""):
+    """The command line's build: writes index.html and catalog.json to a directory outside the checkout. The website
+    does not use this; tools/site.py calls catalog, search_html and script and writes site/docs/ itself."""
+    output = output.resolve()
+    if output.is_relative_to(ROOT):
+        raise ValueError("output directory must be outside the repository checkout")
+    text = catalog(ROOT, xml, proposals, revision, source_base, tracked_docs(ROOT))
     output.mkdir(parents=True, exist_ok=True)
     # Replace files instead of following any existing links back into the checkout.
     with tempfile.TemporaryDirectory(dir=output) as staging:
-        for name, content in (("catalog.json", catalog + "\n"), ("index.html", page)):
+        for name, content in (("catalog.json", text + "\n"), ("index.html", page(text, revision))):
             temp = Path(staging) / name
             temp.write_bytes(content.encode("utf-8"))
             temp.replace(output / name)

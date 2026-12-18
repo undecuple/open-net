@@ -40,7 +40,7 @@ class Element {
   find(tag) { return this.children.find(c => c.tag === tag); }
 }
 
-function load(html = page, records) {
+function load(html = page, records, script = html.match(/<script>([\s\S]*?)<\/script>/)[1]) {
   const ids = {};
   for (const [, tag, id] of html.matchAll(/<(\w+) [^>]*?id="([^"]+)"/g)) ids[id] = new Element(tag);
   const buttons = Array.from(html.matchAll(/<button value="(\w+)"[^>]*>([^<]+)<\/button>/g),
@@ -52,7 +52,6 @@ function load(html = page, records) {
   doc.getElementById = id => ids[id];
   doc.createElement = tag => new Element(tag);
   doc.querySelectorAll = selector => selector === '.filters button' ? buttons : [];
-  const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
   new Function('document', script)(doc);
   return {
     ...ids, buttons,
