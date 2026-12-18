@@ -29,6 +29,10 @@ Paths are plain text by default. Pass `--source-base URL` with the repository fi
 indexed revision to link to files and headings. Add drafts with `--proposal first.md second.md`. They
 appear under All and Proposals, labelled **proposal, not released**, and have no source links.
 
+In a Git checkout only tracked files in `docs/` become guides, so a local draft stays out unless it is
+passed with `--proposal`. Every path in the catalog is relative to the repository root; a proposal from
+outside the checkout keeps only its file name.
+
 ## Tests
 
 ```sh

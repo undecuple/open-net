@@ -5,6 +5,7 @@ import argparse
 import json
 from pathlib import Path
 import re
+import subprocess
 import tempfile
 from urllib.parse import urlsplit
 import xml.etree.ElementTree as ET
@@ -34,11 +35,23 @@ def feature_records(root):
             for r in rows]
 
 
-def documents(root, proposals):
+def tracked_docs(root):
+    """Paths Git tracks under docs/, or None outside a Git checkout."""
+    try:
+        result = subprocess.run(["git", "-C", str(root), "ls-files", "-z", "--", "docs"],
+                                check=True, capture_output=True)
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return set(result.stdout.decode("utf-8").split("\0")[:-1])
+
+
+def documents(root, proposals, tracked=None):
+    # Untracked files in docs/ may be private drafts; only an explicit --proposal adds one.
     drafts = {p.resolve() for p in proposals}
     docs = root / "docs"
     guides = {p for pattern in ("*.md", "*/*.md") for p in docs.glob(pattern)
-              if p.resolve() not in drafts}
+              if p.resolve() not in drafts
+              and (tracked is None or p.relative_to(root).as_posix() in tracked)}
     for path in sorted(guides | drafts):
         proposal = path in drafts
         if path.suffix.lower() != ".md":
@@ -155,7 +168,7 @@ def build(output, xml=None, proposals=(), revision="unknown", source_base=""):
             raise ValueError("--source-base must be an HTTP(S) repository URL without a query or fragment")
 
     records = feature_records(ROOT)
-    records.extend(documents(ROOT, proposals))
+    records.extend(documents(ROOT, proposals, tracked_docs(ROOT)))
     records.extend(scan_headers(ROOT) if xml is None else doxygen_records(ROOT, xml))
     records.sort(key=lambda r: (r["kind"], (r.get("name") or r.get("heading") or r["title"]).casefold(),
                                 r["path"], r.get("line", 0), serialize(r)))

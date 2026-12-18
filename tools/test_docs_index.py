@@ -114,6 +114,24 @@ class DocsIndexTest(unittest.TestCase):
         self.assertEqual([r["anchor"] for r in page], ["guide", "join-a_b", "join-a_b-1", "join-a_b-1-1", "café--tea"])
         self.assertEqual(page[2]["heading"], "Join a_b")
 
+    def test_untracked_docs_are_left_out(self):
+        root = self.tmp / "repo"
+        (root / "docs/sub").mkdir(parents=True)
+        for name in ("kept.md", "sub/kept.md", "private-draft.md", "sub/private-draft.md"):
+            (root / "docs" / name).write_text(f"# {name}\n", encoding="utf-8")
+        git = ["git", "-C", str(root)]
+        subprocess.run([*git, "init", "-q"], check=True)
+        subprocess.run([*git, "add", "docs/kept.md", "docs/sub/kept.md"], check=True)
+        tracked = index.tracked_docs(root)
+        self.assertEqual(tracked, {"docs/kept.md", "docs/sub/kept.md"})
+        self.assertIsNone(index.tracked_docs(self.tmp / "not-a-checkout"))
+        paths = {r["path"] for r in index.documents(root, [], tracked)}
+        self.assertEqual(paths, {"docs/kept.md", "docs/sub/kept.md"})
+        # Naming an untracked file explicitly still adds it, as a labelled proposal.
+        rows = list(index.documents(root, [root / "docs/private-draft.md"], tracked))
+        draft = [r for r in rows if r["path"] == "docs/private-draft.md"]
+        self.assertEqual([r["kind"] for r in draft], ["proposal"])
+
     def test_features(self):
         rows = index.feature_records(ROOT)
         row = next(r for r in rows if r["id"] == "rooms-basic")
