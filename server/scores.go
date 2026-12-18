@@ -51,8 +51,10 @@ func (s *Server) storeFailed(c *client, who scorer, what string, req uint32, err
 	return msgError, errReply(req, errStoreFailed)
 }
 
-// RECORD_SCORE: board u32 | order u8 (0 higher-is-better, 1 lower) | score s64 | comment blob
-// -> SCORE_RECORDED: req | rank u32 (the user's rank after recording; their
+// RECORD_SCORE: board u32 | order u8 | score s64 | comment blob
+// order: 0 higher is better, 1 lower is better (each user's best stands), 2 and 3 the same two but each user's
+// latest stands, a worse score replacing a better one (capScoreLatest). Any other value is 0, as before.
+// -> SCORE_RECORDED: req | rank u32 (the user's rank after recording; in best mode their
 // best stands if this one is worse)
 func (s *Server) recordScore(c *client, who scorer, req uint32, rd *reader) (byte, []byte) {
 	id, order, score, comment := rd.u32(), rd.u8(), int64(rd.u64()), rd.blob()
@@ -62,7 +64,12 @@ func (s *Server) recordScore(c *client, who scorer, req uint32, rd *reader) (byt
 	ctx, cancel := storeCtx()
 	defer cancel()
 	e := store.Entry{OnlineID: who.onlineID, Score: score, Comment: comment, At: time.Now()}
-	rank, err := s.scores.Put(ctx, store.Key{Title: who.commID, Board: id}, order == 1, e)
+	key, lowerBetter := store.Key{Title: who.commID, Board: id}, order == 1 || order == 3
+	put := s.scores.Put
+	if order == 2 || order == 3 {
+		put = s.scores.PutLatest
+	}
+	rank, err := put(ctx, key, lowerBetter, e)
 	if errors.Is(err, store.ErrFull) {
 		// a limit, not a failure: the player can keep scoring on boards that have room
 		s.log.Debug("score refused", "client", c.id, "online_id", who.onlineID, "reason", "board limit", "err", err)

@@ -462,3 +462,37 @@ func TestDecodeTruncatedPush(t *testing.T) {
 		t.Errorf("undecoded push: %+v %v", p, err)
 	}
 }
+
+// Orders 2 and 3 keep a player's latest score (GET_CAPS bit 13): a worse score replaces a better one.
+func TestConformanceLatestScore(t *testing.T) {
+	addr := startServer(t)
+	ctx := testCtx(t)
+	a, _ := hello(t, addr, "alice", 0)
+	b, _ := hello(t, addr, "bob", 0)
+	caps, err := a.Caps(ctx, 0)
+	if err != nil || caps.Bits&CapScoreLatest == 0 || CapScoreLatest != 0x2000 {
+		t.Fatalf("caps %+v, %v", caps, err)
+	}
+	rec := func(c *Conn, board uint32, o Order, v int64) uint32 {
+		rank, err := c.RecordScore(ctx, Score{Board: board, Order: o, Value: v, Comment: []byte("x")})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return rank
+	}
+	rec(a, 0, HigherIsBetterLatest, 1500)
+	rec(b, 0, HigherIsBetterLatest, 1400)
+	if r := rec(a, 0, HigherIsBetterLatest, 1300); r != 2 { // below bob now
+		t.Fatalf("latest, worse score: rank %d, want 2", r)
+	}
+	rec(a, 1, HigherIsBetter, 1500)
+	if r := rec(a, 1, HigherIsBetter, 1300); r != 1 {
+		t.Fatalf("best, worse score: rank %d", r)
+	}
+	if rk, err := a.Ranking(ctx, 1, 1, 10); err != nil || len(rk.Rows) != 1 || rk.Rows[0].Score != 1500 {
+		t.Fatalf("best board %+v %v", rk, err)
+	}
+	if rk, err := a.Ranking(ctx, 0, 1, 10); err != nil || len(rk.Rows) != 2 || rk.Rows[0].OnlineID != "bob" || rk.Rows[1].Score != 1300 {
+		t.Fatalf("latest board %+v %v", rk, err)
+	}
+}

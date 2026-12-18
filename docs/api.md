@@ -145,6 +145,7 @@ client's `psnr_poll` sends a HEARTBEAT every 20 seconds.
 | 8 | compatibility keys | always, from 0.13.0: SET_COMPAT_KEY is understood and rooms match only players with the same key (see [Compatibility keys](#compatibility-keys)) |
 | 9 | notice | always, from 0.14.0: the server sends NOTICE pushes to a client that asks (see "Notices" below) |
 | 10 | matching2 calls | always, after 0.17.0: SET_MEMBER_DATA, GET_ROOMS_EXTERNAL and GET_USERS are understood, and the MEMBER_DATA push exists (see [Matching2 calls](#matching2-calls)) |
+| 13 | latest score | always, after 0.17.0: RECORD_SCORE `order` 2 and 3 keep each player's latest score, not the best. Bits 11 and 12 are not assigned here. |
 | 12 | search filter | always, after 0.17.0: SEARCH_ROOMS takes a flags mask and value (see below) |
 | 11 | invites | always, after 0.17.0: SEND_INVITE is understood and the server sends INVITE to a client that asks with GET_CAPS `want` bit 1 (see [Invites](#invites)) |
 
@@ -494,12 +495,13 @@ Game datagrams between players who connect directly never pass through the serve
 These are modelled on sceNpScore.
 
 - A board is keyed by (title, `board u32`).
-- Each player keeps their best score only.
+- Each player keeps their best score only, unless the board is written with order 2 or 3 (GET_CAPS bit 13): then each player's
+  latest score stands, a worse score replacing a better one.
 - Ties go to whoever set the score first.
 
 | Type | Name | Request (after `req`) | Reply |
 |---|---|---|---|
-| 0x20 | RECORD_SCORE | `board u32` `order u8` `score s64` `comment blob` (≤ 64 bytes) | SCORE_RECORDED |
+| 0x20 | RECORD_SCORE | `board u32` `order u8` (0 higher is better, 1 lower; 2 and 3 the same with the latest score kept, bit 13) `score s64` `comment blob` (≤ 64 bytes) | SCORE_RECORDED |
 | 0x21 | GET_RANKING | `board u32` `start u32` `count u16` (≤ 100) | RANKING |
 | 0x22 | GET_RANKING_BY_ID | `board u32` `n u16` (≤ 100) `online_id [16] × n` | RANKING |
 

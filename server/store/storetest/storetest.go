@@ -143,6 +143,70 @@ func Run(t *testing.T, open func(t *testing.T) store.Store) {
 		})
 	}
 
+	t.Run("latest score stands", func(t *testing.T) {
+		s := fresh(t)
+		at := func(sec int) time.Time { return t0.Add(time.Duration(sec) * time.Second) }
+		put := func(who string, score int64, sec int, latest, asc bool) uint32 {
+			e := store.Entry{OnlineID: who, Score: score, Comment: []byte("c-" + who), At: at(sec)}
+			var rank uint32
+			var err error
+			if latest {
+				rank, err = s.PutLatest(ctx, key(7), asc, e)
+			} else {
+				rank, err = s.Put(ctx, key(7), asc, e)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			return rank
+		}
+		// a worse score replaces a better one, and the rank follows
+		put("alice", 100, 0, true, false)
+		put("bob", 50, 1, true, false)
+		if r := put("alice", 10, 2, true, false); r != 2 {
+			t.Fatalf("alice's lower latest score: rank %d, want 2", r)
+		}
+		total, rows, err := s.Range(ctx, key(7), 0, 10)
+		if err != nil || total != 2 || len(rows) != 2 {
+			t.Fatalf("total %d rows %v err %v", total, rows, err)
+		}
+		checkRow(t, rows[0], row{"bob", 50, 1})
+		checkRow(t, rows[1], row{"alice", 10, 2}) // the new time, not the old one
+		// the same score again moves the time and, on a tie, puts the player below the earlier one
+		put("carol", 10, 3, true, false)
+		put("alice", 10, 4, true, false)
+		if _, rows, _ = s.Range(ctx, key(7), 0, 10); rows[1].OnlineID != "carol" || rows[2].OnlineID != "alice" || !rows[2].At.Equal(at(4)) {
+			t.Fatalf("a tie goes to the earlier time: %+v", rows)
+		}
+		// the player is on the board once, and a best-mode Put on the same board keeps the better of its score and the stored one
+		if total, _, _ = s.Range(ctx, key(7), 0, 10); total != 3 {
+			t.Fatalf("total %d, want 3", total)
+		}
+		if r := put("alice", 5, 5, false, false); r != 3 {
+			t.Fatalf("best mode, a worse score: rank %d, want 3", r)
+		}
+		if r := put("alice", 500, 6, false, false); r != 1 {
+			t.Fatalf("best mode, a better score: rank %d, want 1", r)
+		}
+		// the order is fixed by the first write, whichever call made the board
+		put("dan", 3, 7, true, true) // ascending is ignored on a board that exists
+		if _, rows, _ = s.Range(ctx, key(7), 0, 10); rows[0].OnlineID != "alice" {
+			t.Fatalf("order changed: %+v", rows)
+		}
+		// a board created by PutLatest with ascending set is lower-is-better
+		put2 := func(who string, score int64, sec int) {
+			if _, err := s.PutLatest(ctx, key(8), true, store.Entry{OnlineID: who, Score: score, At: at(sec)}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		put2("x", 100, 0)
+		put2("y", 50, 1)
+		put2("x", 200, 2) // x's latest is worse and drops below y
+		if _, rows, _ = s.Range(ctx, key(8), 0, 10); rows[0].OnlineID != "y" || rows[1].Score != 200 {
+			t.Fatalf("ascending latest board: %+v", rows)
+		}
+	})
+
 	t.Run("lookup", func(t *testing.T) {
 		s := fresh(t)
 		total, rows, ranks, err := s.Lookup(ctx, key(1), []string{"alice", "nobody"})

@@ -179,6 +179,9 @@ type Order uint8
 const (
 	HigherIsBetter Order = 0
 	LowerIsBetter  Order = 1
+	// The same two directions with each player's latest score kept, not the best (GET_CAPS CapScoreLatest).
+	HigherIsBetterLatest Order = 2
+	LowerIsBetterLatest  Order = 3
 )
 
 // Score is the RECORD_SCORE request.
@@ -228,6 +231,7 @@ const (
 	CapRelay        = 1 << 5  // the server relays streams and datagrams for this player
 	CapNotice       = 1 << 9  // the server sends NOTICE pushes to a client that asks with WantNotice
 	CapSearchFilter = 1 << 12 // SEARCH_ROOMS takes a flags mask and value (SearchRoomsFlags)
+	CapScoreLatest  = 1 << 13 // RECORD_SCORE orders 2 and 3: the latest score stands
 )
 
 // GET_CAPS want bits: the optional pushes this client can read.

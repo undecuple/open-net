@@ -109,6 +109,25 @@ func TestFileRoundTrip(t *testing.T) {
 	}
 }
 
+// A latest score (PutLatest) is saved: a worse score that replaced a better one comes back after a Close and a new open.
+func TestFilePutLatestIsSaved(t *testing.T) {
+	ctx := context.Background()
+	p := scorePath(t)
+	f, _, _ := openTest(t, p)
+	t0 := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	k := Key{"NPWR00002_00", 0}
+	f.PutLatest(ctx, k, false, Entry{OnlineID: "alice", Score: 100, At: t0})
+	f.PutLatest(ctx, k, false, Entry{OnlineID: "alice", Score: 40, At: t0.Add(time.Minute)})
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+	g, _, _ := openTest(t, p)
+	total, rows, _ := g.Range(ctx, k, 0, 10)
+	if total != 1 || len(rows) != 1 || rows[0].Score != 40 || !rows[0].At.Equal(t0.Add(time.Minute)) {
+		t.Fatalf("after reopen: total %d rows %+v, want alice at 40", total, rows)
+	}
+}
+
 // Writes happen only on a tick with something changed, never on each Put.
 func TestFileDebounce(t *testing.T) {
 	ctx := context.Background()

@@ -74,6 +74,7 @@ sits behind one mutex (`Server.mu`, `server/server.go:90`); the score store has 
 | Sign-in pass | `server/pass.go`: `checkPass`, `handleAuth`, `loadPassKeys`, `reloadPass`, `passAllows` |
 | Caps, peer keys | `server/caps.go` `capsFor`, `getCaps`; `server/peerkey.go` `peerAuth`, `peerKeyPush` |
 | Output queue | `server/output.go`: `clientOutput`, `send`, `writeOutput` (bounded, non-blocking) |
+| Latest score mode | `server/scores.go` `recordScore` (order 2 and 3), `server/store` `PutLatest`; tests `server/score_latest_test.go`, `store/storetest` "latest score stands", `TestFilePutLatestIsSaved` |
 | Search filter | `server/rooms.go` `searchRooms` (the optional flags mask and value; capability `capSearchFilter`); tests `server/search_filter_test.go` |
 | Invites | `server/invites.go`: `sendInvite`, `findPlayer`, `room.grant`, `room.invited` (SEND_INVITE, the INVITE push and the one-use grant for an invite-only room; capability `capInvites`, GET_CAPS want bit `wantInvite`); tests `server/invites_test.go` |
 | Matching2 calls | `server/matching2.go`: `setMemberData`, `getRoomsExternal`, `getUsers`, `visibleTo` (SET_MEMBER_DATA, GET_ROOMS_EXTERNAL, GET_USERS; capability `capMatching2`); tests `server/matching2_test.go`, `client/test_matching2.c` run by `server/client_matching2_test.go` |

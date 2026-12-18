@@ -1082,7 +1082,8 @@ enum {
     PSNR_CAP_COMPAT_KEY = 1u << 8, /**< SET_COMPAT_KEY: rooms match only players with the same key (see psnr_set_compat_key) */
     PSNR_CAP_NOTICE = 1u << 9,     /**< the server sends PSNR_NOTICE pushes to a client that asks with PSNR_WANT_NOTICE */
     PSNR_CAP_MATCHING2 = 1u << 10, /**< SET_MEMBER_DATA, GET_ROOMS_EXTERNAL and GET_USERS, and the PSNR_MEMBER_DATA push */
-    PSNR_CAP_SEARCH_FILTER = 1u << 12 /**< PSNR_SEARCH_ROOMS may end with a flags mask and value: `psnr_put32(b + 4, mask); psnr_put32(b + 8, value)` after `start u16 | max u16` (12 bytes in all). Only rooms whose flags AND mask equal value are listed; a value with a bit outside the mask is PSNR_E_BAD_REQUEST. A server from before the bit ignores the extra bytes and lists every room. */
+    PSNR_CAP_SEARCH_FILTER = 1u << 12, /**< PSNR_SEARCH_ROOMS may end with a flags mask and value: `psnr_put32(b + 4, mask); psnr_put32(b + 8, value)` after `start u16 | max u16` (12 bytes in all). Only rooms whose flags AND mask equal value are listed; a value with a bit outside the mask is PSNR_E_BAD_REQUEST. A server from before the bit ignores the extra bytes and lists every room. */
+    PSNR_CAP_SCORE_LATEST = 1u << 13 /**< PSNR_RECORD_SCORE order 2 (higher is better) and 3 (lower is better) keep each player's latest score, not the best. Put the order in byte 4 of the body (`board u32 | order u8 | score s64 | comment blob`). Before the bit, 2 and 3 acted as 0. */
 };
 
 /**

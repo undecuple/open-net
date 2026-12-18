@@ -51,6 +51,16 @@ type Store interface {
 	// never refused for a limit.
 	Put(ctx context.Context, k Key, ascending bool, e Entry) (rank uint32, err error)
 
+	// PutLatest is Put for a board that keeps each player's latest score, not
+	// their best: the new entry replaces the player's old one whether it is
+	// better or worse, and its At is the new time (so the tie-break is who
+	// reached the score last). Everything else is as for Put: ascending
+	// applies only when the call creates the board, the limits and ErrFull
+	// are the same, and the return is the player's rank after the call. A
+	// board may be written with Put and PutLatest alike; each call applies its
+	// own rule to the player's one entry.
+	PutLatest(ctx context.Context, k Key, ascending bool, e Entry) (rank uint32, err error)
+
 	// Range returns the board's entry count and up to count entries in rank
 	// order, starting offset entries from the top (offset 0 is rank 1). An
 	// offset past the end gives no rows. A missing board has total 0.

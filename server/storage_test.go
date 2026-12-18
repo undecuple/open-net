@@ -233,6 +233,9 @@ type failing struct{}
 var errDown = errors.New("database is down")
 
 func (failing) Put(context.Context, store.Key, bool, store.Entry) (uint32, error) { return 0, errDown }
+func (failing) PutLatest(context.Context, store.Key, bool, store.Entry) (uint32, error) {
+	return 0, errDown
+}
 func (failing) Range(context.Context, store.Key, int, int) (int, []store.Entry, error) {
 	return 0, nil, errDown
 }

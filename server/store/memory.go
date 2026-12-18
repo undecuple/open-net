@@ -111,6 +111,15 @@ func (b *board) rankOf(onlineID string) uint32 {
 }
 
 func (m *memory) Put(ctx context.Context, k Key, ascending bool, e Entry) (uint32, error) {
+	return m.put(ctx, k, ascending, false, e)
+}
+
+func (m *memory) PutLatest(ctx context.Context, k Key, ascending bool, e Entry) (uint32, error) {
+	return m.put(ctx, k, ascending, true, e)
+}
+
+// put records e: the player's best when latest is false, their latest when true.
+func (m *memory) put(ctx context.Context, k Key, ascending, latest bool, e Entry) (uint32, error) {
 	if err := ctx.Err(); err != nil {
 		return 0, err
 	}
@@ -146,7 +155,7 @@ func (m *memory) Put(ctx context.Context, k Key, ascending bool, e Entry) (uint3
 		b.add(&e)
 		m.entries++
 		m.changes++
-	} else if b.better(&e, old) {
+	} else if latest || b.better(&e, old) {
 		b.remove(old)
 		b.add(&e)
 		m.changes++

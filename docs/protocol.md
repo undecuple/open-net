@@ -310,6 +310,7 @@ is newer than GET_CAPS: a server from 0.13.0 or before ignores it, as it ignores
 | 8 | 0x100 | compatibility keys | always (from 0.13.0): SET_COMPAT_KEY is understood and rooms are matched by key, see [7.5](#75-compatibility-keys) |
 | 9 | 0x200 | notice | always (from 0.14.0): the server sends NOTICE to a client that sets `want` bit 0 |
 | 10 | 0x400 | matching2 calls | always (after 0.17.0): SET_MEMBER_DATA, GET_ROOMS_EXTERNAL and GET_USERS are understood, see [7.6](#76-matching2-calls) |
+| 13 | 0x2000 | latest score | always (after 0.17.0): RECORD_SCORE `order` 2 and 3 keep the player's latest score, see [8. Scores](#8-scores). Bits 11 and 12 are not assigned here. |
 | 12 | 0x1000 | search filter | always (after 0.17.0): SEARCH_ROOMS accepts a flags mask and value, see [7.2](#72-requests). Bit 11 is not assigned here. |
 | 11 | 0x800 | invites | always (after 0.17.0): SEND_INVITE is understood and the server sends INVITE to a client that sets `want` bit 1, see [7.7](#77-invites) |
 
@@ -603,10 +604,12 @@ The server logs the sizes of an invite and never its content.
 
 Scores are scoped to the title and the board, and use the title and name from HELLO.
 
-A board is keyed by (title, `board`). Each player keeps their best score only, and ties go to whoever set the score first.
+A board is keyed by (title, `board`). Each player keeps their best score only, and ties go to whoever set the score first. A board written with `order` 2 or 3 (GET_CAPS bit 13) keeps each player's **latest** score instead.
 
-**RECORD_SCORE.** `board u32`, `order u8`, `score s64`, `comment blob`. `order` 1 means lower is better; any other value
-behaves as 0, higher is better, and is not validated. The first RECORD_SCORE on a board sets its order. The comment is at
+**RECORD_SCORE.** `board u32`, `order u8`, `score s64`, `comment blob`. `order` 1 means lower is better and keeps the player's best; 2 is higher is better and 3 lower is better, both keeping the player's
+**latest** score: a worse score replaces a better one, the entry's time is the new one, and a tie goes to the score reached earlier (GET_CAPS bit 13;
+for a game whose rating or last result is the value to show, not the best). Any other value behaves as 0, higher is better with the best kept, and is not
+validated; before bit 13, 2 and 3 were among those values, so a title that sent one of them by accident now gets latest mode. The first RECORD_SCORE on a board sets its direction (lower or higher is better); each call applies its own keep rule to the player's one entry. The comment is at
 most 64 bytes, else ERROR 1. Reply SCORE_RECORDED with `rank u32`, the player's rank after recording, 1 for the best (their
 best stands if this one is worse). Memory store limits: 1000 titles, 1000 boards per title, 10000 players per board, 100000
 players across all boards; past them ERROR 6.
