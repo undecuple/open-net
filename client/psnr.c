@@ -1091,6 +1091,110 @@ int psnr_member_data_parse(const psnr_msg* m, psnr_member_data* out)
     return 1;
 }
 
+int psnr_room_access_parse(const psnr_msg* m, psnr_room_access* out)
+{
+    size_t i;
+    if (!m || !out || m->type != PSNR_ROOM_ACCESS || m->len != 1u + PSNR_ROOM_CODE_LEN) return 0;
+    if (m->data[0] > 1) return 0;
+    for (i = 0; i < PSNR_ROOM_CODE_LEN; i++) {
+        uint8_t b = m->data[1 + i];
+        if (m->data[0] == 0 ? b != 0 : b == 0) return 0;   /* a public room has no code; an invite-only room has all 8 symbols */
+    }
+    out->mode = m->data[0];
+    for (i = 0; i < PSNR_ROOM_CODE_LEN; i++) {
+        uint8_t b = m->data[1 + i];
+        out->code[i] = (b >= 0x21 && b <= 0x7E) ? (char)b : (b ? '?' : 0);
+    }
+    out->code[PSNR_ROOM_CODE_LEN] = 0;
+    return 1;
+}
+
+int psnr_score_recorded_parse(const psnr_msg* m, uint32_t* rank)
+{
+    if (!m || !rank || m->type != PSNR_SCORE_RECORDED || m->len != 4 || psnr_get32(m->data) == 0) return 0;
+    *rank = psnr_get32(m->data);
+    return 1;
+}
+
+int psnr_stream_ready_parse(const psnr_msg* m)
+{
+    return m && m->type == PSNR_STREAM_READY && m->len == 0;
+}
+
+int psnr_member_joined_parse(const psnr_msg* m, psnr_member_joined* out)
+{
+    size_t used;
+    if (!m || !out || m->type != PSNR_MEMBER_JOINED || m->len < 8) return 0;
+    if (!psnr_member_parse(m->data + 8, m->len - 8, &out->member, &used) || used != m->len - 8) return 0;
+    out->room_id = psnr_get64(m->data);
+    return 1;
+}
+
+int psnr_member_left_parse(const psnr_msg* m, psnr_member_left* out)
+{
+    if (!m || !out || m->type != PSNR_MEMBER_LEFT || m->len != 12) return 0;
+    out->room_id = psnr_get64(m->data);
+    out->member_id = psnr_get16(m->data + 8);
+    out->owner = psnr_get16(m->data + 10);
+    return 1;
+}
+
+int psnr_room_data_parse(const psnr_msg* m, psnr_room_data* out)
+{
+    size_t used;
+    if (!m || !out || m->type != PSNR_ROOM_DATA || m->len < 11 || m->data[8] > PSNR_ROOM_DATA_FLAGS) return 0;
+    if (!take_blob(m->data + 9, m->len - 9, &out->data, &out->data_len, &used) || used != m->len - 9) return 0;
+    if (m->data[8] == PSNR_ROOM_DATA_FLAGS && out->data_len != 4) return 0;
+    out->room_id = psnr_get64(m->data);
+    out->which = m->data[8];
+    return 1;
+}
+
+int psnr_room_msg_parse(const psnr_msg* m, psnr_room_msg* out)
+{
+    size_t used;
+    if (!m || !out || m->type != PSNR_ROOM_MSG || m->len < 14) return 0;
+    if (!take_blob(m->data + 12, m->len - 12, &out->data, &out->data_len, &used) || used != m->len - 12) return 0;
+    out->room_id = psnr_get64(m->data);
+    out->from = psnr_get16(m->data + 8);
+    out->to = psnr_get16(m->data + 10);
+    return 1;
+}
+
+int psnr_kicked_parse(const psnr_msg* m, uint64_t* room_id)
+{
+    if (!m || !room_id || m->type != PSNR_KICKED || m->len != 8) return 0;
+    *room_id = psnr_get64(m->data);
+    return 1;
+}
+
+int psnr_route_parse(const psnr_msg* m, psnr_route* out)
+{
+    if (!m || !out || m->type != PSNR_ROUTE || m->len != 13) return 0;
+    out->room_id = psnr_get64(m->data);
+    out->user = psnr_get32(m->data + 8);
+    out->flags = m->data[12];
+    return 1;
+}
+
+int psnr_peer_key_parse(const psnr_msg* m, psnr_peer_key* out)
+{
+    if (!m || !out || m->type != PSNR_PEER_KEY || m->len != 12u + PSNR_PEER_PUSH_KEY_LEN) return 0;
+    out->room_id = psnr_get64(m->data);
+    out->user = psnr_get32(m->data + 8);
+    memcpy(out->key, m->data + 12, PSNR_PEER_PUSH_KEY_LEN);
+    return 1;
+}
+
+int psnr_stream_offer_parse(const psnr_msg* m, psnr_stream_offer* out)
+{
+    if (!m || !out || m->type != PSNR_STREAM_OFFER || m->len != 10) return 0;
+    out->stream_id = psnr_get32(m->data);
+    out->from_user = psnr_get32(m->data + 4);
+    out->vport = psnr_get16(m->data + 8);
+    return 1;
+}
+
 int psnr_send_invite(psnr_client* c, const char* to, uint64_t room_id,
                     const void* subject, uint16_t subject_len,
                     const void* body, uint16_t body_len,

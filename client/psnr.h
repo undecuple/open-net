@@ -972,6 +972,179 @@ typedef struct {
  */
 int psnr_member_data_parse(const psnr_msg* m, psnr_member_data* out);
 
+/** @brief The length of a room's invite code in ROOM_ACCESS: 8 bytes. */
+#define PSNR_ROOM_CODE_LEN 8
+
+/** @brief The length of the key in a PEER_KEY push: 16 bytes. (Not the 32-byte peer key of psnr_peer.) */
+#define PSNR_PEER_PUSH_KEY_LEN 16
+
+/**
+ * @name Typed decoders for the rest of the room, route and relay messages
+ *
+ * Every decoder below follows the rules of the others in this group: it checks the message type and every length before
+ * it reads a field, a payload with a byte too few or too many gives 0, *out is meaningful only when the result is 1
+ * (after a 0 it may hold part of the message: do not read it), and pointers inside a result point into m's data, valid until
+ * psnr_msg_free. The layouts are in docs/protocol.md, sections 4.2 and 4.3.
+ * @{ */
+
+/** @brief A ROOM_ACCESS reply, decoded by psnr_room_access_parse. */
+typedef struct {
+    uint8_t mode;             /**< 0 public, 1 invite-only */
+    char    code[PSNR_ROOM_CODE_LEN + 1]; /**< the invite code, NUL-terminated; empty when mode is 0 */
+} psnr_room_access;
+
+/**
+ * @brief Decodes a ROOM_ACCESS reply (to PSNR_GET_ROOM_ACCESS or PSNR_SET_ROOM_ACCESS).
+ *
+ * The code comes out as the server sent it (the symbols are upper case; the server takes it back in any case). The text
+ * comes from the network: bytes outside 0x21 to 0x7E in it become '?'.
+ *
+ * @param m   The reply.
+ * @param out Receives the decoded reply.
+ * @return 1 ok, 0 bad (not 9 bytes, a mode over 1, a code with bytes in a public room, an invite-only room with no code,
+ *         or m is not a ROOM_ACCESS reply).
+ */
+int psnr_room_access_parse(const psnr_msg* m, psnr_room_access* out);
+
+/**
+ * @brief Decodes a SCORE_RECORDED reply (to PSNR_RECORD_SCORE).
+ *
+ * @param m    The reply.
+ * @param rank Receives the player's rank after recording (their best stands if the new score was worse).
+ * @return 1 ok, 0 bad (not 4 bytes, a rank of 0, or m is not a SCORE_RECORDED reply).
+ */
+int psnr_score_recorded_parse(const psnr_msg* m, uint32_t* rank);
+
+/**
+ * @brief Checks a STREAM_READY reply (to a stream leg, PSNR_STREAM_CONNECT or PSNR_STREAM_ACCEPT).
+ *
+ * It carries nothing after the request id; the reply only says the stream is open.
+ *
+ * @param m The reply.
+ * @return 1 ok, 0 bad (it has a payload, or m is not a STREAM_READY reply).
+ */
+int psnr_stream_ready_parse(const psnr_msg* m);
+
+/** @brief A MEMBER_JOINED push, decoded by psnr_member_joined_parse. */
+typedef struct {
+    uint64_t room_id;         /**< the room */
+    psnr_member member;       /**< who joined; its data points into the message */
+} psnr_member_joined;
+
+/**
+ * @brief Decodes a MEMBER_JOINED push.
+ * @param m   The push.
+ * @param out Receives the decoded push.
+ * @return 1 ok, 0 bad (short, bytes left over after the member, or m is not a MEMBER_JOINED push).
+ */
+int psnr_member_joined_parse(const psnr_msg* m, psnr_member_joined* out);
+
+/** @brief A MEMBER_LEFT push, decoded by psnr_member_left_parse. */
+typedef struct {
+    uint64_t room_id;         /**< the room */
+    uint16_t member_id;       /**< the member who left or was kicked */
+    uint16_t owner;           /**< the owner's member id after the leave */
+} psnr_member_left;
+
+/**
+ * @brief Decodes a MEMBER_LEFT push.
+ * @param m   The push.
+ * @param out Receives the decoded push.
+ * @return 1 ok, 0 bad (not 12 bytes, or m is not a MEMBER_LEFT push).
+ */
+int psnr_member_left_parse(const psnr_msg* m, psnr_member_left* out);
+
+/** @brief The `which` of a ROOM_DATA push: external data, internal data, or flags. */
+enum { PSNR_ROOM_DATA_EXTERNAL = 0, PSNR_ROOM_DATA_INTERNAL = 1, PSNR_ROOM_DATA_FLAGS = 2 };
+
+/** @brief A ROOM_DATA push, decoded by psnr_room_data_parse. */
+typedef struct {
+    uint64_t room_id;         /**< the room */
+    uint8_t  which;           /**< a PSNR_ROOM_DATA_* value */
+    const uint8_t* data;      /**< the new value; points into the message; 4 bytes (a big-endian u32) for PSNR_ROOM_DATA_FLAGS */
+    uint16_t data_len;        /**< length of data in bytes */
+} psnr_room_data;
+
+/**
+ * @brief Decodes a ROOM_DATA push.
+ * @param m   The push.
+ * @param out Receives the decoded push.
+ * @return 1 ok, 0 bad (short, bytes left over, a `which` over 2, flags that are not 4 bytes, or m is not a ROOM_DATA push).
+ */
+int psnr_room_data_parse(const psnr_msg* m, psnr_room_data* out);
+
+/** @brief A ROOM_MSG push, decoded by psnr_room_msg_parse. */
+typedef struct {
+    uint64_t room_id;         /**< the room */
+    uint16_t from;            /**< the sender's member id */
+    uint16_t to;              /**< the receiver's member id; 0 when the message went to everyone else */
+    const uint8_t* data;      /**< the message; points into the message */
+    uint16_t data_len;        /**< length of data in bytes */
+} psnr_room_msg;
+
+/**
+ * @brief Decodes a ROOM_MSG push.
+ * @param m   The push.
+ * @param out Receives the decoded push.
+ * @return 1 ok, 0 bad (short, bytes left over, or m is not a ROOM_MSG push).
+ */
+int psnr_room_msg_parse(const psnr_msg* m, psnr_room_msg* out);
+
+/**
+ * @brief Decodes a KICKED push: this player was removed from a room.
+ * @param m       The push.
+ * @param room_id Receives the room.
+ * @return 1 ok, 0 bad (not 8 bytes, or m is not a KICKED push).
+ */
+int psnr_kicked_parse(const psnr_msg* m, uint64_t* room_id);
+
+/** @brief A ROUTE push, decoded by psnr_route_parse. */
+typedef struct {
+    uint64_t room_id;         /**< the room */
+    uint32_t user;            /**< the member's user id */
+    uint8_t  flags;           /**< PSNR_ROUTE_* bits; bits that are not defined are passed on as sent */
+} psnr_route;
+
+/**
+ * @brief Decodes a ROUTE push (how to reach a member: see PSNR_ROUTE_STREAM_RELAY).
+ * @param m   The push.
+ * @param out Receives the decoded push.
+ * @return 1 ok, 0 bad (not 13 bytes, or m is not a ROUTE push).
+ */
+int psnr_route_parse(const psnr_msg* m, psnr_route* out);
+
+/** @brief A PEER_KEY push, decoded by psnr_peer_key_parse. */
+typedef struct {
+    uint64_t room_id;         /**< the room */
+    uint32_t user;            /**< the member's user id the key is shared with */
+    uint8_t  key[PSNR_PEER_PUSH_KEY_LEN]; /**< the key; a secret: keep it out of logs and clear it when done */
+} psnr_peer_key;
+
+/**
+ * @brief Decodes a PEER_KEY push (see PSNR_CAP_PEER_KEYS).
+ * @param m   The push.
+ * @param out Receives the decoded push.
+ * @return 1 ok, 0 bad (not 28 bytes, or m is not a PEER_KEY push).
+ */
+int psnr_peer_key_parse(const psnr_msg* m, psnr_peer_key* out);
+
+/** @brief A STREAM_OFFER push, decoded by psnr_stream_offer_parse. */
+typedef struct {
+    uint32_t stream_id;       /**< the stream to accept with PSNR_STREAM_ACCEPT */
+    uint32_t from_user;       /**< the user id of the player who opened it */
+    uint16_t vport;           /**< the virtual port the sender asked for */
+} psnr_stream_offer;
+
+/**
+ * @brief Decodes a STREAM_OFFER push.
+ * @param m   The push.
+ * @param out Receives the decoded push.
+ * @return 1 ok, 0 bad (not 10 bytes, or m is not a STREAM_OFFER push).
+ */
+int psnr_stream_offer_parse(const psnr_msg* m, psnr_stream_offer* out);
+
+/** @} */
+
 /** @brief The longest SEND_INVITE subject (54 bytes), body (512) and attachment (1024); the server answers PSNR_E_BAD_REQUEST for more. */
 #define PSNR_INVITE_SUBJECT_MAX 54
 #define PSNR_INVITE_BODY_MAX 512
