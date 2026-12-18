@@ -2,7 +2,7 @@
 
 An index of the pages in this folder and the READMEs in the other folders, grouped by what you want to do. open-net has
 no account of its own. Players and operators choose which servers to use; the project runs one public server,
-[open-net official](https://re-psn.undecuple.com/). The [project README](../README.md) has the overview.
+[open-net official](https://open-net.undecuple.com/). The [project README](../README.md) has the overview.
 
 ## Where to start
 

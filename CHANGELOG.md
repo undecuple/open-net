@@ -16,6 +16,9 @@ All notable changes to this project are documented here. The format follows
   `/etc/open-net/open-net.env`), so an existing install keeps its settings when it switches units. `.gitignore` and the
   Docker build's ignore file list the old `re-psn.env`, `docker/re-psn.public.env` and old build outputs again, so an
   existing settings file with a token can't be committed or sent into an image build.
+- Docs: the public server's page is now open-net.undecuple.com (re-psn.undecuple.com still works as an alias), in the
+  README, the documentation index, the public-server page and the rename page. The repository check no longer allows the
+  old host name outside the changelog and the rename page.
 - Client: the pair kit could fail a healthy connection at once. A reply or push handled during a step set the punch or
   phase start time after that step had read the clock, and the unsigned elapsed-time check then wrapped around. Direct-only
   pairs failed with `PSNR_PAIR_E_PUNCH`, a host could fail with `PSNR_PAIR_E_SERVER` before its room code arrived, and

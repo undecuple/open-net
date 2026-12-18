@@ -5,7 +5,7 @@ Recommended settings for an open-net server that is open to the internet, not on
 not change that. It lists what to set, what to leave off and what stays your problem when anyone can connect. The flags
 are in [running.md](running.md); this page only recommends values.
 
-This is for a host who chooses to expose their own server. The project's own public server, [open-net official](https://re-psn.undecuple.com/), is run the same way.
+This is for a host who chooses to expose their own server. The project's own public server, [open-net official](https://open-net.undecuple.com/), is run the same way.
 
 After setup, see [Operating a public server](operating.md) for room watching, moderation and day-to-day checks.
 

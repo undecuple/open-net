@@ -578,7 +578,7 @@ There is also a Discord server with a forum for open-net players and hosts: [joi
 not affiliated with Sony. Bug reports still belong in [issues](https://github.com/undecuple/open-net/issues).
 
 The project also runs a public server, open-net official, for anyone who wants to play without hosting: see
-[re-psn.undecuple.com](https://re-psn.undecuple.com/) for how to join, its rules and what it logs. It is a test server for now, and
+[open-net.undecuple.com](https://open-net.undecuple.com/) for how to join, its rules and what it logs. It is a test server for now, and
 rooms and scores may be reset. Any other server is run by its own host.
 
 | Document | What is in it |

@@ -19,6 +19,7 @@ Nothing about the protocol changes: games, ports and servers from before the ren
 | Docker Compose public settings `docker/re-psn.public.env` | `docker/open-net.public.env` | rename the file when you update the compose file; Compose stops with an error if it is missing |
 | `github.com/undecuple/re-psn` | `github.com/undecuple/open-net` | GitHub redirects the repository, clones and links |
 | Project site `undecuple.github.io/re-psn/` | `undecuple.github.io/open-net/` | not redirected: update bookmarks |
+| Public server page `re-psn.undecuple.com` | `open-net.undecuple.com` | the old name still works as an alias |
 
 ## What does not change
 

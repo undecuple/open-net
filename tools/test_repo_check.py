@@ -494,14 +494,14 @@ updates:
         self.assertIn("tools/gen.py:1: old name 're_psn'", err)
 
     def test_allowlisted_line_passes(self):
-        self.write("docs/guide.md", "# Guide\nSee [open-net official](https://re-psn.undecuple.com/).\nopen-net (formerly re-psn) began as a fork.\n"
+        self.write("docs/guide.md", "# Guide\nSee [open-net official](https://open-net.undecuple.com/).\nopen-net (formerly re-psn) began as a fork.\n"
                    "Old header: re-psn-app-grant-v1\nSee [Renamed from re-psn](renamed.md).\n")
         self.write("docs/renamed.md", "# Renamed from re-psn\n")
         self.track()
         self.good()
 
     def test_allowed_text_does_not_hide_another_old_name_on_its_line(self):
-        self.write("docs/guide.md", "# Guide\nre-psn.undecuple.com is fine, but re-psn alone is not.\n")
+        self.write("docs/guide.md", "# Guide\nre-psn-app-grant-v1 is fine, but re-psn alone is not.\n")
         self.track()
         self.bad("docs/guide.md:2: old name 're-psn'")
 
