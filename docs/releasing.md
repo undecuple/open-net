@@ -44,12 +44,12 @@ checked on the way. Pre-releases come often and on no schedule, whenever there i
 2. On a new branch with a clean working tree, look at the bump, then make it:
 
    ```sh
-   scripts/bump-version.sh --dry-run 0.2.0   # prints the diff, writes nothing
-   scripts/bump-version.sh 0.2.0
+   scripts/bump-version.sh --dry-run X.Y.Z   # prints the diff, writes nothing
+   scripts/bump-version.sh X.Y.Z
    ```
 
    It changes exactly five files: `VERSION`, the `var version` default in `server/main.go` and in `app/cmd/open-net-app/main.go`, `CHANGELOG.md` (the
-   Unreleased entries move under `## [0.2.0] - <today, UTC>`, a fresh empty Unreleased stays above, and an
+   Unreleased entries move under `## [X.Y.Z] - <today, UTC>`, a fresh empty Unreleased stays above, and an
    `[Unreleased]: .../compare/...` link moves on if the file has one) and the version span in `README.md`. It refuses a
    version that is not `X.Y.Z` or not newer than `VERSION`, an empty Unreleased section, a CHANGELOG whose newest version
    is not `VERSION`, and a dirty working tree. `--date YYYY-MM-DD` sets the heading's date. It writes the five files
@@ -62,7 +62,7 @@ checked on the way. Pre-releases come often and on no schedule, whenever there i
 
    ```sh
    scripts/check-release.sh
-   scripts/release-notes.sh 0.2.0
+   scripts/release-notes.sh X.Y.Z
    ```
 
 4. Commit the five files and the regenerated ones by name as one commit (ten files for 0.16.0), with nothing else in it,
@@ -70,8 +70,8 @@ checked on the way. Pre-releases come often and on no schedule, whenever there i
 5. Tag the merge commit on `main`, and only with the maintainer's word:
 
    ```sh
-   git tag -a v0.2.0 -m v0.2.0 <merge commit>
-   git push origin v0.2.0
+   git tag -a vX.Y.Z -m vX.Y.Z <merge commit>
+   git push origin vX.Y.Z
    ```
 
 6. The tag starts [`.github/workflows/release.yml`](../.github/workflows/release.yml). It first runs
