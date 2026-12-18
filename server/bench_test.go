@@ -168,20 +168,102 @@ var benchOps = []benchOp{
 	}},
 }
 
+// benchRun sends b.N requests, back to back, from the clients in cs, each running step in its own goroutine, and reports
+// ops/s and the p50 and p99 of the latencies step returns.
+func benchRun(b *testing.B, cs []*benchConn, step func(c *benchConn, rng *rand.Rand) (time.Duration, error)) {
+	var next atomic.Int64
+	lats := make([][]time.Duration, len(cs))
+	var wg sync.WaitGroup
+	var firstErr atomic.Value
+	b.ResetTimer()
+	begin := time.Now()
+	for i, c := range cs {
+		wg.Add(1)
+		go func(i int, c *benchConn) {
+			defer wg.Done()
+			rng := rand.New(rand.NewSource(int64(i)))
+			for next.Add(1) <= int64(b.N) {
+				d, err := step(c, rng)
+				if err != nil {
+					firstErr.CompareAndSwap(nil, err)
+					return
+				}
+				lats[i] = append(lats[i], d)
+			}
+		}(i, c)
+	}
+	wg.Wait()
+	wall := time.Since(begin)
+	b.StopTimer()
+	if err, _ := firstErr.Load().(error); err != nil {
+		b.Fatal(err)
+	}
+	var all []time.Duration
+	for _, l := range lats {
+		all = append(all, l...)
+	}
+	sort.Slice(all, func(i, j int) bool { return all[i] < all[j] })
+	at := func(q float64) float64 { return float64(all[int(q*float64(len(all)-1))]) / 1e3 }
+	b.ReportMetric(float64(len(all))/wall.Seconds(), "ops/s")
+	b.ReportMetric(at(0.50), "p50-µs")
+	b.ReportMetric(at(0.99), "p99-µs")
+}
+
+// benchServer starts an in-process server for one sub-benchmark.
+func benchServer(b *testing.B) string {
+	s := NewServer(100000, false)
+	s.log = newLogger(io.Discard, levelFor(false), "text")
+	s.maxPerAddr, s.maxConns, s.maxReqRate = 5000, 5000, 0
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		b.Fatal(err)
+	}
+	go s.Serve(ln)
+	b.Cleanup(func() { ln.Close() })
+	return ln.Addr().String()
+}
+
+// BenchmarkJoinRoomSize is JOIN_ROOM into rooms that already hold size-1 members, with 10 rooms and one joining client
+// for each, so the cost is that of one join into a room of that size and not of 100 clients queueing at one room. The
+// other members are connections that read and discard what they are sent. Each client leaves again, untimed.
+func BenchmarkJoinRoomSize(b *testing.B) {
+	for _, size := range []int{2, 4, 8, 16, 32, 64, 128, 255} {
+		b.Run(fmt.Sprintf("size=%d", size), func(b *testing.B) {
+			addr := benchServer(b)
+			const rooms = 10
+			cs := make([]*benchConn, rooms)
+			rids := make([]uint64, rooms)
+			for r := 0; r < rooms; r++ {
+				owner := benchConnect(b, addr, fmt.Sprintf("bj-o%02d", r), 3000)
+				rids[r] = owner.must(b, msgCreateRoom, benchRoom(uint8(size)), msgRoomJoined).u64()
+				go benchDrain(owner.conn)
+				for f := 0; f < size-2; f++ {
+					filler := benchConnect(b, addr, fmt.Sprintf("bj-f%02d-%03d", r, f), 3000)
+					filler.must(b, msgJoinRoom, capJoinBody(rids[r], []byte("f")), msgRoomJoined)
+					go benchDrain(filler.conn)
+				}
+				cs[r] = benchConnect(b, addr, fmt.Sprintf("bj-j%02d", r), 4000)
+				cs[r].room = rids[r]
+			}
+			benchRun(b, cs, func(c *benchConn, rng *rand.Rand) (time.Duration, error) {
+				d, err := timed(c, msgJoinRoom, capJoinBody(c.room, []byte("m")), msgRoomJoined)
+				if err != nil {
+					return d, err
+				}
+				if rt, _, err := c.call(msgLeaveRoom, skLeaveBody(c.room)); err != nil || rt != msgOK {
+					return d, fmt.Errorf("leave: type 0x%02X, %v", rt, err)
+				}
+				return d, nil
+			})
+		})
+	}
+}
+
 func BenchmarkServer(b *testing.B) {
 	for _, op := range benchOps {
 		for _, n := range []int{1, 10, 100} {
 			b.Run(fmt.Sprintf("%s/clients=%d", op.name, n), func(b *testing.B) {
-				s := NewServer(100000, false)
-				s.log = newLogger(io.Discard, levelFor(false), "text")
-				s.maxPerAddr, s.maxConns, s.maxReqRate = 5000, 5000, 0
-				ln, err := net.Listen("tcp", "127.0.0.1:0")
-				if err != nil {
-					b.Fatal(err)
-				}
-				go s.Serve(ln)
-				b.Cleanup(func() { ln.Close() })
-				addr := ln.Addr().String()
+				addr := benchServer(b)
 
 				cs := make([]*benchConn, n)
 				for i := range cs {
@@ -189,42 +271,7 @@ func BenchmarkServer(b *testing.B) {
 				}
 				step := op.setup(b, addr, cs)
 
-				var next atomic.Int64
-				lats := make([][]time.Duration, n)
-				var wg sync.WaitGroup
-				var firstErr atomic.Value
-				b.ResetTimer()
-				begin := time.Now()
-				for i, c := range cs {
-					wg.Add(1)
-					go func(i int, c *benchConn) {
-						defer wg.Done()
-						rng := rand.New(rand.NewSource(int64(i)))
-						for next.Add(1) <= int64(b.N) {
-							d, err := step(c, rng)
-							if err != nil {
-								firstErr.CompareAndSwap(nil, err)
-								return
-							}
-							lats[i] = append(lats[i], d)
-						}
-					}(i, c)
-				}
-				wg.Wait()
-				wall := time.Since(begin)
-				b.StopTimer()
-				if err, _ := firstErr.Load().(error); err != nil {
-					b.Fatal(err)
-				}
-				var all []time.Duration
-				for _, l := range lats {
-					all = append(all, l...)
-				}
-				sort.Slice(all, func(i, j int) bool { return all[i] < all[j] })
-				at := func(q float64) float64 { return float64(all[int(q*float64(len(all)-1))]) / 1e3 }
-				b.ReportMetric(float64(len(all))/wall.Seconds(), "ops/s")
-				b.ReportMetric(at(0.50), "p50-µs")
-				b.ReportMetric(at(0.99), "p99-µs")
+				benchRun(b, cs, step)
 			})
 		}
 	}

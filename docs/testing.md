@@ -183,6 +183,31 @@ goroutines compete with them for the same threads. The numbers are for comparing
 back to back; they are not a promise about any other machine, and a run on a busy machine is not comparable. Spread between
 runs is up to about 20% for the ops/s, and more for message at 10 and 100 clients.
 
+**Join by room size.** The join row above is the worst case: 100 clients into one room. `BenchmarkJoinRoomSize` joins into rooms
+that already hold size-1 members, with 10 rooms and one joining client each (the other members read and discard what they are
+sent), and the client leaves again untimed. Same machine and method as above (10000 requests, median of 3):
+
+| Room size after the join | ops/s | ops/s, range of 3 | p50 µs | p99 µs |
+|---|---|---|---|---|
+| 2 | 52,616 | 41,759-60,320 | 76 | 280 |
+| 4 | 25,643 | 23,854-28,690 | 177 | 735 |
+| 8 | 12,734 | 12,653-12,973 | 296 | 1,886 |
+| 16 | 6,887 | 6,587-6,953 | 551 | 3,159 |
+| 32 | 3,370 | 3,242-3,478 | 1,076 | 6,380 |
+| 64 | 1,748 | 1,668-2,659 | 2,121 | 11,166 |
+| 128 | 1,378 | 1,368-1,413 | 2,187 | 14,225 |
+| 255 | 683 | 681-697 | 4,720 | 25,675 |
+
+The R&C titles' rooms hold 2 or 4 (the CreateJoinRoom `maxSlot` in the Matching2 surface read); at those sizes a join takes
+76 to 177 µs at p50 and under 1 ms at p99. The cost is linear in the room's size, about 20 µs a member for a join and its leave:
+a join answers with the member list and sends MEMBER_JOINED to every member, and the leave sends MEMBER_LEFT to every member.
+A CPU profile of the 100-clients-in-one-room case (`-cpuprofile`) puts 66% of the time in the per-client writer, almost all of
+it in the `write` system call, and under 2% in the join logic (`joinRoom`); the rest is the load generator reading. So the cost
+is one TCP write per member per event, which the protocol requires, and not something to remove in the server's code. The
+writer sends one frame per write; a join sends each member one frame, so batching frames would not change it. No optimization
+was made, because rooms of 2 to 4 are not slowed by it. If a title ever needs rooms of 64 or more with frequent joins, this is
+the table to look at first.
+
 Checked that it measures what it says: a 500 µs sleep planted in the SEARCH_ROOMS handler took search at 1 client from 71 µs
 to 1,191 µs at p50 and from 12,771 to 836 ops/s, and left score at 1 client in the same range (32,010 ops/s in that shorter run of 5000 requests, against 40,439).
 
