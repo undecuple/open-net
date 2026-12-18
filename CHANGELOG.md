@@ -329,6 +329,7 @@ All notable changes to this project are documented here. The format follows
   - `tools/loopback.py` reports its five required tests, not four.
   - The code map names the relay's `watchLeg` and `awaitAcceptOr`, and the lockstep kit's sources and CMake target.
   - The server drops an unused UDP punch constant.
+- Docs: [docs/windows.md](docs/windows.md) says in plain words what is checked on Windows (CI tests, MSVC compile) and what is not (running the server or the C client, the window and links, a real game, file privacy, signing), with a checklist for a real Windows test run. No code or setting changed.
 - App: clearer wording. The welcome heading is "Connect to a server, run one, or both." Every address box is
   "Game server (host and port)" beside "Status page (optional)". The rooms checkbox says it checks every 30 seconds,
   and its note gives the 1, 2 and 5 minute waits after a failed check. "Game ID" is "title communication ID" as in the

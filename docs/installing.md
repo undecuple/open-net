@@ -160,6 +160,7 @@ preselect Play); `--no-links` leaves that handler out. See [Add-server links](..
 
 These examples use PowerShell 7 and the paths from the [current script](../scripts/install.ps1).
 Pin the same version as the downloaded script. See [earlier filenames](renamed.md#what-does-not-change).
+What is and is not checked on Windows, and a checklist for a real test run, are in [windows.md](windows.md).
 
 ```powershell
 pwsh -NoProfile -File install.ps1               # the newest vX.Y.Z release (nightly builds skipped), into %LOCALAPPDATA%\open-net\bin
