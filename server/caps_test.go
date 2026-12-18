@@ -29,7 +29,7 @@ func TestCapsDefault(t *testing.T) {
 	if want := uint32(capAlways | capProbe); bits != want {
 		t.Fatalf("bits = %#x, want %#x (no relay, no discovery)", bits, want)
 	}
-	if bits != 0x7F1F { // the wire values: compatibility keys are bit 8 (0x100), notice is bit 9 (0x200), Matching2 calls bit 10 (0x400), invites bit 11 (0x800), the search filter bit 12 (0x1000)
+	if bits != 0x7F1F { // the wire values: compatibility keys are bit 8 (0x100), notice is bit 9 (0x200), Matching2 calls bit 10 (0x400), invites bit 11 (0x800), the search filter bit 12 (0x1000), the latest score bit 13 (0x2000), the users room bit 14 (0x4000)
 		t.Fatalf("bits = %#x, want 0x7F1F", bits)
 	}
 	if v != version || v == "" {

@@ -310,13 +310,13 @@ is newer than GET_CAPS: a server from 0.13.0 or before ignores it, as it ignores
 | 8 | 0x100 | compatibility keys | always (from 0.13.0): SET_COMPAT_KEY is understood and rooms are matched by key, see [7.5](#75-compatibility-keys) |
 | 9 | 0x200 | notice | always (from 0.14.0): the server sends NOTICE to a client that sets `want` bit 0 |
 | 10 | 0x400 | matching2 calls | always (after 0.17.0): SET_MEMBER_DATA, GET_ROOMS_EXTERNAL and GET_USERS are understood, see [7.6](#76-matching2-calls) |
-| 14 | 0x4000 | users with room | always (after 0.17.0): GET_USERS may end with a flags byte and then returns each player's room id, see [7.6](#76-matching2-calls). Bits 11 to 13 are not assigned here. |
-| 13 | 0x2000 | latest score | always (after 0.17.0): RECORD_SCORE `order` 2 and 3 keep the player's latest score, see [8. Scores](#8-scores). Bits 11 and 12 are not assigned here. |
-| 12 | 0x1000 | search filter | always (after 0.17.0): SEARCH_ROOMS accepts a flags mask and value, see [7.2](#72-requests). Bit 11 is not assigned here. |
 | 11 | 0x800 | invites | always (after 0.17.0): SEND_INVITE is understood and the server sends INVITE to a client that sets `want` bit 1, see [7.7](#77-invites) |
+| 12 | 0x1000 | search filter | always (after 0.17.0): SEARCH_ROOMS accepts a flags mask and value, see [7.2](#72-requests). |
+| 13 | 0x2000 | latest score | always (after 0.17.0): RECORD_SCORE `order` 2 and 3 keep the player's latest score, see [8. Scores](#8-scores). |
+| 14 | 0x4000 | users with room | always (after 0.17.0): GET_USERS may end with a flags byte and then returns each player's room id, see [7.6](#76-matching2-calls). |
 
 Bit 7 needs `-relay` as well as `-require-pass relay`. Under connect mode, before AUTH, `bits` is 0x80 or 0 and the
-version blob is empty; the whole set is returned after AUTH. A server with no optional settings answers 0xF1F. A `want` sent before AUTH is kept for after it: if it sets
+version blob is empty; the whole set is returned after AUTH. A server with no optional settings answers 0x7F1F. A `want` sent before AUTH is kept for after it: if it sets
 bit 0 and a notice is kept, the first AUTH that is accepted sends that notice immediately before its OK.
 
 Only bit 5 says whether this player can use the relay now. A client MUST NOT treat any capability bit, or an ERROR 1 in
