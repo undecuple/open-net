@@ -11,6 +11,7 @@ missing tests, skips, failed builds and timeouts fail the command.
 - [Isolation and cleanup](#isolation-and-cleanup)
 - [Limits](#limits)
 - [Room delivery ordering](#room-delivery-ordering)
+- [Fuzzing the Go client](#fuzzing-the-go-client)
 - [Coverage of the code that reads input or checks rights](#coverage-of-the-code-that-reads-input-or-checks-rights)
 - [Throughput and latency baseline](#throughput-and-latency-baseline)
 - [Windows build of the C client (MinGW and Wine)](#windows-build-of-the-c-client-mingw-and-wine)
@@ -89,6 +90,49 @@ kicks a member. It checks the remaining client's event order against room state.
 limits, the in-flight frame, payload ownership, a legal default-limit peer-key burst, write failures and shutdown.
 The TCP slow-member test also checks that a client which stops reading is removed while other clients remain usable.
 These checks use synthetic clients and controlled local sockets; real games and router behavior need separate runs.
+
+## Fuzzing the Go client
+
+`app/internal/client/fuzz_test.go` has native Go fuzz targets (`testing.F`) for what the app's client reads from a
+server and from the network. Plain `go test` runs each one on its seeds, so the seeds are part of the normal suite;
+to fuzz one for a while:
+
+```sh
+cd app
+go test -run '^$' -fuzz '^FuzzDecodeReply$' -fuzztime 60s ./internal/client
+```
+
+| Target | What it feeds | What must hold |
+|---|---|---|
+| `FuzzDecodeReply` | any bytes to each reply decoder (HELLO_ACK, AUTH, ROOM_JOINED, ROOM_LIST, RANKING, CAPS) | no panic; accepts what a reference written here from the field lists in `docs/protocol.md` accepts, reads the same fields, leaves the same bytes over; every shorter prefix is refused |
+| `FuzzDecodePush` | any push type with any payload | the same, for the four decoded pushes; other types come back unchanged and as a copy; a notice's text is valid UTF-8, printable, at most 200 bytes |
+| `FuzzCleanNotice` | any bytes to the notice cleaner | the same promise, stable on its own output, clean text passes through |
+| `FuzzReadFrame` | any byte stream to the frame reader | a frame has the length its header says and uses nothing past it; write then read gives it back; a cut frame is an error |
+| `FuzzParseDiscoverReply` | any datagram, nonce and sender to the LAN discovery parser | taken only when 52 bytes with the magic, type, nonce and an IPv4 sender; text fields printable ASCII, nothing after a NUL |
+| `FuzzApply` | a stream of pushes onto a room | pushes about another room change nothing; a member list, a copy of the room or a route map the caller held is never written into; owner flags follow the owner; at most 255 members |
+| `FuzzConnReplies` | arbitrary frames as the answer to one request on a pipe | the call ends, a well-formed CAPS reply is always taken, `Close` returns, the events channel closes |
+| `FuzzEncode` | arbitrary values for HELLO, CREATE_ROOM and RECORD_SCORE | a request that passes its own check fits a frame and reads back field by field; one within the limits is not refused |
+
+A reply may carry bytes after its last field; the Go decoders ignore them, as protocol.md allows for later versions
+(the C client's decoders are stricter, see "Fuzzing the C client" where that branch is merged).
+
+**Calibration.** The targets were run against 20 planted faults in the decoders, encoders, frame reader, discovery
+parser, `Apply` and the read loop (a limit off by one, a field of the wrong width, a length masked, a nonce not checked,
+a buffer shared, a swapped pair of blobs, a request id left in a reply, and so on), each put in by hand and removed. The
+seeds of the fuzz targets alone catch 19 of the 20 (checked with `-run '^Fuzz'`, so the older plain tests do not help);
+the twentieth, a member limit one too high, needs fuzzing and is found in about 30 s. Three plants first survived, and each
+showed a missing check in a target (a frame whose payload is not the header's length, a push for another room that was
+taken, an error accepted where a well-formed reply was owed); those checks and their seeds were added and the three are
+now caught.
+
+**What it found.** `Room.Apply` rewrote storage a caller still held (a MEMBER_LEFT filtered the member list in place; a
+join wrote into a shared array; a route wrote into a shared map), and a reply that arrived just before the server hung up
+could be lost to a random choice in `call`. Both are fixed, each with a plain test that fails on the old code
+(`TestApplyLeavesHeldListsAlone`, `TestReplyBeforeHangUpIsNotLost`).
+
+**Cannot see.** The reference and the decoder share one reading of the layouts, so a mistake in `docs/protocol.md` itself
+is not found here. The targets do not cross a real socket for the decoders (the conformance tests do), and a hostile server's
+timing (slow, stalled, one byte at a time) is not modelled beyond a reply followed by a hang-up.
 
 ## Coverage of the code that reads input or checks rights
 

@@ -6,6 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+- Tests: native Go fuzz targets for the app client's reply decoders, push decoders, frame reader, LAN discovery parser, `Room.Apply`, the read loop and the request encoders, each checked against a reference written from the protocol field lists and calibrated with planted faults (docs/testing.md, "Fuzzing the Go client").
 - **Fixed (Go client library): a reply followed at once by a hang-up could be lost.** A server that answered a request and closed the connection straight away (an ERROR and then a close, say) could make the call return "connection ended" instead of the reply, because the reply and the end of the connection were both ready and the wait picked one at random. A call now takes a reply that is already queued before it reports the end. Found by `FuzzConnReplies`.
 - **Fixed (Go client library): `Room.Apply` rewrote lists a caller still held.** A MEMBER_LEFT filtered the member list in place, so a slice read earlier or a copy of the room saw members shifted and owner flags changed under it (a data race if another goroutine read it); a MEMBER_JOINED could write into spare room in an array that copies of the room share, and a ROUTE wrote into a map they share. `Apply` now builds a new list or map each time, and a join into a room that already lists 255 members (the most ROOM_JOINED can carry) is refused. Found by `FuzzApply`.
 - App: the friend service origin in `[social] origin` and in the friend client no longer accepts an origin ending in `#`
