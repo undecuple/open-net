@@ -87,13 +87,20 @@ class DocsIndexTest(unittest.TestCase):
     def test_header_scan(self):
         api = {r["name"]: r for r in index.scan_headers(ROOT)}
         self.assertEqual({r["path"] for r in api.values()}, set(index.HEADERS))
-        for name, header, line, kind in [
-            ("psnr_room_broadcast", "psnr_room.h", 300, "function"),
-            ("PSNR_ROOM_RELAY_ONLY", "psnr_room.h", 80, "enum"),
-            ("PSNR_LS_MAX_DELAY", "psnr_lockstep.h", 59, "define"),
-            ("PSNR_MAX_QUEUED_MSGS", "psnr.h", 674, "define"),
-            ("psnr_connect", "psnr.h", 215, "function"),
+        # The expected line is found in the header itself (the first line, outside comments, that declares the name),
+        # so a comment added above a declaration does not break this test, while a scanner that reports another line does.
+        patterns = {"define": r"^\s*#\s*define\s+{}\b", "enum": r"^\s*{}\b", "function": r"\b{}\s*\("}
+        for name, header, kind in [
+            ("psnr_room_broadcast", "psnr_room.h", "function"),
+            ("PSNR_ROOM_RELAY_ONLY", "psnr_room.h", "enum"),
+            ("PSNR_LS_MAX_DELAY", "psnr_lockstep.h", "define"),
+            ("PSNR_MAX_QUEUED_MSGS", "psnr.h", "define"),
+            ("psnr_connect", "psnr.h", "function"),
         ]:
+            lines = (ROOT / "client" / header).read_text(encoding="utf-8").splitlines()
+            pattern = re.compile(patterns[kind].format(re.escape(name)))
+            line = next(i + 1 for i, text in enumerate(lines)
+                        if pattern.search(text) and not text.lstrip().startswith(("*", "//", "/*")))
             row = api[name]
             self.assertEqual((row["path"], row["line"], row["symbol"]), ("client/" + header, line, kind))
             self.assertIn(name, (ROOT / row["path"]).read_text(encoding="utf-8").splitlines()[line - 1])
