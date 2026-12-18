@@ -186,6 +186,57 @@ func TestSocialTwoRelaysConsentPersistenceAndRestore(t *testing.T) {
 		t.Fatal("unfriend not mutual", v)
 	}
 }
+
+// connCount counts the connections a transport has open, so a test can wait until it has really closed them. The
+// transport returns a connection to its idle pool a moment after the reply has been read, so CloseIdleConnections right
+// after a call can run first and leave the connection open; the next call then reuses it, with no new handshake and so
+// nothing to resume.
+type connCount struct {
+	tr   *http.Transport
+	open atomic.Int32
+}
+type trackedConn struct {
+	net.Conn
+	once sync.Once
+	n    *atomic.Int32
+}
+
+func (c *trackedConn) Close() error {
+	c.once.Do(func() { c.n.Add(-1) })
+	return c.Conn.Close()
+}
+
+// countConns must be called before the transport's first request.
+func countConns(tr *http.Transport) *connCount {
+	c := &connCount{tr: tr}
+	dial := tr.DialContext
+	tr.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
+		conn, err := dial(ctx, network, addr)
+		if err != nil {
+			return nil, err
+		}
+		c.open.Add(1)
+		return &trackedConn{Conn: conn, n: &c.open}, nil
+	}
+	return c
+}
+
+// closeIdle closes the transport's idle connections and waits until none is open: the one just used, if it was not idle
+// yet, is closed as soon as it is.
+func (c *connCount) closeIdle(t *testing.T) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		c.tr.CloseIdleConnections()
+		if c.open.Load() == 0 {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the client's connection was not closed")
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
 func TestSocialRevocationKeepAliveResumptionAndEnrollment(t *testing.T) {
 	a, b, unlisted := fixtureStore(t, "Synthetic A"), fixtureStore(t, "Synthetic B"), fixtureStore(t, "Synthetic denied")
 	ids := []string{a.View().AccountID, b.View().AccountID}
@@ -195,6 +246,7 @@ func TestSocialRevocationKeepAliveResumptionAndEnrollment(t *testing.T) {
 	denied := socialClient(t, unlisted, origin, roots)
 	ctx := context.Background()
 	ac.transport.TLSClientConfig.ClientSessionCache = tls.NewLRUClientSessionCache(1)
+	conns := countConns(ac.transport)
 	var resumed atomic.Bool
 	ac.transport.TLSClientConfig.VerifyConnection = func(cs tls.ConnectionState) error {
 		if cs.DidResume {
@@ -219,7 +271,7 @@ func TestSocialRevocationKeepAliveResumptionAndEnrollment(t *testing.T) {
 	if _, err := ac.State(ctx); !errors.Is(err, ErrUnauthorized) {
 		t.Fatal("keepalive bypassed revocation", err)
 	}
-	ac.transport.CloseIdleConnections()
+	conns.closeIdle(t)
 	if _, err := ac.State(ctx); !errors.Is(err, ErrUnauthorized) {
 		t.Fatal("resumption bypassed revocation", err)
 	}
