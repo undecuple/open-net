@@ -49,9 +49,17 @@ func scoreShareLimits(perAddr bool) store.Limits {
 // player from another address records the first score of a title nobody has used. It returns the entries the first
 // address got in and the type of the second player's answer.
 func fillScores(t *testing.T, l store.Limits, titles, names, boards int) (accepted int, other byte) {
-	s, addr := startServer(t)
+	// Configure the server before it serves: a field written after Serve has started races with the accept loop.
+	s := NewServer(10, false)
 	s.scores = store.NewMemoryWith(l)
 	s.maxPerAddr = 0 // the test closes each connection, but the server may count it a moment longer
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ln.Close() })
+	go s.Serve(ln)
+	addr := ln.Addr().String()
 	for ti := 0; ti < titles; ti++ {
 		for ni := 0; ni < names; ni++ {
 			c := dialFrom(t, addr, "127.0.0.2", fmt.Sprintf("NPWR9%04d_00", ti), fmt.Sprintf("f%02d%02d", ti, ni))
