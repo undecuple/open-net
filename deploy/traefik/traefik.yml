@@ -1,4 +1,4 @@
-# Traefik static configuration for psnr. Entry points: "game" for the game TCP port and "web" for the status page.
+# Traefik static configuration for open-net. Entry points: "game" for the game TCP port and "web" for the status page.
 # Tested with Traefik 3.1 under Podman (see README.md). Change the ports here and in dynamic.yml together.
 entryPoints:
   game:

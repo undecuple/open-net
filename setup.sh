@@ -1,9 +1,9 @@
 #!/bin/sh
-# psnr quick start: checks for Go, builds the server exactly as README
+# open-net quick start: checks for Go, builds the server exactly as README
 # "Step by step" does, and leaves a launcher here.
 cd "$(dirname "$0")" || exit 1
 LOG="$(pwd)/setup.log"
-echo "psnr setup $(date)" > "$LOG"
+echo "open-net setup $(date)" > "$LOG"
 
 if ! command -v go >/dev/null 2>&1; then
   echo "Go is needed to build the server. Install it from https://go.dev/dl/"

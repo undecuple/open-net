@@ -507,8 +507,8 @@ $ PSNR_MAX_ROOMS=50 ./open-net
 time=2026-11-05T22:37:03.659Z level=WARN msg="old variable name; it still works, rename it when convenient" old=PSNR_MAX_ROOMS new=OPEN_NET_MAX_ROOMS
 ```
 
-The binary is now `open-net` (`open-net.exe`); no `psnr` copy is built. The unit `open-net.service` reads `/etc/psnr/psnr.env`, then
-`/etc/open-net/open-net.env` (run `systemctl disable --now psnr` first); the image and compose service are `open-net` (use
+The binary is now `open-net` (`open-net.exe`); no `psnr` copy is built. The unit `open-net.service` reads `/etc/psnr/psnr.env`, then the settings
+file of the name between (see [Renamed from re-psn](docs/renamed.md)), then `/etc/open-net/open-net.env` (run `systemctl disable --now psnr` first); the image and compose service are `open-net` (use
 `--remove-orphans` once). The Go module path, the C client's `psnr_*` API and the wire format keep upstream's names.
 
 </details>

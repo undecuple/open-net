@@ -1,10 +1,10 @@
 @echo off
-rem psnr quick start: checks for Go (asks before installing it), builds the
+rem open-net quick start: checks for Go (asks before installing it), builds the
 rem server exactly as README "Step by step" does, and leaves a launcher here.
 setlocal
 cd /d "%~dp0"
 set "LOG=%~dp0setup.log"
-echo psnr setup %DATE% %TIME% > "%LOG%"
+echo open-net setup %DATE% %TIME% > "%LOG%"
 
 where go >nul 2>&1
 if not errorlevel 1 goto build

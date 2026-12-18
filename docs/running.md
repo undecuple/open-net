@@ -223,9 +223,9 @@ showed the client's own address, and a forged `X-Forwarded-For` on the status pa
 ```yaml
 tcp:
   routers:
-    game: {entryPoints: [game], rule: "HostSNI(`*`)", service: psnr-tcp}
+    game: {entryPoints: [game], rule: "HostSNI(`*`)", service: open-net-tcp}
   services:
-    psnr-tcp:
+    open-net-tcp:
       loadBalancer:
         proxyProtocol: {version: 2}
         servers: [{address: "127.0.0.1:36100"}]
