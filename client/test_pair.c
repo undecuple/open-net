@@ -82,6 +82,11 @@ static void exchange(player* pl, psnr_pair* p)
     while ((sent < DATAGRAMS || got < DATAGRAMS) && polls < 4000) {
         int n;
         if (sent < DATAGRAMS) {
+            /* The last datagram is 60000 bytes. Over the relay both players' copies would reach the server's one UDP socket together,
+             * each charging about 64 KB of its 208 KB default receive buffer on top of what is queued, and the kernel drops one when
+             * the server reader is a moment late (about 1 run in 8 on an idle machine, counted in the kernel's RcvbufErrors).
+             * The guest sends its big datagram a little later so the two never overlap. */
+            if (sent == DATAGRAMS - 1 && pl->role == PSNR_PAIR_GUEST) usleep(80000);
             fill(send_buf, pl->role, sent);
             CHECK(psnr_pair_send(p, send_buf, length_of(pl->role, sent)) == 1);
             sent++;
@@ -100,6 +105,12 @@ static void exchange(player* pl, psnr_pair* p)
             seen[seq] = 1;
             got++;
         }
+    }
+    if (!(sent == DATAGRAMS && got == DATAGRAMS)) {   /* say which ones, so a failure can be read from the log */
+        int i;
+        fprintf(stderr, "role %d: sent %d, got %d after %d empty polls; missing:", pl->role, sent, got, polls);
+        for (i = 0; i < DATAGRAMS; i++) if (!seen[i]) fprintf(stderr, " %d", i);
+        fprintf(stderr, "\n");
     }
     CHECK(sent == DATAGRAMS && got == DATAGRAMS);
     pl->received = got;

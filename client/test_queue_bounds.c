@@ -49,8 +49,12 @@ static void write_all(int s, const uint8_t* p, size_t n)
     }
 }
 
-/* The server child: answers HELLO, then sends `count` pushes of `body` bytes each, and holds the connection open. */
-static void serve(int listener, size_t count, size_t body)
+/* The server child: answers HELLO, then sends `count` pushes of `body` bytes each, and holds the connection open. With
+ * `after_request` it first waits for the client's next frame (the psnr_call of the msgs and bytes modes): if the flood started
+ * at once, a loaded client could read the HELLO reply and the whole flood in one go, so the reply would hold one of the
+ * queue's slots when the queue fills, psnr_connect would return a client that is already dead, and the test would count one
+ * message fewer than the bound (seen in about 1 run in 6 with every core busy). */
+static void serve(int listener, size_t count, size_t body, int after_request)
 {
     uint8_t header[3], hello[64];
     uint8_t ack[] = {PSNR_HELLO_ACK, 0, 12, 0, 0, 0, 1, 0, 0, 0, 1, 127, 0, 0, 1};
@@ -63,6 +67,12 @@ static void serve(int listener, size_t count, size_t body)
     read_exact(s, hello, psnr_get16(header + 1));
     ack[3] = hello[0]; ack[4] = hello[1]; ack[5] = hello[2]; ack[6] = hello[3];   /* the reply carries the request id */
     write_all(s, ack, sizeof(ack));
+    if (after_request) {
+        uint8_t req_header[3], req_body[64];
+        read_exact(s, req_header, sizeof(req_header));
+        assert(psnr_get16(req_header + 1) <= sizeof(req_body));
+        read_exact(s, req_body, psnr_get16(req_header + 1));
+    }
     frame[0] = 0xA3;
     frame[1] = (uint8_t)(body >> 8);
     frame[2] = (uint8_t)body;
@@ -99,7 +109,7 @@ int main(int argc, char** argv)
     assert(child >= 0);
     if (child == 0) {
         alarm(12);
-        serve(listener, count, body);
+        serve(listener, count, body, mode != 0);
         _exit(0);
     }
     c = psnr_connect_timeout("127.0.0.1", ntohs(a.sin_port), "BOUNDS-T", "bounds-test", 0, NULL, NULL, 3000);
@@ -121,6 +131,7 @@ int main(int argc, char** argv)
         assert(r == -1);
         assert(psnr_dead_reason(c) == PSNR_DEAD_QUEUE_FULL);
         while (psnr_poll(c, &m) == 1) { n++; psnr_msg_free(&m); }
+        if (mode == 1 && n != PSNR_MAX_QUEUED_MSGS) fprintf(stderr, "msgs: read %zu queued messages, expected %u\n", n, (unsigned)PSNR_MAX_QUEUED_MSGS);
         if (mode == 1) assert(n == PSNR_MAX_QUEUED_MSGS);
         else assert(n * body <= PSNR_MAX_QUEUED_BYTES && n * body + body > PSNR_MAX_QUEUED_BYTES);
         printf("%s: dead with QUEUE_FULL after %zu queued messages\n", argv[1], n);
