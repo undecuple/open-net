@@ -2736,7 +2736,7 @@ Where there is no equivalent (do not claim these in a bridge):
 - Room passwords, private slots and join-by-id as a private room. These are planned. The invite code mechanism is
   separate, and [integrating.md](integrating.md#not-covered) says that NP room flags or passwords do not become invite codes.
 - Lobbies, worlds and world lists (the Medius family): not offered.
-- Friends, presence, invites to a friend, join-a-friend and block lists (the sceNpBasic family): not in the server.
+- Friends, presence, join-a-friend and block lists (the sceNpBasic family): not in the server. An invite message has a carrier on the server (SEND_INVITE and INVITE, [api.md](api.md#invites)); the C client does not wrap it yet.
 - Reading a room's state without joining, and listing members in a search result. The member list comes only in ROOM_JOINED.
 - Durable rooms across a server restart: rooms are in memory. Scores survive one only with `-db file:PATH`.
 - Deleting a score, large attached data, per-title board configuration, or an "around me" query (build it from two

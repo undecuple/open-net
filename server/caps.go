@@ -11,7 +11,7 @@ import "time"
 //
 // A client ignores bits it does not know, and treats a bit as "not offered" when it is clear. A server that predates
 // GET_CAPS answers the request with ERROR bad request (1). The optional want field says which optional pushes the
-// client can read (wantNotice, notice.go); a server from before it ignores it, as it ignores any trailing bytes. A
+// client can read (wantNotice, notice.go; wantInvite, invites.go); a server from before it ignores it, as it ignores any trailing bytes. A
 // GET_CAPS without it leaves the earlier choice as it was.
 const (
 	msgGetCaps = 0x04
@@ -28,12 +28,13 @@ const (
 	capCompatKey = 1 << 8  // SET_COMPAT_KEY: rooms match only players with the same compatibility key (compat.go)
 	capNotice    = 1 << 9  // the server sends NOTICE pushes to a player who asks with the GET_CAPS want field (notice.go)
 	capMatching2 = 1 << 10 // SET_MEMBER_DATA, GET_ROOMS_EXTERNAL and GET_USERS, and the MEMBER_DATA push (matching2.go)
+	capInvites   = 1 << 11 // SEND_INVITE, and the INVITE push to a player who asks with the GET_CAPS want field (invites.go)
 )
 
 // capsFor is the bit set for c's title. The probe depends on -no-peer-titles and a peer rule, the relay also on
 // -relay and a relay rule (peerRelayOff: one read of the rules for both); the rest are always on. Holds s.mu.
 func (s *Server) capsFor(c *client) uint32 {
-	bits := uint32(capRooms | capScores | capRoomCodes | capPeerKeys | capCompatKey | capNotice | capMatching2)
+	bits := uint32(capRooms | capScores | capRoomCodes | capPeerKeys | capCompatKey | capNotice | capMatching2 | capInvites)
 	peerOff, relayOff := s.peerRelayOff(c.commID)
 	if !peerOff {
 		bits |= capProbe
@@ -64,7 +65,9 @@ func (s *Server) preAuthCaps(c *client) uint32 {
 // readWant reads GET_CAPS's optional want field, if it is there, into c. The caller holds s.mu.
 func readWant(c *client, r *reader) {
 	if len(r.b) >= 4 {
-		c.wantNotice = r.u32()&wantNotice != 0
+		want := r.u32()
+		c.wantNotice = want&wantNotice != 0
+		c.wantInvite = want&wantInvite != 0
 	}
 }
 

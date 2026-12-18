@@ -145,6 +145,7 @@ client's `psnr_poll` sends a HEARTBEAT every 20 seconds.
 | 8 | compatibility keys | always, from 0.13.0: SET_COMPAT_KEY is understood and rooms match only players with the same key (see [Compatibility keys](#compatibility-keys)) |
 | 9 | notice | always, from 0.14.0: the server sends NOTICE pushes to a client that asks (see "Notices" below) |
 | 10 | matching2 calls | always, after 0.17.0: SET_MEMBER_DATA, GET_ROOMS_EXTERNAL and GET_USERS are understood, and the MEMBER_DATA push exists (see [Matching2 calls](#matching2-calls)) |
+| 11 | invites | always, after 0.17.0: SEND_INVITE is understood and the server sends INVITE to a client that asks with GET_CAPS `want` bit 1 (see [Invites](#invites)) |
 
 A clear bit means the server does not offer the feature to this player. Ignore bits you do not know: later versions may add them. GET_CAPS before HELLO gets ERROR 7 (no hello). A server that predates GET_CAPS answers it with ERROR 1 (bad request); treat that as "nothing reported". The relay bit matches HELLO_ACK's bit 0, except under `-require-pass relay`, where it stays clear until a pass with the `relay` scope is accepted.
 
@@ -339,6 +340,7 @@ These are modelled on sceNpMatching2 rooms.
 | 0x1A | SET_MEMBER_DATA | `room_id u64` `member_data blob` | OK; the other members get MEMBER_DATA (after 0.17.0, see [Matching2 calls](#matching2-calls)) |
 | 0x1B | GET_ROOMS_EXTERNAL | `count u8` (1 to 20) `room_id u64 × count` | ROOMS_EXTERNAL (after 0.17.0) |
 | 0x1C | GET_USERS | `count u8` (1 to 20) `online_id [16] × count` | USERS (after 0.17.0) |
+| 0x1D | SEND_INVITE | `to [16]` `room_id u64` `subject blob` `body blob` `data blob` | OK; the player named gets INVITE if it asked (after 0.17.0, see [Invites](#invites)) |
 
 **Details:**
 - **Room data:** `external` is shown to searchers. `internal` is shown only to
@@ -397,6 +399,7 @@ These are modelled on sceNpMatching2 rooms.
 | 0xA6 | STREAM_OFFER | `stream_id u32` `from_user u32` `vport u16`: a relayed stream is waiting for you (see "Relay") |
 | 0xA8 | PEER_KEY | `room_id u64` `user u32` `key [16]`: the key you share with that member in that room (see "Peer keys"); sent only to a member who sent PEER_AUTH, about a member who did too |
 | 0xA9 | NOTICE | `seconds u32` `text blob`: a short text from the operator (see "Notices" under Session); sent only to a client that asked with GET_CAPS `want` bit 0, from 0.14.0 |
+| 0xAB | INVITE | `from [16]` `room_id u64` `subject blob` `body blob` `data blob`: another player's invite, only to a client that set GET_CAPS `want` bit 1 (after 0.17.0, see [Invites](#invites)) |
 | 0xAA | MEMBER_DATA | `room_id u64` `member_id u16` `member_data blob`: that member replaced its own data (SET_MEMBER_DATA); to every other member, after 0.17.0 |
 | 0xA7 | ROUTE | `room_id u64` `user u32` `flags u8`: how to reach that member; bit 0 set = streams to it go through the relay (the server sets it for a player whose probe came from an address other than the `local_ip` it sent, and who is on another network, and for every player with `-relay-force`; never, even with `-relay-force`, when either player's title is in `-no-peer-titles` or has a `-title-rules` entry with `peer` or `relay` false). Sent to both sides when a member joins, only with `-relay` |
 
@@ -431,6 +434,23 @@ A server from before them answers ERROR 1.
   title, a player who is only a member of rooms the caller is not in (member names stay private) or who owns only
   invite-only, full or differently keyed rooms, a player connected and in no room, and a name nobody uses. These cannot be
   told apart. Names compare without regard to case, as in HELLO. The reply has no user id, address or room id.
+
+### Invites
+
+After 0.17.0; GET_CAPS bit 11. A carrier for a title's "invite a friend to my room" message (in the PS3 titles read so
+far, sceNpBasic SendMessageGui of the invite type). The server moves the three blobs to the named player unchanged and does
+not read them. Like every request, SEND_INVITE needs HELLO (ERROR 7) and counts toward the request rate. A server from
+before it answers ERROR 1. The full rules are in [protocol.md](protocol.md#77-invites).
+
+- **SEND_INVITE** names a player by online ID (case-insensitive), optionally a room the caller is in (`room_id` 0 for
+  none; a room the caller is not in is ERROR 5), and three blobs: `subject` (at most 54 bytes), `body` (at most 512) and
+  `data` (at most 1024; the titles read so far send 24 bytes). Over a limit, or a short body, is ERROR 1. At most 10 a
+  minute per connection; the 11th is ERROR 6.
+- **The reply is OK** whether or not the player got it, so it shows nothing about who is connected. The player gets INVITE
+  when it is registered in the caller's title, is not the caller, and has asked for INVITE with `want` bit 1.
+- **Invite-only rooms:** an invite that names one lets the player JOIN_ROOM it once within 10 minutes without the code.
+  The other join checks still apply. A room holds at most 32 open grants (ERROR 6 beyond that).
+- **Not stored:** an invite to a player who is not there is lost. No friends list, presence or block list goes with it.
 
 ### Compatibility keys
 

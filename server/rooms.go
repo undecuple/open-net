@@ -45,6 +45,7 @@ type room struct {
 	srv        *Server
 	meter      *roomMeter    // the relay's byte count for the room; made by roomAdded, ended by roomRemoved (relay_meter.go)
 	xlive      *xliveSession // set for an xlive session (xlive.go): PS3 requests never see or join it
+	grants     inviteGrant   // players invited to an invite-only room, who may JOIN_ROOM it once (invites.go)
 }
 
 type member struct {
@@ -393,8 +394,8 @@ func (s *Server) joinRoom(c *client, req uint32, rd *reader) (byte, []byte, []pu
 		return msgError, errReply(req, errBadRequest), nil
 	case !ok || r.commID != c.commID || r.xlive != nil: // an xlive session is not joined with JOIN_ROOM
 		return msgError, errReply(req, errNotFound), nil
-	case r.code != "" && r.memberOf(c) == nil:
-		return msgError, errReply(req, errNotFound), nil // invite-only: not joinable by room ID
+	case r.code != "" && r.memberOf(c) == nil && !r.invited(c, time.Now()):
+		return msgError, errReply(req, errNotFound), nil // invite-only: not joinable by room ID without an invite
 	}
 	return s.joinMember(c, req, r, mine)
 }
@@ -424,6 +425,7 @@ func (s *Server) joinMember(c *client, req uint32, r *room, mine []byte) (byte, 
 		return msgError, errReply(req, errLimitReached), nil
 	}
 	me := s.addMember(r, c, mine)
+	delete(r.grants, c.id) // an invite is used once
 
 	var out []push
 	for _, m := range r.members {

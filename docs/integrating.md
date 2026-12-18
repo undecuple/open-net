@@ -284,8 +284,9 @@ ROOM_LIST entries are variable length: 30 bytes plus the external blob (a `u16` 
 These are not offered by the protocol. A bridge must not claim them, and a title that needs them has to use another
 service or stay offline for them.
 
-- **Friends, presence, invites, join-a-friend, player history and block list** (the sceNpBasic family): planned, not in the
-  server. [features.md](features.md) `players-friends`; [ROADMAP.md](../ROADMAP.md).
+- **Friends, presence, join-a-friend, player history and block list** (the sceNpBasic family): planned, not in the
+  server. Invites have a carrier (SEND_INVITE and INVITE, see [Invites](api.md#invites)), but there is no friends list to pick
+  a recipient from, so a bridge has to map the title's recipient to an online ID itself. [features.md](features.md) `players-friends`; [ROADMAP.md](../ROADMAP.md).
 - **Optional accounts and sign-in**: the server can check optional sign-in passes (`-require-pass`), but there is no login
   service and names are still unauthenticated; the default is one name per player. [features.md](features.md) `players-accounts`, `net-pass-connect`.
 - **Tickets and real PSN authentication**: HELLO grants no identity proof or PSN ticket, and the server issues none.

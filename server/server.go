@@ -180,6 +180,7 @@ type client struct {
 	peerAuth   bool      // asked for PEER_KEY pushes (peerkey.go)
 	compatKey  string    // from SET_COMPAT_KEY; "" for none (compat.go)
 	wantNotice bool      // asked for NOTICE pushes with GET_CAPS (notice.go); under s.mu
+	wantInvite bool      // asked for INVITE pushes with GET_CAPS (invites.go); under s.mu
 	sub        string    // the account of an accepted pass, counted in subConns (pass.go)
 	passScopes uint8     // scopes of the accepted pass
 	passExp    int64     // its expiry, Unix seconds
@@ -204,6 +205,9 @@ type client struct {
 	gateUntil  time.Time // close the connection at this time unless a refresh AUTH moved it; zero: never
 	rooms      map[uint64]*room
 	output     clientOutput
+
+	inviteCount  int       // SEND_INVITE requests in the current window (invites.go); under s.mu
+	inviteWindow time.Time // start of that window
 
 	relayBucket *byteBucket // -relay-rate for the datagrams this player sends through the relay; made on first use, under s.mu
 
@@ -697,6 +701,8 @@ func (s *Server) handle(c *client, t byte, p []byte) {
 		rt, reply = s.getRoomsExternal(c, req, r)
 	case msgGetUsers:
 		rt, reply = s.getUsers(c, req, r)
+	case msgSendInvite:
+		rt, reply, out = s.sendInvite(c, req, r)
 	default:
 		s.log.Warn("unknown request type", "client", c.id, "online_id", c.onlineID, "type", t)
 		rt, reply = msgError, errReply(req, errBadRequest)

@@ -114,6 +114,7 @@ The first column is the type byte. Replies are listed in [4.2](#42-replies).
 | 0x1A | SET_MEMBER_DATA | `room_id u64` `member_data blob` | OK |
 | 0x1B | GET_ROOMS_EXTERNAL | `count u8` then `count` x `room_id u64` | ROOMS_EXTERNAL |
 | 0x1C | GET_USERS | `count u8` then `count` x `online_id [16]` | USERS |
+| 0x1D | SEND_INVITE | `to [16]` `room_id u64` `subject blob` `body blob` `data blob` | OK |
 | 0x20 | RECORD_SCORE | `board u32` `order u8` `score s64` `comment blob` | SCORE_RECORDED |
 | 0x21 | GET_RANKING | `board u32` `start u32` `count u16` | RANKING |
 | 0x22 | GET_RANKING_BY_ID | `board u32` `n u16` then `n` x `online_id [16]` | RANKING |
@@ -183,9 +184,10 @@ Sent by the server with no request. They carry no `req`.
 | 0xA8 | PEER_KEY | `room_id u64` `user u32` `key [16]` | 28 |
 | 0xA9 | NOTICE | `seconds u32` `text blob` | 6 + text (7 to 206) |
 | 0xAA | MEMBER_DATA | `room_id u64` `member_id u16` `member_data blob` | 12 + data |
+| 0xAB | INVITE | `from [16]` `room_id u64` `subject blob` `body blob` `data blob` | 28 + subject + body + data |
 
 ROUTE `flags` bit 0: a stream to that user goes through the relay. NOTICE is sent only to a client that asked for it
-([6.6](#66-notice-0xa9)). MEMBER_DATA answers a SET_MEMBER_DATA ([7.6](#76-matching2-calls)). Types 0xA0 and 0xAB to 0xAF are unassigned. A client
+([6.6](#66-notice-0xa9)). MEMBER_DATA answers a SET_MEMBER_DATA ([7.6](#76-matching2-calls)). INVITE is sent only to a client that asked for it ([7.7](#77-invites)). Types 0xA0 and 0xAC to 0xAF are unassigned. A client
 SHOULD treat any type from 0xA0 to 0xAF as a push with no `req`, and any other type as a reply with one.
 
 ### 4.4 Type map
@@ -287,9 +289,10 @@ Before HELLO, HEARTBEAT gets ERROR 7 like any other request (in connect mode too
 Allowed after HELLO, and in connect mode before AUTH. Request after `req`: nothing, or `want u32`. Reply CAPS: `bits u32`,
 `version blob`. `version` is the server's software version text (here `0.17.0`).
 
-`want` says which optional pushes the client can read. Bit 0 (0x01) asks for NOTICE pushes ([6.6](#66-notice-0xa9)); the
-other bits are reserved, a client MUST send them clear and a server MUST ignore them. A GET_CAPS with `want` sets the
-connection's choice, so a later one with bit 0 clear turns notices off again. A GET_CAPS without it (4 payload bytes)
+`want` says which optional pushes the client can read. Bit 0 (0x01) asks for NOTICE pushes ([6.6](#66-notice-0xa9)); bit 1
+(0x02) asks for INVITE pushes ([7.7](#77-invites)); the other bits are reserved, a client MUST send them clear and a server
+MUST ignore them. A GET_CAPS with `want` sets the connection's choice, so a later one with bit 0 clear turns notices off
+again, and likewise bit 1 for invites. A GET_CAPS without it (4 payload bytes)
 leaves the choice as it was; a new connection starts with no optional pushes. Bytes after `want` are ignored. The field
 is newer than GET_CAPS: a server from 0.13.0 or before ignores it, as it ignores trailing bytes on any request (section
 3), and sends no NOTICE.
@@ -307,9 +310,10 @@ is newer than GET_CAPS: a server from 0.13.0 or before ignores it, as it ignores
 | 8 | 0x100 | compatibility keys | always (from 0.13.0): SET_COMPAT_KEY is understood and rooms are matched by key, see [7.5](#75-compatibility-keys) |
 | 9 | 0x200 | notice | always (from 0.14.0): the server sends NOTICE to a client that sets `want` bit 0 |
 | 10 | 0x400 | matching2 calls | always (after 0.17.0): SET_MEMBER_DATA, GET_ROOMS_EXTERNAL and GET_USERS are understood, see [7.6](#76-matching2-calls) |
+| 11 | 0x800 | invites | always (after 0.17.0): SEND_INVITE is understood and the server sends INVITE to a client that sets `want` bit 1, see [7.7](#77-invites) |
 
 Bit 7 needs `-relay` as well as `-require-pass relay`. Under connect mode, before AUTH, `bits` is 0x80 or 0 and the
-version blob is empty; the whole set is returned after AUTH. A server with no optional settings answers 0x71F. A `want` sent before AUTH is kept for after it: if it sets
+version blob is empty; the whole set is returned after AUTH. A server with no optional settings answers 0xF1F. A `want` sent before AUTH is kept for after it: if it sets
 bit 0 and a notice is kept, the first AUTH that is accepted sends that notice immediately before its OK.
 
 Only bit 5 says whether this player can use the relay now. A client MUST NOT treat any capability bit, or an ERROR 1 in
@@ -556,6 +560,38 @@ private. A player of another title, a name nobody uses, and a player who counts 
 `in_room_count` 0. Names compare without regard to case, as in HELLO; the entry carries the name as the caller wrote it.
 The reply carries no user id, address, token or room id.
 
+### 7.7 Invites
+
+After 0.17.0; CAPS bit 11 ([6.3](#63-get_caps-0x04)). One request and one push, for a title's message "come to my room"
+(sceNpBasic SendMessageGui of the invite type, in the PS3 titles read so far). The server carries what the title puts in
+it and does not look inside. A server from before it answers SEND_INVITE ERROR 1 (an unknown type). Like every request it
+counts toward the per-connection request rate, and before HELLO it gets ERROR 7.
+
+**SEND_INVITE (0x1D).** `to [16]` `room_id u64` `subject blob` `body blob` `data blob`. `to` is the online ID of the
+player to invite, compared without regard to case. `room_id` is a room the caller is in, or 0 for an invite that names no
+room. `subject` is at most 54 bytes, `body` at most 512 and `data` at most 1024; more, or a short body, is ERROR 1. The
+sizes are those of the PS3 titles read so far (a subject of 54 bytes, a body of 512 and a 24-byte `data`, read back
+through a 1024-byte buffer); the server does not read any of the three as text or as a structure, and a NUL inside one is
+just a byte. A `room_id` that does not exist, or that the caller is not in, is ERROR 5. A connection may send 10
+SEND_INVITE requests a minute; the next is ERROR 6.
+
+The reply is OK, and it is the same whether the player got the invite or not, so a caller learns nothing about who is on
+the server. The player gets it only when all of these hold: it is registered in the caller's title, it is not the caller,
+and it has asked for INVITE pushes (`want` bit 1). Nothing is stored: an invite to a player who is not there is gone.
+
+**INVITE (0xAB).** `from [16]` `room_id u64` `subject blob` `body blob` `data blob`. `from` is the caller's online ID, as
+HELLO gave it; the other fields are the caller's, byte for byte. A client SHOULD treat `subject` and `body` as untrusted
+text from another player.
+
+**Invite-only rooms.** When `room_id` names an invite-only room and the invite is delivered, the room remembers that
+player for 10 minutes, and JOIN_ROOM of that room by that player works as if it were a member's, without the room code.
+The grant is used up by joining. Every other check of a join still applies (compatibility key, full room, the per-player
+room limit). A room remembers at most 32 players at once; an invite that would make it 33 is ERROR 6 and is not delivered.
+A public room needs no grant and keeps none. A player who gets an invite learns the room id of an invite-only room; that
+id lets nobody in who has no grant.
+
+The server logs the sizes of an invite and never its content.
+
 ## 8. Scores
 
 Scores are scoped to the title and the board, and use the title and name from HELLO.
@@ -700,12 +736,12 @@ ERROR (0x8F): `req u32` `code u32`.
 
 | Code | Name | Used for |
 |---|---|---|
-| 1 | bad request | a malformed or short body; an unknown request type; a second HELLO; an empty `comm_id`; a HELLO `comm_id` starting with `DEVL` (a development title, [dev-server.md](dev-server.md)) on a server without `-dev-titles`, or one that is not `DEVL`, five digits and `_00`; a SET_COMPAT_KEY key that is empty, over 64 bytes or outside 0x21 to 0x7E, a second different key, or a first key while in a room; CREATE_ROOM `max` 0 or an over-limit blob; SET_ROOM_DATA `which` over 2, or `flags` not 4 bytes; SET_ROOM_ACCESS `mode` over 1; SET_MEMBER_DATA with a blob over 4096 bytes; GET_ROOMS_EXTERNAL or GET_USERS with `count` 0, over 20 or more than the body holds; JOIN_BY_CODE with a code that is not 8 valid symbols; RECORD_SCORE comment over 64; GET_RANKING `start` 0 or `count` over 100; GET_RANKING_BY_ID `n` over 100 or with fewer names than `n`; AUTH on a server with no pass settings; a stream leg under 12 bytes |
-| 2 | not found | JOIN_ROOM for an unknown id, another title's room, or an invite-only room the caller is not in; JOIN_BY_CODE with an unknown code; KICK_MEMBER for a member that is not there or for oneself; any stream failure that is not 1, 9 or 10 |
+| 1 | bad request | a malformed or short body; an unknown request type; a second HELLO; an empty `comm_id`; a HELLO `comm_id` starting with `DEVL` (a development title, [dev-server.md](dev-server.md)) on a server without `-dev-titles`, or one that is not `DEVL`, five digits and `_00`; a SET_COMPAT_KEY key that is empty, over 64 bytes or outside 0x21 to 0x7E, a second different key, or a first key while in a room; CREATE_ROOM `max` 0 or an over-limit blob; SET_ROOM_DATA `which` over 2, or `flags` not 4 bytes; SET_ROOM_ACCESS `mode` over 1; SET_MEMBER_DATA with a blob over 4096 bytes; SEND_INVITE with a `subject` over 54, `body` over 512 or `data` over 1024 bytes; GET_ROOMS_EXTERNAL or GET_USERS with `count` 0, over 20 or more than the body holds; JOIN_BY_CODE with a code that is not 8 valid symbols; RECORD_SCORE comment over 64; GET_RANKING `start` 0 or `count` over 100; GET_RANKING_BY_ID `n` over 100 or with fewer names than `n`; AUTH on a server with no pass settings; a stream leg under 12 bytes |
+| 2 | not found | JOIN_ROOM for an unknown id, another title's room, or an invite-only room the caller is not in and has no unused invite to; JOIN_BY_CODE with an unknown code; KICK_MEMBER for a member that is not there or for oneself; any stream failure that is not 1, 9 or 10 |
 | 3 | room full | JOIN_ROOM or JOIN_BY_CODE when members equal `max` |
 | 4 | not owner | SET_ROOM_DATA, KICK_MEMBER, SET_ROOM_ACCESS by a member who is not the owner |
-| 5 | not in room | LEAVE_ROOM, SET_ROOM_DATA, SET_MEMBER_DATA, ROOM_MESSAGE, KICK_MEMBER, SET_ROOM_ACCESS, GET_ROOM_ACCESS for a room that does not exist or that the caller is not in |
-| 6 | limit reached | a room limit or a per-player room limit, the server's or a title's from `-title-rules` (`max_rooms`, `max_player_rooms`); a CREATE_ROOM `max` above the title's `max_room_size`; a join, SET_ROOM_DATA or SET_MEMBER_DATA that would not fit one ROOM_JOINED; a GET_ROOMS_EXTERNAL whose results would not fit one packet; a failed room-code random source; a score store limit or failure |
+| 5 | not in room | LEAVE_ROOM, SET_ROOM_DATA, SET_MEMBER_DATA, ROOM_MESSAGE, SEND_INVITE with a `room_id` other than 0, KICK_MEMBER, SET_ROOM_ACCESS, GET_ROOM_ACCESS for a room that does not exist or that the caller is not in |
+| 6 | limit reached | a room limit or a per-player room limit, the server's or a title's from `-title-rules` (`max_rooms`, `max_player_rooms`); a CREATE_ROOM `max` above the title's `max_room_size`; a join, SET_ROOM_DATA or SET_MEMBER_DATA that would not fit one ROOM_JOINED; an 11th SEND_INVITE in a minute, or an invite that would give an invite-only room a 33rd open grant; a GET_ROOMS_EXTERNAL whose results would not fit one packet; a failed room-code random source; a score store limit or failure |
 | 7 | no hello | any request, HEARTBEAT, AUTH, GET_CAPS and unknown types included, before HELLO; AUTH in connect mode if the connection was taken over |
 | 8 | name taken | HELLO (or AUTH under connect mode) when another address holds the name, case-insensitively |
 | 9 | no relay | a stream leg on a server without `-relay`, or a STREAM_CONNECT for a title in `-no-peer-titles` (or with a `-title-rules` entry with `peer` or `relay` false) that passed every other check (see [10.2](#102-streams)) |
@@ -745,6 +781,7 @@ being exactly these.
 | AUTH pass | 1 to 2048 |
 | Compatibility key | 1 to 64 |
 | NOTICE text | 1 to 200 |
+| Invite `subject`, `body`, `data` | 54, 512, 1024 |
 | Frame before sign-in (connect mode) | 2055 |
 | UDP read buffer | 65536 |
 | Largest relayed payload, IPv4 | 65490 |
@@ -767,6 +804,7 @@ being exactly these.
 | Unsigned connections (connect mode) | 64 total, 4 per address |
 | Connections per account | 2 (`-pass-max-conns-per-sub`) |
 | Reported round trip | kept up to 60000 ms, shown for 3 min |
+| Invites | 10 SEND_INVITE a minute per connection; 32 open grants per room, each lasting 10 min |
 | Notice | `seconds` at most 86400; one without a stop time kept for 10 min; the stop notice waits at most 2 s |
 | Stream accept wait | 10 s |
 | Stream idle | 600 s (`-relay-idle`), write stall 30 s |
