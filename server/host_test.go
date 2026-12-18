@@ -283,7 +283,7 @@ func TestHostRefusals(t *testing.T) {
 		{"stray argument", []string{"now"}, nil, 2, "unexpected argument", false},
 		{"production settings", nil, []string{"OPEN_NET_HTTP_TOKEN=hunter2"}, 2, "OPEN_NET_HTTP_TOKEN", false},
 		{"port in use", []string{"-port", heldPort}, nil, 1, "address already in use", true},
-		{"folder others can enter", []string{"-data", wide}, nil, 1, "chmod 700", true},
+		{"folder others can enter", []string{"-port", "0", "-data", wide}, nil, 1, "chmod 700", true}, // port 0: the host binds before it checks the folder
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
