@@ -1,0 +1,7 @@
+# Run from the repository root with OPEN_NET_DOCS_OUTPUT set to a fresh external directory.
+@INCLUDE               = docs/Doxyfile
+INPUT                  = client/psnr.h client/psnr_app.h client/psnr_room.h client/psnr_pair.h client/psnr_lockstep.h
+GENERATE_HTML          = NO
+GENERATE_XML           = YES
+XML_OUTPUT             = xml
+XML_PROGRAMLISTING     = NO

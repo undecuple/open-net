@@ -29,8 +29,19 @@ test('every command answers and links stay on github.com or in the repository', 
     const res = T.run(c, data, { history: ['x'] });
     assert.ok(!res.error, c);
     if (c !== 'clear') assert.ok(res.lines.length > 0, c);
-    for (const h of links(res)) assert.match(h, /^(https:\/\/github\.com\/|#|action\.html$|discuss\.html$)/, c + ' ' + h);
+    for (const h of links(res)) assert.match(h, /^(https:\/\/github\.com\/|#|action\.html$|discuss\.html$|docs\/index\.html$)/, c + ' ' + h);
   }
+});
+
+test('docs: the search page first, as a link on this site; the guides on GitHub', () => {
+  const res = T.run('docs', data);
+  const all = links(res);
+  assert.strictEqual(all[0], 'docs/index.html');
+  assert.strictEqual(text(res).split('\n')[0], 'Search the docs  the C API, every guide heading and the features list');
+  assert.deepStrictEqual(all.slice(1), data.docs.map((d) => d.url));
+  assert.strictEqual(T.hrefFor('docs/index.html', data), 'docs/index.html');
+  assert.strictEqual(T.hrefFor('docs/index.html.evil', data), data.repository + '/blob/main/docs/index.html.evil');
+  assert.strictEqual(T.hrefFor('docs/api.md', data), data.repository + '/blob/main/docs/api.md');
 });
 
 test('discuss: links the page, the Discussions and the issues; nothing else', () => {

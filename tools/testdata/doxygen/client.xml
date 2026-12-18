@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doxygen version="1.17.0">
+  <compounddef kind="file">
+    <sectiondef kind="enum">
+      <memberdef kind="enum">
+        <name>psnr_dead_reason</name>
+        <briefdescription><para>Why the connection closed.</para></briefdescription>
+        <detaileddescription/>
+        <location file="client/psnr.h" line="658"/>
+      </memberdef>
+    </sectiondef>
+  </compounddef>
+</doxygen>

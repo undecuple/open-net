@@ -96,6 +96,7 @@ The pages for every kind of port:
 
 ## Maintain
 
+- [Local documentation index](docs-index.md) searches C symbols, guide headings and features offline.
 - [Releasing](releasing.md): how a maintainer cuts a pre-release and what is checked on the way.
 - [Local loopback checks](testing.md): run the native C client and Go app client against temporary servers.
 - [NAT lab](../lab/README.md): reproduces players behind NAT routers in Docker, on one machine.

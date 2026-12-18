@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doxygen version="1.17.0">
+  <compounddef kind="group">
+    <sectiondef kind="typedef">
+      <memberdef kind="typedef">
+        <definition>typedef struct psnr_pair psnr_pair</definition>
+        <argsstring/>
+        <name>psnr_pair</name>
+        <briefdescription><para>A two-player session.</para></briefdescription>
+        <detaileddescription/>
+        <location file="client/psnr_pair.h" line="138"/>
+      </memberdef>
+    </sectiondef>
+  </compounddef>
+</doxygen>

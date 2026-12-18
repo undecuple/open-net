@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doxygen version="1.17.0">
+  <compounddef kind="file">
+    <sectiondef kind="func">
+      <memberdef kind="function">
+        <definition>int psnr_room_broadcast</definition>
+        <argsstring>(psnr_room_kit *r, const void *data, size_t len)</argsstring>
+        <name>psnr_room_broadcast</name>
+        <briefdescription><para>Send to every <emphasis>linked</emphasis> member.</para></briefdescription>
+        <detaileddescription><para>Returns the number of recipients.</para></detaileddescription>
+        <location file="client/psnr_room.h" line="300"/>
+      </memberdef>
+    </sectiondef>
+    <sectiondef kind="enum">
+      <memberdef kind="enum">
+        <name>@0</name>
+        <briefdescription><para>How members reach each other.</para></briefdescription>
+        <detaileddescription/>
+        <location file="client/psnr_room.h" line="78"/>
+      </memberdef>
+    </sectiondef>
+  </compounddef>
+</doxygen>

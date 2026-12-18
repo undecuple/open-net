@@ -84,6 +84,7 @@ OLD_NAME_ALLOWED = [
      "the seed text derives the pass test vectors' key and the format label names that file; renaming either changes published test data"),
     (None, re.escape("(formerly re-psn)"), "the project's own statement of its old name"),
     (None, re.escape("Renamed from re-psn"), "title of docs/renamed.md, in the links that point at it"),
+    ("site/docs/", re.escape("renamed-from-re-psn"), "the heading anchor of that title, which the docs search page links to"),
     (None, re.escape("RE_PSN_<FLAG>") + "|" + re.escape("RE_PSN_&lt;FLAG&gt;"),
      "the documented old setting-name pattern, which the server still reads (also as the site's HTML writes it)"),
     # named lines
@@ -263,12 +264,17 @@ def heading_slug(text, definitions):
 
 
 def anchors(text):
-    text = prose(text)
-    result = set()
-    definitions = {reference_id(match[1]) for match in DEFINITION.finditer(prose(text, inline=True))}
+    result = {slug for _, slug in markdown_headings(text)}
     for tag in re.finditer(r"<[a-zA-Z][^>]*>", prose(text, inline=True)):
         for match in re.finditer(r'''\b(?:id|name)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))''', tag[0], re.I):
             result.add(html.unescape(next(v for v in match.groups() if v is not None)))
+    return result
+
+
+def markdown_headings(text):
+    """Yield Markdown headings and their unique fragments in source order."""
+    text = prose(text)
+    definitions = {reference_id(match[1]) for match in DEFINITION.finditer(prose(text, inline=True))}
     seen = Counter()
     lines = text.splitlines()
     for i, line in enumerate(lines):
@@ -285,8 +291,7 @@ def anchors(text):
                 seen[base] += 1
                 slug = f"{base}-{seen[base]}"
             seen[slug] += 0
-            result.add(slug)
-    return result
+            yield heading, slug
 
 
 def scalar(value):

@@ -26,7 +26,7 @@
     ['about', 'what open-net is'],
     ['credits', 'who wrote what'],
     ['licence', 'the licence'],
-    ['docs', 'the documentation'],
+    ['docs', 'the documentation, and the page that searches it'],
     ['links', 'repository and related links'],
     ['clear', 'clear the screen'],
     ['history', 'commands typed in this tab']
@@ -43,7 +43,7 @@
     if (/^https:\/\/github\.com\//.test(url)) { return url; }
     if (/^[a-z][a-z0-9+.-]*:/i.test(url) || url.slice(0, 2) === '//') { return null; }
     if (url.charAt(0) === '#') { return url; }
-    if (url === 'action.html' || url === 'discuss.html') { return url; }
+    if (url === 'action.html' || url === 'discuss.html' || url === 'docs/index.html') { return url; }
     return (data && data.repository ? data.repository : 'https://github.com/undecuple/open-net') + '/blob/main/' + url.replace(/^\/+/, '');
   }
 
@@ -280,7 +280,9 @@
       case 'credits': res = { lines: cmdList(data.credits, data) }; break;
       case 'licence': res = { lines: [md(data.licence, data)] }; break;
       case 'docs':
-        res = { lines: data.docs.map(function (d) { return [link(d.title, d.url, data), '  ' + d.summary]; }) };
+        // The search page is generated into site/docs/ (tools/site.py); the guides themselves are on GitHub.
+        res = { lines: [[link('Search the docs', 'docs/index.html', data), '  the C API, every guide heading and the features list'], '']
+          .concat(data.docs.map(function (d) { return [link(d.title, d.url, data), '  ' + d.summary]; })) };
         break;
       case 'links':
         res = { lines: data.links.map(function (l) { return [l.title + '  ', link(l.url, l.url, data)]; }) };

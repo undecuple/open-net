@@ -57,7 +57,7 @@ checked on the way. Pre-releases come often and on no schedule, whenever there i
    failure there leaves the five files changed for you to look at (`git diff`, `git checkout -- .` to undo).
 3. Regenerate the files that state the version: `python3 tools/project_facts.py` (the README's Project Facts label,
    `docs/project-facts.svg`) and `python3 tools/site.py` (`site/index.html`, `site/data.json`, `site/action.html`,
-   `site/discuss.html`). CI fails while they are stale. Review: `git diff` shows only those version places, the span, the
+   `site/discuss.html`, and the version stamp of `site/docs/`). CI fails while they are stale. Review: `git diff` shows only those version places, the span, the
    CHANGELOG move and the regenerated files. Then run the checks and read the notes:
 
    ```sh

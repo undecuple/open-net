@@ -134,8 +134,9 @@ sits behind one mutex (`Server.mu`, `server/server.go:90`); the score store has 
 
 ## Site, tools and scripts
 
+- [Local documentation index](docs-index.md) uses `tools/docs_index.py`, `tools/docs_index.html` and the search script `tools/docs_index.js` with `docs/Doxyfile.xml` or a header scan. Tests in `tools/test_docs_index.py` and `tools/docs_index.test.js` use `tools/testdata/doxygen/`. `tools/site.py` builds the same index (header scan) into `site/docs/` for the website; `tools/test_site.py` (`DocsPageTest`) covers it.
 - `tools/*.py` generators write checked-in outputs, and each takes `--check` to compare bytes: `tools/site.py` (the
-  five `site/` files), `tools/features.py` (`docs/features.md` from `docs/features.tsv`), `tools/badges.py`
+  five `site/` files and `site/docs/`), `tools/features.py` (`docs/features.md` from `docs/features.tsv`), `tools/badges.py`
   (`docs/img/badges/`), `tools/project_facts.py` (`docs/project-facts.svg`), `tools/art/make_art.py` (`docs/img/banner.svg`,
   `banner.png`, `social.png`, `term-*.png` and `tools/art/art.json`). `tools/site_action.py` holds the script of
   `site/action.html` for `tools/site.py`. `tools/single_header.py` writes `psnr_single.h` (the C client and its kits in
@@ -297,7 +298,8 @@ step that changes the version in `VERSION`, `server/main.go`, `app/cmd/open-net-
 ```mermaid
 flowchart LR
   src["docs/features.tsv, docs/art/palette.json,<br/>VERSION, README.md, CHANGELOG.md, go.mod"] --> site["tools/site.py"]
-  site --> out["site/index.html, data.json,<br/>action.html, discuss.html,<br/>discord-badge.svg"]
+  dsrc["client/psnr*.h, tracked docs/*.md"] --> di["tools/docs_index.py"] --> site
+  site --> out["site/index.html, data.json,<br/>action.html, discuss.html,<br/>discord-badge.svg, docs/"]
   out --> js["site/terminal.js, action.js<br/>fetch data.json"]
   out --> chk["ci test: site.py --check"]
   push["push to main touching site/**"] --> pg["pages.yml<br/>if PAGES_ENABLED is true"]

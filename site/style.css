@@ -467,3 +467,24 @@ html.tui-on:not(.plain) body { padding-bottom: 16px; }
 .pagenav .pn { font: inherit; color: var(--strong); background: none; border: 1px solid var(--line); padding: 0 1.5ch; text-decoration: none; cursor: pointer; }
 .pagenav .pn:hover { background: var(--hover); color: var(--strong); }
 .pagenav .pn:focus-visible { outline: 2px solid var(--strong); outline-offset: 2px; }
+
+/* The docs search (site/docs/index.html; markup and script from tools/docs_index.py): a search box, outlined filter buttons, and one
+   entry per result with its kind, its summary and a link to the source. */
+.dsearch .line { display: flex; flex-wrap: wrap; gap: 0.25em 2ch; align-items: baseline; justify-content: space-between; }
+.dsearch label { color: var(--strong); }
+.dsearch small { color: var(--muted); font-size: 1em; }
+.dsearch kbd { font: inherit; color: var(--c-key); background: var(--raised); border: 1px solid var(--line); padding: 0 0.5ch; }
+.dsearch input { font: inherit; width: 100%; margin: 0.4em 0 0.75em; padding: 0.4em 1ch; color: var(--strong); background: var(--panel); border: 1px solid var(--line); }
+.dsearch input:focus-visible { outline: 2px solid var(--strong); outline-offset: 2px; }
+.dsearch .filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.dsearch .filters button { font: inherit; color: var(--strong); background: none; border: 1px solid var(--line); padding: 0 1.5ch; cursor: pointer; }
+.dsearch .filters button:hover { background: var(--hover); }
+.dsearch .filters button[aria-pressed="true"] { color: var(--page); background: var(--strong); border-color: var(--strong); }
+.dsearch .filters button:focus-visible { outline: 2px solid var(--strong); outline-offset: 2px; }
+.dsearch #count { color: var(--muted); }
+.dsearch #results { list-style: none; padding-left: 0; }
+.dsearch #results li { margin: 0; padding: 0.5em 0; border-bottom: 1px dotted var(--faint); overflow-wrap: anywhere; }
+.dsearch #results h2 { color: var(--strong); }
+.dsearch #results .kind { color: var(--c-label); font-weight: normal; margin-right: 1ch; }
+.dsearch #results b { color: var(--strong); }
+.dsearch #results .source { display: block; }
