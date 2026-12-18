@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+- **Fixed (C client): a hello's name array.** The pair kit copied the whole name array of a peer's hello, including bytes after
+  the name's end that came from the stack; the hello parser now clears the array first. It read nothing outside a buffer.
 - Server: `open-net netem`, a bad-network UDP proxy for local testing. It holds datagrams back (`-delay`, `-jitter`) and drops
   a share of them (`-loss`) in both directions, from a seeded generator (`-seed`) so a run repeats, and passes TCP on the same
   port through unchanged so a game can use it as its server address in front of `open-net dev`. Loopback only unless `-lan`;

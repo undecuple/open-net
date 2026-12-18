@@ -151,6 +151,7 @@ int psnr_peer_hello_parse(const uint8_t* pkt, size_t len, psnr_peer_hello* out)
     out->version = pkt[3];
     out->flags = pkt[4];
     out->key = pkt + 5;
+    memset(out->name, 0, sizeof out->name);   /* the callers copy the whole array: no stack bytes after the NUL */
     for (i = 0; i < PSNR_ONLINE_ID_MAX; i++) {
         uint8_t ch = pkt[5 + PSNR_PEER_KEY_LEN + i];
         if (ch == 0) break;
