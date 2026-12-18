@@ -6,7 +6,7 @@ talk to the server.
 
 ## Introduction
 
-**Who it is for.** A developer porting a statically recompiled PS3 game who has to decide what to call, when, from which
+**Who it is for.** A developer integrating a game port with the main protocol who has to decide what to call, when, from which
 thread, and what to do when it fails.
 
 **What you need.** A checkout of this repository, a C compiler and make (the repository's `nix develop` shell supplies Go, a

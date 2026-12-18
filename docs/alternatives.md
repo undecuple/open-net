@@ -13,7 +13,6 @@ open-net.
 - [What open-net is for](#what-open-net-is-for)
 - [In one table](#in-one-table)
 - [RPCN](#rpcn)
-- [RePSN](#repsn)
 - [Virtual LANs and VPN overlays](#virtual-lans-and-vpn-overlays)
 - [Port forwarding and direct IP](#port-forwarding-and-direct-ip)
 - [Steamworks](#steamworks)
@@ -25,36 +24,33 @@ open-net.
 
 ## What open-net is for
 
-open-net is a server that you or your community run for statically recompiled games, PS3 ports today. A port's online code
-(for ps3recomp ports, its NP modules) talks to it through the MIT-licensed C client. What it has today, each with its status in
-the [features list](features.md):
+open-net lets a community host several compatible game ports together. The services available to a game depend on
+its adapter. The [xlive listener](xlive.md) handles session discovery. The main protocol exposes the following
+features, each tracked in the [feature list](features.md).
 
 - **Rooms:** create, search, join and leave, room and member data, and invite-only rooms with a code, modelled on the PS3's
   sceNpMatching2 calls.
-- **Leaderboards:** each player's best score, modelled on sceNpScore, in memory or in a file.
+- **Leaderboards:** best or latest scores, depending on the board, in memory or in a file.
 - **Connecting players:** address probes and hole punching, an optional relay (`-relay`, off by default) for players who cannot
   reach each other, and LAN discovery.
 - **No account of its own:** the game protocol needs no signup. A host may require a sign-in pass, but no login service exists
   yet ([SECURITY.md](../SECURITY.md)).
 - **Small and open:** one server binary using only Go's standard library, AGPL-3.0-or-later; the client is MIT.
 
-What it does not do: it is not part of PlayStation Network and does not connect to it, it does not run inside the RPCS3
-emulator, and a game works with it only once its port has open-net built in. A matchmaker queue is planned; friends, presence
-and invites are partial; there is no voice chat; the [lockstep kit](lockstep-kit.md) is delay-based, with rollback declared
-but not implemented. Room members learn each other's IP addresses, because that is how they connect
-([Security and privacy](../README.md#security-and-privacy)).
+A game needs an integration before it can use open-net. Each runtime implements its own gameplay protocol.
+The [lockstep kit](lockstep-kit.md) uses input delay. Players in ordinary rooms can receive peer addresses
+even when game traffic uses a relay. Read [Security and privacy](../README.md#security-and-privacy) before hosting.
 
 ## In one table
 
 | Option | It is the better choice when | open-net's part |
 |---|---|---|
 | [RPCN](#rpcn) | you play PS3 games in the RPCS3 emulator | none: open-net serves recompiled ports, not RPCS3 |
-| [RePSN](#repsn) | you want the PS3 menu on PC with a PSN-style account and its revived servers | none: a separate project |
 | [Virtual LAN or VPN overlay](#virtual-lans-and-vpn-overlays) | the game has LAN or direct-IP play and everyone can join one network | works alongside: run open-net on that network |
 | [Port forwarding, direct IP](#port-forwarding-and-direct-ip) | the game lets players type an address and the host can forward ports | works alongside: the open-net host forwards one port pair |
 | [Steamworks](#steamworks) | you ship a game on Steam | open-net needs no store release and no Steam account; Steam's relay hides addresses, open-net does not |
 | [Remote Play Together, Parsec](#streaming-the-game-remote-play-together-and-parsec) | the game has local multiplayer and only the host owns it | different: each open-net player runs their own copy |
-| [Nakama, EOS, PlayFab](#game-backends-nakama-epic-online-services-and-playfab) | you write a new game and want a full backend | open-net is smaller and shaped like the PS3 calls ports already make |
+| [Nakama, EOS, PlayFab](#game-backends-nakama-epic-online-services-and-playfab) | you write a new game and want a full backend | open-net offers a smaller self-hosted set of multiplayer services for game ports |
 | [GGPO](#rollback-libraries-ggpo) | a game needs rollback netcode | works alongside: GGPO times inputs, open-net finds the other players |
 | [Dolphin or RetroArch netplay](#emulator-netplay-dolphin-and-retroarch) | you play those systems in those emulators | different layer: open-net serves a port's own online mode |
 
@@ -72,17 +68,6 @@ than open-net, for the games RPCS3 runs.
 **What open-net does differently.** open-net does not plug into RPCS3. It is for statically recompiled ports, which run as
 native programs without an emulator, and whose online code talks to open-net's own protocol through the C client. Its game
 protocol needs no account.
-
-## RePSN
-
-**What it is.** RePSN (repsn.org) runs the PS3's own menu on PC through its own build of RPCS3, with an account that serves as
-the PSN-style sign-in (friends, messages, trophies) and recreated servers for some games' own online modes; its site says a real
-PS3 can also play on some of them. Its home page names no licence and no way to run your own server.
-
-**When it is the better choice.** If you want that whole PS3 experience on PC, with its account, use RePSN.
-
-**What open-net does differently.** open-net is a separate project and is not RePSN. You or your community run the server,
-there is no account, and it serves recompiled ports rather than an emulator.
 
 ## Virtual LANs and VPN overlays
 
@@ -198,7 +183,6 @@ Each page was read on 2026-12-18.
 | Option | Sources |
 |---|---|
 | RPCN | [RipleyTom/rpcn](https://github.com/RipleyTom/rpcn) (README, `rpcn.cfg`, licence, `src/server/client/`); RPCS3's [rpcn_config.h](https://github.com/RPCS3/rpcs3/blob/master/rpcs3/Emu/NP/rpcn_config.h) (account fields, default server, server list); [RPCS3's RPCN page](https://rpcs3.net/rpcn) for players |
-| RePSN | <https://repsn.org/> |
 | Tailscale | <https://tailscale.com/docs/how-to/quickstart> |
 | ZeroTier | <https://docs.zerotier.com/start/> |
 | Radmin VPN | <https://www.radmin-vpn.com/> |

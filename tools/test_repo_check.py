@@ -494,7 +494,7 @@ updates:
         self.assertIn("tools/gen.py:1: old name 're_psn'", err)
 
     def test_allowlisted_line_passes(self):
-        self.write("docs/guide.md", "# Guide\nSee [open-net official](https://open-net.undecuple.com/).\nopen-net (formerly re-psn) began as a fork.\n"
+        self.write("docs/guide.md", "# Guide\nSee [open-net official](https://open-net.undecuple.com/).\nopen-net began as a fork.\n"
                    "Old header: re-psn-app-grant-v1\nSee [Renamed from re-psn](renamed.md).\n")
         self.write("docs/renamed.md", "# Renamed from re-psn\n")
         self.track()
@@ -513,17 +513,12 @@ updates:
         self.track()
         self.good()
 
-    def test_named_line_allowlist_is_scoped_to_its_own_file(self):
-        self.write("README.md", "# Fixture\n> **open-net was called re-psn** up to v0.17.0; `re-psn://` links still work.\n")
+    def test_retired_name_stays_out_of_active_intros(self):
+        self.write("README.md", "# Fixture\nopen-net (formerly re-psn) serves games.\n")
+        self.write("docs/guide.md", "# Guide\n> **open-net was called re-psn** in older builds.\n")
         self.track()
-        self.good()
-        self.write("README.md", "# Fixture\n> **open-net was called re-psn** up to v0.17.0; run re-psn to start.\n")
-        self.track()
-        self.bad("README.md:2: old name 're-psn'")
-        self.write("README.md", "# Fixture\n")
-        self.write("docs/guide.md", "# Guide\n> **open-net was called re-psn** up to v0.17.0.\n")
-        self.track()
-        self.bad("docs/guide.md:2: old name 're-psn'")
+        error = self.bad("README.md:2: old name 're-psn'")
+        self.assertIn("docs/guide.md:2: old name 're-psn'", error)
 
     def test_binary_and_non_utf8_files_are_skipped(self):
         (self.root / "docs").mkdir(exist_ok=True)

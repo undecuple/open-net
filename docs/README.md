@@ -4,6 +4,8 @@ An index of the pages in this folder and the READMEs in the other folders, group
 no account of its own. Players and operators choose which servers to use; the project runs one public server,
 [open-net official](https://open-net.undecuple.com/). The [project README](../README.md) has the overview.
 
+[How hubs could work](hubs.md) describes the proposed discovery network and the parts that already work.
+
 ## Where to start
 
 | You want to | Read first | Then |
@@ -25,7 +27,7 @@ Words such as title, online ID, room, push, PROBE, PUNCH, relay and pass are exp
 
 - [Connecting players](connecting.md): the ways players can reach a server (one LAN, port forward, public address, VPN, reverse proxy).
 - [Servers you can try](servers.md) lists addresses that operators share for players to add by hand.
-- [open-net and the alternatives](alternatives.md): RPCN, RePSN, VPN overlays, Steam, game backends, streaming, rollback and
+- [open-net and the alternatives](alternatives.md): RPCN, VPN overlays, Steam, game backends, streaming, rollback and
   emulator netplay: when each is the better choice, and where it works alongside open-net.
 - [Optional desktop client](client-ui.md): run `open-net-app` to open the Windows/Linux client in its own window when `open-net-window` is installed beside it, otherwise in your browser.
 - [Desktop app](../app/README.md): the optional app for Play, Host or Both, local trophies and authenticated friends.

@@ -3,8 +3,8 @@
 This file is for AI coding agents working in this repository. People can read it too: it is the short version of
 [CONTRIBUTING.md](CONTRIBUTING.md) with the commands and layout an agent needs. If the two disagree, CONTRIBUTING.md wins.
 
-open-net (formerly re-psn) is a Go server for matchmaking rooms, leaderboards and an optional relay, and a C client,
-for statically recompiled games (PS3 ports today). It began as a fork of [sp00nznet/psnr](https://github.com/sp00nznet/psnr)
+open-net is a Go server for matchmaking rooms, leaderboards and an optional relay, and a C client,
+for compatible game ports across different runtimes. It began as a fork of [sp00nznet/psnr](https://github.com/sp00nznet/psnr)
 and is now a repository of its own. Licence: AGPL-3.0-or-later, except `client/`, which is MIT
 ([NOTICE.md](NOTICE.md) has the table).
 

@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: "If you use open-net, please cite it using the metadata in this file."
 title: "open-net"
 type: software
-abstract: "open-net (formerly re-psn): a matchmaking and leaderboard server for statically recompiled games, PS3 ports first: one small binary, no accounts, no cloud. It began as a fork of psnr by sp00nz."
+abstract: "open-net is a self-hosted multiplayer service for compatible game ports. It provides a common server for rooms, matchmaking, leaderboards and optional relay traffic, with support determined by each integration. It began as a fork of psnr by sp00nz."
 authors:
   - name: "undecuple"
 repository-code: "https://github.com/undecuple/open-net"

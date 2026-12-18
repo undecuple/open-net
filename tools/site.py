@@ -218,13 +218,12 @@ ROADMAP = (
 )
 # Paragraphs written once and used by the page and by the terminal interface (through data.json). Inline `code` and [text](link).
 ABOUT = (
-    "open-net answers the matchmaking and leaderboard calls of a statically recompiled game (PS3 ports today; PC, Xbox 360 "
-    "and Nintendo ports are on the roadmap), for a group running its own "
-    "server: a LAN, a VPN, or friends connecting to one person's machine. The server keeps rooms and leaderboards and tells "
-    "each player where the others are. Game traffic goes directly between players, and through the server only when two "
-    "players cannot reach each other and the host has turned the relay on.",
-    "It began as a fork of [psnr](https://github.com/sp00nznet/psnr) by sp00nz: a Go server and a one-file C client, "
-    "with no account of its own.",
+    "One community, many games. open-net gives compatible game ports a shared multiplayer service. "
+    "Players choose a server, hosts can run several titles together and developers can reuse rooms and leaderboards.",
+    "Each adapter supports different features. The [main protocol](docs/api.md) includes an optional game relay. "
+    "The [xlive listener](docs/xlive.md) handles session discovery. "
+    "Our [hub proposal](docs/hubs.md) describes a future way to find games across independent communities.",
+    "open-net began as a fork of [psnr](https://github.com/sp00nznet/psnr) by sp00nz.",
 )
 NOTICE = UNOFFICIAL + " No game files, keys or firmware are in the repository or needed from it. Play only games you own."
 CREDITS = (
@@ -428,11 +427,11 @@ def build_data(root):
             "source": ["go build -o open-net ./server", "./open-net"],
         },
         "connect": {
-            "intro": "Players on one LAN or VPN need nothing forwarded. Otherwise the host forwards a port, runs a public server, or "
-                     "uses an overlay network such as Tailscale or ZeroTier; the relay is the fallback when two players cannot reach each other.",
+            "intro": "Use the game address supplied by the host. A port may support direct connections, a game relay or both. "
+                     "A server check alone cannot confirm a working game session.",
             "points": points,
-            "client": "A game reaches the server through the C client in `client/psnr.c`, via ps3recomp's NP modules. That side is "
-                      "upstream's work; [docs/connecting.md](docs/connecting.md) covers each way to connect.",
+            "client": "Choose the [integration](docs/integrating.md) for your runtime. "
+                      "See [Connecting players](docs/connecting.md) for network setup.",
         },
         "action": site_action.build_action_data(),
         "credits": list(CREDITS),
@@ -592,7 +591,7 @@ def render_page(data):
     w('<meta name="viewport" content="width=device-width, initial-scale=1">\n')
     w(f'<meta http-equiv="Content-Security-Policy" content="{esc(CSP)}">\n')
     w('<meta name="color-scheme" content="dark">\n')
-    w(f'<meta name="description" content="open-net (formerly re-psn), private game servers: matchmaking rooms and leaderboards for statically recompiled games (PS3 ports today), with NAT traversal and an optional relay. {esc(UNOFFICIAL)}">\n')
+    w(f'<meta name="description" content="Host multiple compatible game ports with open-net. Reuse rooms, matchmaking, leaderboards and an optional relay. {esc(UNOFFICIAL)}">\n')
     w(f'<title>{esc(TITLE)}</title>\n')
     w('<link rel="icon" href="favicon.svg" type="image/svg+xml">\n<link rel="stylesheet" href="style.css">\n<script src="terminal.js" defer></script>\n</head>\n<body id="top">\n')
     w('<a class="skip" href="#overview">Skip to the content</a>\n')

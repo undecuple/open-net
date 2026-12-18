@@ -10,24 +10,23 @@ What open-net has, what is being worked on, and what comes next. Each item start
 > scope below is specific to open-net. Upstream's own roadmap, including ps3recomp work, is in
 > [psnr's ROADMAP.md](https://github.com/sp00nznet/psnr/blob/main/ROADMAP.md).
 
-open-net (formerly re-psn) began with statically recompiled PS3 games and aims to serve any recompiled
-game: PC ports and mods first, then Xbox 360 and Nintendo recompilations. The server is not tied to a platform: a game
-names itself with any ID of up to 12 bytes, and each platform gets its own adapter, as ps3recomp's NP modules are for
-PS3. Features modelled on [Nakama](https://heroiclabs.com/nakama/) (a matchmaker queue, parties, scheduled
-leaderboards, per-player storage) are added one by one, each off unless a host turns it on.
+open-net aims to bring several console and PC environments into one multiplayer ecosystem.
+Players should be able to find their group, hosts should be able to run their own community and
+developers should be able to reuse services across ports. Each adapter translates the features a
+game supports. Compatibility is tested per title, build and mode.
 
-open-net is for a group of players running their own server: a LAN, a tailnet, or
-friends connecting to one person's machine. The goal is for that group to have
-everything a title's online mode needs: matchmaking, friends, invites,
-leaderboards, per-player storage.
+The first proposed step toward federation is [shared discovery](docs/hubs.md).
+An official open-net hub would give players a place to start. Independent hosts could publish selected
+listings, choose which communities to follow or stay private. Players could still connect by address.
 
-It is **not** a public replacement for PSN, Xbox Live or Nintendo's online services:
-- no central server that every player depends on, and no built-in server directory (a server is listed anywhere only if its host opts in; the project's own public server is one server among any others);
-- the game protocol keeps an unauthenticated name; optional desktop identities and per-host friend accounts
-  are separate, explicitly registered services, without a public directory;
-- no live Sony, Microsoft or Nintendo infrastructure, impersonation of their servers, or real PSN, Xbox Live or Nintendo
-  authentication or tickets;
-- no DNAS, DRM, commerce, publisher services, or reliance on real keys, credentials or other secrets.
+**Current boundaries**
+
+- Servers operate independently today. The app has no built-in federation client. Sharing a listing would require explicit consent.
+- The game protocol uses player names without verifying ownership. Desktop identities and per-host friend accounts
+  are separate, optional services with no public directory.
+- The project excludes live console-vendor infrastructure, impersonation of those services and real PSN, Xbox Live
+  or Nintendo authentication and tickets.
+- DNAS, DRM, commerce, publisher services and reliance on real keys or credentials are outside the project’s scope.
 
 The existing path uses ps3recomp's NP modules and psnr's own protocol. In addition, explicitly opt-in,
 disabled-by-default Medius-compatible endpoints for **named title/build profiles** are within scope for controlled

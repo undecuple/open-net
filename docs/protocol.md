@@ -1,12 +1,12 @@
 # Protocol specification
 
-This page specifies the wire protocol between a game client and an open-net server, precisely enough to write a second
-client or server from it. [api.md](api.md) is the guide to the same protocol: it explains why and gives advice. This page
-is the reference: byte layouts, the order things happen in, what is refused and with which code. The two are meant to
-agree. If either disagrees with what the server in `server/` does, that is a defect in the page: please open an issue.
+**Status of this memo.** The open-net project maintains this specification alongside the reference server.
+It has no IETF publication status or RFC number. Cite the repository commit when comparing implementations.
 
-open-net is unofficial fan work. The server has no account of its own: you run your own server or choose one to join. Nothing
-here is a Sony protocol, and the protocol is not related to any title's own online services.
+This document describes the main game protocol. Use the [API guide](api.md) for examples and the
+[architecture overview](architecture.md) to choose an adapter. Other listeners have their own protocols.
+If an implementation and this page disagree, report the message, expected result and observed result with
+a minimal example using synthetic data. Follow [the private reporting process](../SECURITY.md) for sensitive concerns.
 
 ## Contents
 
@@ -30,18 +30,27 @@ here is a Sony protocol, and the protocol is not related to any title's own onli
 
 ## 1. Status and scope
 
-This page describes the server in this repository's current source, version 0.17.0 (`VERSION`, `server/main.go`). It
-covers the game protocol: TCP frames, the UDP control packets that share the game port, and the relay. It does not cover
-the HTTP status page, `/api/stats` or the [admin API](admin-api.md), the PROXY protocol header, the desktop app's local
-broker ([app-framework-api.md](app-framework-api.md)), or the command-line flags except where a flag changes what is on
-the wire.
+This specification covers TCP frames, UDP control packets and relay traffic at this revision.
+A source build can include changes beyond the release named in [VERSION](../VERSION).
+Discover optional features with [GET_CAPS](#63-get_caps-0x04) before using them.
 
-The words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are used as in RFC 2119. A requirement on "a client" applies to any
-program that connects to a server. A requirement on "a server" applies to anything claiming to answer as open-net does.
-Where this page says what the reference server does without a requirement word, that is observed behavior, and a
-compatible server SHOULD do the same.
+The HTTP status page, `/api/stats`, [admin API](admin-api.md), PROXY protocol header and
+[desktop broker](app-framework-api.md) are outside this specification. Server settings appear here
+when they affect what a client sends or receives.
 
-Marks used below:
+The requirement words in this document have the meanings defined in BCP 14
+([RFC 2119](https://www.rfc-editor.org/rfc/rfc2119.html) and
+[RFC 8174](https://www.rfc-editor.org/rfc/rfc8174.html)) only when written in uppercase.
+MUST and MUST NOT state requirements and prohibitions. SHOULD and SHOULD NOT allow exceptions
+when the implementer understands and weighs the consequences. MAY marks an option.
+Lowercase words have their ordinary meanings.
+
+Client requirements apply to programs that connect using this protocol. Server requirements apply to
+implementations that answer them. The field layouts and state transitions define how to interoperate.
+Where this page describes the reference server’s behavior without a requirement word, a compatible
+server SHOULD behave the same way.
+
+**Reading the tables**
 
 - **(untested)** the behavior is read from the source and no test in the repository pins it, see [section 15](#15-conformance).
 - A flag in backticks, such as `-relay`, is a server setting. See [running.md](running.md).
@@ -295,15 +304,20 @@ Before HELLO, HEARTBEAT gets ERROR 7 like any other request (in connect mode too
 ### 6.3 GET_CAPS (0x04)
 
 Allowed after HELLO, and in connect mode before AUTH. Request after `req`: nothing, or `want u32`. Reply CAPS: `bits u32`,
-`version blob`. `version` is the server's software version text (here `0.17.0`).
+`version blob`. `version` identifies the software build. Use `bits` to choose features.
 
 `want` says which optional pushes the client can read. Bit 0 (0x01) asks for NOTICE pushes ([6.6](#66-notice-0xa9)); bit 1
 (0x02) asks for INVITE pushes ([7.7](#77-invites)); the other bits are reserved, a client MUST send them clear and a server
 MUST ignore them. A GET_CAPS with `want` sets the connection's choice, so a later one with bit 0 clear turns notices off
-again, and likewise bit 1 for invites. A GET_CAPS without it (4 payload bytes)
-leaves the choice as it was; a new connection starts with no optional pushes. Bytes after `want` are ignored. The field
-is newer than GET_CAPS: a server from 0.13.0 or before ignores it, as it ignores trailing bytes on any request (section
-3), and sends no NOTICE.
+again, and likewise bit 1 for invites. The two request forms have different effects.
+
+| Payload | Length | Effect on optional pushes |
+|---|---|---|
+| `req` only | 4 bytes | Keep the current choice. A new connection starts with both disabled. |
+| `req` and `want` | 8 bytes | Replace both choices. A value of 0 disables both. A value of 3 requests both. |
+
+The lengths include the request ID and exclude the frame header. Bytes after `want` are ignored. Servers through
+0.13.0 ignore this field along with other trailing request bytes (section 3) and send no NOTICE.
 
 | Bit | Value | Name | Set when |
 |---|---|---|---|

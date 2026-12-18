@@ -1,17 +1,20 @@
 # Servers you can try
 
-No servers are listed yet.
+Looking for the project test server? Read the [joining instructions and rules](https://open-net.undecuple.com/)
+for the game address. A website and a game server can use different addresses. The [proposed hub](hubs.md)
+would help players find compatible sessions across communities.
 
-Operators add their own servers to this page by pull request. Players copy the details by hand. The app never fetches
-this list or any server list. You choose which servers to add. Listing a server is no endorsement, and entries have no rank.
-
-open-net is fan work and has no affiliation with Sony. It has no account of its own. A server may require a sign-in pass.
+There are no community listings on this page yet. You can always ask a friend for a server address and port.
+Operators can [submit an entry](#add-or-update-a-listing). The app never downloads this list.
+Each operator sets the rules and may require a sign-in pass.
 
 ## Add a server in the app
 
-On **Play**, go to **Saved servers**. Enter the name, paste the game server address in **Game server** and paste the
-HTTPS status URL in **Optional status URL** if the entry has one. Click **Add server**, then **Check** on its row to
-see if the server answers.
+1. Choose **+ Add server** in the [sidebar](client-ui.md#sidebar). Older builds have **Saved servers** on Play.
+2. Enter a **Name** and paste the address and port into **Game server**. Use **Status page (optional)**
+   only if the host supplied a separate status URL.
+3. Choose **Check without saving** for a one-time check. To keep the entry, select **Add server**.
+   You can run **Check server** again from the saved server’s page.
 
 If the entry has a status URL over HTTPS (plain HTTP works only for an address on your local network), you can check
 **Show this server's rooms** when you add or edit the entry. The app then reads the server's public rooms feed, which
@@ -51,12 +54,10 @@ open-net://join?server=play.example.org:36100&title=NPWR00860_00&room=42
 | `title` | Required. The room's title communication ID: 1 to 12 letters, digits, `-` or `_`. |
 | `room` | Required. The room ID as your status page lists it: 1 to 18446744073709551615, no leading zero. |
 
-The app opens Play with that server, title and room preselected and says so; the player presses **Save & check server** to
-see the room. The link never starts anything. If the player has set a program for a saved game with that title, the
-panel offers **Play**, which starts it with `PSNR_SERVER`, `PSNR_TITLE` and `PSNR_ROOM` once the player has saved your
-server; otherwise the player starts the game with your server in its connection settings and picks the room there. The same strict rules apply (no other settings, each once, at most 2048
-bytes), and a link that breaks them opens the app with a note that it was refused. Details:
-[Join links](../app/README.md#join-links).
+The link opens a matching game page or Play / connect. You can add an unknown server. Review the game and room before
+you continue. Opening the link starts nothing. See [the player steps](client-ui.md#links) and the
+[link format](../app/README.md#join-links). The app refuses links with extra or repeated settings or more
+than 2048 bytes.
 
 ## Add or update a listing
 

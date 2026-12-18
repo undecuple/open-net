@@ -39,19 +39,19 @@ LABEL = {
     "title": "Project Facts",
     "serving": "Serving size: one group of friends, up to a public server anyone can join",
     "ingredient": [("Active ingredient", "open-net server"),
-                   ("Purpose", "answers a recompiled PS3 game's matchmaking and leaderboard calls")],
+                   ("Purpose", "shared multiplayer services for compatible game ports")],
     "boxes": [
         ("Uses", [
             ("bullet", "keeps rooms, invite codes and leaderboards, for a few friends or a public server"),
-            ("bullet", "tells each player where the others are; game traffic goes between players"),
+            ("bullet", "supports several games on one server, with separate rooms for each title"),
             ("bullet", "hole punching for players behind routers, with an optional relay for when it fails"),
             ("bullet", "an optional desktop app to find servers, see their rooms, host, check a connection and keep a profile"),
         ]),
         ("Warnings", [
             ("note", "Do not expect:", "accounts. The server has no account of its own, so names are not protected; play on servers you trust."),
             ("note", "Not for:", "games you do not own. No game files, keys or firmware are included or needed."),
-            ("note", "When using this product:", "other players in a room see your IP address. The status page lists every online ID, so keep it on your own machine (the default) or behind a token; the relay uses the host's bandwidth."),
-            ("note", "Ask a maintainer or open an issue if:", "players cannot reach each other (a router that picks a new port for every destination cannot be punched) or anything looks wrong. Some features are unverified."),
+            ("note", "When using this product:", "ordinary room members can see peer addresses. Public status can reveal names in rooms and leaderboards. Keep status local or restrict access. Relaying costs bandwidth."),
+            ("note", "Ask a maintainer or open an issue if:", "two players can reach the server but cannot exchange game traffic. Report the build and mode. Remove addresses before sharing."),
         ]),
         ("Directions", [
             ("bullet", "get a release and check it with sha256sum -c SHA256SUMS"),

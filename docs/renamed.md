@@ -1,9 +1,7 @@
 # Renamed from re-psn
 
-open-net was called **re-psn** up to v0.17.0; v0.18.0 is the first release under the new name. The old name was too close
-to RePSN (repsn.org), a separate project, and to PlayStation Network, and the project now serves more than PS3 ports.
-
-Nothing about the protocol changes: games, ports and servers from before the rename keep talking to each other.
+Downloads through v0.17.0 used the previous name. Source builds now use `open-net` and `open-net-app`.
+Match the installer and checksums to the release you downloaded. The rename itself leaves the game protocol unchanged.
 
 ## What still works, and until when
 
@@ -26,8 +24,10 @@ Nothing about the protocol changes: games, ports and servers from before the ren
 - The game side: `PSNR_SERVER`, `PSNR_TITLE`, `PSNR_ROOM` and the other variables a game reads, the C API (`psnr_*`), the
   Python client and the wire protocol. Ports need no change.
 - The app grant file header (`re-psn-app-grant-v1`): it is a file format, so games built with an older client keep working.
-- Release tags and assets before v0.18.0 keep their old names (`re-psn-v0.17.0-…`). Install those with the installer from
-  the same release.
+- Release tags and assets keep their original filenames. Use the installer and `SHA256SUMS` from the same release.
+  For example, [v0.17.0](https://github.com/undecuple/open-net/releases/tag/v0.17.0) uses `re-psn-v0.17.0-…` for
+  the server and `re-psn-app-v0.17.0-…` for the desktop app. The programs are `re-psn` and `re-psn-app`
+  (add `.exe` on Windows). Their names in the current source are `open-net` and `open-net-app`.
 
 ## What to do
 

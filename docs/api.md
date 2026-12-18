@@ -82,7 +82,7 @@ server carries it only with `-relay` (see [Relay](#relay)).
 | 0x01 | HELLO | `comm_id [12]` `online_id [16]` `p2p_port u16` | HELLO_ACK |
 | 0x02 | HEARTBEAT | optional `rtt_ms u16` | none (ERROR 7 before HELLO) |
 | 0x03 | PEER_AUTH | none | OK |
-| 0x04 | GET_CAPS | none, or `want u32` (bit 0: send me NOTICE pushes; from 0.14.0) | CAPS (after 0.5.0; a server from 0.5.0 or before answers ERROR 1) |
+| 0x04 | GET_CAPS | none, or `want u32` (bit 0 requests NOTICE, bit 1 requests INVITE, see [request forms](protocol.md#63-get_caps-0x04)) | CAPS (after 0.5.0; a server from 0.5.0 or before answers ERROR 1) |
 | 0x05 | AUTH | `version u8` (1) `pass blob` (at most 2048 bytes) | OK, or ERROR 10; ERROR 1 from a server with no pass settings (and from one before this) |
 | 0x06 | SET_COMPAT_KEY | `key blob` (1 to 64 bytes, 0x21 to 0x7E) | OK, or ERROR 1; a server from 0.12.0 or before answers ERROR 1. See [Compatibility keys](#compatibility-keys) |
 
@@ -130,7 +130,7 @@ client's `psnr_poll` sends a HEARTBEAT every 20 seconds.
 | 0x93 | OK | — (to AUTH under `-require-pass connect`: `token u32`, the UDP token; read it only if 4 more bytes are there) |
 | 0x8F | ERROR | `code u32` |
 
-**Capabilities (GET_CAPS, after 0.5.0).** A title that needs only some features can ask, after HELLO, what the server offers it before it relies on one. The reply's `bits` are:
+**Capabilities (GET_CAPS, after 0.5.0).** A title that needs only some features can ask, after HELLO, what the server offers it before it relies on one. The optional request field `want` selects pushes. Sending it replaces both selections, so send `3` to keep both notices and invites enabled. Omit it to query capabilities without changing either selection. The reply’s `bits` describe the features the server offers.
 
 | Bit | Name | Set when |
 |---|---|---|

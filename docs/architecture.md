@@ -1,8 +1,9 @@
 # Architecture
 
-In the current psnr path, the server in `server/` handles rooms, leaderboards and the address hand-out over TCP, the C
-client in `client/` runs inside the title, and game traffic goes peer to peer, through the server's relay only when it
-has to.
+One open-net server can serve several game ports. An adapter maps the calls a game makes to services the server offers.
+On the main protocol, a port uses the client library or a compatible implementation for rooms, leaderboards and peer
+addresses. A supported game may use direct or relayed traffic. The optional [xlive listener](xlive.md) handles
+session discovery only. The [hub proposal](hubs.md) describes how independent communities could share listings.
 
 ## Contents
 

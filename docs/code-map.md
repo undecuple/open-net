@@ -184,6 +184,8 @@ sits behind one mutex (`Server.mu`, `server/server.go:90`); the score store has 
 | Release | `scripts/release-build.sh`, `scripts/check-release.sh`, `.github/workflows/release.yml` |
 | NAT lab | `lab/run.sh` |
 
+The [hub proposal](hubs.md) describes a possible directory above these services. Federation has no runtime path in this revision.
+
 ## Data and control flow
 
 ### Main request path

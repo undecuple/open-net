@@ -1,6 +1,7 @@
 # Design note: a library-style layout for the desktop client
 
 **Steps a to c are built.** The [sidebar](client-ui.md#sidebar) opens a [game page](client-ui.md#game-page) or a [server page](client-ui.md#server-page). Home stays the start page.
+The four-item lists in decision 9 are planned. The current sidebar lists every saved item.
 Step d remains a proposal ([decisions](#8-decisions)). Sizes of work are ESTIMATEs. “Today” below describes
 the [desktop client](client-ui.md) before step a.
 

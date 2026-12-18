@@ -4,7 +4,9 @@
 
 # open-net
 
-**open-net (formerly re-psn). Unofficial fan work: your own matchmaking and leaderboard server for statically recompiled games, PS3 ports today, with PC, Xbox 360 and Nintendo ports on the [roadmap](ROADMAP.md). One small binary, no account of its own, no cloud service.**
+**One community, many games.** With open-net, a group can run one multiplayer server for several compatible game ports.
+Players can keep the same group and server when they switch games. Developers can reuse matchmaking,
+rooms and leaderboards across ports through a game or runtime adapter.
 
 [![CI](https://img.shields.io/github/actions/workflow/status/undecuple/open-net/ci.yml?branch=main&label=CI&labelColor=2b2733&style=flat-square)](https://github.com/undecuple/open-net/actions/workflows/ci.yml) <!-- version -->![version v0.17.0](https://img.shields.io/badge/pre--release-v0.17.0-997e95?labelColor=2b2733&style=flat-square)<!-- /version --> [![licence: AGPL-3.0-or-later, C client MIT](https://img.shields.io/badge/licence-AGPL--3.0--or--later%20%C2%B7%20client%20MIT-a7d8b0?labelColor=2b2733&style=flat-square)](#licence) [![Discord: join](https://img.shields.io/badge/Discord-join-8288a0?logo=discord&logoColor=e1ffe5&labelColor=2b2733&style=flat-square)](https://discord.gg/W8fMT78Q7k) [![Ask DeepWiki](https://img.shields.io/badge/Ask-DeepWiki-787487?labelColor=2b2733&style=flat-square)](https://deepwiki.com/undecuple/open-net)
 
@@ -16,10 +18,11 @@
 > **Bring your own game.** This repository has no game code, assets, keys, firmware or BIOS, and you need none from it. Play
 > only games you own. open-net is not affiliated with or endorsed by Sony Interactive Entertainment, Microsoft or Nintendo.
 
-> [!NOTE]
-> **open-net was called re-psn** up to v0.17.0. The old setting names, `re-psn://` links, metric names and container
-> image keep working for a while: see [Renamed from re-psn](docs/renamed.md). open-net is not RePSN (repsn.org), a
-> separate project, and is not part of PlayStation Network.
+**Where we’re headed.** We want players to find compatible sessions across console and PC environments in one place.
+The [hub proposal](docs/hubs.md) explains how project and community servers could share public listings by choice.
+Today you connect to a server you select. Each port still needs an integration, and compatibility depends on the build and mode.
+
+Upgrading an earlier install? Check [the migration guide](docs/renamed.md) for filenames and supported aliases.
 
 <p align="center"><sub>Each part's status is in the <a href="docs/features.md">features list</a>: available means merged, with a test or a recorded run. No shipped game is claimed to work. Sign-in passes have no login service yet, so nothing can mint a pass outside tests.</sub></p>
 
@@ -30,26 +33,25 @@
 | | |
 |---|---|
 | **1** static server binary | the server uses only Go's standard library; the optional desktop app uses third-party modules ([app/README.md](app/README.md)) |
-| **1** port | TCP and UDP 36100 for players ([ports](docs/running.md#ports)) |
-| **1** C file | the client: no third-party libraries and no threads ([client/psnr.c](client/psnr.c)) |
+| **1** default game port | The main protocol uses TCP and UDP 36100 ([ports](docs/running.md#ports)) |
+| **1** core C source file | The core client has no third-party dependencies ([client/psnr.c](client/psnr.c)) |
 | **Linux and Windows** | amd64 and arm64 on Linux, amd64 on Windows ([releases](https://github.com/undecuple/open-net/releases)) |
 | **1** optional desktop app | a local browser UI opens for Play, Host or Both, offline trophies and authenticated friends; advanced terminal controls remain available ([client guide](docs/client-ui.md)) |
 
-**Pick your path:** [Play](#play-for-players) on a server with a game or the desktop app · [Host](#host-run-a-server) a server for your group · [Build](#build-for-recomp-and-game-developers) online play into a port.
+[Play with friends](#play-for-players) · [Host a server](#host-run-a-server) · [Add support to a game](#start-here) · [Contribute to open-net](CONTRIBUTING.md)
 
 ## Contents
 
 - [Play: for players](#play-for-players): [desktop app](#desktop-app), [install the app](#install-the-app), [join a server](#join-a-server)
 - [Host: run a server](#host-run-a-server): [quick start](#quick-start-host-a-server), [install](#install), [configuration](#configuration), [security and privacy](#security-and-privacy)
 - [Build: for recomp and game developers](#build-for-recomp-and-game-developers): [start here](#start-here), [overview](#overview), [example](#example), [client libraries](#client-libraries)
-- [The project](#the-project): [why not something else](#why-not-just-use-something-else), [what makes it different](#what-makes-it-different), [features](#features), [coming soon](#coming-soon), [about](#about-this-project), [more](#more), [website](#website), [credits](#credits), [licence](#licence), [how AI was used](#how-ai-was-used)
+- [The project](#the-project): [why use open-net](#why-use-open-net), [what makes it different](#what-makes-it-different), [features](#features), [direction](#project-direction), [about](#about-this-project), [more](#more), [website](#website), [credits](#credits), [licence](#licence), [how AI was used](#how-ai-was-used)
 
 <p align="center"><img src="docs/img/divider.svg" alt="" width="660"></p>
 
 ## Play: for players
 
-A player needs a game that has open-net built in (see [Build](#build-for-recomp-and-game-developers)) and the address of a
-server. The desktop app is optional: it saves and checks servers, and keeps local trophies and friends.
+Check that your game build supports open-net and that your group uses compatible builds and modes. Ask the host for the game address. The optional desktop app saves servers, checks connections and keeps local trophies and friends.
 
 ### Desktop app
 
@@ -59,53 +61,47 @@ frames follow [undecuple/me](https://undecuple.github.io/me/), with Light and Sy
 With `open-net-window` beside it (app archives from v0.8.0 on hold it) the same interface opens in a window of its
 own instead of a browser tab ([the native window](docs/client-ui.md#the-native-window)).
 
-*This screenshot predates the [sidebar](docs/client-ui.md#sidebar). The workspace buttons are now in Settings.*
+*The screenshot shows an older layout. For a source build, see the [setup wizard](docs/client-ui.md#first-run-setup-wizard) and [sidebar](docs/client-ui.md#sidebar).*
 
 ![The app's Home page in Both mode: a checked Play target at 127.0.0.1:36100 and the app's own running host at 127.0.0.1:37100, with local trophies and friends below](docs/img/app-overview.png)
 
-Choose **Play / connect** to save/check a remote game server and inspect public snapshots, **Host** to explicitly
-start/stop the app's own local server, or **Both** to keep those targets independent. Selecting a role starts no
-server or registration. Host needs no profile. Closing the browser tab keeps the controller/owned host running;
-launch the app again to reopen it, or use Stop app to stop what it owns. Standalone servers remain independent.
+On first launch, choose **Play games online**, **Run a server for friends** or **Both**. You can skip setup
+or change your workspace later in Settings. To join friends, save their game address and choose a compatible
+game. To host, open **Your server** and choose **Start server**. Selecting a workspace starts nothing.
 
-Local profiles provide approved trophy catalogs, title-scoped game reporting, encrypted recovery and explicit
-HTTPS friend registration/consent at each selected relay. Local trophies need no relay account. There is no live
-presence, invitation, automatic game configuration or trophy upload. Ordinary gameplay connects directly to the
-server without this client, profile or account. See the [client guide](docs/client-ui.md) and
-[recomp SDK guide](docs/app-framework.md).
+Closing the browser tab leaves the app and any server it started running. Choose **Stop app** to stop both.
+A server started separately keeps running.
 
-The optional app separately stores its local identity/trophy profile; the opt-in friend companion stores registrations
-and consent at each host. These accounts do not authenticate gameplay names. Protect their private directories and
-use the [encrypted recovery flow](docs/app-framework.md#portable-identity-and-encrypted-recovery).
+A local profile lets games report trophies on this computer. You can register for the optional friends service
+separately on each host. Friends and trophies use different settings from the game’s own room invitations.
+Check the [client guide](docs/client-ui.md) for setup and the [trophy SDK](docs/app-framework.md) for
+integration details.
+
+Gameplay can work without the desktop app or a profile. Desktop accounts do not verify gameplay names.
+Protect the profile directory and use [encrypted recovery](docs/app-framework.md#portable-identity-and-encrypted-recovery)
+when moving to another computer.
 
 ### Install the app
 
-Download the `open-net-app-vX.Y.Z-<os>-<arch>` archive for your system from the
-[releases page](https://github.com/undecuple/open-net/releases) and check it against `SHA256SUMS` (what each release carries
-is under [Release archives](#release-archives)), or let the install scripts do it with `install.sh --app` or
-`install.ps1 -App` ([docs/installing.md](docs/installing.md)).
+1. Open the [releases page](https://github.com/undecuple/open-net/releases). Download the **app** archive
+   for your system and `SHA256SUMS` from the same release. [Older releases use the previous filenames](docs/renamed.md#what-does-not-change).
+2. [Check the download](#release-archives) and unpack the whole archive. Keep the app, host and window programs together.
+3. Run the app. If you prefer a script, use the installer from that release with `--app` on Linux or `-App` on Windows.
+   See the [installation guide](docs/installing.md).
 
-App archives from v0.7.0 on include a matching
-`open-net-host` component beside the app (v0.8.0 on add `open-net-window`); the current installers require both and preserve a separate `open-net` server.
-Two-file updates are not crash-atomic; stop the app/host first and read the [update limits](docs/client-ui.md#install-and-update).
-Linux synthetic browser/host/SDK workflows and Windows PE controller/SDK checks under Wine are separate evidence.
-The tested Wine environment rejects the server's UDP setup; native Windows hosting is not established by those runs.
-
-The app is a separate Go 1.26 module. Its terminal UI uses [Bubble Tea](https://github.com/charmbracelet/bubbletea)
-and [Lip Gloss](https://github.com/charmbracelet/lipgloss) (MIT); the browser assets add no frontend dependencies.
-The game server stays standard-library only. [Build and startup instructions](app/README.md#build-and-test) cover
-source use and platform qualifications.
+Stop the app and its host before updating. See the [update limits](docs/client-ui.md#install-and-update).
+The [app build guide](app/README.md#build-and-test) explains which platforms have been tested.
 
 ### Join a server
 
-Ask the host for the address and port (36100 unless they say otherwise). In the app, **Play / connect** saves the server
-and checks that it answers ([Servers you can try](docs/servers.md) shows how to add one). A ps3recomp port takes it as
-`PSNR_SERVER=host[:port]` ([Using it from a game](#using-it-from-a-game)). If you cannot connect,
-[Connecting players](docs/connecting.md) covers one LAN, port forwarding, a public server and VPNs.
+Ask the host for the game address and port. The default port is 36100. In the app, choose **+ Add server** in the
+sidebar. You can [check the address before saving](docs/servers.md#add-a-server-in-the-app). In a game, use
+the [settings for your port](#using-it-from-a-game). If you cannot connect, see [Connecting players](docs/connecting.md).
 
-The project also runs a public server, open-net official, for anyone who wants to play without hosting: see
-[open-net.undecuple.com](https://open-net.undecuple.com/) for how to join, its rules and what it logs. It is a test server for now, and
-rooms and scores may be reset. Any other server is run by its own host.
+The project lists [open-net official](https://open-net.undecuple.com/) as its public test server.
+Read its joining instructions, rules and logging policy. Rooms and scores may reset.
+[play.undecuple.com](https://play.undecuple.com/) is the proposed starting point for the project hub.
+A web address alone does not tell a game which host and port to use. You can always choose a community server.
 
 <p align="center"><img src="docs/img/divider.svg" alt="" width="660"></p>
 
@@ -113,8 +109,9 @@ rooms and scores may be reset. Any other server is run by its own host.
 
 ### Quick start: host a server
 
-The steps for hosting a server. A game still has to be recompiled to use the [client](client/psnr.c); no shipped game is
-claimed to work yet; see the [features list](docs/features.md) for what is tested.
+Start with a [compatible game build](docs/features.md). A game needs an adapter to use open-net.
+The commands below use the current source names. For a release through v0.17.0, use the
+[executable names in that archive](docs/renamed.md#what-does-not-change).
 
 **Linux**
 
@@ -123,7 +120,7 @@ claimed to work yet; see the [features list](docs/features.md) for what is teste
 2. Unpack it and run `./open-net`. It listens on TCP and UDP 36100.
 3. Give your players your address and port 36100 (they must not use `127.0.0.1`).
 
-*Caveat: the newest release is a pre-release; behind a router you must forward TCP and UDP 36100 ([ways to connect](docs/connecting.md)).*
+*For players outside your network, check [ways to connect](docs/connecting.md). A router may need to forward TCP and UDP 36100.*
 
 **Windows**
 
@@ -140,41 +137,18 @@ More ways to install (container, install script, from source) are under [Install
 **Recommended:** download a [release archive or AppImage](#release-archives) from the
 [releases page](https://github.com/undecuple/open-net/releases) and verify it against `SHA256SUMS`.
 
-Releases are pre-releases for now: the newest, [v0.17.0](https://github.com/undecuple/open-net/releases/tag/v0.17.0), is on the [releases page](https://github.com/undecuple/open-net/releases) (see [Release archives](#release-archives)). Its container image is `ghcr.io/undecuple/open-net:0.17.0` (see [Container](#container)).
+These are pre-releases. Check the release notes for the features in your download. The setup wizard,
+sidebar and other changes on this branch may be newer than your build.
 
 #### Optional quick install (Linux)
 
-The installer downloads the packaged release and checks it against `SHA256SUMS`. Download this pinned script, verify
-its hash and read it before running it. Each `&&` stops the sequence if the previous command fails:
-
-```sh
-curl -fsSL --proto '=https' --proto-redir '=https' --tlsv1.2 \
-  -o install.sh https://raw.githubusercontent.com/undecuple/open-net/dc0238c2407570837ab4e14b803fb260ff77742e/scripts/install.sh &&
-printf '%s  install.sh\n' 'fef1f7f9a424275e45cbca80398477b4440c82b87c106ce6aa7626f3bbce1772' | sha256sum -c - &&
-less install.sh &&
-sh install.sh --version v0.4.0
-```
-
-This installs into `~/.local/bin` for the current user. The script comes from a pinned repository revision; the v0.4.0 release carries the same `install.sh` (identical SHA-256) as a release asset, listed in `SHA256SUMS`. See
-[docs/installing.md](docs/installing.md) for options and the Windows installer.
+Download `install.sh` and `SHA256SUMS` from the same release. [Verify and read the script](docs/installing.md#install-step-by-step)
+before running it. Pass `--version` with the tag you downloaded. Add `--app` to install the desktop app.
 
 #### Optional quick install (Windows)
 
-The same idea for Windows (amd64): download the pinned script with the `curl.exe` that ships with Windows 10 and 11, check
-its hash and read it before running it. In PowerShell:
-
-```powershell
-curl.exe -fsSL --proto '=https' --proto-redir '=https' --tlsv1.2 -o install.ps1 https://raw.githubusercontent.com/undecuple/open-net/2eb988b63eaebbe3a9bc7e7aa81c9daa3370780c/scripts/install.ps1
-if ((Get-FileHash install.ps1 -Algorithm SHA256).Hash -ine '98ab633eeeffaecc6968e2fa342830ad4ceed4a5d2397a19dfcfb28e16d9d3a7') { throw 'install.ps1 does not match the pinned hash' }
-notepad install.ps1
-powershell -ExecutionPolicy Bypass -File install.ps1 -Version v0.4.0
-```
-
-This installs the server only (`open-net.exe` into `%LOCALAPPDATA%\open-net\bin`, no administrator rights, no PATH change unless you add
-`-AddToPath`). This historical pinned script predates the paired desktop install; use the [current client guide](docs/client-ui.md#install-and-update)
-for app updates. The script comes from a pinned repository revision, and the v0.4.0 release carries the same
-`install.ps1` (identical SHA-256) as a release asset. It has been tested on PowerShell 7 only and, like the Windows binary, has not been run on Windows by us. See
-[docs/installing.md](docs/installing.md) for options.
+Download `install.ps1` and `SHA256SUMS` from the same release. [Verify and read the script](docs/installing.md#install-step-by-step)
+before running it. Pass `-Version` with the tag you downloaded. Add `-App` to install the desktop app.
 
 #### From source
 
@@ -193,8 +167,10 @@ Run the tests with `go vet ./...` and `go test ./...` (on Linux with a C compile
 
 #### Container
 
-The 0.17.0 image is on GitHub's container registry for amd64 and arm64: `docker pull ghcr.io/undecuple/open-net:0.17.0`; 0.16.0, 0.15.0, 0.14.0, 0.13.0, 0.12.0, 0.11.0, 0.10.0, 0.9.0, 0.8.0, 0.7.0, 0.6.0, 0.5.0, 0.4.0, 0.3.0 and 0.2.0 are still there. It is unsigned, and
-the arm64 image has been built but not run. You can also build it from this repository with Docker or Podman.
+For a published image, use the image name and tag in the release notes. See the
+[image naming transition](docs/renamed.md#what-still-works-and-until-when).
+You can also build a local image from this repository with Docker or Podman.
+
 [docker/README.md](docker/README.md) covers ports, the status page and Podman.
 
 <details>
@@ -218,20 +194,18 @@ It is configured only by `OPEN_NET_*` variables.
 <details>
 <summary>What each release carries, and how to check a download</summary>
 
-Each release carries `open-net-vX.Y.Z-windows-amd64.zip`, `open-net-vX.Y.Z-linux-amd64.tar.gz` and
-`open-net-vX.Y.Z-linux-arm64.tar.gz` (built by [scripts/release-build.sh](scripts/release-build.sh)): a static `open-net` binary
-(`open-net.exe` on Windows), `LICENSE`, `NOTICE.md` and the deployment examples in `examples/`. From v0.4.0 it also carries the
-install scripts `install.sh` and `install.ps1` ([docs/installing.md](docs/installing.md)), seven assets in all (v0.3.0 has
-five, without the scripts). From v0.5.0 a release adds three archives of the desktop app, `open-net-app-vX.Y.Z-<os>-<arch>` (same
-three platforms: the `open-net-app` binary, the matching `open-net-host` server binary (from v0.7.0), `open-net-window` (from v0.8.0), `LICENSE`, `NOTICE.md` and the app's README), ten assets in all; the install scripts
-install the app only when asked (`install.sh --app`, `install.ps1 -App`). Archives from v0.10.0 on also hold `THIRD-PARTY-GO.txt`, the licence texts of the Go standard library and modules in the programs, and app archives also hold `THIRD-PARTY-WINDOW.txt`, the licence texts of the Rust crates in `open-net-window`. App archives from v0.7.0 on also carry the
-matching `open-net-host` component, and the installers refuse older archives without it. See [paired update limits](docs/client-ui.md#install-and-update). `SHA256SUMS` lists the archives and the AppImage, and from v0.4.0 the scripts. Check a download with `sha256sum -c SHA256SUMS --ignore-missing` on Linux, or compare the output of
-`Get-FileHash <archive>` with the line in `SHA256SUMS` on Windows.
+The [build script](scripts/release-build.sh) creates server and desktop app archives for Linux
+(amd64 and arm64) and Windows (amd64). Choose the app archive if you want the desktop controls and
+its matching host. The standalone server runs independently. Linux x86_64 also has a [server AppImage](docs/releasing.md#the-appimage).
 
-Linux x86_64 also gets `open-net-vX.Y.Z-x86_64.AppImage`, the same binary as one runnable file (unsigned): check it with
-`sha256sum -c SHA256SUMS --ignore-missing`, then `chmod +x` it and run it like the binary. It needs FUSE to mount;
-without it, add `--appimage-extract-and-run` as the first argument. The tarball needs neither. See
-[docs/releasing.md](docs/releasing.md#the-appimage).
+Use the names in that release’s `SHA256SUMS`. [Earlier packages](docs/renamed.md#what-does-not-change)
+retain their original names. Save the checksum list beside your download.
+
+- **Linux** — Run `sha256sum -c SHA256SUMS --ignore-missing` and check that the name of your file appears with `OK`.
+- **Windows** — Run `Get-FileHash <archive> -Algorithm SHA256` in PowerShell, replacing `<archive>` with the file path. Compare its hash with the line for that file.
+
+Stop if the file is missing from the list or the hashes differ. For an AppImage, make the verified file
+executable with `chmod +x` before running it. See [installation details](docs/installing.md).
 
 </details>
 
@@ -382,69 +356,77 @@ Limits, the UDP source check and how to report a vulnerability privately are in 
 
 ### Start here
 
-For a ps3recomp port, start with [Add open-net to a ps3recomp port](docs/recomp-quickstart.md): launcher settings, the
-title's ID, two local instances, what the bridge maps and its limits. For other runtimes, see
-[Integrating open-net into a recompiled game](docs/integrating.md): direct C/C++ integration, callback ownership, peer/relay transport and failure handling. To write the adapter yourself, follow
-[Write your own runtime adapter](docs/runtime-adapter.md). The [minimal C example](client/examples/minimal.c)
-is compiled and exercised against a loopback server by the required native-client check. For app-managed local trophies,
-use the separate [local trophy SDK](docs/app-framework.md#recomp-developer-contract). The [SDK guide (C client)](docs/sdk-guide.md)
-covers the client calls in depth. Source-level runtime findings
-are pinned; synthetic checks do not certify a title's gameplay or NAT behavior. To contribute, see the
-[developer guide](docs/developers.md); to ask for a game to be checked, see [Requesting a title](docs/title-requests.md).
+Start with [the integration guide](docs/integrating.md). Choose the services your port needs and map its
+online calls to a supported adapter. For a first experiment, [run two clients locally](docs/dev-server.md).
+The [minimal C example](client/examples/minimal.c) demonstrates the main protocol. The
+[SDK guide](docs/sdk-guide.md) covers its calls and the [developer guide](docs/developers.md) explains how to contribute.
+
+If you’re working on open-net itself, see [Contributing](CONTRIBUTING.md). The main server uses the Go
+standard library. The [desktop app](app/README.md#build-and-test) has a separate Go 1.26 module and its
+own platform tests. The browser interface adds no frontend dependencies.
 
 ### Overview
 
-A recompiled PS3 game that wants to play online needs someone to answer its matchmaking and leaderboard calls. open-net is that
-someone, for a group running its own server: a LAN, a VPN, or friends connecting to one person's machine. The server keeps rooms
-and leaderboards and tells each player where the others are. The game traffic itself goes directly between players, and through
-the server only when two players cannot reach each other and the host has turned the relay on.
+Suppose your group races on Friday and plays a co-op game on Saturday. You can run one open-net
+server for both. Each port translates its own online calls, and the server keeps the games’ rooms separate.
+Players looking for a race can search that title’s rooms. The games still handle simulation and synchronization.
+
+| Integration | What it can use today | What to check |
+|---|---|---|
+| [Main game protocol](docs/api.md) | Rooms, invites, leaderboards and an optional traffic relay through the C client or a compatible implementation | Check the server capabilities and both players’ game builds. |
+| [Xbox 360 xlive listener](docs/xlive.md) | Optional session discovery and joining on the same server | The game handles its own traffic. This listener has no game relay. |
+| [Medius profiles](docs/medius-scope.md) | Research candidates | No profile is implemented or supported yet. |
+
+A shared server can host several environments. Cross-play still needs compatible game protocols and a tested combination of builds.
+See [how to record a title test](docs/title-requests.md).
 
 <details>
-<summary>The message flow of a session, as a diagram</summary>
+<summary>How two clients use the main protocol</summary>
 
 ```mermaid
 sequenceDiagram
-  participant A as player A (title + client/psnr.c)
-  participant S as open-net server
-  participant B as player B (title + client/psnr.c)
-  A->>S: TCP 36100: HELLO (title, name, P2P port)
-  S-->>A: HELLO_ACK (user id, address seen, token, flags)
-  A->>S: UDP 36100 from the P2P socket: PROBE (token)
-  S-->>A: PROBE_REPLY (public address and port)
-  A->>S: CREATE_ROOM
-  S-->>A: ROOM_JOINED
-  B->>S: HELLO, PROBE, SEARCH_ROOMS, JOIN_ROOM
-  S-->>B: ROOM_JOINED with A's address and P2P port
-  S-->>A: MEMBER_JOINED with B's address and P2P port
-  A->>B: PUNCH, then game traffic, peer to peer
-  B->>A: PUNCH, then game traffic, peer to peer
-  Note over A,B: if nothing direct gets through and the server runs with -relay,<br/>datagrams and streams go through the server instead
+  participant A as Player A
+  participant S as Game server
+  participant B as Player B
+  A->>S: HELLO and capability check
+  B->>S: HELLO and capability check
+  A->>S: Probe and create a room
+  B->>S: Probe and join
+  S-->>B: Room members
+  S-->>A: New member
+  alt Direct path works
+    A->>B: Game data
+    B->>A: Game data
+  else Both can use a relay
+    A->>S: Game data
+    S->>B: Forward game data
+  else No working path
+    Note over A,B: Explain the failed connection
+  end
 ```
 
 </details>
 
 #### A session, step by step
 
-1. **The host starts open-net**, listening on TCP and UDP 36100 (and, with `-http 127.0.0.1:36101`, a status page there).
-2. **A game connects** through the C client (`client/psnr.c`): it sends HELLO with the game's ID, the player's name and P2P port.
-   HELLO_ACK returns a user id, the address the server sees, a token and flags (relay on, invite-only rooms).
-3. **A UDP PROBE** from the game's P2P socket tells the server its public address and port (accepted only from the TCP address).
-4. **Rooms:** one player creates a room, others search and join, or join with a code. Each member entry carries the address and
-   P2P port that work from where the receiving player is.
-5. **Direct:** both sides send PUNCH packets to open their routers, then play peer to peer.
-6. **Relay, if needed:** when nothing direct gets through and the server runs with `-relay`, traffic goes through the server.
-   Without it, players need port forwarding or a shared VPN.
+This example follows the main protocol. Other adapters may have a different sequence.
 
-Leaderboards use the same TCP connection. More in [docs/architecture.md](docs/architecture.md) (the parts, the relay) and [docs/api.md](docs/api.md) (every message).
+1. **Start a server.** The default game port is 36100 over TCP and UDP. An optional status page uses its own HTTP address.
+2. **Identify the game.** A client sends `HELLO` over TCP with the title ID, player name and peer port. Check the reply and `GET_CAPS` before using optional features.
+3. **Check the UDP path.** A probe from the game socket tells the server which address and port it saw. A successful probe alone cannot confirm that another player can reach you.
+4. **Meet in a room.** Create a room or join by search, invitation or code when supported. Ordinary member records can include peer addresses.
+5. **Exchange game data.** Clients can try a direct path or use the server relay when both the game and host support it. Players need a working data path to play together. Treat peer addresses as visible even when using the current relay.
+
+Leaderboards use the control connection. See [architecture](docs/architecture.md) and [the wire reference](docs/api.md).
 
 #### Using it from a game
 
-Games are recompiled with [ps3recomp](https://github.com/sp00nznet/ps3recomp), whose NP modules talk to open-net through the C client.
-That side is upstream's work and not part of this repository; [Add open-net to a ps3recomp port](docs/recomp-quickstart.md) is the
-one-page start for a port. It needs a ps3recomp build with
-[ps3recomp#200](https://github.com/sp00nznet/ps3recomp/pull/200) (merged into ps3recomp on 2026-10-07). There, `PS3_NET_ONLINE=1` and `PSNR_SERVER=host[:port]`
-point a game at the server (its `docs/ONLINE.md` lists the rest). With it, upstream has played Simpsons Arcade online, two players
-from lobby to Stage 1 in sync, on one machine and later across two with either player behind a NAT.
+| Your starting point | Next step |
+|---|---|
+| A runtime or PC port | [Write an adapter](docs/runtime-adapter.md) or evaluate the [pair](docs/pair-kit.md) and [room](docs/room-kit.md) kits. |
+| A PS3 port built with ps3recomp | Use [the existing NP bridge](docs/recomp-quickstart.md). The upstream bridge needs [ps3recomp#200](https://github.com/sp00nznet/ps3recomp/pull/200) or a compatible build. Its settings include `PS3_NET_ONLINE=1` and `PSNR_SERVER=host[:port]`. |
+| An Xbox 360 port using xlive | Check the [session listener and its limits](docs/xlive.md) before planning gameplay tests. |
+| Local achievements | Integrate the [local trophy SDK](docs/app-framework.md#recomp-developer-contract) separately. |
 
 ### Example
 
@@ -533,31 +515,26 @@ and the times are fixed example values (tools/art/pin.mjs), so the screenshot co
 
 ## The project
 
-### Why not just use something else?
+<a id="why-not-just-use-something-else"></a>
 
-Often you should. open-net is for recompiled ports whose online code needs a server to answer: rooms and leaderboards on a server
-you or your community run, with no account of its own. [open-net and the alternatives](docs/alternatives.md) has more, with sources.
+### Why use open-net?
 
-| If you | Use | open-net's part |
-|---|---|---|
-| play PS3 games in the RPCS3 emulator | RPCN, RPCS3's own service | none: open-net serves recompiled ports, not RPCS3 |
-| want the PS3 menu on PC with a PSN-style account | RePSN | none: a separate project |
-| have a game with LAN or direct-IP play, and friends on one Tailscale, ZeroTier or Radmin VPN network | that network | works alongside: run open-net on the same network |
-| ship a game on Steam, or write a new one and want a full backend | Steamworks, Nakama, Epic Online Services or PlayFab | smaller (one binary, no database, no developer account) and shaped like the PS3 calls a port already makes |
-| want local co-op over the internet when only the host has the game | Steam Remote Play Together or Parsec | different: each open-net player runs their own copy |
-| need rollback netcode, or play in Dolphin or RetroArch | GGPO, or the emulator's netplay | a different layer: open-net finds the players, it does not sync frames |
+- **Players** can keep their group together across compatible games. Save the servers you use and check a connection before starting the game.
+- **Hosts** can run multiple titles on one service, choose which listeners to enable and keep a group private.
+- **Port developers** can reuse matchmaking and relay code, then focus on the game’s own networking and synchronization.
+
+For a game that already offers LAN play, an overlay may be enough. For a different integration, compare
+[the alternatives](docs/alternatives.md). Existing platforms and game-specific services can still be the best fit.
 
 ### What makes it different
 
 | Claim | Proof |
 |---|---|
-| Game networking needs no signup; default room, player-name and score data stay in memory | [Security and privacy](#security-and-privacy) |
-| The server uses only Go's standard library | [go.mod](go.mod) has no `require` line, and CI enforces it ([ci.yml](.github/workflows/ci.yml)) |
-| Players behind routers get connected, with an optional relay | tested in Docker by the [NAT lab](lab/README.md) |
-| The C client is four files | [client/psnr.c](client/psnr.c) and `psnr.h`, plus the local trophy SDK `psnr_app.c` and `psnr_app.h`; tested against the server by `client/test_psnr.c` |
-| Hardened and checked | fuzz targets (CI runs their seed inputs only), race detector, vulnerability and secret scans in [CI](.github/workflows/ci.yml) |
-| A lobby you can read: games by name, verified player counts and player-reported latency | in v0.5.0: [features list](docs/features.md), [`/api/stats`](docs/api.md#http) |
-| Every feature says how far it got | [features list](docs/features.md) with status and evidence |
+| A group can start on its own server | [Quick start](#quick-start-host-a-server). Default play needs no project account. Operators may require a pass. |
+| A host can support different session protocols | [Main protocol](docs/api.md) and [optional xlive listener](docs/xlive.md). Each has its own capabilities. |
+| Developers can test a port before inviting players | [Local development](docs/dev-server.md) and the [NAT lab](lab/README.md). |
+| The core server uses the Go standard library | [Server module](go.mod) and [CI](.github/workflows/ci.yml). |
+| You can see what was tested | [Features and evidence](docs/features.md) and [title reports](docs/title-requests.md). |
 
 ### Features
 
@@ -578,13 +555,14 @@ Available on `main` today; [docs/features.md](docs/features.md) has every featur
 Partial, unverified and planned work (release archives and the AppImage, the nginx and HAProxy examples, storage backends, the
 desktop apps and more) is in [ROADMAP.md](ROADMAP.md) too.
 
-### Coming soon
+<a id="coming-soon"></a>
 
-Still planned: live friend presence and invites, private rooms, opt-in SQLite storage, deeper connection diagnostics,
-launch profiles, extra app themes and signed releases (a Prometheus `/metrics` endpoint is new in v0.15.0). The optional
-[graphical client](docs/client-ui.md) (since v0.7.0), local trophy SDK and per-relay authenticated friend lists exist; these do not
-authenticate gameplay names. The [features list](docs/features.md) and [roadmap](ROADMAP.md) distinguish source work
-from released features.
+### Project direction
+
+The next design goal is a shared browser for compatible sessions across independently run hubs.
+Hosts would decide whether to publish listings. Players could start with the project hub, choose a community hub
+or connect by address. See the [hub proposal](docs/hubs.md) and the [roadmap](ROADMAP.md).
+The [feature list](docs/features.md) tracks current evidence separately.
 
 ### About this project
 
@@ -592,7 +570,7 @@ open-net began as a fork of [psnr](https://github.com/sp00nznet/psnr) by sp00nz,
 protocol. Upstream's MIT licence and copyright line stay in [LICENSE-MIT](LICENSE-MIT), and [NOTICE.md](NOTICE.md) credits the upstream work.
 open-net adds hardened CI and fuzz targets, invite-only rooms, limits, logging, reverse proxy support, a UDP source check, container
 files and release tooling. The [features list](docs/features.md) and [CHANGELOG.md](CHANGELOG.md) have the details. v0.5.0
-added a lobby view with game names, verified player counts and player-reported latency. It also added `-relay-force` for testing
+added a lobby view with game names, counts of members whose UDP probes succeeded and player-reported latency. It also added `-relay-force` for testing
 the relay from one network, LAN discovery (`-discover`), the server half of opt-in peer keys, and archives of the desktop app.
 
 ### More
@@ -621,7 +599,7 @@ not affiliated with Sony. Bug reports still belong in [issues](https://github.co
 | [docs/fail2ban.md](docs/fail2ban.md) | Optional status-token jail, JSON journal logging, firewall placement, tests and recovery; host enforcement unverified |
 | [docs/features.md](docs/features.md) | Every feature with its status and evidence (generated from [docs/features.tsv](docs/features.tsv)) |
 | [docs/connecting.md](docs/connecting.md) | Ways players connect: LAN, port forwarding, a public server, Tailscale or ZeroTier |
-| [docs/alternatives.md](docs/alternatives.md) | RPCN, RePSN, VPNs, Steam, game backends, streaming, rollback and emulator netplay: when each fits better, and where they combine with open-net |
+| [docs/alternatives.md](docs/alternatives.md) | RPCN, VPNs, Steam, game backends, streaming, rollback and emulator netplay: when each fits better, and where they combine with open-net |
 | [docs/releasing.md](docs/releasing.md) | The version, the bump and cutting a pre-release (for maintainers) |
 | [deploy/README.md](deploy/README.md) | Settings file, systemd unit, Traefik, nginx and HAProxy examples |
 | [docker/README.md](docker/README.md) | Building and running the container with Docker or Podman |

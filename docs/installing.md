@@ -7,8 +7,9 @@ Two optional scripts install the open-net server from a GitHub release for the c
 no macOS builds, and the Linux script says so and stops.
 
 > [!NOTE]
-> Releases from v0.5.0 on also carry the desktop app as separate archives (`open-net-app-vX.Y.Z-linux-amd64.tar.gz`,
-> `-linux-arm64.tar.gz` and `-windows-amd64.zip`, listed in `SHA256SUMS`). The scripts install the server unless asked: add
+> Use the installer, tag and checksums from one release. [Packages through v0.17.0](renamed.md#what-does-not-change)
+> have their original filenames. The current source names for desktop archives are `open-net-app-vX.Y.Z-linux-amd64.tar.gz`,
+> `-linux-arm64.tar.gz` and `-windows-amd64.zip`. The scripts install the server unless asked: add
 > `--app` (Linux) or `-App` (Windows) to install the app instead. Neither works on v0.6.0 or earlier: v0.4.0 and earlier have no app archives, and the v0.5.0 and v0.6.0 app archives have no `open-net-host`, which the scripts require.
 
 ## Contents

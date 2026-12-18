@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src &#x27;self&#x27;; script-src &#x27;self&#x27;; style-src &#x27;self&#x27;; img-src &#x27;self&#x27; data:; connect-src &#x27;self&#x27;">
 <meta name="color-scheme" content="dark">
-<meta name="description" content="open-net (formerly re-psn), private game servers: matchmaking rooms and leaderboards for statically recompiled games (PS3 ports today), with NAT traversal and an optional relay. Unofficial; not affiliated with Sony, Microsoft or Nintendo.">
+<meta name="description" content="Host multiple compatible game ports with open-net. Reuse rooms, matchmaking, leaderboards and an optional relay. Unofficial; not affiliated with Sony, Microsoft or Nintendo.">
 <title>open-net by undecuple</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
@@ -45,8 +45,9 @@
 <main>
 <section id="overview">
 <h2>Overview</h2>
-<p>open-net answers the matchmaking and leaderboard calls of a statically recompiled game (PS3 ports today; PC, Xbox 360 and Nintendo ports are on the roadmap), for a group running its own server: a LAN, a VPN, or friends connecting to one person&#x27;s machine. The server keeps rooms and leaderboards and tells each player where the others are. Game traffic goes directly between players, and through the server only when two players cannot reach each other and the host has turned the relay on.</p>
-<p>It began as a fork of <a href="https://github.com/sp00nznet/psnr">psnr</a> by sp00nz: a Go server and a one-file C client, with no account of its own.</p>
+<p>One community, many games. open-net gives compatible game ports a shared multiplayer service. Players choose a server, hosts can run several titles together and developers can reuse rooms and leaderboards.</p>
+<p>Each adapter supports different features. The <a href="https://github.com/undecuple/open-net/blob/main/docs/api.md">main protocol</a> includes an optional game relay. The <a href="https://github.com/undecuple/open-net/blob/main/docs/xlive.md">xlive listener</a> handles session discovery. Our <a href="https://github.com/undecuple/open-net/blob/main/docs/hubs.md">hub proposal</a> describes a future way to find games across independent communities.</p>
+<p>open-net began as a fork of <a href="https://github.com/sp00nznet/psnr">psnr</a> by sp00nz.</p>
 <p class="status-line">Version 0.17.0 (pre-release). 96 features: 52 available, 3 not yet verified, 18 partial, 11 planned, 11 later, 1 declined.</p>
 <p class="notice">Unofficial; not affiliated with Sony, Microsoft or Nintendo. No game files, keys or firmware are in the repository or needed from it. Play only games you own.</p>
 </section>
@@ -471,13 +472,13 @@ docker run --rm -p 36100:36100 -p 36100:36100/udp ghcr.io/undecuple/open-net:0.1
 </section>
 <section id="connect">
 <h2>Connect</h2>
-<p>Players on one LAN or VPN need nothing forwarded. Otherwise the host forwards a port, runs a public server, or uses an overlay network such as Tailscale or ZeroTier; the relay is the fallback when two players cannot reach each other.</p>
+<p>Use the game address supplied by the host. A port may support direct connections, a game relay or both. A server check alone cannot confirm a working game session.</p>
 <ul>
 <li>Game connection and address probes: <code>:36100</code>, TCP and UDP, open to every player.</li>
 <li>Status page: <code>none (off)</code>, for the host only; it lists every online ID.</li>
 <li>Each player&#x27;s P2P port (UDP and TCP) must be reachable by the other players; the game opens it.</li>
 </ul>
-<p>A game reaches the server through the C client in <code>client/psnr.c</code>, via ps3recomp&#x27;s NP modules. That side is upstream&#x27;s work; <a href="https://github.com/undecuple/open-net/blob/main/docs/connecting.md">docs/connecting.md</a> covers each way to connect.</p>
+<p>Choose the <a href="https://github.com/undecuple/open-net/blob/main/docs/integrating.md">integration</a> for your runtime. See <a href="https://github.com/undecuple/open-net/blob/main/docs/connecting.md">Connecting players</a> for network setup.</p>
 </section>
 <section id="docs">
 <h2>Docs</h2>
