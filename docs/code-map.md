@@ -84,7 +84,7 @@ sits behind one mutex (`Server.mu`, `server/server.go:90`); the score store has 
 | Relay | `server/relay.go`: `relayStream`, `routePush`, `streamLeg`, `watchLeg`, `awaitAcceptOr` (and its wrapper `awaitAccept`), `splice`, `relayUDP`; bandwidth caps (`-relay-rate`, `-relay-rate-total`) in `server/relay_rate.go` (`byteBucket`, `setRelayRates`, `relayWait`, `relayAllowDatagram`) |
 | UDP | `server/udp.go` `serveUDP` (probe, discovery, relay); `server/udp_guard.go` `udpLimiter`; `server/discover.go` `discoverUDP` |
 | Sign-in pass | `server/pass.go`: `checkPass`, `handleAuth`, `loadPassKeys`, `reloadPass`, `passAllows` |
-| Caps, peer keys | `server/caps.go` `capsFor`, `getCaps`; `server/peerkey.go` `peerAuth`, `peerKeyPush` |
+| Caps, peer keys | `server/caps.go` `capsFor`, `getCaps`; `server/peerkey.go` `peerAuth`, `peerKeyPush`; `server/caps_registry_test.go` the table of every bit checked against all sources |
 | Output queue | `server/output.go`: `clientOutput`, `send`, `writeOutput` (bounded, non-blocking) |
 | Answer rules | `server/never_trigger_test.go`: every request type from 0x00 to 0xFF answered with its own request id within a second in three states; LeaveRoom answered for any room; a dead host handed to a member the others know in one MEMBER_LEFT; nothing about a room after leaving or a kick; only defined room pushes; refused joins and creates leave no ghost; 64 players answered in milliseconds |
 | Soak tests | `server/soak_test.go` and `app/internal/client/soak_test.go` (skipped unless `OPEN_NET_SOAK` is set; goroutine, descriptor and memory bounds, relay streams, the score file across a restart; see [Testing](testing.md)) |

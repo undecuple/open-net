@@ -15,6 +15,7 @@ pull request are in [CONTRIBUTING.md](../CONTRIBUTING.md).
 - [Soak test](#soak-test)
 - [Weekly race run](#weekly-race-run)
 - [Throughput and latency baseline](#throughput-and-latency-baseline)
+- [The GET_CAPS registry test](#the-get_caps-registry-test)
 - [Windows build of the C client (MinGW and Wine)](#windows-build-of-the-c-client-mingw-and-wine)
 - [Fuzzing the C client](#fuzzing-the-c-client)
 - [Optional fail2ban filter check](#optional-fail2ban-filter-check)
@@ -385,6 +386,19 @@ the table to look at first.
 Checked that it measures what it says: a 500 µs sleep planted in the SEARCH_ROOMS handler took search at 1 client from 71 µs
 to 1,191 µs at p50 and from 12,771 to 836 ops/s. Score at 1 client stayed in the same range (32,010 ops/s in that shorter run
 of 5000 requests, against 40,439).
+
+## The GET_CAPS registry test
+
+`server/caps_registry_test.go` holds one table of the GET_CAPS bits (bit, the server's constant, the Go client's constant, the C
+name, the Python name, the name in protocol.md and in api.md). `TestCapsRegistry` checks every place that names a bit against it:
+`app/internal/client/messages.go`, `client/psnr.h`, `client/python/psnr_client.py`, the CAPS tables in `docs/protocol.md` and
+`docs/api.md`, the table in `docs/sdk-guide.md`, and the "bits N and up are reserved" lines. A source that has a different value,
+a name the table lacks, no row for a bit, or a stale "reserved" or "not assigned here" note fails with the source and the bit.
+To add a bit, add its row to the table first, then the constants and docs.
+
+`TestCapsRegistryDetectsFaults` is the control: it plants one fault in each source (a wrong value, a renamed row, a bit left
+out, an extra one, a stale reserved line) and fails if the test does not report it for that source. Run with
+`go test -run TestCapsRegistry ./server`.
 
 ## Windows build of the C client (MinGW and Wine)
 
