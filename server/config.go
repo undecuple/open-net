@@ -63,6 +63,7 @@ var newOnlyEnv = map[string]bool{
 	"xlive":                  true,
 	"dev-titles":             true,
 	"max-room-members":       true,
+	"http-addr-file":         true,
 }
 
 // lookupEnv returns the variable for flag and the name it came from:

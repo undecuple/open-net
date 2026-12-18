@@ -57,6 +57,7 @@ func main() {
 	adminBan := flag.String("admin-ban-file", envStr("admin-ban-file", ""), "persistent admin ban file (mode 0600); needs -admin-write-token-file; read again on SIGHUP")
 	adminCert := flag.String("admin-tls-cert", envStr("admin-tls-cert", ""), "certificate file for the admin listener (TLS 1.2 or newer)")
 	adminKey := flag.String("admin-tls-key", envStr("admin-tls-key", ""), "private key file for the admin listener")
+	httpAddrFile := flag.String("http-addr-file", envStr("http-addr-file", ""), "after the -http listener binds, write the address it bound (host:port) to this file (mode 0600, written whole or not at all, removed at stop); for a program that starts the server with -http 127.0.0.1:0 and needs the port; the folder must not be writable by group or others")
 	httpToken := flag.String("http-token", "", "require this token (Authorization: Bearer, or ?token=) on the status page; required outside loopback")
 	publicRooms := toggle("public-rooms", false, "serve public rooms and their member online IDs without a token at /api/rooms (needs -http)")
 	metrics := toggle("metrics", false, "serve /metrics in the Prometheus text format on the -http listener, behind -http-token like /api/stats; aggregate counts only, no names, addresses, rooms or tokens (needs -http)")
@@ -156,6 +157,14 @@ func main() {
 	*httpAddr, err = checkedStatusAddr(*httpAddr, statusToken)
 	if err != nil {
 		fatal(err)
+	}
+	if *httpAddrFile != "" {
+		if *httpAddr == "" {
+			fatal(errAddrFileNeedsHTTP)
+		}
+		if err := checkAddrFileDir("-http-addr-file", *httpAddrFile); err != nil {
+			fatal(err)
+		}
 	}
 	scores, err := openStore(dbSet, dbFileSet)
 	if err != nil {
@@ -348,6 +357,7 @@ func main() {
 		go s.runRelaySampler()
 	}
 	var hs *http.Server
+	var addrFileAddr string // what -http-addr-file holds, so the stop removes only that
 	if *httpAddr != "" {
 		s.httpToken = statusToken
 		s.publicRooms = *publicRooms
@@ -356,9 +366,17 @@ func main() {
 		// Listen before logging, so the line names the port the page really
 		// has (with port 0 the system picks it). A listen error stops the
 		// server the way a serving error does, as ListenAndServe's did.
+		// Bind first, then write -http-addr-file, then serve: the file only ever
+		// names a port this process already holds.
 		if hl, err := net.Listen("tcp", *httpAddr); err != nil {
 			errc <- err
+		} else if err := writeAddrFileIfSet(*httpAddrFile, hl.Addr().String()); err != nil {
+			hl.Close()
+			errc <- err
 		} else {
+			if *httpAddrFile != "" {
+				addrFileAddr = hl.Addr().String()
+			}
 			logger.Info("status page", "addr", hl.Addr().String(), "token", statusToken != "", "public_rooms", *publicRooms, "metrics", *metrics)
 			if *publicRooms && reachable(*httpAddr) {
 				logger.Warn("-public-rooms serves /api/rooms without a token: anyone who can reach the status page sees the server version, the client count and the online IDs of public-room members")
@@ -442,6 +460,7 @@ func main() {
 		logger.Info("scores saved", "path", saved.Path())
 	}
 	removePidFile(pidPath)
+	removeAddrFile(*httpAddrFile, addrFileAddr)
 	if serveErr != nil {
 		fatal(serveErr)
 	}

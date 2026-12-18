@@ -9,6 +9,12 @@ All notable changes to this project are documented here. The format follows
 - **Server upgrade.** A status listener outside loopback now requires `OPEN_NET_HTTP_TOKEN` or `-http-token`
   before startup. This includes wildcard binds inside containers. [Check your configuration](docs/running.md#flags)
   before restarting. Leave `-public-rooms` off unless you intend to publish public-room members.
+- **Server: new `-http-addr-file PATH` (`OPEN_NET_HTTP_ADDR_FILE`).** After the `-http` listener binds, the server writes
+  the address it bound (`host:port` and a newline) to PATH, so a program that starts it with `-http 127.0.0.1:0` learns
+  the port from the server. The file is mode 0600, written whole or not at all (a temporary file in the same folder,
+  synced, then renamed) and removed at a clean stop; a folder that group or others can write is refused at start (not
+  checked on Windows). Requires `-http`. See docs/running.md. Tested by `server/addrfile_test.go` (docs/testing.md,
+  "The status address file and the app's host start").
 - Client: a C room kit room can now be keyed, opt-in: with `psnr_room_config::server_key` set, the kit sends it with
   `psnr_set_compat_key` right after connecting, before it creates or joins the room, so the server refuses a joiner with
   another key (or none) with `PSNR_ROOM_E_INCOMPATIBLE` before it takes a seat, and lists a public room only to players with
