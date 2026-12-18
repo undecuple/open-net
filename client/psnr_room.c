@@ -174,7 +174,10 @@ static void push_event(psnr_room_kit* r, int type, uint16_t id, const char* name
     memset(e, 0, sizeof(*e));
     e->type = type;
     e->member_id = id;
-    if (name) { strncpy(e->name, name, sizeof(e->name) - 1); e->name[sizeof(e->name) - 1] = 0; }
+    if (name) {   /* e was zeroed above, so the copy stays terminated */
+        size_t i;
+        for (i = 0; i + 1 < sizeof(e->name) && name[i]; i++) e->name[i] = name[i];
+    }
     e->path = path;
     e->reason = reason;
 }

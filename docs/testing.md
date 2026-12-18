@@ -11,6 +11,7 @@ missing tests, skips, failed builds and timeouts fail the command.
 - [Isolation and cleanup](#isolation-and-cleanup)
 - [Limits](#limits)
 - [Room delivery ordering](#room-delivery-ordering)
+- [Windows build of the C client (MinGW and Wine)](#windows-build-of-the-c-client-mingw-and-wine)
 - [Fuzzing the C client](#fuzzing-the-c-client)
 - [Optional fail2ban filter check](#optional-fail2ban-filter-check)
 
@@ -86,6 +87,34 @@ kicks a member. It checks the remaining client's event order against room state.
 limits, the in-flight frame, payload ownership, a legal default-limit peer-key burst, write failures and shutdown.
 The TCP slow-member test also checks that a client which stops reading is removed while other clients remain usable.
 These checks use synthetic clients and controlled local sockets; real games and router behavior need separate runs.
+
+## Windows build of the C client (MinGW and Wine)
+
+`scripts/check-mingw.sh` cross-compiles the C client with MinGW-w64 and, when Wine is available, runs its tests. On NixOS:
+
+```sh
+M=$(nix build --no-link --print-out-paths nixpkgs#pkgsCross.mingwW64.windows.mcfgthreads)
+MINGW_LDFLAGS=-L$M/lib nix shell nixpkgs#pkgsCross.mingwW64.stdenv.cc nixpkgs#wineWow64Packages.stable -c scripts/check-mingw.sh
+```
+
+(The nixpkgs toolchain links `libmcfgthread`, which a static link needs on the library path; other MinGW toolchains do not.) It
+compiles `psnr.c`, `psnr_app.c`, `psnr_peer.c`, `psnr_pair.c`, `psnr_lockstep.c` and `psnr_room.c` with `-Wall -Wextra -Werror` at
+`-O0`, `-O1`, `-O2`, `-O3` and `-Os`, and the single header as strict c99 at `-O0` and `-O2`; links eight of the test programs into
+static `.exe` files; and under Wine runs the five that need no server (`test_env`, `test_decoders`, `test_lockstep_core`,
+`test_pair_core`, `test_room_core`) and, against a Linux build of `./server` on loopback, `test_psnr` (the conformance test
+with discovery, the connect policy and compatibility keys), `test_invites` and `test_matching2`. Without Wine it builds and
+says that nothing was run.
+
+What it does not cover: the other test programs are POSIX harnesses (`fork`, pthreads, `mmap`, `sys/wait.h`, `arpa/inet.h`) or
+need a server the Go test builds in process with special settings or a fake server (`test_auth`, `test_call`, `test_notice`,
+`test_stream`, `test_relay_wrap`), so they do not build for Windows or were not run under Wine; neither do the examples that use
+`poll.h`, `arpa/inet.h` or `nanosleep` (the guide's chapters say they build on Linux and macOS), nor the libFuzzer harnesses.
+
+Checked that it catches Windows faults: an unused variable planted in a `_WIN32` branch of `psnr.c` fails every compile in
+the first two steps; the Windows non-blocking-connect test changed from `WSAEWOULDBLOCK` to `WSAEINPROGRESS` passes the
+compile and fails `test_psnr` under Wine (`test_invites` and `test_matching2` still pass, which is why the conformance test is
+on the list). Wine is a reimplementation of Windows, and this runs on a Linux kernel, so it is not a Windows run: it does not
+replace running the client on Windows, and it says nothing about MSVC.
 
 ## Fuzzing the C client
 
