@@ -142,6 +142,8 @@ All notable changes to this project are documented here. The format follows
   and the app README name it, and the release's `THIRD-PARTY-GO.txt` carries its licence text.
 - Docs: the README, `docker/README.md`, the roadmap and the protocol page name 0.17.0 as the newest release and its image
   `ghcr.io/undecuple/re-psn:0.17.0`; 0.16.0 joins the list of older images that are still available.
+- Docs: a HELLO_ACK token of 0 (in C, `psnr_pass_hint` 1) means the server wants a sign-in first; a client without a pass
+  treats it as "online play unavailable" instead of retrying. `TestHelloTokenZeroOnlyInConnectMode` pins the rule.
 
 ## [0.17.0] - 2026-12-15
 

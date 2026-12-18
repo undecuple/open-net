@@ -292,7 +292,9 @@ until a pass with the `connect` scope is accepted. Off by default; a server with
   client refreshes before then. A key taken out of the key file closes its holders' connections at SIGHUP.
 - **Old clients.** A client that does not send AUTH is refused on purpose: its first request after HELLO gets ERROR 10 and it is
   closed at the deadline. HELLO_ACK flag bit 3 and the token are hints for clients, not authority; a forged server can say
-  anything.
+  anything. A HELLO_ACK `token` of 0 comes only from this mode, always with flag bit 3 (in C, `psnr_pass_hint(c)` is 1): a
+  client without a pass should treat it as "online play unavailable on this server" and tell the player, not retry its calls
+  ([protocol.md 6.1](protocol.md#61-hello-0x01)).
 - **Open relay streams.** A relay stream ends with the passes of its two players. With `-require-pass relay` or `connect` it ends 60 s
   after the earlier `exp` unless that player's own connection sends a refresh AUTH, and at SIGHUP when the key that signed either pass was removed;
   in every mode it ends at SIGHUP when either account is revoked.

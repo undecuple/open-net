@@ -1010,6 +1010,42 @@ func TestConnectOffRegistersAtHello(t *testing.T) {
 	}
 }
 
+// HELLO_ACK's token is 0 only under -require-pass connect, and then flag bit 3 is set with it, so a client that sees
+// either knows a sign-in is wanted before most requests. Every other setting gives a nonzero token and bit 3 clear.
+func TestHelloTokenZeroOnlyInConnectMode(t *testing.T) {
+	p := newPassTool(t)
+	for _, m := range []struct {
+		name    string
+		start   func() string
+		connect bool
+	}{
+		{"no pass settings", func() string { _, a := startServer(t); return a }, false},
+		{"pass settings, nothing required", func() string { _, a := startPassServer(t, p, false); return a }, false},
+		{"-require-pass relay", func() string { _, a := startPassServer(t, p, true); return a }, false},
+		{"-require-pass connect", func() string { _, a := startConnectServer(t, p, false); return a }, true},
+		{"-require-pass connect,relay", func() string { _, a := startConnectServer(t, p, true); return a }, true},
+	} {
+		t.Run(m.name, func(t *testing.T) {
+			c := dialRaw(t, m.start())
+			_, token, flags := helloAck(t, c, "homer")
+			if (token == 0) != m.connect || (flags&helloPassConnect != 0) != m.connect {
+				t.Fatalf("HELLO_ACK token %d flags 0x%02X, connect mode %v", token, flags, m.connect)
+			}
+			rt, r := c.call(msgSearchRooms, searchBody(0, 10))
+			if m.connect {
+				if rt != msgError || r.u32() != errPass {
+					t.Fatalf("SEARCH_ROOMS before AUTH: 0x%02X, want ERROR 10", rt)
+				}
+				if rt, r = c.call(msgAuth, authBody(passVersion, p.pass(connectClaims(time.Now(), "github:1")))); rt != msgOK || r.u32() == 0 {
+					t.Fatalf("AUTH: 0x%02X, want OK with a nonzero token", rt)
+				}
+			} else if rt != msgRoomList {
+				t.Fatalf("SEARCH_ROOMS: 0x%02X, want ROOM_LIST", rt)
+			}
+		})
+	}
+}
+
 // With both scopes required the relay gates still apply after AUTH.
 func TestConnectAndRelayBothRequired(t *testing.T) {
 	p := newPassTool(t)

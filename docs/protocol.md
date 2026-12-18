@@ -268,6 +268,14 @@ from; it is 0.0.0.0 for an IPv6 client. `token` is a random `u32` ORed with 1, s
 connect mode it is 0 until AUTH succeeds. The token is the secret a client later shows in UDP PROBE and RELAY datagrams
 and in stream legs.
 
+A `token` of 0 has one meaning: the server wants a sign-in (AUTH, [6.5](#65-auth-0x05)) before most requests. The
+server sends 0 only under `-require-pass connect`, and then always with flag bit 3; `-require-pass relay` alone gives a
+real token. Until an AUTH is accepted, every request but AUTH, HEARTBEAT and GET_CAPS gets ERROR 10, a PROBE or RELAY
+datagram is dropped, and the server closes the connection 30 s after accept (HEARTBEAT does not move this), or at once
+on the third refused AUTH. A client that has no pass, or never signs in, SHOULD treat a token of 0 as "online play
+unavailable on this server" and tell the player, rather than retrying its calls: each retry gets ERROR 10 again until
+the close. `TestHelloTokenZeroOnlyInConnectMode` checks this rule in each pass setting.
+
 A client MUST NOT assume the C client's tolerance of short HELLO_ACKs: the C client reads `token` and `flags` only if
 the body is long enough, and the Go client needs all 13 bytes after `req`. A server MUST send all 17 payload bytes.
 
@@ -965,7 +973,7 @@ in-process server.
 | Pass: format, checks, refresh | `TestCheckPassAcceptsAGoodPass`, `TestCheckPassRefusals`, `TestCheckPassSkewAndRevocation`, `TestPassAllowsBoundary`, `TestAuthWithoutPassSettingsIsBadRequest`, `TestAuthBeforeHello`, `TestAuthAcceptsAndRefuses`, `TestConnectionClosedAfterRefusedPasses`, `TestRefreshReplacesScopes` |
 | Pass: relay requirement | `TestRelayCapsFollowThePass`, `TestCapsWithoutRequirementAreAsBefore`, `TestRelayUDPNeedsPassesAtBothEnds`, `TestRelayUDPWithoutRequirementIsAsBefore`, `TestStreamsNeedPassesAtBothEnds`, `TestStreamAcceptNeedsThePassToo`, `TestStreamErrorCodeIsPass` |
 | Pass: accounts, reload, logging | `TestPerAccountConnectionLimit`, `TestTakeoverFreesTheAccountSlotOnce`, `TestReloadEndsPassesOfRemovedKeys`, `TestReloadClosesRevokedAccountsAndKeepsOldSettingsOnError`, `TestPassNeverInTheLog`, `TestSubTagIsKeyed` |
-| Connect gate | `TestConnectBeforeHelloIsUnchanged`, `TestConnectGateRefusesEveryRequestBeforeAuth`, `TestConnectPreAuthCapsFollowTheRelaySettings`, `TestConnectGateOpensAfterAuth`, `TestConnectHelloIsInert`, `TestConnectUnauthenticatedHelloHoldsNoName`, `TestConnectNameClashAtAuth`, `TestConnectSubLimitWithTakeover`, `TestConnectUDPProbeNeedsAuth`, `TestConnectRelayDatagramNeedsAuth`, `TestConnectRelayLegNeedsAuth`, `TestConnectUnauthLimits`, `TestConnectCountersReturnToZero`, `TestConnectDeadline`, `TestConnectDeadlineNotExtendedByHeartbeat`, `TestConnectDeadlineCountsFromAccept`, `TestConnectFrameLimitBeforeAuth`, `TestConnectFrameLimitLiftedAfterAuth`, `TestConnectRefusedPasses`, `TestConnectRefresh`, `TestConnectExpiry`, `TestExpiryDoesNotCloseWithoutConnectMode`, `TestConnectOldClientIsRefused`, `TestConnectOffRegistersAtHello`, `TestConnectAndRelayBothRequired`, `TestConnectReload`, `TestConnectTakeoverVictimIsGuarded`, `TestConnectLogHygiene`, `TestConnectStress`, `TestConnectFlags` |
+| Connect gate | `TestConnectBeforeHelloIsUnchanged`, `TestConnectGateRefusesEveryRequestBeforeAuth`, `TestConnectPreAuthCapsFollowTheRelaySettings`, `TestConnectGateOpensAfterAuth`, `TestConnectHelloIsInert`, `TestHelloTokenZeroOnlyInConnectMode`, `TestConnectUnauthenticatedHelloHoldsNoName`, `TestConnectNameClashAtAuth`, `TestConnectSubLimitWithTakeover`, `TestConnectUDPProbeNeedsAuth`, `TestConnectRelayDatagramNeedsAuth`, `TestConnectRelayLegNeedsAuth`, `TestConnectUnauthLimits`, `TestConnectCountersReturnToZero`, `TestConnectDeadline`, `TestConnectDeadlineNotExtendedByHeartbeat`, `TestConnectDeadlineCountsFromAccept`, `TestConnectFrameLimitBeforeAuth`, `TestConnectFrameLimitLiftedAfterAuth`, `TestConnectRefusedPasses`, `TestConnectRefresh`, `TestConnectExpiry`, `TestExpiryDoesNotCloseWithoutConnectMode`, `TestConnectOldClientIsRefused`, `TestConnectOffRegistersAtHello`, `TestConnectAndRelayBothRequired`, `TestConnectReload`, `TestConnectTakeoverVictimIsGuarded`, `TestConnectLogHygiene`, `TestConnectStress`, `TestConnectFlags` |
 
 ### 15.3 Requirements no test pins
 

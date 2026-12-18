@@ -201,6 +201,7 @@ typedef struct {
  * title takes peer traffic on (0 if none). Fills the id the server assigned
  * and the address it sees this client at. NULL on failure.
  * After connecting, it still waits a fixed 5 seconds for HELLO_ACK.
+ * A server that wants a sign-in first still connects (token 0): check psnr_pass_hint and see psnr_auth.
  *
  * @param host          Server host name or address.
  * @param port          Server TCP port.
@@ -1233,7 +1234,8 @@ int psnr_set_compat_key(psnr_client* c, const char* key, int timeout_ms);
  * @brief Tells whether the server wants a pass to connect.
  *
  * HELLO_ACK flag bit 3: the server wants a pass to connect (-require-pass connect). A hint only: a forged or older
- * server can say anything. 1 if set, 0 if clear.
+ * server can say anything. 1 if set, 0 if clear. The server sets it exactly when the HELLO_ACK token is 0: without a
+ * pass to send, treat 1 as "online play unavailable" rather than retrying calls (they get PSNR_E_PASS until closed).
  *
  * @param c The connection.
  * @return 1 if the flag is set, 0 if clear.
