@@ -139,7 +139,7 @@
 <table class="stack feat">
 <thead><tr><th>Feature</th><th>Status</th><th>Since</th></tr></thead>
 <tbody>
-<tr id="f-settings-env"><td data-label="Feature"><strong>Flags and OPEN_NET_* variables</strong> <code>settings-env</code><br>Every flag can be set as <code>OPEN_NET_&lt;FLAG&gt;</code>; the old <code>PSNR_&lt;FLAG&gt;</code> names still work as aliases. A flag wins, then <code>OPEN_NET_</code>, then <code>PSNR_</code>. An old name logs a warning that names the variables, never the value. <code>-tcp-addr</code> and <code>-udp-addr</code> give the two game sockets their own addresses. A bad value stops the server at start.<br><span class="note">No config file yet.</span></td><td data-label="Status"><span class="tag ok">available</span></td><td data-label="Since">0.2.0</td></tr>
+<tr id="f-settings-env"><td data-label="Feature"><strong>Flags and OPEN_NET_* variables</strong> <code>settings-env</code><br>Every flag can be set as <code>OPEN_NET_&lt;FLAG&gt;</code>; the old <code>RE_PSN_&lt;FLAG&gt;</code> and <code>PSNR_&lt;FLAG&gt;</code> names still work as aliases until 1.0. A flag wins, then the new name, then the old ones, newest first. An old name logs a warning that names the variables, never the value. <code>-tcp-addr</code> and <code>-udp-addr</code> give the two game sockets their own addresses. A bad value stops the server at start.<br><span class="note">No config file yet.</span></td><td data-label="Status"><span class="tag ok">available</span></td><td data-label="Since">0.2.0</td></tr>
 </tbody>
 </table>
 <h3 id="area-storage">Storage</h3>

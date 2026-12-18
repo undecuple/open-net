@@ -257,7 +257,7 @@
    "id": "settings-env",
    "area": "Settings",
    "feature": "Flags and OPEN_NET_* variables",
-   "detail": "Every flag can be set as `OPEN_NET_<FLAG>`; the old `PSNR_<FLAG>` names still work as aliases. A flag wins, then `OPEN_NET_`, then `PSNR_`. An old name logs a warning that names the variables, never the value. `-tcp-addr` and `-udp-addr` give the two game sockets their own addresses. A bad value stops the server at start.",
+   "detail": "Every flag can be set as `OPEN_NET_<FLAG>`; the old `RE_PSN_<FLAG>` and `PSNR_<FLAG>` names still work as aliases until 1.0. A flag wins, then the new name, then the old ones, newest first. An old name logs a warning that names the variables, never the value. `-tcp-addr` and `-udp-addr` give the two game sockets their own addresses. A bad value stops the server at start.",
    "status": "available",
    "since": "0.2.0",
    "evidence": "server/config.go, TestEnvAlias, TestEnvNoticeHidesValue, TestFlagBeatsEnv, TestEnvBad, TestListenAddrs, #8, #17",
