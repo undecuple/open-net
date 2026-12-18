@@ -73,7 +73,9 @@ and joins the room id it returns. GET_USERS takes 20 names, a title sends up to 
 **Where the list comes from.** On a desktop with the app, the runtime layer reads the account's friends from the social
 service and sends each as an online ID. How an account ID becomes an online ID is not solved here: the social service holds a
 label per contact, not a game name. Either the user chooses the in-game name per friend in the app, or the app uses the label as the
-name. This is a user-interface question and needs the owner's decision.
+name. **Decided (2026-12-18 09:07, the project manager, relayed by the host2 coordinator): the user picks the in-game name per friend,
+with the label prefilled.** The app suggests the contact's label, and the user confirms or changes the in-game name once for each
+friend. A private label therefore never reaches a game unchecked, and the runtime layer sends only names the user has confirmed.
 
 ## Not covered
 
@@ -94,6 +96,7 @@ ESTIMATE: 1 to 2 weeks with tests, option 1 on the server and one client; the ap
 
 ## Open questions
 
-- Option 1, 2 or 3 for names, and who decides how an app contact gets an in-game name.
+- Option 1, 2 or 3 for names. (How an app contact gets an in-game name is decided: the user picks it per friend, label prefilled,
+  see "Where the list comes from".) A confirmed name is still only a name: with option 1 nothing stops another player from using it.
 - Whether presence data should also be offered to non-mutual lists (no: it would let a listing reveal a stranger).
 - Whether a private server should be able to turn friends off (a setting, off by default like the other optional features).
