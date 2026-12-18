@@ -356,6 +356,52 @@ static int live(const char* path)
     return frames ? 0 : 1;
 }
 
+/* Names keep well-formed UTF-8; ASCII controls and every byte of a malformed sequence become '?'; the name ends at the first
+ * NUL and never grows. Checked through a USERS entry, which carries one 16-byte name. */
+static void check_name(const char* raw, size_t n, const char* want)
+{
+    uint8_t body[18];
+    psnr_cursor c;
+    psnr_user u;
+    psnr_msg m;
+    memset(body, 0, sizeof(body));
+    memcpy(body, raw, n);
+    m = msg(PSNR_USERS, body, sizeof(body));
+    assert(psnr_users_parse(&m, &c) == 1 && psnr_user_next(&c, &u) == 1);
+    if (strcmp(u.online_id, want) != 0) { fprintf(stderr, "name %zu bytes: got \"%s\", want \"%s\"\n", n, u.online_id, want); exit(1); }
+}
+
+static void test_names(void)
+{
+    check_name("bob", 3, "bob");
+    check_name("caf\xC3\xA9", 5, "caf\xC3\xA9");                         /* U+00E9 kept */
+    check_name("\xE6\x97\xA5\xE6\x9C\xAC", 6, "\xE6\x97\xA5\xE6\x9C\xAC"); /* two CJK characters kept */
+    check_name("\xF0\x9F\x8E\xAE", 4, "\xF0\x9F\x8E\xAE");                 /* a 4-byte character kept */
+    check_name("a\x01" "b\x7F" "c", 5, "a?b?c");                         /* ASCII controls */
+    check_name("\xC0\xAF", 2, "??");                                      /* overlong */
+    check_name("\xED\xA0\x80", 3, "???");                                 /* surrogate */
+    check_name("\xF4\x90\x80\x80", 4, "????");                            /* above U+10FFFF */
+    check_name("\x80x", 2, "?x");                                          /* stray continuation byte */
+    check_name("\xC3x", 2, "?x");                                          /* lead byte without its continuation */
+    check_name("abcdefghijklmno\xC3", 16, "abcdefghijklmno?");             /* sequence cut by the end of the field */
+    check_name("ab\0\x01", 4, "ab");                                       /* ends at the first NUL */
+    check_name("\xE0\x80\xAF", 3, "???");                                 /* overlong 3-byte form */
+    check_name("\xF0\x80\x80\xAF", 4, "????");                            /* overlong 4-byte form */
+    {
+        /* A sequence cut by the end of the field must not borrow the next field's bytes: an INVITE's name is followed by
+         * the room id, here starting with a continuation byte. */
+        uint8_t inv[30];
+        psnr_invite v;
+        psnr_msg m;
+        memset(inv, 0, sizeof(inv));
+        memcpy(inv, "abcdefghijklmno\xC3", 16);
+        inv[16] = 0xA9;
+        m = msg(PSNR_INVITE, inv, sizeof(inv));
+        assert(psnr_invite_parse(&m, &v) == 1);
+        if (strcmp(v.from, "abcdefghijklmno?") != 0) { fprintf(stderr, "invite name: got \"%s\"\n", v.from); exit(1); }
+    }
+}
+
 int main(int argc, char** argv)
 {
     if (argc == 3 && strcmp(argv[1], "live") == 0) return live(argv[2]);
@@ -369,6 +415,7 @@ int main(int argc, char** argv)
     test_room_msg();
     test_kicked_route_key_offer();
     test_null_out();
+    test_names();
     puts("test_decoders: passed");
     return 0;
 }

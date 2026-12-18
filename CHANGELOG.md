@@ -329,12 +329,6 @@ All notable changes to this project are documented here. The format follows
   - `tools/loopback.py` reports its five required tests, not four.
   - The code map names the relay's `watchLeg` and `awaitAcceptOr`, and the lockstep kit's sources and CMake target.
   - The server drops an unused UDP punch constant.
-- C client relay streams now require STREAM_READY to echo that leg's request id in exactly four bytes.
-  `psnr_relay_available` reports the HELLO hint. Refresh GET_CAPS after AUTH for current relay eligibility.
-- C callers can use `psnr_users_parse_count` to check the requested layout and count before reading USERS.
-  Thirteen plain entries and nine entries with room ids have the same length.
-- `psnr_set_member_data` now returns `PSNR_AUTH_E_ARG` locally above 4096 bytes. The C header exposes the member,
-  score comment and ranking limits. The guide's range helper rejects counts above 100 and a starting rank of zero.
 - App: clearer wording. The welcome heading is "Connect to a server, run one, or both." Every address box is
   "Game server (host and port)" beside "Status page (optional)". The rooms checkbox says it checks every 30 seconds,
   and its note gives the 1, 2 and 5 minute waits after a failed check. "Game ID" is "title communication ID" as in the
@@ -362,6 +356,15 @@ All notable changes to this project are documented here. The format follows
   `PSNR_AUTH_E_REPLY` (-4); before, it returned 1 with that reply. A server ERROR still returns 1, and the four helpers
   that map call results keep -4 instead of turning it into an I/O failure. `client/python/test_reply_table.py` checks
   the Python client's reply table against docs/protocol.md.
+- C client relay streams now require STREAM_READY to echo that leg's request id in exactly four bytes.
+  `psnr_relay_available` reports the HELLO hint. Refresh GET_CAPS after AUTH for current relay eligibility.
+- C callers can use `psnr_users_parse_count` to check the requested layout and count before reading USERS.
+  Thirteen plain entries and nine entries with room ids have the same length.
+- `psnr_set_member_data` now returns `PSNR_AUTH_E_ARG` locally above 4096 bytes. The C header exposes the member,
+  score comment and ranking limits. The guide's range helper rejects counts above 100 and a starting rank of zero.
+- The C client keeps UTF-8 in player names, as the Python and Go clients do: a decoded name ends at the first NUL, keeps
+  well-formed UTF-8, and has ASCII control bytes and malformed UTF-8 (overlong forms, surrogates, values above U+10FFFF,
+  a sequence cut by the end of the field) replaced with `?`. Before, every non-ASCII byte became `?`.
 - Tests: gaps found by a review of the tests against the code.
   - The connection limit, request rate and trusted-proxy tests count a connection as closed only on end of file or a
     reset. Before, a read that timed out passed too, so a server that kept the connection open without answering passed.

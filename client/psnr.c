@@ -984,11 +984,40 @@ int psnr_discover(uint16_t port, int timeout_ms, psnr_found* out, int max)
 
 /* ---- payload decoders --------------------------------------------------- */
 
+/* Length of the well-formed UTF-8 sequence of a non-ASCII character at p[0] within n bytes, or 0 (RFC 3629: no overlong
+ * forms, no surrogates, nothing above U+10FFFF, no sequence cut by the end of the field). */
+static size_t utf8_len(const uint8_t* p, size_t n)
+{
+    size_t len, i;
+    uint8_t lo = 0x80, hi = 0xBF;
+    if (p[0] >= 0xC2 && p[0] <= 0xDF) len = 2;
+    else if (p[0] >= 0xE0 && p[0] <= 0xEF) { len = 3; if (p[0] == 0xE0) lo = 0xA0; if (p[0] == 0xED) hi = 0x9F; }
+    else if (p[0] >= 0xF0 && p[0] <= 0xF4) { len = 4; if (p[0] == 0xF0) lo = 0x90; if (p[0] == 0xF4) hi = 0x8F; }
+    else return 0;
+    if (len > n) return 0;
+    if (p[1] < lo || p[1] > hi) return 0;
+    for (i = 2; i < len; i++) if (p[i] < 0x80 || p[i] > 0xBF) return 0;
+    return len;
+}
+
+/* A fixed 16-byte name: cut at the first NUL, keep well-formed UTF-8, and replace ASCII control bytes (0x00-0x1F, 0x7F)
+ * and every byte of a malformed sequence with '?', as the Python and Go clients do. The result never grows. */
 static void copy_name(char out[PSNR_ONLINE_ID_MAX + 1], const uint8_t* p)
 {
-    memcpy(out, p, PSNR_ONLINE_ID_MAX);
-    out[PSNR_ONLINE_ID_MAX] = 0;
-    for (size_t i = 0; out[i]; i++) if ((unsigned char)out[i] < 0x20 || (unsigned char)out[i] > 0x7E) out[i] = '?';
+    size_t n = 0, i = 0, k;
+    while (n < PSNR_ONLINE_ID_MAX && p[n]) n++;
+    while (i < n) {
+        if (p[i] < 0x80) {
+            out[i] = (p[i] < 0x20 || p[i] == 0x7F) ? '?' : (char)p[i];
+            i++;
+        } else if ((k = utf8_len(p + i, n - i)) != 0) {
+            memcpy(out + i, p + i, k);
+            i += k;
+        } else {
+            out[i++] = '?';
+        }
+    }
+    out[n] = 0;
 }
 
 /* A u16-length blob at p within len bytes: 1 and the pointers on success. */

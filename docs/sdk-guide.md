@@ -2843,7 +2843,7 @@ UDP probes; for a request it has no method for, send it yourself with `Client.ca
 | ranking | `psnr_ranking_parse`, `psnr_rank_next` | `total, rows = c.get_ranking(board, start=1, count=10)` |
 | error | `reply.type == PSNR_ERROR`, `psnr_get32(data)` | `except ServerError as e: e.code` |
 | pushes | `psnr_poll`, `m.req == 0` | `c.pop_pushes()` after any call |
-| names | copied and sanitized (`?`) | cut at the first NUL, ASCII controls replaced with `?`, UTF-8 decoded with replacement |
+| names | cut at the first NUL, UTF-8 kept, ASCII controls and malformed bytes replaced with `?` | cut at the first NUL, ASCII controls replaced with `?`, UTF-8 decoded with replacement |
 
 Check the bits from `bits, version = c.caps()` first. Without `CAP_SEARCH_FILTER` (bit 12) an older server
 returns an unfiltered room list. Without `CAP_SCORE_LATEST` (bit 13) it treats both latest orders as order 0.
