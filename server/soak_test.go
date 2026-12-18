@@ -6,21 +6,27 @@ package main
 //
 //	OPEN_NET_SOAK=10m OPEN_NET_SOAK_LOG=/some/file.csv go test -count=1 -timeout 30m -run '^TestSoak$' ./server
 //
-// OPEN_NET_SOAK_WORKERS sets the number of players at a time (default 40). Run it under a memory cap, for example
-// systemd-run --user --scope -p MemoryMax=8G.
+// OPEN_NET_SOAK_WORKERS sets the number of players at a time (default 40). OPEN_NET_SOAK_RELAY sets the number of pairs
+// that run relay streams (default 4; the server runs with -relay-force). OPEN_NET_SOAK_STORE=file keeps the scores in a file
+// backend in a temporary folder and, at the end, closes it, opens the file again and compares the boards. Run it under a
+// memory cap, for example systemd-run --user --scope -p MemoryMax=8G.
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"math/rand"
 	"net"
 	"os"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/sp00nznet/psnr/server/store"
 )
 
 // sk is a minimal client for the soak: unlike tc it never calls t.Fatal, so it can run on any goroutine.
@@ -83,6 +89,7 @@ type soakSample struct {
 	goroutines, fds       int
 	heapKB                uint64
 	clients, rooms        int
+	streams               int
 	ops, errs, reconnects int64
 }
 
@@ -103,6 +110,19 @@ func TestSoak(t *testing.T) {
 	s := NewServer(5000, false)
 	s.log = newLogger(io.Discard, levelFor(false), "text")
 	s.maxPerAddr, s.maxConns = 5000, 5000
+	s.relay, s.relayForce = true, true
+	relayPairs := 4
+	if v := os.Getenv("OPEN_NET_SOAK_RELAY"); v != "" {
+		fmt.Sscan(v, &relayPairs)
+	}
+	var fileStore store.Persistent
+	scorePath := filepath.Join(t.TempDir(), "scores.json")
+	if os.Getenv("OPEN_NET_SOAK_STORE") == "file" {
+		if fileStore, err = store.OpenFile(scorePath); err != nil {
+			t.Fatal(err)
+		}
+		s.scores = fileStore
+	}
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -249,6 +269,35 @@ func TestSoak(t *testing.T) {
 		}(w)
 	}
 
+	var relayRuns, relayBytes atomic.Int64
+	for p := 0; p < relayPairs; p++ {
+		wg.Add(1)
+		go func(p int) {
+			defer wg.Done()
+			rng := rand.New(rand.NewSource(int64(1000 + p)))
+			for {
+				select {
+				case <-stop:
+					return
+				default:
+				}
+				n, err := relayRound(addr, p, rng, stop)
+				relayBytes.Add(n)
+				if err != nil {
+					select {
+					case <-stop:
+					default:
+						noteErr("relay", err)
+					}
+					time.Sleep(50 * time.Millisecond)
+					continue
+				}
+				relayRuns.Add(1)
+				time.Sleep(time.Duration(100+rng.Intn(300)) * time.Millisecond)
+			}
+		}(p)
+	}
+
 	var samples []soakSample
 	begin := time.Now()
 	tick := time.NewTicker(5 * time.Second)
@@ -257,9 +306,9 @@ func TestSoak(t *testing.T) {
 		runtime.GC()
 		runtime.ReadMemStats(&ms)
 		s.mu.Lock()
-		cl, rm := len(s.clients), len(s.rooms)
+		cl, rm, st := len(s.clients), len(s.rooms), len(s.live)
 		s.mu.Unlock()
-		return soakSample{time.Since(begin).Round(time.Second), runtime.NumGoroutine(), openFDs(), ms.HeapInuse / 1024, cl, rm, ops.Load(), errs.Load(), reconnects.Load()}
+		return soakSample{time.Since(begin).Round(time.Second), runtime.NumGoroutine(), openFDs(), ms.HeapInuse / 1024, cl, rm, st, ops.Load(), errs.Load(), reconnects.Load()}
 	}
 	for time.Since(begin) < dur {
 		<-tick.C
@@ -272,7 +321,7 @@ func TestSoak(t *testing.T) {
 	var final soakSample
 	for i := 0; i < 60; i++ {
 		final = take()
-		if final.clients == 0 && final.rooms == 0 {
+		if final.clients == 0 && final.rooms == 0 && final.streams == 0 {
 			break
 		}
 		time.Sleep(time.Second)
@@ -281,31 +330,36 @@ func TestSoak(t *testing.T) {
 
 	if path := os.Getenv("OPEN_NET_SOAK_LOG"); path != "" {
 		var b strings.Builder
-		b.WriteString("seconds,goroutines,fds,heap_kb,clients,rooms,ops,errors,connects\n")
+		b.WriteString("seconds,goroutines,fds,heap_kb,clients,rooms,streams,ops,errors,connects\n")
 		for _, x := range samples {
-			fmt.Fprintf(&b, "%d,%d,%d,%d,%d,%d,%d,%d,%d\n", int(x.at.Seconds()), x.goroutines, x.fds, x.heapKB, x.clients, x.rooms, x.ops, x.errs, x.reconnects)
+			fmt.Fprintf(&b, "%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n", int(x.at.Seconds()), x.goroutines, x.fds, x.heapKB, x.clients, x.rooms, x.streams, x.ops, x.errs, x.reconnects)
 		}
 		os.WriteFile(path, []byte(b.String()), 0o600)
 	}
-	t.Logf("soak %v, %d workers: %d requests, %d connects, %d unexpected errors; start %d goroutines, %d fds, %d KB heap; end %d, %d, %d KB",
-		dur, workers, final.ops, final.reconnects, final.errs, baseG, baseFD, baseHeap/1024, final.goroutines, final.fds, final.heapKB)
+	t.Logf("soak %v, %d workers, %d relay pairs: %d relayed streams, %d MB relayed; %d requests, %d connects, %d unexpected errors; start %d goroutines, %d fds, %d KB heap; end %d, %d, %d KB",
+		dur, workers, relayPairs, relayRuns.Load(), relayBytes.Load()>>20, final.ops, final.reconnects, final.errs, baseG, baseFD, baseHeap/1024, final.goroutines, final.fds, final.heapKB)
 	firstErrs.Range(func(k, _ any) bool { t.Errorf("unexpected error: %v", k); return true })
 
 	// while running: bounded per connection (the server and a few helpers per player), never growing past the population
 	for _, x := range samples[:len(samples)-1] {
-		if limit := baseG + 8*(x.clients+1); x.goroutines > limit {
+		if limit := baseG + 8*(x.clients+1) + 12*relayPairs + 4*x.streams; x.goroutines > limit {
 			t.Errorf("at %v: %d goroutines for %d connections (limit %d)", x.at, x.goroutines, x.clients, limit)
 		}
-		if x.fds >= 0 && x.fds > baseFD+3*(x.clients+workers) {
+		if x.fds >= 0 && x.fds > baseFD+3*(x.clients+workers)+8*relayPairs+4*x.streams {
 			t.Errorf("at %v: %d open fds for %d connections", x.at, x.fds, x.clients)
 		}
-		if x.rooms > 8*workers {
+		// a stream offered and never accepted (or accepted with the wrong token) stays registered, with its leg's goroutine and
+		// descriptor, for the whole accept timeout even when the connecting side has already closed, so the count scales with it
+		if limit := 20 * relayPairs; x.streams > limit {
+			t.Errorf("at %v: %d streams for %d relay pairs (limit %d)", x.at, x.streams, relayPairs, limit)
+		}
+		if x.rooms > 8*workers+relayPairs {
 			t.Errorf("at %v: %d rooms for %d players", x.at, x.rooms, workers)
 		}
 	}
 	// after: back to the start
-	if final.clients != 0 || final.rooms != 0 {
-		t.Errorf("after everyone left: %d clients and %d rooms remain", final.clients, final.rooms)
+	if final.clients != 0 || final.rooms != 0 || final.streams != 0 {
+		t.Errorf("after everyone left: %d clients, %d rooms and %d streams remain", final.clients, final.rooms, final.streams)
 	}
 	if final.goroutines > baseG+5 {
 		t.Errorf("goroutines %d at the end, %d at the start", final.goroutines, baseG)
@@ -331,4 +385,249 @@ func TestSoak(t *testing.T) {
 			t.Errorf("heap climbs: peak %d KB in the second quarter, %d KB in the last", early, late)
 		}
 	}
+
+	// the file backend: close it, read the file back and compare every board
+	if fileStore != nil {
+		before, err := fileStore.Boards(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c, ok := fileStore.(io.Closer); ok {
+			if err := c.Close(); err != nil {
+				t.Fatalf("closing the score file: %v", err)
+			}
+		} else if sv, ok := fileStore.(interface{ Save() error }); ok {
+			if err := sv.Save(); err != nil {
+				t.Fatalf("saving the score file: %v", err)
+			}
+		}
+		again, err := store.OpenFile(scorePath)
+		if err != nil {
+			t.Fatalf("opening the score file again: %v", err)
+		}
+		after, err := again.Boards(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(before) == 0 || len(before) != len(after) {
+			t.Errorf("score boards: %d before the restart, %d after", len(before), len(after))
+		}
+		kept := map[store.Key]store.Board{}
+		for _, b := range after {
+			kept[b.Key] = b
+		}
+		for _, b := range before {
+			if a, ok := kept[b.Key]; !ok || a.Entries != b.Entries || a.Leader.OnlineID != b.Leader.OnlineID || a.Leader.Score != b.Leader.Score || string(a.Leader.Comment) != string(b.Leader.Comment) {
+				t.Errorf("score board %+v: %+v before the restart, %+v after", b.Key, b, a)
+			}
+		}
+		if c, ok := again.(io.Closer); ok {
+			c.Close()
+		}
+	}
+}
+
+// relayRound runs one relay scenario between a pair of players: sign in both, a room, then a stream in one of several ways
+// (carried both ways and closed cleanly or by a reset, never accepted, accepted with the wrong token, or cut by the room or by
+// a dropped control connection). It returns the bytes carried and an error only for something that should have worked.
+func relayRound(addr string, pair int, rng *rand.Rand, stop <-chan struct{}) (carried int64, err error) {
+	var conns []net.Conn
+	defer func() {
+		for _, c := range conns {
+			if rng.Intn(3) == 0 {
+				if tc, ok := c.(*net.TCPConn); ok {
+					tc.SetLinger(0)
+				}
+			}
+			c.Close()
+		}
+	}()
+	open := func() (net.Conn, error) {
+		c, err := net.DialTimeout("tcp", addr, 5*time.Second)
+		if err == nil {
+			conns = append(conns, c)
+		}
+		return c, err
+	}
+	signIn := func(name string) (*sk, uint32, uint32, error) {
+		nc, err := open()
+		if err != nil {
+			return nil, 0, 0, err
+		}
+		c := &sk{conn: nc}
+		hw := &writer{}
+		hw.str("NPWR00001_00", 12)
+		hw.str(name, 16)
+		hw.u16(3658)
+		rt, r, err := c.call(msgHello, hw.b)
+		if err != nil || rt != msgHelloAck {
+			return nil, 0, 0, fmt.Errorf("hello: type 0x%02X, %v", rt, err)
+		}
+		id := r.u32()
+		r.take(4)
+		return c, id, r.u32(), nil
+	}
+	a, aid, atok, err := signIn(fmt.Sprintf("ra%02d", pair))
+	if err != nil {
+		return 0, err
+	}
+	b, bid, btok, err := signIn(fmt.Sprintf("rb%02d", pair))
+	if err != nil {
+		return 0, err
+	}
+	rt, r, err := a.call(msgCreateRoom, skRoomBody(4))
+	if err != nil || rt != msgRoomJoined {
+		return 0, fmt.Errorf("create: type 0x%02X, %v", rt, err)
+	}
+	room := r.u64()
+	jw := &writer{}
+	jw.u64(room)
+	jw.blob(nil)
+	if rt, _, err = b.call(msgJoinRoom, jw.b); err != nil || rt != msgRoomJoined {
+		return 0, fmt.Errorf("join: type 0x%02X, %v", rt, err)
+	}
+
+	// a's leg: STREAM_CONNECT, answered with STREAM_READY once b has accepted
+	type legResult struct {
+		conn net.Conn
+		rt   byte
+		err  error
+	}
+	la, err := open()
+	if err != nil {
+		return 0, err
+	}
+	connected := make(chan legResult, 1)
+	go func() {
+		w := &writer{}
+		w.u32(1)
+		w.u32(aid)
+		w.u32(atok)
+		w.u32(bid)
+		w.u16(3658)
+		writePacket(la, msgStreamConnect, w.b)
+		la.SetReadDeadline(time.Now().Add(15 * time.Second))
+		rt, _, err := readPacket(la)
+		la.SetReadDeadline(time.Time{})
+		connected <- legResult{la, rt, err}
+	}()
+
+	mode := rng.Intn(6)
+	if mode == 1 { // never accepted: a gives up
+		time.Sleep(time.Duration(100+rng.Intn(400)) * time.Millisecond)
+		return 0, nil
+	}
+	// b waits for the offer
+	var offerID uint32
+	b.conn.SetDeadline(time.Now().Add(10 * time.Second))
+	for offerID == 0 {
+		pt, p, err := readPacket(b.conn)
+		if err != nil {
+			return 0, fmt.Errorf("waiting for the offer: %v", err)
+		}
+		if pt == msgStreamOffer {
+			offerID = (&reader{b: p}).u32()
+		}
+	}
+	b.conn.SetDeadline(time.Time{})
+	switch mode {
+	case 2: // wrong token
+		nc, err := open()
+		if err != nil {
+			return 0, err
+		}
+		w := &writer{}
+		w.u32(1)
+		w.u32(bid)
+		w.u32(btok + 1)
+		w.u32(offerID)
+		writePacket(nc, msgStreamAccept, w.b)
+		nc.SetReadDeadline(time.Now().Add(5 * time.Second))
+		if rt, _, err := readPacket(nc); err != nil || rt != msgError {
+			return 0, fmt.Errorf("accept with a wrong token: type 0x%02X, %v", rt, err)
+		}
+		return 0, nil
+	case 3: // b leaves the room, then accepts
+		b.call(msgLeaveRoom, skLeaveBody(room))
+	}
+	nb, err := open()
+	if err != nil {
+		return 0, err
+	}
+	w := &writer{}
+	w.u32(1)
+	w.u32(bid)
+	w.u32(btok)
+	w.u32(offerID)
+	writePacket(nb, msgStreamAccept, w.b)
+	nb.SetReadDeadline(time.Now().Add(10 * time.Second))
+	brt, _, berr := readPacket(nb)
+	nb.SetReadDeadline(time.Time{})
+	if mode == 3 { // whatever the server decided, the legs are closed by the deferred calls
+		return 0, nil
+	}
+	if berr != nil || brt != msgStreamReady {
+		return 0, fmt.Errorf("accept: type 0x%02X, %v", brt, berr)
+	}
+	var l legResult
+	select {
+	case l = <-connected:
+	case <-time.After(15 * time.Second):
+		return 0, fmt.Errorf("connect leg: no answer after the accept")
+	}
+	if l.err != nil || l.rt != msgStreamReady {
+		return 0, fmt.Errorf("connect: type 0x%02X, %v", l.rt, l.err)
+	}
+
+	// carry some bytes both ways and check them
+	size := 1 + rng.Intn(512*1024)
+	out, back := make([]byte, size), make([]byte, size)
+	rng.Read(out)
+	rng.Read(back)
+	if mode == 5 { // a's control connection drops in the middle: the stream may be cut
+		a.conn.Close()
+		return 0, nil
+	}
+	errc := make(chan error, 2)
+	go func() {
+		l.conn.SetDeadline(time.Now().Add(20 * time.Second))
+		if _, err := l.conn.Write(out); err != nil {
+			errc <- err
+			return
+		}
+		got := make([]byte, size)
+		if _, err := io.ReadFull(l.conn, got); err != nil {
+			errc <- err
+			return
+		}
+		if string(got) != string(back) {
+			err = fmt.Errorf("a received bytes that b did not send")
+		}
+		errc <- err
+	}()
+	go func() {
+		nb.SetDeadline(time.Now().Add(20 * time.Second))
+		got := make([]byte, size)
+		if _, err := io.ReadFull(nb, got); err != nil {
+			errc <- err
+			return
+		}
+		if string(got) != string(out) {
+			errc <- fmt.Errorf("b received bytes that a did not send")
+			return
+		}
+		_, err := nb.Write(back)
+		errc <- err
+	}()
+	for i := 0; i < 2; i++ {
+		if err := <-errc; err != nil {
+			select {
+			case <-stop:
+				return 0, nil
+			default:
+			}
+			return 0, fmt.Errorf("stream: %v", err)
+		}
+	}
+	return int64(2 * size), nil
 }

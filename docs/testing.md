@@ -90,24 +90,46 @@ These checks use synthetic clients and controlled local sockets; real games and 
 
 ## Soak test
 
-`server/soak_test.go` runs many players against one in-process server for a chosen time and watches goroutines, open file
-descriptors and heap. It is skipped unless `OPEN_NET_SOAK` holds a Go duration of at least 10 s, so the normal suite is not
-slowed:
+Two opt-in tests run many players for a chosen time and watch goroutines, open file descriptors and memory. Each is
+skipped unless `OPEN_NET_SOAK` holds a Go duration of at least 10 s, so the normal suite is not slowed. `OPEN_NET_SOAK_LOG`
+writes one CSV row every 5 seconds. Run them under a memory cap:
 
 ```sh
-OPEN_NET_SOAK=10m OPEN_NET_SOAK_LOG=/tmp/soak.csv \
+OPEN_NET_SOAK=10m OPEN_NET_SOAK_STORE=file OPEN_NET_SOAK_LOG=/tmp/soak.csv \
   systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=2G \
   go test -count=1 -timeout 30m -run '^TestSoak$' -v ./server
+
+OPEN_NET_SOAK=10m OPEN_NET_SOAK_LOG=/tmp/soak-client.csv \
+  systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=2G \
+  go test -count=1 -timeout 30m -run '^TestSoakClient$' -v ./app/internal/client
 ```
 
-`OPEN_NET_SOAK_WORKERS` sets the players at a time (default 40, over three titles). Each player connects, signs in, makes
-random requests (create, search, join, leave, room data, room message, score, ranking, user lookup) for 1 to 6 seconds, then
-closes, a third of the time with a reset, and connects again. `OPEN_NET_SOAK_LOG` writes one CSV row every 5 seconds.
-The test fails on any unexpected error or reply for the wrong request, on goroutines or descriptors beyond a bound per open
-connection while running, on rooms beyond a bound per player, on a heap that grows by more than 16 MB between the second and
-the last quarter, and, once everyone has left, on any client or room left over or goroutines, descriptors or heap that do not
-return to where they started (descriptors are counted on Linux only). Planted leak checked: a server that forgets one in four
-clients on disconnect is caught.
+**Server, in process (`server/soak_test.go`).** `OPEN_NET_SOAK_WORKERS` sets the players at a time (default 40, over three
+titles). Each connects, signs in, makes random requests (create, search, join, leave, room data, room message, score,
+ranking, user lookup) for 1 to 6 seconds, closes (a third of the time with a reset) and connects again. `OPEN_NET_SOAK_RELAY`
+sets the number of relay pairs (default 4, with the relay forced on): each round signs in two players, makes a room and
+offers a stream, then carries up to 512 KB each way and checks every byte and closes cleanly or with a reset, or leaves the
+offer unaccepted, accepts it with a wrong token, accepts it after the target left the room, or drops the connecting
+player's control connection. `OPEN_NET_SOAK_STORE=file` keeps scores in the file backend; at the end the test closes it, opens
+the file again and compares every board's size and leader. It fails on any unexpected error or reply for the wrong
+request, on goroutines, descriptors, rooms or live streams beyond a bound while running, on a heap that grows by more than
+16 MB between the second and the last quarter and, once everyone has left, on a client, room or stream left over or goroutines,
+descriptors or heap that do not return to where they started (descriptors are counted on Linux only).
+
+A stream offered and never accepted keeps its stream entry, its goroutine and its connection for the whole accept timeout
+(10 s) even when the connecting side closed at once, because the server does not read from that connection while it waits. The
+bound allows for it; the per-address and total connection limits keep it finite on a real server.
+
+**App client against the server binary (`app/internal/client/soak_test.go`).** The test builds and starts the real server
+with a score file, runs 24 players through `Conn` (dial, hello, rooms, scores, ranking, heartbeat; half of them never read
+their events, and some requests are cancelled as they are sent, which closes that connection as the client documents), and
+reads the server process's descriptors, threads and resident memory from `/proc`. At the end both processes must be back
+near where they started; the server is stopped with SIGINT and started again on the same file, and the rankings of every
+board must be the ones it gave before. Linux only.
+
+Planted faults checked: a server that forgets one client in four on disconnect, a stream left in the live list, a score
+file saved with a changed score (both tests), and a `Close` that skips closing one connection in five (client test) are each
+caught.
 
 ## Windows build of the C client (MinGW and Wine)
 
