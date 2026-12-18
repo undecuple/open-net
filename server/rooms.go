@@ -47,6 +47,7 @@ type room struct {
 	meter      *roomMeter    // the relay's byte count for the room; made by roomAdded, ended by roomRemoved (relay_meter.go)
 	xlive      *xliveSession // set for an xlive session (xlive.go): PS3 requests never see or join it
 	grants     inviteGrant   // players invited to an invite-only room, who may JOIN_ROOM it once (invites.go)
+	addrKey    string        // the creator's address as the per-address limits count it (addrLimitKey); "" when unknown
 }
 
 type member struct {
@@ -303,18 +304,39 @@ func (s *Server) createRoom(c *client, req uint32, rd *reader) (byte, []byte) {
 		s.refused(c, "create room", "room limit")
 		return msgError, errReply(req, errLimitReached)
 	}
+	if s.addrRoomsFull(c, 0) {
+		s.refused(c, "create room", "room limit per address")
+		return msgError, errReply(req, errLimitReached)
+	}
 	if lim.roomSize > 0 && int(max) > lim.roomSize {
 		s.refused(c, "create room", "room size limit")
 		return msgError, errReply(req, errLimitReached)
 	}
 	s.nextRoom++
 	r := &room{id: s.newRoomID(), seq: s.nextRoom, commID: c.commID, max: max, flags: flags,
-		external: ext, internal: in, compatKey: c.compatKey, created: time.Now(), srv: s}
+		external: ext, internal: in, compatKey: c.compatKey, created: time.Now(), srv: s, addrKey: roomAddrKey(c)}
 	s.roomAdded(r)
 	me := s.addMember(r, c, mine)
 	r.owner = me.id
 	s.log.Debug("room created", "room", r.id, "online_id", c.onlineID, "comm_id", c.commID, "max", max)
 	return msgRoomJoined, r.joinedReply(req, me)
+}
+
+// roomAddrKey is the key c's rooms count under for -max-rooms-per-addr: its address as the connection limit counts it
+// (an IPv6 address cut to its /64), or "" when the address is unknown.
+func roomAddrKey(c *client) string {
+	if !c.addr.IsValid() {
+		return ""
+	}
+	return addrLimitKey(c.addr)
+}
+
+// addrRoomsFull reports whether c's address already has -max-rooms-per-addr open rooms that its players created, not
+// counting replacing of them (an xlive session that a new one replaces). Rooms stay counted under the address of the
+// player who created them while they are open, whoever owns them later. The caller holds s.mu.
+func (s *Server) addrRoomsFull(c *client, replacing int) bool {
+	key := roomAddrKey(c)
+	return s.maxRoomsPerAddr > 0 && key != "" && s.addrRooms[key]-replacing >= s.maxRoomsPerAddr
 }
 
 // roomBefore orders rooms oldest first. Rooms made outside createRoom (tests) have seq 0 and fall back to their id.

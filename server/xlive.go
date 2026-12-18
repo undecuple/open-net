@@ -345,14 +345,14 @@ func (s *Server) xliveRegister(c *client, p []byte) []push {
 	}
 	lim := s.limitsFor(c.commID)
 	if len(s.rooms)-replacing >= s.maxRooms || lim.rooms > 0 && s.titleRooms[c.commID]-replacing >= lim.rooms ||
-		lim.roomSize > 0 && int(max) > lim.roomSize {
+		lim.roomSize > 0 && int(max) > lim.roomSize || s.addrRoomsFull(c, replacing) {
 		s.refused(c, "xlive register", "room limit")
 		xliveError(c, xlErrLimit, "limit reached")
 		return nil
 	}
 	out := s.xliveDropHosted(c)
 	s.nextRoom++
-	r := &room{id: s.newRoomID(), seq: s.nextRoom, commID: c.commID, max: max, created: time.Now(), srv: s,
+	r := &room{id: s.newRoomID(), seq: s.nextRoom, commID: c.commID, max: max, created: time.Now(), srv: s, addrKey: roomAddrKey(c),
 		xlive: &xliveSession{key: key, xnaddr: c.xl.xnaddr, qos: qos, host: c}}
 	s.roomAdded(r)
 	me := &member{id: r.nextMemberID(), c: c}

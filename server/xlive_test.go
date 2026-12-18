@@ -421,7 +421,7 @@ func TestXLiveSearchStaysInOneTitle(t *testing.T) {
 
 // TestXLiveSearchCap: a reply holds at most 64 sessions, newest first.
 func TestXLiveSearchCap(t *testing.T) {
-	s, addr := startXLive(t, func(s *Server) { s.maxRooms = 100; s.maxPerAddr = 0; s.maxConns = 0 })
+	s, addr := startXLive(t, func(s *Server) { s.maxRooms = 100; s.maxPerAddr = 0; s.maxConns = 0; s.maxRoomsPerAddr = 0 })
 	for i := 0; i < xliveMaxSearch+3; i++ {
 		h := xlDial(t, addr, xlTitle, "XNADDR-h", "h")
 		h.send(xlRegister, xlRegisterBody(binary.BigEndian.AppendUint64(nil, uint64(i+1)), 4, nil))
@@ -568,6 +568,22 @@ func TestXLiveLimits(t *testing.T) {
 		s, addr := startXLive(t, func(s *Server) { s.maxRooms = 1 })
 		a := xlDial(t, addr, xlTitle, "XNADDR-a", "a")
 		b := xlDial(t, addr, xlTitle, "XNADDR-b", "b")
+		a.send(xlRegister, xlRegisterBody(xlKey(1), 2, nil))
+		a.search(0)
+		b.send(xlRegister, xlRegisterBody(xlKey(9), 2, nil))
+		b.expectError(xlErrLimit)
+		a.send(xlRegister, xlRegisterBody(xlKey(2), 2, nil)) // replacing is not a second session
+		if n := xlCount(a.search(0)); n != 1 {
+			t.Errorf("%d sessions after a replacing REGISTER", n)
+		}
+		if _, sessions, _ := xlState(s); sessions != 1 {
+			t.Errorf("%d sessions", sessions)
+		}
+	})
+	t.Run("rooms per address", func(t *testing.T) {
+		s, addr := startXLive(t, func(s *Server) { s.maxRoomsPerAddr = 1 })
+		a := xlDial(t, addr, xlTitle, "XNADDR-a", "a")
+		b := xlDial(t, addr, xlTitle, "XNADDR-b", "b") // the same address
 		a.send(xlRegister, xlRegisterBody(xlKey(1), 2, nil))
 		a.search(0)
 		b.send(xlRegister, xlRegisterBody(xlKey(9), 2, nil))

@@ -42,6 +42,9 @@ All notable changes to this project are documented here. The format follows
   normal play (docs/running.md, Storage). New admin action `POST /admin/v1/scores/clear` removes a title's boards, a
   player's entries, or a player's entries in one title (docs/admin-api.md, Scores). The store interface gains `Clear` and
   `Entry.Source` (the address, kept in memory only: never written to the score file or returned).
+- Server: `-max-rooms-per-addr` (default 32), the open rooms the players of one address may have created; an IPv6 address
+  counts as its /64, as for the connection limit, and xlive sessions count too. A room counts under its creator's address
+  until it closes. Past the limit CREATE_ROOM and xlive REGISTER get error 6, like `-max-rooms`.
 - Maintainers: `tools/privacy_scan.py` scans a branch's commits before a push for author and committer identities,
   attribution lines, private terms (kept outside the repository) and secrets ([Privacy scan](CONTRIBUTING.md#privacy-scan)); CI runs it on every pull request (`privacy-scan.yml`).
 - A [Godot 4 extension](docs/godot.md) wraps the C client for GDScript: `OpenNetClient` for the lobby, `OpenNetRoom` for game traffic.
