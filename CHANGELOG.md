@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+- Client (Python): the requests it lacked, so it sends every request on the control connection: `search_rooms` with a flag
+  mask and value, `record_score(latest=True)`, `get_ranking_by_id`, `set_room_access`, `get_room_access`, `join_by_code`,
+  `set_member_data`, `get_rooms_external`, `get_users` (with the room id), `send_invite`, `set_compat_key`, `peer_auth` and
+  `auth`, with `E_INCOMPATIBLE` (ERROR 11), the `CAP_*` constants and `normalize_room_code`. Like the Go client's, they check
+  their arguments before sending (a room code that is not 8 symbols is never sent: the server counts it as a miss and closes
+  the connection after 5) and refuse a reply that does not answer what was asked. Only the two stream legs, UDP and typed
+  push decoders are still missing. Tested against the built server, on reply bytes the server never sends and with planted
+  faults. The guide's raw-call example now uses the methods.
 - Client (Go library): eleven more requests, so the app's client now sends every request of the protocol except the two
   stream legs: `PeerAuth`, `SetCompatKey`, `SetRoomData` (and `SetRoomFlags`), `RoomMessage`, `KickMember`, `SetRoomAccess`,
   `GetRoomAccess`, `JoinByCode`, `SetMemberData`, `RoomsExternal` and `Users` / `UsersRoom` (the room id of GET_USERS), with

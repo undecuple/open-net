@@ -236,5 +236,272 @@ class OfflineTest(unittest.TestCase):
                                   b"\x02\x00\x06\x00\x00\x00\x00\x00\x19"])
 
 
+def push_of(c, kind):
+    """The payload of the next push of this type, reading from the connection if none is waiting."""
+    for _ in range(3):
+        for i, (t, payload) in enumerate(c.pushes):
+            if t == kind:
+                del c.pushes[i]
+                return payload
+        c.caps()       # any call drains pushes into c.pushes
+    raise AssertionError("no push 0x%02X; have %s" % (kind, [hex(t) for t, _ in c.pushes]))
+
+
+class LaterRequestsTest(ServerCase):
+    """The requests added after the first twelve, against the real server."""
+
+    def refused(self, code, fn, *args, **kw):
+        with self.assertRaises(pc.ServerError) as e:
+            fn(*args, **kw)
+        self.assertEqual(e.exception.code, code)
+
+    def test_room_access_and_codes(self):
+        a, b, c, d = (self.client(n) for n in ("acc_a", "acc_b", "acc_c", "acc_d"))
+        room = a.create_room(3)
+        self.assertEqual(a.get_room_access(room["room_id"]), (False, ""))
+        self.refused(pc.E_NOT_IN_ROOM, b.set_room_access, room["room_id"], True)
+        self.refused(pc.E_NOT_IN_ROOM, b.get_room_access, room["room_id"])
+        invite_only, code = a.set_room_access(room["room_id"], True)
+        self.assertTrue(invite_only)
+        self.assertEqual(pc.normalize_room_code(code), code)
+        self.assertEqual(a.set_room_access(room["room_id"], True), (True, code))
+        self.assertEqual(b.search_rooms()[1], [])               # not listed
+        self.refused(pc.E_NOT_FOUND, b.join_room, room["room_id"])
+        alt = code.lower().replace("0", "o").replace("1", "l")
+        joined = b.join_by_code(alt, b"B")
+        self.assertEqual(joined["room_id"], room["room_id"])
+        self.assertEqual(b.get_room_access(room["room_id"]), (True, code))
+        # codes that are no code are refused here and never counted as misses by the server
+        for bad in ("", "ABC", "ABCDEFGHJ", "UUUUUUUU", "ABCD EFG", "ABCDEFG\0"):
+            with self.assertRaises(ValueError, msg=repr(bad)):
+                c.join_by_code(bad)
+        with self.assertRaises(ValueError):
+            c.join_by_code(code, b"x" * 4097)
+        for _ in range(8):
+            with self.assertRaises(ValueError):
+                c.join_by_code("ABCDEFG!")
+        self.refused(pc.E_NOT_FOUND, c.join_by_code, "ZZZZZZZZ")
+        c.join_by_code(code)                                     # the connection still works
+        self.refused(pc.E_ROOM_FULL, d.join_by_code, code)
+        self.refused(pc.E_NOT_OWNER, b.set_room_access, room["room_id"], False)
+        self.assertEqual(a.set_room_access(room["room_id"], False), (False, ""))
+        self.refused(pc.E_NOT_FOUND, d.join_by_code, code)
+
+    def test_compat_key(self):
+        a, same, other, none, late = (self.client("ck_" + n) for n in ("a", "same", "other", "none", "late"))
+        for bad in ("", "k" * 65, "a b", "a\x01b", "a\x7fb", "cl\u00e9"):
+            with self.assertRaises(ValueError, msg=repr(bad)):
+                a.set_compat_key(bad)
+        a.set_compat_key("b7-3f9a")
+        a.set_compat_key("b7-3f9a")                              # the same key again
+        self.refused(pc.E_BAD_REQUEST, a.set_compat_key, "other")
+        room = a.create_room(4)
+        same.set_compat_key("b7-3f9a")
+        self.assertEqual([r["room_id"] for r in same.search_rooms()[1]], [room["room_id"]])
+        other.set_compat_key("b8-0000")
+        self.assertEqual(other.search_rooms()[1], [])
+        self.refused(pc.E_INCOMPATIBLE, other.join_room, room["room_id"])
+        self.refused(pc.E_INCOMPATIBLE, none.join_room, room["room_id"])
+        late.create_room(2)
+        self.refused(pc.E_BAD_REQUEST, late.set_compat_key, "late-key")
+        _, code = a.set_room_access(room["room_id"], True)
+        self.refused(pc.E_INCOMPATIBLE, other.join_by_code, code)
+        same.join_by_code(code)
+        self.assertEqual(pc.ERROR_NAMES[pc.E_INCOMPATIBLE], "incompatible room")
+
+    def test_member_data_and_lookups(self):
+        a, b, c, third = (self.client(n) for n in ("Look_a", "look_b", "look_c", "look_t"))
+        pub = a.create_room(2, flags=7, external=b"pub")
+        priv = c.create_room(4, external=b"priv")
+        c.set_room_access(priv["room_id"], True)
+        b.join_room(pub["room_id"], b"b0")
+        b.set_member_data(pub["room_id"], b"new")
+        payload = push_of(a, 0xAA)
+        self.assertEqual(struct.unpack_from(">QH", payload, 0)[0], pub["room_id"])
+        self.assertTrue(payload.endswith(b"new"))
+        self.refused(pc.E_NOT_IN_ROOM, third.set_member_data, pub["room_id"], b"x")
+        with self.assertRaises(ValueError):
+            b.set_member_data(pub["room_id"], b"x" * 4097)
+
+        res = third.get_rooms_external([pub["room_id"], 424242, priv["room_id"], pub["room_id"]])
+        self.assertEqual([r["found"] for r in res], [True, False, False, True])
+        self.assertEqual([r["room_id"] for r in res], [pub["room_id"], 424242, priv["room_id"], pub["room_id"]])
+        self.assertEqual((res[0]["owner"], res[0]["current"], res[0]["max"], res[0]["flags"], res[0]["external"]),
+                         ("Look_a", 2, 2, 7, b"pub"))
+        self.assertEqual(c.get_rooms_external([priv["room_id"]])[0]["external"], b"priv")
+        for ids in ([], [1] * 21):
+            with self.assertRaises(ValueError):
+                third.get_rooms_external(ids)
+        self.assertEqual(len(third.get_rooms_external([1] * 20)), 20)
+
+        users = b.get_users(["LOOK_A", "look_c", "nobody", "look_b"])
+        self.assertEqual([(u["online"], u["rooms"], u["room_id"]) for u in users],
+                         [(True, 1, 0), (False, 0, 0), (False, 0, 0), (True, 1, 0)])
+        self.assertEqual([u["online_id"] for u in users], ["LOOK_A", "look_c", "nobody", "look_b"])
+        rooms = b.get_users(["look_a", "look_c", "look_b"], with_rooms=True)
+        self.assertEqual([u["room_id"] for u in rooms], [pub["room_id"], 0, pub["room_id"]])
+        for names in ([], ["x"] * 21, ["a", ""], ["n" * 17], ["a\0b"]):
+            with self.assertRaises(ValueError, msg=repr(names)):
+                b.get_users(names)
+        self.assertEqual(len(b.get_users(["n" * 16])), 1)
+
+    def test_peer_auth(self):
+        a, b = self.client("pa_a"), self.client("pa_b")
+        self.assertTrue(a.flags & 4)
+        self.assertTrue(a.caps()[0] & pc.CAP_PEER_KEYS)
+        a.peer_auth()
+        b.peer_auth()
+        a.peer_auth()                                            # twice changes nothing
+        room = a.create_room(2)
+        b.join_room(room["room_id"])
+        ka, kb = push_of(a, 0xA8), push_of(b, 0xA8)
+        self.assertEqual((len(ka), len(kb)), (28, 28))
+        self.assertEqual(ka[12:], kb[12:])
+        self.assertNotEqual(ka[12:], bytes(16))
+
+    def test_search_filter_and_latest_score(self):
+        a, b = self.client("flt_a"), self.client("flt_b")
+        bits, _ = a.caps()
+        self.assertTrue(bits & pc.CAP_SEARCH_FILTER and bits & pc.CAP_SCORE_LATEST)
+        r1, r2 = a.create_room(4, flags=0x10), b.create_room(4, flags=0x30)
+        ids = lambda **kw: sorted(r["room_id"] for r in a.search_rooms(count=50, **kw)[1])
+        self.assertEqual(ids(flag_mask=0x10, flag_value=0x10), sorted([r1["room_id"], r2["room_id"]]))
+        self.assertEqual(ids(flag_mask=0x20, flag_value=0x20), [r2["room_id"]])
+        self.assertEqual(ids(flag_mask=0x20, flag_value=0), [r1["room_id"]])
+        with self.assertRaises(ValueError):
+            a.search_rooms(flag_mask=1, flag_value=2)
+        with self.assertRaises(ValueError):
+            a.search_rooms(flag_value=1)
+        # latest score: the later, worse score replaces the better one
+        self.assertEqual(a.record_score(30, 90, latest=True), 1)
+        self.assertEqual(b.record_score(30, 50, latest=True), 2)
+        self.assertEqual(a.record_score(30, 10, latest=True), 2)
+        self.assertEqual([r["score"] for r in a.get_ranking(30)[1]], [50, 10])
+        self.assertEqual(a.record_score(31, 10, higher_is_better=False, latest=True), 1)
+        self.assertEqual(a.record_score(31, 20, higher_is_better=False, latest=True), 1)
+        self.assertEqual(a.get_ranking(31)[1][0]["score"], 20)
+        self.refused(pc.E_BAD_REQUEST, a.record_score, 30, 1, comment=b"x" * 65)    # the server's limit, as before
+
+    def test_ranking_by_id(self):
+        a, b, c = self.client("rk_a"), self.client("rk_b"), self.client("rk_c")
+        a.record_score(40, 5)
+        b.record_score(40, 9)
+        total, rows = c.get_ranking_by_id(40, ["rk_a", "nobody", "rk_b", "RK_B"])
+        self.assertEqual(total, 2)
+        self.assertEqual([(r["rank"], r["online_id"], r["score"]) for r in rows],
+                         [(2, "rk_a", 5), (0, "nobody", 0), (1, "rk_b", 9), (0, "RK_B", 0)])   # one per name, case-sensitive
+        self.assertEqual(c.get_ranking_by_id(40, [])[1], [])
+        for names in (["x"] * 101, ["n" * 17], [""]):
+            with self.assertRaises(ValueError):
+                c.get_ranking_by_id(40, names)
+        self.refused(pc.E_BAD_REQUEST, c.get_ranking, 40, start=0)                 # the server answers these, as before
+        self.refused(pc.E_BAD_REQUEST, c.get_ranking, 40, count=101)
+
+    def test_invites(self):
+        a, b = self.client("inv_a"), self.client("inv_b")
+        self.assertTrue(a.caps()[0] & pc.CAP_INVITES)
+        a.send_invite("inv_b", subject=b"s" * 54, body=b"b" * 512, data=b"d" * 1024)   # exactly the limits
+        for kw in ({"subject": b"s" * 55}, {"body": b"b" * 513}, {"data": b"d" * 1025}):
+            with self.assertRaises(ValueError):
+                a.send_invite("inv_b", **kw)
+        for to in ("", "t" * 17):
+            with self.assertRaises(ValueError):
+                a.send_invite(to)
+        self.refused(pc.E_NOT_IN_ROOM, a.send_invite, "inv_b", room_id=999)
+
+    def test_auth_without_pass_settings(self):
+        a = self.client("auth_a")
+        self.refused(pc.E_BAD_REQUEST, a.auth, b"x")           # this server has no pass settings
+        for bad in (b"", b"x" * 2049):
+            with self.assertRaises(ValueError):
+                a.auth(bad)
+
+
+class ReplyParserTest(unittest.TestCase):
+    """What a client does with reply bytes a server should never send."""
+
+    def test_room_access(self):
+        self.assertEqual(pc.parse_room_access(b"\x01K7M2Q9XA"), (True, "K7M2Q9XA"))
+        self.assertEqual(pc.parse_room_access(b"\x00" + bytes(8)), (False, ""))
+        for bad in (b"", b"\x01K7M2Q9X", b"\x01K7M2Q9XAB", b"\x02K7M2Q9XA"):
+            with self.assertRaises(ValueError, msg=repr(bad)):
+                pc.parse_room_access(bad)
+
+    def entry(self, rid, found, extra=b""):
+        return struct.pack(">QB", rid, found) + extra
+
+    def test_rooms_external(self):
+        found = struct.pack(">16sBBI", b"own", 1, 4, 9) + pc.blob(b"x")
+        ok = b"\x02" + self.entry(5, 1, found) + self.entry(6, 0)
+        res = pc.parse_rooms_external(ok, [5, 6])
+        self.assertEqual((res[0]["owner"], res[0]["external"], res[1]["found"]), ("own", b"x", False))
+        for name, p, ids in (("count byte 3 over two entries", b"\x03" + ok[1:], [5, 6]), ("count byte 1 over two entries", b"\x01" + ok[1:], [5, 6]),
+                             ("fewer results", ok, [5, 6, 7]), ("more results", ok, [5]), ("order", ok, [6, 5]),
+                             ("found byte 2", b"\x01" + self.entry(5, 2), [5]), ("truncated", ok[:-3], [5, 6]),
+                             ("trailing byte", ok + b"\0", [5, 6]), ("empty", b"", [5])):
+            with self.assertRaises(ValueError, msg=name):
+                pc.parse_rooms_external(p, ids)
+
+    def user(self, name, online, count, room=None):
+        return struct.pack(">16sBB", name.encode(), online, count) + (b"" if room is None else struct.pack(">Q", room))
+
+    def test_users(self):
+        names = ["alice", "bob"]
+        plain = self.user("alice", 1, 2) + self.user("bob", 0, 0)
+        withroom = self.user("alice", 1, 2, 77) + self.user("bob", 0, 0, 0)
+        self.assertEqual(pc.parse_users(plain, names, False)[0], {"online_id": "alice", "online": True, "rooms": 2, "room_id": 0})
+        self.assertEqual(pc.parse_users(withroom, names, True)[0]["room_id"], 77)
+        self.assertEqual(pc.parse_users(plain, names, True)[0]["room_id"], 0)     # a server without the room id
+        for name, p, rooms in (("26 for a plain request", withroom, False), ("a byte too many", plain + b"\0", False),
+                               ("a byte too few", plain[:-1], False),
+                               ("other names", self.user("bob", 1, 1) + self.user("alice", 0, 0), False),
+                               ("online byte 2", self.user("alice", 2, 1) + self.user("bob", 0, 0), False),
+                               ("nothing", b"", False),
+                               ("mixed sizes", self.user("alice", 1, 2, 77) + self.user("bob", 0, 0), True)):
+            with self.assertRaises(ValueError, msg=name):
+                pc.parse_users(p, names, rooms)
+
+    def test_normalize_room_code(self):
+        self.assertEqual(pc.normalize_room_code("k7m2q9xa"), "K7M2Q9XA")
+        self.assertEqual(pc.normalize_room_code("OIL0O1IL"), "01100111")
+        for bad in ("", "K7M2Q9X", "K7M2Q9XAB", "K7M2Q9XU", "K7M2Q9X!", "K7M2 9XA", "\uff2b" * 8):
+            self.assertIsNone(pc.normalize_room_code(bad), bad)
+
+    def test_request_bytes(self):
+        """The exact request bodies, with the call replaced: no server needed."""
+        sent = []
+        replies = {0x11: struct.pack(">HH", 0, 0), 0x20: struct.pack(">I", 1)}
+
+        def call(t, body=b""):
+            sent.append((t, body))
+            return replies.get(t, b"")
+        c = offline_client(FakeSocket())
+        c.call = call
+        c.set_compat_key("ab")
+        c.peer_auth()
+        c.search_rooms(1, 2, flag_mask=0xF0, flag_value=0x30)
+        c.search_rooms(1, 2)
+        c.record_score(7, -5, higher_is_better=False, latest=True)
+        c.record_score(7, 5)
+        c.send_invite("bob", 9, b"s", b"", b"d")
+        replies[0x1C] = b"a".ljust(16, b"\0") + b"\x00\x00"
+        c.get_users(["a"])
+        replies[0x1C] += bytes(8)
+        c.get_users(["a"], with_rooms=True)
+        n = len(sent)
+        for call_ in (lambda: c.get_users(["a\0b"]), lambda: c.send_invite("a\0b"), lambda: c.get_ranking_by_id(1, ["a\0b"]),
+                      lambda: c.get_rooms_external([]), lambda: c.join_by_code("ABCDEFG!")):
+            with self.assertRaises(ValueError):
+                call_()
+        self.assertEqual(len(sent), n, "a refused request was sent")
+        self.assertEqual(sent, [
+            (0x06, b"\x00\x02ab"), (0x03, b""),
+            (0x11, struct.pack(">HHII", 1, 2, 0xF0, 0x30)), (0x11, struct.pack(">HH", 1, 2)),
+            (0x20, struct.pack(">IBq", 7, 3, -5) + b"\x00\x00"), (0x20, struct.pack(">IBq", 7, 0, 5) + b"\x00\x00"),
+            (0x1D, b"bob".ljust(16, b"\0") + struct.pack(">Q", 9) + b"\x00\x01s\x00\x00\x00\x01d"),
+            (0x1C, b"\x01" + b"a".ljust(16, b"\0")), (0x1C, b"\x01" + b"a".ljust(16, b"\0") + b"\x01"),
+        ])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

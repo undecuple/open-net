@@ -366,8 +366,9 @@ validation instead of `psnr_room_list_parse`.
 
 ### The Python client in thirty seconds
 
-`client/python/psnr_client.py` is one file, standard library only. It covers HELLO, heartbeat, GET_CAPS, rooms, room data and
-messages, and scores. It does not cover the relay, UDP probes, sign-in passes, peer keys, room codes or `GET_RANKING_BY_ID`.
+`client/python/psnr_client.py` is one file, standard library only. It covers every request on the control connection
+(rooms, room codes, member data, lookups, invites, scores, sign-in pass, peer keys, compatibility key). It does not cover the two
+stream legs, the relay's UDP datagrams or UDP probes.
 
 ```python
 """Connect, read what HELLO_ACK and GET_CAPS say, send one heartbeat, close.
@@ -2763,9 +2764,11 @@ Where there is no equivalent (do not claim these in a bridge):
 ### What it is for
 
 `client/python/psnr_client.py` is one file, standard library only. Use it for tools, bots, test scripts and quick
-checks of a server. It covers HELLO, heartbeat, GET_CAPS, rooms (create, search, join, leave, room data, messages,
-kick) and scores (record, ranking by range). It does not cover invite-only rooms, ranking by name, the relay, probes,
-sign-in passes or peer keys; for the first two you send the request yourself with `Client.call`, shown below.
+checks of a server. It covers every request on the control connection: HELLO, heartbeat, GET_CAPS, rooms (create, search with a flag
+filter, join, join by code, leave, access, room data, member data, messages, kick), the room and user lookups, invites,
+scores (record with the latest-score orders, ranking by range and by name), the sign-in pass, peer keys and the
+compatibility key. It does not cover the two stream legs (STREAM_CONNECT, STREAM_ACCEPT), the relay's UDP datagrams or
+UDP probes; for a request it has no method for, send it yourself with `Client.call`, shown below.
 
 ### The model
 
@@ -2791,7 +2794,7 @@ sign-in passes or peer keys; for the first two you send the request yourself wit
 | flags | `which` 2 and 4 bytes via `psnr_put32` | `c.set_room_data(rid, 2, struct.pack(">I", v))` |
 | message | `to` 0 for broadcast | `c.room_message(rid, b"hi", to=0)` |
 | kick | `room_id`, `member_id` | `c.kick(rid, member_id)` |
-| record | order byte 0 or 1 | `c.record_score(board, score, higher_is_better=True, comment=b"")` returns the rank |
+| record | order byte 0 to 3 | `c.record_score(board, score, higher_is_better=True, comment=b"", latest=False)` returns the rank |
 | ranking | `psnr_ranking_parse`, `psnr_rank_next` | `total, rows = c.get_ranking(board, start=1, count=10)` |
 | error | `reply.type == PSNR_ERROR`, `psnr_get32(data)` | `except ServerError as e: e.code` |
 | pushes | `psnr_poll`, `m.req == 0` | `c.pop_pushes()` after any call |
@@ -2890,51 +2893,39 @@ go build -o open-net-server ./server
 python3 -I lobby.py PORT
 ```
 
-### What the class does not offer: raw calls
+### Raw calls
+
+Every request has a method now; `call` is for one a newer server adds.
 
 `Client.call(msg_type, body)` sends any request and returns the reply payload after the request id (or raises
 `ServerError`). Build the body with `struct`. The module has `blob()` (a length-prefixed field) and
 `parse_room_joined()`; `parse_member()` decodes one member entry.
 
 ```python
-# raw.py: python3 -I raw.py PORT   (invite-only room and ranking by name, which Client has no method for)
-import struct
+# access.py: python3 -I access.py PORT   (an invite-only room and ranking by name)
 import sys
 
 sys.path.insert(0, "client/python")
-from psnr_client import Client, ServerError, blob, parse_room_joined
-
-SET_ROOM_ACCESS, JOIN_BY_CODE, GET_ROOM_ACCESS, GET_RANKING_BY_ID = 0x17, 0x18, 0x19, 0x22
-
-
-def name16(s):
-    return s.encode().ljust(16, b"\0")
-
+from psnr_client import Client, ServerError
 
 port = int(sys.argv[1])
 with Client("127.0.0.1", port, "OPENNET-DEMO", "pyHost") as host, Client("127.0.0.1", port, "OPENNET-DEMO", "pyGuest") as guest:
     rid = host.create_room(4, member_data=b"H")["room_id"]
 
-    r = host.call(SET_ROOM_ACCESS, struct.pack(">QB", rid, 1))     # ROOM_ACCESS: mode u8, code[8]
-    mode, code = r[0], r[1:9].decode()
-    print("mode", mode, "code", code)
+    invite_only, code = host.set_room_access(rid, True)             # (True, "K7M2Q9XA")
+    print("invite-only", invite_only, "code", code)
     try:
         guest.join_room(rid)                                       # by id: refused, as if it did not exist
     except ServerError as e:
         print("by id:", e.code)                                    # 2
-    room = parse_room_joined(guest.call(JOIN_BY_CODE, code.lower().encode() + blob(b"G")))
+    room = guest.join_by_code(code.lower(), b"G")                  # either case; a bad code raises ValueError and is never sent
     print("by code (lower case works): member", room["my_member"], "of", len(room["members"]))
-    print("member reads the code:", guest.call(GET_ROOM_ACCESS, struct.pack(">Q", rid))[1:9].decode())
+    print("member reads the code:", guest.get_room_access(rid)[1])
 
     host.record_score(5, 300)
-    p = host.call(GET_RANKING_BY_ID, struct.pack(">IH", 5, 2) + name16("pyHost") + name16("nobody"))
-    total, n = struct.unpack_from(">IH", p)
-    off = 6
-    for _ in range(n):
-        rank, oid, score = struct.unpack_from(">I16sq", p, off)
-        clen, = struct.unpack_from(">H", p, off + 28)
-        off += 30 + clen + 8
-        print(oid.rstrip(b"\0").decode(), "rank", rank, "score", score)     # rank 0 means no score
+    total, rows = host.get_ranking_by_id(5, ["pyHost", "nobody"])   # one row per name asked
+    for r in rows:
+        print(r["online_id"], "rank", r["rank"], "score", r["score"])     # rank 0 means no score
 ```
 
 ### Reference: Python
@@ -2947,12 +2938,23 @@ with Client("127.0.0.1", port, "OPENNET-DEMO", "pyHost") as host, Client("127.0.
 | `c.create_room(max_members, flags=0, external=b"", internal=b"", member_data=b"")` | room dict | 1, 6 |
 | `c.join_room(room_id, member_data=b"")` | room dict | 1, 2, 3, 6 |
 | `c.leave_room(room_id)` | nothing | 5 |
-| `c.search_rooms(start=0, count=10)` | `(total, [room rows])`; may hold fewer than `count` | 1 |
+| `c.search_rooms(start=0, count=10, flag_mask=None, flag_value=0)` | `(total, [room rows])`; may hold fewer than `count`; the mask and value (CAP 12) list only rooms whose flags AND mask equal value | 1; `ValueError` for a value with bits outside the mask |
 | `c.set_room_data(room_id, which, data)` | nothing | 1, 5, 4, 6 |
 | `c.room_message(room_id, data, to=0)` | nothing | 1, 5 |
 | `c.kick(room_id, member_id)` | nothing | 4, 5, 2 |
-| `c.record_score(board, score, higher_is_better=True, comment=b"")` | rank (int) | 1, 6 |
+| `c.record_score(board, score, higher_is_better=True, comment=b"", latest=False)` | rank (int); `latest=True` (CAP 13) keeps the latest score, not the best | 1, 6 |
 | `c.get_ranking(board, start=1, count=10)` | `(total, [rows])` | 1 |
+| `c.get_ranking_by_id(board, names)` | `(total, [rows])`, one row per name asked, rank 0 for no score | 1; `ValueError` for over 100 names or a bad name |
+| `c.set_room_access(room_id, invite_only)` | `(invite_only, code)`; owner only | 4, 5 |
+| `c.get_room_access(room_id)` | `(invite_only, code)` | 5 |
+| `c.join_by_code(code, member_data=b"")` | room dict; the code in either case, O as 0, I and L as 1 | 2, 3, 11; `ValueError` for a code that is not 8 symbols, before anything is sent (the server closes a connection after 5 wrong codes) |
+| `c.set_member_data(room_id, data)` | nothing; the others get a 0xAA push | 5, 6 |
+| `c.get_rooms_external(room_ids)` | list of dicts in the order asked, `found` False for a room that is not visible | 1; `ValueError` for 0 or over 20 ids |
+| `c.get_users(names, with_rooms=False)` | list of dicts: `online_id`, `online`, `rooms` (count), `room_id` (0 unless `with_rooms` and CAP 14) | `ValueError` for 0 or over 20 names |
+| `c.send_invite(to, room_id=0, subject=b"", body=b"", data=b"")` | nothing | 5 (a room the sender is not in), 1 |
+| `c.set_compat_key(key)` | nothing; 1 to 64 bytes of 0x21-0x7E, once, before any room | 1 |
+| `c.peer_auth()` | nothing; PEER_KEY pushes (0xA8) follow | |
+| `c.auth(pass_bytes)` | the UDP token or `None` | 10, 8, 1 |
 | `c.call(msg_type, body=b"")` | reply payload after the request id | `ServerError`, `ConnectionError`, `socket.timeout` |
 | `c.pop_pushes()` | list of `(type, payload)`, then clears it | |
 

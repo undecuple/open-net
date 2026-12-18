@@ -117,9 +117,10 @@ route above is the other way; its Windows part is not tested here. For a ps3reco
 ## Python client
 
 `client/python/psnr_client.py` is one file with no dependencies beyond the Python 3 standard library. It covers
-HELLO, heartbeat, GET_CAPS, rooms (create, search, join, leave, room data, room messages, kick) and scores. It does
-not cover the relay, UDP probes, sign-in passes or peer keys, the invite-only room requests (SET_ROOM_ACCESS,
-JOIN_BY_CODE, GET_ROOM_ACCESS) or GET_RANKING_BY_ID. The C client sends the invite-only room requests and GET_RANKING_BY_ID.
+every request on the control connection: HELLO, heartbeat, GET_CAPS, rooms (create, search with a flag filter, join,
+join by code, leave, access, room data, member data, room messages, kick), room and user lookups, invites, scores (with
+the latest-score orders, ranking by range and by name), the sign-in pass, peer keys and the compatibility key. It does
+not cover the two stream legs (STREAM_CONNECT, STREAM_ACCEPT), the relay's UDP datagrams or UDP probes.
 
 ```sh
 python3 client/python/psnr_client.py 127.0.0.1 36100 demo_py
@@ -163,4 +164,4 @@ python3 client/python/test_psnr_client.py
 
 - A Go client other apps can import: the one in `app/internal/client` is internal to the desktop app module.
 - A client version number or a `psnr_error_string` function in the C client.
-- Python support for the relay, probes, passes, invite-only room codes and ranking by id.
+- Python support for the two stream legs, the relay's UDP datagrams and probes, and typed decoders for the pushes.
