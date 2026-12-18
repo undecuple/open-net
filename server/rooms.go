@@ -334,9 +334,18 @@ func (s *Server) searchRooms(c *client, req uint32, rd *reader) (byte, []byte) {
 	if rd.err != nil {
 		return msgError, errReply(req, errBadRequest)
 	}
+	// An optional filter on the rooms' flags: exactly 8 more bytes, mask u32 | value u32 (capSearchFilter). A room is listed
+	// when its flags AND mask equal value. Any other trailing length is ignored, as it was before the filter existed.
+	var mask, value uint32
+	if len(rd.b) == 8 {
+		mask, value = rd.u32(), rd.u32()
+		if value&^mask != 0 { // no room could match: a mistake, not an empty answer
+			return msgError, errReply(req, errBadRequest)
+		}
+	}
 	var open []*room
 	for _, r := range s.sortedRooms(c.commID) {
-		if len(r.members) < int(r.max) && r.code == "" && r.compatKey == c.compatKey && r.xlive == nil {
+		if len(r.members) < int(r.max) && r.code == "" && r.compatKey == c.compatKey && r.xlive == nil && r.flags&mask == value {
 			open = append(open, r)
 		}
 	}

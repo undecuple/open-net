@@ -17,24 +17,25 @@ const (
 	msgGetCaps = 0x04
 	msgCaps    = 0x94
 
-	capRooms     = 1 << 0  // create, search, join and leave rooms
-	capScores    = 1 << 1  // record and read scores
-	capRoomCodes = 1 << 2  // invite-only rooms and join by code
-	capPeerKeys  = 1 << 3  // PEER_AUTH and PEER_KEY pushes
-	capProbe     = 1 << 4  // the UDP probe: the server answers a PROBE from this player's P2P socket
-	capRelay     = 1 << 5  // relay streams and relay datagrams for this player
-	capDiscover  = 1 << 6  // the server answers LAN discovery (-discover)
-	capPassRelay = 1 << 7  // the relay needs a pass (AUTH) for this player; capRelay is clear until one with scope relay is accepted. Also the only bit GET_CAPS shows before AUTH under -require-pass connect
-	capCompatKey = 1 << 8  // SET_COMPAT_KEY: rooms match only players with the same compatibility key (compat.go)
-	capNotice    = 1 << 9  // the server sends NOTICE pushes to a player who asks with the GET_CAPS want field (notice.go)
-	capMatching2 = 1 << 10 // SET_MEMBER_DATA, GET_ROOMS_EXTERNAL and GET_USERS, and the MEMBER_DATA push (matching2.go)
-	capInvites   = 1 << 11 // SEND_INVITE, and the INVITE push to a player who asks with the GET_CAPS want field (invites.go)
+	capRooms        = 1 << 0  // create, search, join and leave rooms
+	capScores       = 1 << 1  // record and read scores
+	capRoomCodes    = 1 << 2  // invite-only rooms and join by code
+	capPeerKeys     = 1 << 3  // PEER_AUTH and PEER_KEY pushes
+	capProbe        = 1 << 4  // the UDP probe: the server answers a PROBE from this player's P2P socket
+	capRelay        = 1 << 5  // relay streams and relay datagrams for this player
+	capDiscover     = 1 << 6  // the server answers LAN discovery (-discover)
+	capPassRelay    = 1 << 7  // the relay needs a pass (AUTH) for this player; capRelay is clear until one with scope relay is accepted. Also the only bit GET_CAPS shows before AUTH under -require-pass connect
+	capCompatKey    = 1 << 8  // SET_COMPAT_KEY: rooms match only players with the same compatibility key (compat.go)
+	capNotice       = 1 << 9  // the server sends NOTICE pushes to a player who asks with the GET_CAPS want field (notice.go)
+	capMatching2    = 1 << 10 // SET_MEMBER_DATA, GET_ROOMS_EXTERNAL and GET_USERS, and the MEMBER_DATA push (matching2.go)
+	capInvites      = 1 << 11 // SEND_INVITE, and the INVITE push to a player who asks with the GET_CAPS want field (invites.go)
+	capSearchFilter = 1 << 12 // SEARCH_ROOMS takes a flags mask and value (rooms.go)
 )
 
 // capsFor is the bit set for c's title. The probe depends on -no-peer-titles and a peer rule, the relay also on
 // -relay and a relay rule (peerRelayOff: one read of the rules for both); the rest are always on. Holds s.mu.
 func (s *Server) capsFor(c *client) uint32 {
-	bits := uint32(capRooms | capScores | capRoomCodes | capPeerKeys | capCompatKey | capNotice | capMatching2 | capInvites)
+	bits := uint32(capRooms | capScores | capRoomCodes | capPeerKeys | capCompatKey | capNotice | capMatching2 | capInvites | capSearchFilter)
 	peerOff, relayOff := s.peerRelayOff(c.commID)
 	if !peerOff {
 		bits |= capProbe

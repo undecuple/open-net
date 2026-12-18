@@ -102,7 +102,7 @@ The first column is the type byte. Replies are listed in [4.2](#42-replies).
 | 0x05 | AUTH | `version u8` `pass blob` | OK |
 | 0x06 | SET_COMPAT_KEY | `key blob` | OK |
 | 0x10 | CREATE_ROOM | `max u8` `flags u32` `external blob` `internal blob` `member_data blob` | ROOM_JOINED |
-| 0x11 | SEARCH_ROOMS | `start u16` `max u16` | ROOM_LIST |
+| 0x11 | SEARCH_ROOMS | `start u16` `max u16`, then optionally `flag_mask u32` `flag_value u32` (GET_CAPS bit 12) | ROOM_LIST |
 | 0x12 | JOIN_ROOM | `room_id u64` `member_data blob` | ROOM_JOINED |
 | 0x13 | LEAVE_ROOM | `room_id u64` | OK |
 | 0x14 | SET_ROOM_DATA | `room_id u64` `which u8` `data blob` | OK |
@@ -310,6 +310,7 @@ is newer than GET_CAPS: a server from 0.13.0 or before ignores it, as it ignores
 | 8 | 0x100 | compatibility keys | always (from 0.13.0): SET_COMPAT_KEY is understood and rooms are matched by key, see [7.5](#75-compatibility-keys) |
 | 9 | 0x200 | notice | always (from 0.14.0): the server sends NOTICE to a client that sets `want` bit 0 |
 | 10 | 0x400 | matching2 calls | always (after 0.17.0): SET_MEMBER_DATA, GET_ROOMS_EXTERNAL and GET_USERS are understood, see [7.6](#76-matching2-calls) |
+| 12 | 0x1000 | search filter | always (after 0.17.0): SEARCH_ROOMS accepts a flags mask and value, see [7.2](#72-requests). Bit 11 is not assigned here. |
 | 11 | 0x800 | invites | always (after 0.17.0): SEND_INVITE is understood and the server sends INVITE to a client that sets `want` bit 1, see [7.7](#77-invites) |
 
 Bit 7 needs `-relay` as well as `-require-pass relay`. Under connect mode, before AUTH, `bits` is 0x80 or 0 and the
@@ -429,6 +430,12 @@ first. `max` is the most entries wanted; 0 returns none. `total` in the reply is
 of the page. The reply stops adding entries when the next would take it past 65535 bytes, so `count` can be under `max`
 and under what remains; the caller continues at `start + count`. A first entry too big to fit on its own is sent with empty
 external data.
+With GET_CAPS bit 12 a caller may add exactly 8 bytes after `max`: `flag_mask u32` and `flag_value u32`. A room is then
+listed only when its `flags` AND `flag_mask` equal `flag_value`, and `start`, `max` and `total` count the rooms that pass.
+The server does not know what a flag means, so a title (or the bridge for it) chooses the bits, for example to leave out
+rooms it marks closed or hidden. A `flag_value` with a bit outside `flag_mask` can match no room and is ERROR 1. Mask 0 and
+value 0 is the plain search. Any other number of bytes after `max` is ignored, as it always was, and so is the filter on a
+server from before bit 12 (the list is then not filtered).
 
 **JOIN_ROOM.** ERROR 2 for an unknown room, another title's room, or an invite-only room the caller is not in. ERROR 11
 when the room's compatibility key is not the caller's ([7.5](#75-compatibility-keys)). ERROR 3 when members equal `max`. Joining a room the caller is already in returns ROOM_JOINED again with the old member data,

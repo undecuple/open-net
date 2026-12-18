@@ -145,6 +145,7 @@ client's `psnr_poll` sends a HEARTBEAT every 20 seconds.
 | 8 | compatibility keys | always, from 0.13.0: SET_COMPAT_KEY is understood and rooms match only players with the same key (see [Compatibility keys](#compatibility-keys)) |
 | 9 | notice | always, from 0.14.0: the server sends NOTICE pushes to a client that asks (see "Notices" below) |
 | 10 | matching2 calls | always, after 0.17.0: SET_MEMBER_DATA, GET_ROOMS_EXTERNAL and GET_USERS are understood, and the MEMBER_DATA push exists (see [Matching2 calls](#matching2-calls)) |
+| 12 | search filter | always, after 0.17.0: SEARCH_ROOMS takes a flags mask and value (see below) |
 | 11 | invites | always, after 0.17.0: SEND_INVITE is understood and the server sends INVITE to a client that asks with GET_CAPS `want` bit 1 (see [Invites](#invites)) |
 
 A clear bit means the server does not offer the feature to this player. Ignore bits you do not know: later versions may add them. GET_CAPS before HELLO gets ERROR 7 (no hello). A server that predates GET_CAPS answers it with ERROR 1 (bad request); treat that as "nothing reported". The relay bit matches HELLO_ACK's bit 0, except under `-require-pass relay`, where it stays clear until a pass with the `relay` scope is accepted.
@@ -328,7 +329,7 @@ These are modelled on sceNpMatching2 rooms.
 | Type | Name | Request (after `req`) | Reply |
 |---|---|---|---|
 | 0x10 | CREATE_ROOM | `max u8` `flags u32` `external blob` `internal blob` `member_data blob` | ROOM_JOINED |
-| 0x11 | SEARCH_ROOMS | `start u16` `max u16` | ROOM_LIST |
+| 0x11 | SEARCH_ROOMS | `start u16` `max u16`, then optionally `flag_mask u32` `flag_value u32` (GET_CAPS bit 12) | ROOM_LIST |
 | 0x12 | JOIN_ROOM | `room_id u64` `member_data blob` | ROOM_JOINED |
 | 0x13 | LEAVE_ROOM | `room_id u64` | OK |
 | 0x14 | SET_ROOM_DATA | `room_id u64` `which u8` `data blob` | OK |
@@ -353,7 +354,10 @@ These are modelled on sceNpMatching2 rooms.
   sender. A `to` that is not in the room, or is the sender, gets OK and delivers nothing.
 - **KICK_MEMBER:** only the owner may call it.
 - **SEARCH_ROOMS:** lists rooms of the caller's title that are not full,
-  oldest first. `start` is a 0-based offset into that list.
+  oldest first. `start` is a 0-based offset into that list. With GET_CAPS bit 12 the request may end with `flag_mask u32` and
+  `flag_value u32` (8 bytes exactly): only rooms whose `flags` AND mask equal value are listed, and `start`, `max` and `total`
+  count those. The server does not know what a flag means; a title picks the bits (for example, a bit it sets for a closed or a
+  hidden room, left out with a mask of that bit and a value of 0). A value with a bit outside the mask is ERROR 1.
 - **Invite-only rooms (0.4 on):** the owner calls SET_ROOM_ACCESS with mode 1; the room gets an 8-character code, is left out of
   SEARCH_ROOMS and the status page, and cannot be joined by room ID (error 2) except by a member who is already in it. Mode 0 lists it
   again and the code stops working; the code also ends with the room. The code uses the symbols

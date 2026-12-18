@@ -124,6 +124,27 @@ func (c *Conn) SearchRooms(ctx context.Context, start, max uint16) (RoomList, er
 	return finish(op, d, decodeRoomList(d))
 }
 
+// SearchRoomsFlags is SearchRooms with a filter on the rooms' flags: only rooms whose flags AND mask equal value are listed,
+// and start, max and the list's total count those rooms. The server does not know what a flag means; a title picks the bits.
+// A value with a bit outside the mask matches nothing and is refused here. A server without CapSearchFilter ignores the
+// filter and lists every room, so check Caps first, or filter the answer too.
+func (c *Conn) SearchRoomsFlags(ctx context.Context, start, max uint16, mask, value uint32) (RoomList, error) {
+	const op = "search rooms"
+	if value&^mask != 0 {
+		return RoomList{}, fmt.Errorf("%s: value %#x has bits outside mask %#x", op, value, mask)
+	}
+	d, err := c.call(ctx, op, typeSearchRooms, typeRoomList, func(e *encoder) {
+		e.u16(start)
+		e.u16(max)
+		e.u32(mask)
+		e.u32(value)
+	})
+	if err != nil {
+		return RoomList{}, err
+	}
+	return finish(op, d, decodeRoomList(d))
+}
+
 // JoinRoom joins a room by id with this player's member data.
 func (c *Conn) JoinRoom(ctx context.Context, room uint64, memberData []byte) (Room, error) {
 	op := fmt.Sprintf("join room %d", room)

@@ -225,8 +225,9 @@ func decodeRanking(d *decoder) Ranking {
 
 // CAPS bits this package names (docs/api.md, Capabilities); ignore the others.
 const (
-	CapRelay  = 1 << 5 // the server relays streams and datagrams for this player
-	CapNotice = 1 << 9 // the server sends NOTICE pushes to a client that asks with WantNotice
+	CapRelay        = 1 << 5  // the server relays streams and datagrams for this player
+	CapNotice       = 1 << 9  // the server sends NOTICE pushes to a client that asks with WantNotice
+	CapSearchFilter = 1 << 12 // SEARCH_ROOMS takes a flags mask and value (SearchRoomsFlags)
 )
 
 // GET_CAPS want bits: the optional pushes this client can read.

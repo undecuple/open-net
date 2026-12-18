@@ -231,6 +231,31 @@ int main(int argc, char** argv)
     assert(psnr_user_next(&cur, &u) && strcmp(u.online_id, "zed") == 0 && u.online == 0);
     psnr_msg_free(&m);
 
+    /* SEARCH_ROOMS with a flags filter (bit 12): alice's room has flags 0 and one free slot */
+    {
+        uint8_t sb[12];
+        uint16_t total;
+        psnr_room rm;
+        assert(PSNR_CAP_SEARCH_FILTER == 0x1000u);
+        assert(psnr_call(x, PSNR_GET_CAPS, NULL, 0, &m, 2000) == 1 && psnr_caps_parse(&m, &caps) && (caps.bits & PSNR_CAP_SEARCH_FILTER));
+        psnr_msg_free(&m);
+        psnr_put16(sb, 0);
+        psnr_put16(sb + 2, 10);
+        psnr_put32(sb + 4, 0x10000000u);   /* mask: leave out the rooms with this bit */
+        psnr_put32(sb + 8, 0);
+        assert(psnr_call(x, PSNR_SEARCH_ROOMS, sb, 12, &m, 2000) == 1);
+        assert(psnr_room_list_parse(&m, &cur, &total) && total == 1 && cur.count == 1);
+        assert(psnr_room_next(&cur, &rm) && rm.flags == 0);
+        psnr_msg_free(&m);
+        psnr_put32(sb + 8, 0x10000000u);   /* only the rooms with this bit: none */
+        assert(psnr_call(x, PSNR_SEARCH_ROOMS, sb, 12, &m, 2000) == 1);
+        assert(psnr_room_list_parse(&m, &cur, &total) && total == 0 && cur.count == 0);
+        psnr_msg_free(&m);
+        psnr_put32(sb + 4, 0);             /* a value outside the mask is refused */
+        assert(psnr_call(x, PSNR_SEARCH_ROOMS, sb, 12, &m, 2000) == 1 && m.type == PSNR_ERROR && psnr_get32(m.data) == PSNR_E_BAD_REQUEST);
+        psnr_msg_free(&m);
+    }
+
     psnr_close(a);
     psnr_close(b);
     psnr_close(x);
