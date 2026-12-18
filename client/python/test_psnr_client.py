@@ -15,6 +15,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -177,6 +178,9 @@ class FakeSocket:
         if len(chunk) > n:
             self.recv_chunks.appendleft(chunk[n:])
         return chunk[:n]
+
+    def settimeout(self, t):
+        pass
 
     def close(self):
         self.closed = True
@@ -464,6 +468,84 @@ class ReplyParserTest(unittest.TestCase):
                                ("mixed sizes", self.user("alice", 1, 2, 77) + self.user("bob", 0, 0), True)):
             with self.assertRaises(ValueError, msg=name):
                 pc.parse_users(p, names, rooms)
+
+    # ---- found by test_decoder_fuzz.py: each case names the input that failed -----------------------------------------
+
+    @staticmethod
+    def stub(reply):
+        c = offline_client(FakeSocket())
+        c.call = lambda t, body=b"": reply
+        return c
+
+    def test_fixed_text_fields_are_cut_at_the_first_nul(self):
+        # docs/protocol.md section 2: a [n] field is cut at the first NUL. The client cut only trailing NULs.
+        self.assertEqual(pc.parse_room_access(bytes.fromhex("013836003152323530")), (True, "86"))
+        users = b"a\0junk".ljust(16, b"\0") + b"\x01\x02"
+        self.assertEqual(pc.parse_users(users, ["a"], False)[0]["online_id"], "a")
+        member = struct.pack(">HI16s4sHB", 1, 2, b"ab\0cd".ljust(16, b"\0"), bytes(4), 0, 1) + pc.blob(b"")
+        self.assertEqual(pc.parse_member(member, 0)[0]["online_id"], "ab")
+        entry = struct.pack(">Q16sBBI", 5, b"ow\0ner".ljust(16, b"\0"), 1, 2, 3) + pc.blob(b"")
+        self.assertEqual(self.stub(struct.pack(">HH", 1, 1) + entry).search_rooms()[1][0]["owner"], "ow")
+        row = struct.pack(">I16sq", 1, b"x\0y".ljust(16, b"\0"), 9) + pc.blob(b"") + struct.pack(">Q", 0)
+        self.assertEqual(self.stub(struct.pack(">IH", 1, 1) + row).get_ranking(1)[1][0]["online_id"], "x")
+
+    def test_short_replies_are_a_value_error(self):
+        # Each of these raised struct.error or IndexError.
+        member = struct.pack(">HI16s4sHB", 1, 2, b"m".ljust(16, b"\0"), bytes(4), 0, 1) + pc.blob(b"")
+        joined = struct.pack(">QHHBI", 7, 1, 1, 4, 0) + pc.blob(b"") + pc.blob(b"") + b"\x01" + member
+        self.assertEqual(self.stub(joined).join_room(7)["members"][0]["online_id"], "m")
+        for name, fn, bad in (
+                ("CAPS of 0 bytes", lambda c: c.caps(), b""),
+                ("CAPS with a version blob cut", lambda c: c.caps(), b"\0\0\0\x01\0\x05ab"),
+                ("ROOM_JOINED of 0 bytes", lambda c: c.join_room(7), b""),
+                ("ROOM_JOINED without its member count byte", lambda c: c.join_room(7), joined[:17 + 2 + 2]),
+                ("ROOM_JOINED with a member cut", lambda c: c.join_room(7), joined[:-1]),
+                ("ROOM_LIST of 3 bytes", lambda c: c.search_rooms(), b"\0\0\0"),
+                ("ROOM_LIST naming one entry, none sent", lambda c: c.search_rooms(), struct.pack(">HH", 1, 1)),
+                ("SCORE_RECORDED of 3 bytes", lambda c: c.record_score(1, 2), b"\0\0\0")):
+            with self.assertRaises(ValueError, msg=name) as e:
+                fn(self.stub(bad))
+            self.assertIs(type(e.exception), ValueError, name)
+
+    def test_short_error_reply_is_a_value_error(self):
+        # An ERROR frame of 7 payload bytes (req 1, then 3 bytes of the code) raised struct.error.
+        c = offline_client(FakeSocket(recv_chunks=(struct.pack(">BHI", 0x8F, 7, 1) + b"\0\0\5",)))
+        with self.assertRaises(ValueError):
+            c.call(pc.GET_CAPS)
+
+    def test_failed_hello_closes_the_socket(self):
+        # ERROR 8 (name taken), a HELLO_ACK of 5 bytes and a connection that ends mid-reply all left the socket open.
+        ok = struct.pack(">IIIIB", 1, 7, 0, 9, 6)
+        for what, stream, want in (("ERROR 8", struct.pack(">BHII", 0x8F, 8, 1, 8), pc.ServerError),
+                                   ("HELLO_ACK of 5 bytes", struct.pack(">BHI", 0x81, 9, 1) + bytes(5), ValueError),
+                                   ("a reply cut short", struct.pack(">BH", 0x81, 21) + ok[:6], ConnectionError)):
+            sock = FakeSocket(recv_chunks=(stream,))
+            with mock.patch.object(pc.socket, "create_connection", return_value=sock):
+                with self.assertRaises(want, msg=what):
+                    pc.Client("127.0.0.1", 1, COMM, "x")
+            self.assertTrue(sock.closed, what)
+
+    def test_ranking_by_id_must_answer_the_names(self):
+        def row(name, rank=1):
+            return struct.pack(">I16sq", rank, name.encode().ljust(16, b"\0"), 5) + pc.blob(b"") + struct.pack(">Q", 0)
+        head = lambda n: struct.pack(">IH", 2, n)
+        ok = head(2) + row("a") + row("b", 2)
+        self.assertEqual([r["online_id"] for r in self.stub(ok).get_ranking_by_id(1, ["a", "b"])[1]], ["a", "b"])
+        for what, reply in (("one row for two names", head(1) + row("a")),
+                            ("three rows for two names", head(3) + row("a") + row("b") + row("c")),
+                            ("rows in the other order", head(2) + row("b") + row("a")),
+                            ("another name (case differs)", head(2) + row("A") + row("b"))):
+            with self.assertRaises(ValueError, msg=what):
+                self.stub(reply).get_ranking_by_id(1, ["a", "b"])
+
+    def test_auth_token_reply(self):
+        self.assertIsNone(self.stub(b"").auth(b"p"))
+        c = self.stub(struct.pack(">I", 0xABCDEF01) + b"extra")      # bytes after the last field are ignored, as in other OKs
+        self.assertEqual(c.auth(b"p"), 0xABCDEF01)
+        self.assertEqual(c.token, 0xABCDEF01)
+        with self.assertRaises(ValueError):                           # 2 bytes: a token cut short, not "no token"
+            self.stub(b"\x01\x02").auth(b"p")
+
 
     def test_normalize_room_code(self):
         self.assertEqual(pc.normalize_room_code("k7m2q9xa"), "K7M2Q9XA")

@@ -85,7 +85,8 @@ def _name(text, width):
 
 
 def _text(raw):
-    return raw.rstrip(b"\0").decode("utf-8", "replace")
+    """A fixed field [n] as text: cut at the first NUL (docs/protocol.md section 2), not only at the end."""
+    return raw.split(b"\0", 1)[0].decode("utf-8", "replace")
 
 
 def _blob_at(p, off):
@@ -106,11 +107,40 @@ def _strict(parse):
     return wrapped
 
 
+@_strict
+def _parse_hello_ack(r):
+    user_id, ip, token, flags = struct.unpack_from(">I4sIB", r, 0)
+    return user_id, ".".join(map(str, ip)), token, flags
+
+
+@_strict
+def _parse_caps(r):
+    bits, = struct.unpack_from(">I", r, 0)
+    return bits, _blob_at(r, 4)[0].decode("utf-8", "replace")
+
+
+@_strict
+def _parse_room_list(p):
+    total, n = struct.unpack_from(">HH", p, 0)
+    off, rooms = 4, []
+    for _ in range(n):
+        rid, owner, cur, mx, flags = struct.unpack_from(">Q16sBBI", p, off)
+        external, off = _blob_at(p, off + 30)
+        rooms.append({"room_id": rid, "owner": _text(owner), "current": cur, "max": mx,
+                      "flags": flags, "external": external})
+    return total, rooms
+
+
+@_strict
+def _parse_score_recorded(r):
+    return struct.unpack_from(">I", r, 0)[0]
+
+
 def parse_room_access(p):
     """ROOM_ACCESS: (invite_only, code); the code is "" for a public room."""
     if len(p) != 9 or p[0] > 1:
         raise ValueError("bad ROOM_ACCESS reply")
-    return p[0] == 1, (p[1:9].decode("ascii", "replace") if p[0] == 1 else "")
+    return p[0] == 1, (p[1:9].split(b"\0", 1)[0].decode("ascii", "replace") if p[0] == 1 else "")
 
 
 @_strict
@@ -153,7 +183,9 @@ def parse_users(p, names, rooms):
 
 
 @_strict
-def _parse_ranking(p):
+def _parse_ranking(p, names=None):
+    """RANKING: (total, rows). With names (GET_RANKING_BY_ID) the rows must be one per name, in order,
+    each with the name as asked."""
     total, n = struct.unpack_from(">IH", p, 0)
     off, out = 6, []
     for _ in range(n):
@@ -163,9 +195,12 @@ def _parse_ranking(p):
         off += 8
         out.append({"rank": rank, "online_id": _text(oid), "score": score,
                     "comment": comment, "recorded_unix": when})
+    if names is not None and [r["online_id"] for r in out] != list(names):
+        raise ValueError("bad RANKING reply: rows do not answer the names asked")
     return total, out
 
 
+@_strict
 def parse_member(p, off):
     mid, uid, oid, ip, port, owner = struct.unpack_from(">HI16s4sHB", p, off)
     data, off = _blob_at(p, off + 29)
@@ -173,11 +208,12 @@ def parse_member(p, off):
             "ip": ".".join(map(str, ip)), "p2p_port": port, "owner": bool(owner), "data": data}, off
 
 
+@_strict
 def parse_room_joined(p):
     room_id, me, owner, mx, flags = struct.unpack_from(">QHHBI", p, 0)
     external, off = _blob_at(p, 17)
     internal, off = _blob_at(p, off)
-    count = p[off]
+    count, = struct.unpack_from(">B", p, off)
     off += 1
     members = []
     for _ in range(count):
@@ -197,10 +233,12 @@ class Client:
         self.sock.settimeout(timeout)
         self._req = itertools.count(1)
         self.pushes = []
-        r = self.call(HELLO, _name(comm_id, 12) + _name(online_id, 16) + struct.pack(">H", p2p_port))
-        self.user_id, = struct.unpack_from(">I", r, 0)
-        self.public_ip = ".".join(map(str, r[4:8]))
-        self.token, self.flags = struct.unpack_from(">IB", r, 8)
+        try:
+            r = self.call(HELLO, _name(comm_id, 12) + _name(online_id, 16) + struct.pack(">H", p2p_port))
+            self.user_id, self.public_ip, self.token, self.flags = _parse_hello_ack(r)
+        except BaseException:
+            self.sock.close()       # an ERROR, a lost connection or a bad HELLO_ACK leaves no open socket behind
+            raise
 
     def close(self):
         self.sock.close()
@@ -258,6 +296,8 @@ class Client:
             if len(p) < 4 or struct.unpack_from(">I", p, 0)[0] != req:
                 continue                # a late reply to something else
             if t == ERROR:
+                if len(p) < 8:
+                    raise ValueError("short ERROR reply")
                 raise ServerError(struct.unpack_from(">I", p, 4)[0])
             return p[4:]
 
@@ -274,9 +314,7 @@ class Client:
         """GET_CAPS: (bits, server version text). Servers up to 0.5.0 answer ERROR 1.
         want, if given, is the WANT_* bits of the optional pushes to receive from now on
         (NOTICE 0xA9, INVITE 0xAB); without it the earlier choice stands."""
-        r = self.call(GET_CAPS, b"" if want is None else struct.pack(">I", want))
-        bits, = struct.unpack_from(">I", r, 0)
-        return bits, _blob_at(r, 4)[0].decode("utf-8", "replace")
+        return _parse_caps(self.call(GET_CAPS, b"" if want is None else struct.pack(">I", want)))
 
     def create_room(self, max_members, flags=0, external=b"", internal=b"", member_data=b""):
         return parse_room_joined(self.call(
@@ -300,15 +338,7 @@ class Client:
             body += struct.pack(">II", flag_mask, flag_value)
         elif flag_value:
             raise ValueError("flag_value needs a flag_mask")
-        p = self.call(SEARCH_ROOMS, body)
-        total, n = struct.unpack_from(">HH", p, 0)
-        off, rooms = 4, []
-        for _ in range(n):
-            rid, owner, cur, mx, flags = struct.unpack_from(">Q16sBBI", p, off)
-            external, off = _blob_at(p, off + 30)
-            rooms.append({"room_id": rid, "owner": _text(owner), "current": cur, "max": mx,
-                          "flags": flags, "external": external})
-        return total, rooms
+        return _parse_room_list(self.call(SEARCH_ROOMS, body))
 
     def set_room_data(self, room_id, which, data):
         """which: 0 external, 1 internal, 2 flags (data is then a 4-byte big-endian u32). Owner only."""
@@ -327,7 +357,7 @@ class Client:
         (best score, higher is better), so check caps() first."""
         order = (0 if higher_is_better else 1) + (2 if latest else 0)
         r = self.call(RECORD_SCORE, struct.pack(">IBq", board, order, score) + blob(comment))
-        return struct.unpack_from(">I", r, 0)[0]
+        return _parse_score_recorded(r)
 
     def get_ranking(self, board, start=1, count=10):
         """start is a 1-based rank. Returns (total, entries) with rank, online_id, score, comment, recorded_unix."""
@@ -339,7 +369,7 @@ class Client:
         if len(online_ids) > MAX_RANKING_ROWS:
             raise ValueError("at most %d names" % MAX_RANKING_ROWS)
         body = struct.pack(">IH", board, len(online_ids)) + b"".join(_online_id(n) for n in online_ids)
-        return _parse_ranking(self.call(GET_RANKING_ID, body))
+        return _parse_ranking(self.call(GET_RANKING_ID, body), online_ids)
 
     # ---- later requests -------------------------------------------------------------------
 
@@ -354,10 +384,12 @@ class Client:
         if not 1 <= len(pass_bytes) <= 2048:
             raise ValueError("a pass is 1 to 2048 bytes")
         r = self.call(AUTH, b"\x01" + blob(pass_bytes))
-        if len(r) == 4:
-            self.token, = struct.unpack(">I", r)
-            return self.token
-        return None
+        if not r:
+            return None
+        if len(r) < 4:
+            raise ValueError("short OK reply: a token is 4 bytes")
+        self.token, = struct.unpack_from(">I", r, 0)
+        return self.token
 
     def set_compat_key(self, key):
         """SET_COMPAT_KEY (CAP_COMPAT_KEY): 1 to 64 bytes of 0x21-0x7E, once, before any room.

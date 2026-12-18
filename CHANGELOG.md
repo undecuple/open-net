@@ -339,6 +339,7 @@ All notable changes to this project are documented here. The format follows
   snapshot.
 - Website: the roadmap's first group is "In source" instead of "Done": a feature there is in the code, which may be
   newer than the latest release.
+- **Fixed (Python client): short replies raised `struct.error` or `IndexError`, and text fields were cut at the wrong NUL.** CAPS, ROOM_LIST, ROOM_JOINED, SCORE_RECORDED, HELLO_ACK and an ERROR frame under 8 bytes now raise `ValueError` on short bytes, like the other decoders. A fixed text field (a name, the room code) is cut at its first NUL, as docs/protocol.md section 2 says, not only at trailing NULs. `get_ranking_by_id` refuses a reply whose rows are not one per name asked, in order. `Client()` closes its socket when HELLO fails. `auth()` reads a token followed by more bytes and refuses a body of 1 to 3 bytes instead of calling it "no token". Found by the new decoder test.
 - Tests: gaps found by a review of the tests against the code.
   - The connection limit, request rate and trusted-proxy tests count a connection as closed only on end of file or a
     reset. Before, a read that timed out passed too, so a server that kept the connection open without answering passed.
