@@ -79,7 +79,6 @@ OLD_NAME_ALLOWED = [
     ("app/internal/addlink/", None, "still reads re-psn:// links until 1.0 (code and tests)"),
     ("app/internal/config/", None, "moves the old re-psn settings folder and re-psn.ini to open-net on first start (code and tests)"),
     # one literal, anywhere
-    (None, re.escape("re-psn.undecuple.com"), "the public server's DNS name stays until the host itself is renamed"),
     (None, re.escape("re-psn-app-grant-v1"), "header of the app grant file: a file format, so older games keep working"),
     (None, re.escape("re-psn sign-in pass test vectors") + "|" + re.escape("re-psn sign-in pass vectors 1"),
      "the seed text derives the pass test vectors' key and the format label names that file; renaming either changes published test data"),

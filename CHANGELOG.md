@@ -67,6 +67,16 @@ All notable changes to this project are documented here. The format follows
   `/etc/open-net/open-net.env`), so an existing install keeps its settings when it switches units. `.gitignore` and the
   Docker build's ignore file list the old `re-psn.env`, `docker/re-psn.public.env` and old build outputs again, so an
   existing settings file with a token can't be committed or sent into an image build.
+- Docs: the public server's page is now open-net.undecuple.com (re-psn.undecuple.com still works as an alias), in the
+  README, the documentation index, the public-server page and the rename page. The repository check no longer allows the
+  old host name outside the changelog and the rename page.
+- Docs: the README is sorted by reader: Play (the desktop app, installing it, joining a server), Host (quick start,
+  install, configuration, security and privacy), Build (for recomp and game developers, with a list of the client
+  libraries), then the project itself. Its sections moved; none was removed, and the links into it still work.
+- Docs: "Why not just use something else?" in the README answers the question in one table (RPCN, RePSN, VPN overlays,
+  Steam and game backends, streaming, rollback and emulator netplay), and the new `docs/alternatives.md` compares each in
+  more detail: when it is the better choice, what open-net does differently or where the two combine, with sources checked
+  on 2026-12-18.
 - Client: the pair kit could fail a healthy connection at once. A reply or push handled during a step set the punch or
   phase start time after that step had read the clock, and the unsigned elapsed-time check then wrapped around. Direct-only
   pairs failed with `PSNR_PAIR_E_PUNCH`, a host could fail with `PSNR_PAIR_E_SERVER` before its room code arrived, and
