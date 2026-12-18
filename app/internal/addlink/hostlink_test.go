@@ -146,7 +146,7 @@ func TestInitAndHostAgreeWithTheAppOnAddresses(t *testing.T) {
 		"play.example.org", "PLAY.Example.ORG.", "203.0.113.7", "2001:db8::1", "[2001:db8::1]", "localhost", "a-b.c1.io", "xn--bcher-kva.example",
 		"", " ", "a b", "-a.example.org", "a-.example.org", "a..b", ".", "127.1", "2130706433", "0x7f000001", "010.0.0.1",
 		"example.org/path", "example.org:80", "user@example.org", "ex_ample.org", "exämple.org", "[example.org]", "[1.2.3.4]",
-		"fe80::1%eth0", "1.2.3.4.5", "example.123", "0x7f.example.org", "010.example.org", strings.Repeat("a", 64) + ".org", strings.Repeat("a.", 130) + "org",
+		"fe80::1%eth0", "1.2.3.4.5", "example.123", "0x7f.example.org", "010.example.org", strings.Repeat(strings.Repeat("a", 63)+".", 3) + strings.Repeat("a", 63), strings.Repeat("a", 64) + ".org", strings.Repeat("a.", 130) + "org",
 	} {
 		want, hostErr := Host(in)
 		dir := t.TempDir()
