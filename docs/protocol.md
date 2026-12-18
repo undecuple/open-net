@@ -995,7 +995,7 @@ in-process server.
 
 | Area | Tests |
 |---|---|
-| Native C client against the server | `TestCClient`, `TestCClientReportsRTT`, `TestCClientAuth`, `TestCClientConnectWait`, `TestCClientStreamDeadline`, `TestCClientRelayPair`, `TestCClientNotice` |
+| Native C client against the server | `TestCClient`, `TestCClientReportsRTT`, `TestCClientAuth`, `TestCClientConnectWait`, `TestCClientStreamDeadline`, `TestCClientRelayPair`, `TestCClientNotice`, `TestCClientApp` (the trophy SDK in `client/psnr_app.c`, against a fake app) |
 | Go client: rooms, scores, errors, route | `TestConformanceRoomsAndScores`, `TestConformanceRelayRoute`, `TestConformanceErrors`, `TestConformanceHeartbeatReportsRTT`, `TestHelloChecksFieldsBeforeSending`, `TestDecodeTruncatedPush` |
 | Go client: the later requests (peer keys, compatibility key, room data, messages, kick, access and codes, member data, room and user lookups) | `TestConformanceRoomDataMessagesAndKick`, `TestConformanceAccessAndCodes`, `TestConformanceCompatKey`, `TestConformanceLookups`, `TestConformancePeerAuth`, `TestNormalizeRoomCode`, `TestDecodeRoomAccessRefusals`, `TestDecodeExternalRefusals`, `TestDecodeUsersRefusals`, `TestCheckersOfTheLaterRequests` |
 | Go client: AUTH | `TestAuthConnectMode`, `TestAuthRefusals`, `TestAuthRelayOnlyMode`, `TestAuthOldServerAnswersBadRequest`, `TestAuthTokenOptional` |
