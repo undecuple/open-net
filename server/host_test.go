@@ -227,10 +227,28 @@ func TestHostDataFolderKeepsTheKey(t *testing.T) {
 		}
 	}
 	// A different address with the same folder would make the old key's passes useless: refused, not silently replaced.
-	var out, errOut bytes.Buffer
-	code := runHostWith([]string{"-port", strconv.Itoa(freeTCPPort(t)), "-listen", "127.0.0.1", "-public", "play.example.org", "-data", dir}, nil, strings.NewReader(""), &out, &errOut, make(chan os.Signal))
-	if code != 1 || !strings.Contains(errOut.String(), "another server address") {
-		t.Fatalf("another port, same folder: exit %d: %q", code, errOut.String())
+	code, _, errOut := runHostRefused(t, []string{"-port", strconv.Itoa(freeTCPPort(t)), "-listen", "127.0.0.1", "-public", "play.example.org", "-data", dir}, nil)
+	if code != 1 || !strings.Contains(errOut, "another server address") {
+		t.Fatalf("another port, same folder: exit %d: %q", code, errOut)
+	}
+}
+
+// runHostRefused runs `open-net host` that should stop at once, and returns its status and outputs. A command that is still
+// running after five seconds has started a server it should not have: it is stopped and the test fails.
+func runHostRefused(t *testing.T, args, env []string) (int, string, string) {
+	t.Helper()
+	out, errOut := &syncBuf{}, &syncBuf{}
+	stop := make(chan os.Signal, 1)
+	done := make(chan int, 1)
+	go func() { done <- runHostWith(args, env, strings.NewReader(""), out, errOut, stop) }()
+	select {
+	case code := <-done:
+		return code, out.String(), errOut.String()
+	case <-time.After(5 * time.Second):
+		stop <- os.Interrupt
+		<-done
+		t.Fatalf("open-net host started although it should have been refused:\n%s", out.String())
+		return 0, "", ""
 	}
 }
 
@@ -272,14 +290,12 @@ func TestHostRefusals(t *testing.T) {
 			if c.skipWin && runtime.GOOS == "windows" {
 				t.Skip()
 			}
-			var out, errOut bytes.Buffer
-			args := append([]string{"-listen", "127.0.0.1"}, c.args...)
-			code := runHostWith(args, c.env, strings.NewReader(""), &out, &errOut, make(chan os.Signal))
-			if code != c.code || !strings.Contains(errOut.String(), c.want) {
-				t.Fatalf("exit %d, stderr %q; want exit %d with %q", code, errOut.String(), c.code, c.want)
+			code, out, errOut := runHostRefused(t, append([]string{"-listen", "127.0.0.1"}, c.args...), c.env)
+			if code != c.code || !strings.Contains(errOut, c.want) {
+				t.Fatalf("exit %d, stderr %q; want exit %d with %q", code, errOut, c.code, c.want)
 			}
-			if strings.Contains(errOut.String(), "hunter2") || strings.Contains(out.String(), "Join link") {
-				t.Fatalf("a value leaked or a server started: %q %q", errOut.String(), out.String())
+			if strings.Contains(errOut, "hunter2") || strings.Contains(out, "Join link") {
+				t.Fatalf("a value leaked or a server started: %q %q", errOut, out)
 			}
 		})
 	}
@@ -287,10 +303,9 @@ func TestHostRefusals(t *testing.T) {
 		dir := filepath.Join(root, "half")
 		os.Mkdir(dir, 0o700)
 		os.WriteFile(filepath.Join(dir, signingName), []byte("kid k1\n"), 0o600)
-		var out, errOut bytes.Buffer
-		code := runHostWith([]string{"-port", "0", "-listen", "127.0.0.1", "-data", dir}, nil, strings.NewReader(""), &out, &errOut, make(chan os.Signal))
-		if code != 1 || !strings.Contains(errOut.String(), "incomplete") || strings.Contains(out.String(), "Join link") {
-			t.Fatalf("a damaged key file: exit %d: %q", code, errOut.String())
+		code, out, errOut := runHostRefused(t, []string{"-port", "0", "-listen", "127.0.0.1", "-data", dir}, nil)
+		if code != 1 || !strings.Contains(errOut, "incomplete") || strings.Contains(out, "Join link") {
+			t.Fatalf("a damaged key file: exit %d: %q", code, errOut)
 		}
 	})
 	if runtime.GOOS != "windows" {
@@ -300,10 +315,9 @@ func TestHostRefusals(t *testing.T) {
 			k, _ := newSigningKey("play.example.org:" + heldPort)
 			os.WriteFile(filepath.Join(dir, signingName), []byte(k.encode()), 0o644)
 			os.Chmod(filepath.Join(dir, signingName), 0o644)
-			var out, errOut bytes.Buffer
-			code := runHostWith([]string{"-port", "0", "-listen", "127.0.0.1", "-data", dir}, nil, strings.NewReader(""), &out, &errOut, make(chan os.Signal))
-			if code != 1 || !strings.Contains(errOut.String(), "chmod 600") {
-				t.Fatalf("exit %d: %q", code, errOut.String())
+			code, _, errOut := runHostRefused(t, []string{"-port", "0", "-listen", "127.0.0.1", "-data", dir}, nil)
+			if code != 1 || !strings.Contains(errOut, "chmod 600") {
+				t.Fatalf("exit %d: %q", code, errOut)
 			}
 		})
 	}

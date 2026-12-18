@@ -454,6 +454,9 @@ func runInitWith(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 	if o.out == "" {
 		for _, f := range files {
+			if f.secret { // never shown; validate already refuses a friends-only server without -out
+				continue
+			}
 			fmt.Fprintf(stdout, "# ---- %s ----\n%s\n", f.name, f.body)
 		}
 		fmt.Fprintf(stdout, "Printed only: nothing was written. Add -out FOLDER to write these files.\n")
