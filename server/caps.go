@@ -31,12 +31,13 @@ const (
 	capInvites      = 1 << 11 // SEND_INVITE, and the INVITE push to a player who asks with the GET_CAPS want field (invites.go)
 	capSearchFilter = 1 << 12 // SEARCH_ROOMS takes a flags mask and value (rooms.go)
 	capScoreLatest  = 1 << 13 // RECORD_SCORE order 2 and 3: each player's latest score stands, not the best (scores.go)
+	capUsersRoom    = 1 << 14 // GET_USERS takes a last byte that adds each player's room id to the reply (matching2.go)
 )
 
 // capsFor is the bit set for c's title. The probe depends on -no-peer-titles and a peer rule, the relay also on
 // -relay and a relay rule (peerRelayOff: one read of the rules for both); the rest are always on. Holds s.mu.
 func (s *Server) capsFor(c *client) uint32 {
-	bits := uint32(capRooms | capScores | capRoomCodes | capPeerKeys | capCompatKey | capNotice | capMatching2 | capInvites | capSearchFilter | capScoreLatest)
+	bits := uint32(capRooms | capScores | capRoomCodes | capPeerKeys | capCompatKey | capNotice | capMatching2 | capInvites | capSearchFilter | capScoreLatest | capUsersRoom)
 	peerOff, relayOff := s.peerRelayOff(c.commID)
 	if !peerOff {
 		bits |= capProbe

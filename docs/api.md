@@ -145,6 +145,7 @@ client's `psnr_poll` sends a HEARTBEAT every 20 seconds.
 | 8 | compatibility keys | always, from 0.13.0: SET_COMPAT_KEY is understood and rooms match only players with the same key (see [Compatibility keys](#compatibility-keys)) |
 | 9 | notice | always, from 0.14.0: the server sends NOTICE pushes to a client that asks (see "Notices" below) |
 | 10 | matching2 calls | always, after 0.17.0: SET_MEMBER_DATA, GET_ROOMS_EXTERNAL and GET_USERS are understood, and the MEMBER_DATA push exists (see [Matching2 calls](#matching2-calls)) |
+| 14 | users with room | always, after 0.17.0: GET_USERS may end with a byte of 1 and then returns each player's room id. Bits 11 to 13 are not assigned here. |
 | 13 | latest score | always, after 0.17.0: RECORD_SCORE `order` 2 and 3 keep each player's latest score, not the best. Bits 11 and 12 are not assigned here. |
 | 12 | search filter | always, after 0.17.0: SEARCH_ROOMS takes a flags mask and value (see below) |
 | 11 | invites | always, after 0.17.0: SEND_INVITE is understood and the server sends INVITE to a client that asks with GET_CAPS `want` bit 1 (see [Invites](#invites)) |
@@ -341,7 +342,7 @@ These are modelled on sceNpMatching2 rooms.
 | 0x19 | GET_ROOM_ACCESS | `room_id u64` | ROOM_ACCESS |
 | 0x1A | SET_MEMBER_DATA | `room_id u64` `member_data blob` | OK; the other members get MEMBER_DATA (after 0.17.0, see [Matching2 calls](#matching2-calls)) |
 | 0x1B | GET_ROOMS_EXTERNAL | `count u8` (1 to 20) `room_id u64 × count` | ROOMS_EXTERNAL (after 0.17.0) |
-| 0x1C | GET_USERS | `count u8` (1 to 20) `online_id [16] × count` | USERS (after 0.17.0) |
+| 0x1C | GET_USERS | `count u8` (1 to 20) `online_id [16] × count`, then optionally one byte, bit 0 set for room ids (GET_CAPS bit 14) | USERS (after 0.17.0) |
 | 0x1D | SEND_INVITE | `to [16]` `room_id u64` `subject blob` `body blob` `data blob` | OK; the player named gets INVITE if it asked (after 0.17.0, see [Invites](#invites)) |
 
 **Details:**
@@ -465,6 +466,10 @@ desyncs. A title that cares sends a compatibility key once per connection, after
 1 to 64 bytes of printable ASCII without the space (0x21 to 0x7E), for example a hex hash of the build id and the sorted
 mod ids; [integrating.md](integrating.md#compatibility-keys) says how to build it. The server compares it as bytes.
 
+  With GET_CAPS bit 14 the request may end with one more byte (exactly one after the names) whose bit 0 is set: each entry is
+  then 26 bytes, the 18 above and `room_id u64`, the lowest id of the rooms behind `in_room_count`, 0 when none. It is a room
+  the caller shares with the player or one SEARCH_ROOMS lists to it, so a friends search can JOIN_ROOM it. A server from before
+  the bit ignores the byte and answers 18-byte entries.
 - CREATE_ROOM: the room takes the creator's key (or none) for its whole life.
 - SEARCH_ROOMS: lists only rooms with the caller's key, and `total` counts only those. A player without a key sees only
   rooms without one, so modded and unmodded players never meet.

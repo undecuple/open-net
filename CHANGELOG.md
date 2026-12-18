@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+- Server: GET_USERS can end with one flags byte (GET_CAPS bit 14); with bit 0 set each USERS entry is 26 bytes, the old 18 and `room_id u64`, the lowest id of the rooms that count for the caller (0 for none), so a friends search can join a friend's room. Without the byte the reply is as before. C client: `PSNR_CAP_USERS_ROOM`, `psnr_users_room_parse`, `psnr_user_room_next`.
+
 - Server: RECORD_SCORE `order` 2 (higher is better) and 3 (lower is better) keep each player's **latest** score, not the best, for a board whose value is a rating or last result; announced by GET_CAPS bit 13. Orders 0 and 1 and every value from 4 up behave as before; a title that sent 2 or 3 by accident now gets latest mode. The store interface gains `PutLatest`. The Go client names them `HigherIsBetterLatest` and `LowerIsBetterLatest` and `CapScoreLatest`; the C client `PSNR_CAP_SCORE_LATEST`.
 
 - Server: SEARCH_ROOMS can end with `flag_mask u32` and `flag_value u32` (8 bytes, announced by GET_CAPS bit 12): only rooms whose `flags` AND mask equal value are listed, and `start`, `max` and `total` count those, so a bridge can leave out the rooms its title marks closed or hidden. A value outside the mask is ERROR 1; any other number of trailing bytes is ignored as before. The C client names the bit `PSNR_CAP_SEARCH_FILTER` and the Go client has `Conn.SearchRoomsFlags`.

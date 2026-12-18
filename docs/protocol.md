@@ -113,7 +113,7 @@ The first column is the type byte. Replies are listed in [4.2](#42-replies).
 | 0x19 | GET_ROOM_ACCESS | `room_id u64` | ROOM_ACCESS |
 | 0x1A | SET_MEMBER_DATA | `room_id u64` `member_data blob` | OK |
 | 0x1B | GET_ROOMS_EXTERNAL | `count u8` then `count` x `room_id u64` | ROOMS_EXTERNAL |
-| 0x1C | GET_USERS | `count u8` then `count` x `online_id [16]` | USERS |
+| 0x1C | GET_USERS | `count u8` then `count` x `online_id [16]`, then optionally `flags u8` (GET_CAPS bit 14) | USERS |
 | 0x1D | SEND_INVITE | `to [16]` `room_id u64` `subject blob` `body blob` `data blob` | OK |
 | 0x20 | RECORD_SCORE | `board u32` `order u8` `score s64` `comment blob` | SCORE_RECORDED |
 | 0x21 | GET_RANKING | `board u32` `start u32` `count u16` | RANKING |
@@ -310,6 +310,7 @@ is newer than GET_CAPS: a server from 0.13.0 or before ignores it, as it ignores
 | 8 | 0x100 | compatibility keys | always (from 0.13.0): SET_COMPAT_KEY is understood and rooms are matched by key, see [7.5](#75-compatibility-keys) |
 | 9 | 0x200 | notice | always (from 0.14.0): the server sends NOTICE to a client that sets `want` bit 0 |
 | 10 | 0x400 | matching2 calls | always (after 0.17.0): SET_MEMBER_DATA, GET_ROOMS_EXTERNAL and GET_USERS are understood, see [7.6](#76-matching2-calls) |
+| 14 | 0x4000 | users with room | always (after 0.17.0): GET_USERS may end with a flags byte and then returns each player's room id, see [7.6](#76-matching2-calls). Bits 11 to 13 are not assigned here. |
 | 13 | 0x2000 | latest score | always (after 0.17.0): RECORD_SCORE `order` 2 and 3 keep the player's latest score, see [8. Scores](#8-scores). Bits 11 and 12 are not assigned here. |
 | 12 | 0x1000 | search filter | always (after 0.17.0): SEARCH_ROOMS accepts a flags mask and value, see [7.2](#72-requests). Bit 11 is not assigned here. |
 | 11 | 0x800 | invites | always (after 0.17.0): SEND_INVITE is understood and the server sends INVITE to a client that sets `want` bit 1, see [7.7](#77-invites) |
@@ -566,6 +567,7 @@ session). `in_room_count` is the number of rooms that count, capped at 255; `onl
 not 0. A member who is not the owner of a room the caller is not in does not count, so member names of other rooms stay
 private. A player of another title, a name nobody uses, and a player who counts for no room are all `online` 0,
 `in_room_count` 0. Names compare without regard to case, as in HELLO; the entry carries the name as the caller wrote it.
+With GET_CAPS bit 14 the body may end with exactly one `flags u8` after the names. When its bit 0 is set, every entry is 26 bytes, the 18 above and `room_id u64`: the lowest id of the rooms that count for the caller (the ones `in_room_count` counts), 0 when none. It is a room the caller can see (shared, or listed by SEARCH_ROOMS), so a friends search can join it with JOIN_ROOM. Other bits of `flags` are ignored, and any other number of bytes after the names is ignored as before (the reply is then 18-byte entries, as it is from a server before bit 14).
 The reply carries no user id, address, token or room id.
 
 ### 7.7 Invites

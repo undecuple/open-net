@@ -1135,6 +1135,24 @@ int psnr_users_parse(const psnr_msg* m, psnr_cursor* c)
     return 1;
 }
 
+int psnr_users_room_parse(const psnr_msg* m, psnr_cursor* c)
+{
+    if (!m || !c || m->type != PSNR_USERS || m->len == 0 || m->len % 26 != 0) return 0;
+    c->count = (uint32_t)(m->len / 26);
+    c->p = m->data;
+    c->left = m->len;
+    return 1;
+}
+int psnr_user_room_next(psnr_cursor* c, psnr_user_room* out)
+{
+    if (c->count == 0 || c->left < 26 || c->p[16] > 1) return 0;
+    copy_name(out->user.online_id, c->p);
+    out->user.online = c->p[16];
+    out->user.in_room_count = c->p[17];
+    out->room_id = psnr_get64(c->p + 18);
+    c->p += 26; c->left -= 26; c->count--;
+    return 1;
+}
 int psnr_user_next(psnr_cursor* c, psnr_user* out)
 {
     if (c->count == 0 || c->left < 18 || c->p[16] > 1) return 0;

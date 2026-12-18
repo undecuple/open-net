@@ -161,7 +161,7 @@ lifetime with the host runtime: this C-client snapshot calls `WSAStartup` on con
 `psnr.h` has bounds-checked decoders for the payloads titles read most: `psnr_room_joined_parse` (ROOM_JOINED, with a member
 cursor read by `psnr_member_next`), `psnr_member_parse` (one member entry, as in MEMBER_JOINED after its `room_id`),
 `psnr_room_list_parse` with `psnr_room_next` (ROOM_LIST), `psnr_ranking_parse` with `psnr_rank_next` (RANKING),
-`psnr_rooms_external_parse` with `psnr_room_external_next` (ROOMS_EXTERNAL), `psnr_users_parse` with `psnr_user_next` (USERS) and
+`psnr_rooms_external_parse` with `psnr_room_external_next` (ROOMS_EXTERNAL), `psnr_users_parse` with `psnr_user_next` (USERS), `psnr_users_room_parse` with `psnr_user_room_next` (USERS with room ids) and
 `psnr_member_data_parse` (the MEMBER_DATA push). Each checks every
 length against the message before it reads a field and returns 0 for a short, damaged or over-long payload, or a
 message of another type. A cursor starts
@@ -275,7 +275,7 @@ Three calls have messages of their own (after 0.17.0, GET_CAPS bit 10 / `PSNR_CA
 |---|---|---|
 | `SetRoomMemberDataInternal` | SET_MEMBER_DATA (0x1A) -> OK (0x93) | Only the caller's own member entry. The other members get MEMBER_DATA (0xAA) with the member id and the new data (map it to the member-data-updated room event); the caller does not. Same 4096-byte limit as the data at join, and error 6 when the room's ROOM_JOINED reply would no longer fit. |
 | `GetRoomDataExternalList` | GET_ROOMS_EXTERNAL (0x1B) -> ROOMS_EXTERNAL (0x98) | 1 to 20 room ids; one result per id, in order, `found` 0 for an unknown room or one the player cannot see (another title or compatibility key, an invite-only room it is not in). A full room is found. Not paged: ask for fewer ids on error 6. |
-| `GetUserInfoList` | GET_USERS (0x1C) -> USERS (0x99) | 1 to 20 online IDs; `online` 1 only for a player who shares a room with the caller or owns a room SEARCH_ROOMS lists to it, `in_room_count` is how many such rooms. It is no presence service: a player connected and in no room, or only in other people's rooms, shows as offline. No user id, address or room id comes back. |
+| `GetUserInfoList` | GET_USERS (0x1C) -> USERS (0x99) | 1 to 20 online IDs; `online` 1 only for a player who shares a room with the caller or owns a room SEARCH_ROOMS lists to it, `in_room_count` is how many such rooms. It is no presence service: a player connected and in no room, or only in other people's rooms, shows as offline. No user id or address comes back. With GET_CAPS bit 14 (`PSNR_CAP_USERS_ROOM`) the request can end with a byte of 1 and each entry then holds the id of the room to join (`psnr_users_room_parse`, `psnr_user_room_next`; 0 for none), which is what a friends search needs; 20 names a request, so a title that sends 25 splits the batch. |
 
 ROOM_LIST entries are variable length: 30 bytes plus the external blob (a `u16` length and its data), so 32 bytes only when the blob is empty. Read them with `psnr_room_next`, or step by the blob length when decoding by hand.
 

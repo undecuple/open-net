@@ -231,6 +231,41 @@ int main(int argc, char** argv)
     assert(psnr_user_next(&cur, &u) && strcmp(u.online_id, "zed") == 0 && u.online == 0);
     psnr_msg_free(&m);
 
+    /* the same names with the room byte: alice's room id comes back, bob and zed get 0 (bit 0 of the last byte is what counts) */
+    {
+        psnr_user_room ur;
+        body[1 + 3 * 16] = 3;
+        assert(psnr_call(x, PSNR_GET_USERS, body, 1 + 3 * 16 + 1, &m, 2000) == 1);
+        assert(psnr_users_room_parse(&m, &cur) && cur.count == 3);
+        assert(!psnr_users_parse(&m, &cur));      /* 26-byte entries are not 18-byte ones: 78 is 4.33 of them */
+        assert(psnr_user_room_next(&cur, &ur) && strcmp(ur.user.online_id, "alice") == 0 && ur.user.online == 1 && ur.room_id == room);
+        assert(psnr_user_room_next(&cur, &ur) && strcmp(ur.user.online_id, "bob") == 0 && ur.user.online == 0 && ur.room_id == 0);
+        assert(psnr_user_room_next(&cur, &ur) && strcmp(ur.user.online_id, "zed") == 0 && ur.room_id == 0);
+        assert(!psnr_user_room_next(&cur, &ur));
+        psnr_msg_free(&m);
+        assert(PSNR_CAP_USERS_ROOM == 0x4000u);
+        /* the decoder on hand-built entries: a short one, an online byte over 1 and the wrong type are refused */
+        {
+            uint8_t e[26];
+            memset(e, 0, sizeof e);
+            memcpy(e, "x", 1);
+            e[16] = 1;
+            e[17] = 1;
+            e[25] = 7;
+            m = make_msg(PSNR_USERS, e, 26);
+            assert(psnr_users_room_parse(&m, &cur) && psnr_user_room_next(&cur, &ur) && ur.room_id == 7 && ur.user.in_room_count == 1);
+            m.len = 18;
+            assert(!psnr_users_room_parse(&m, &cur));
+            m.len = 0;
+            assert(!psnr_users_room_parse(&m, &cur));
+            e[16] = 2;
+            m = make_msg(PSNR_USERS, e, 26);
+            assert(psnr_users_room_parse(&m, &cur) && !psnr_user_room_next(&cur, &ur));
+            m = make_msg(PSNR_ROOMS_EXTERNAL, e, 26);
+            assert(!psnr_users_room_parse(&m, &cur));
+        }
+    }
+
     /* SEARCH_ROOMS with a flags filter (bit 12): alice's room has flags 0 and one free slot */
     {
         uint8_t sb[12];

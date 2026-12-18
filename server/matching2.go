@@ -134,7 +134,10 @@ func (s *Server) getUsers(c *client, req uint32, rd *reader) (byte, []byte) {
 	if rd.err != nil || n == 0 || n > maxLookup {
 		return msgError, errReply(req, errBadRequest)
 	}
+	// An optional last byte, exactly one after the names (capUsersRoom): bit 0 asks for each player's room id.
+	withRoom := len(rd.b) == 1 && rd.b[0]&1 != 0
 	want := make(map[string]int, len(names))
+	roomOf := make(map[string]uint64, len(names)) // the lowest id of the rooms that count, for withRoom
 	for _, name := range names {
 		want[strings.ToLower(name)] = 0
 	}
@@ -152,8 +155,13 @@ func (s *Server) getUsers(c *client, req uint32, rd *reader) (byte, []byte) {
 				continue
 			}
 			key := strings.ToLower(m.c.onlineID)
-			if k, ok := want[key]; ok && k < 255 {
-				want[key] = k + 1
+			if k, ok := want[key]; ok {
+				if k < 255 {
+					want[key] = k + 1
+				}
+				if id := roomOf[key]; id == 0 || r.id < id {
+					roomOf[key] = r.id
+				}
 			}
 		}
 	}
@@ -168,6 +176,9 @@ func (s *Server) getUsers(c *client, req uint32, rd *reader) (byte, []byte) {
 			w.u8(0)
 		}
 		w.u8(uint8(k))
+		if withRoom {
+			w.u64(roomOf[strings.ToLower(name)]) // 0 when no room counts
+		}
 	}
 	return msgUsers, w.b
 }

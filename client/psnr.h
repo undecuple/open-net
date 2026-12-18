@@ -1031,6 +1031,36 @@ int psnr_users_parse(const psnr_msg* m, psnr_cursor* c);
  */
 int psnr_user_next(psnr_cursor* c, psnr_user* out);
 
+/** @brief One entry of a USERS reply asked with the room byte, read with psnr_user_room_next. */
+typedef struct {
+    psnr_user user;           /**< the name, online and in_room_count as in a plain entry */
+    uint64_t  room_id;        /**< the lowest id of the rooms that count for this client, 0 when none; JOIN_ROOM takes it */
+} psnr_user_room;
+
+/**
+ * @brief Decodes a USERS reply to a GET_USERS that ended with the room byte.
+ *
+ * With PSNR_CAP_USERS_ROOM in GET_CAPS, GET_USERS may carry one more byte after the names, with bit 0 set (send 1). Each
+ * entry is then 26 bytes: the 18 of a plain entry and `room_id u64`, the lowest id of the rooms behind `in_room_count`
+ * (rooms the client shares with the player, or the player owns and SEARCH_ROOMS lists to it), so a friends search can join
+ * the player's room. A server from before the bit ignores the byte and answers with 18-byte entries: psnr_users_parse
+ * accepts those, this function does not.
+ *
+ * @param m   The reply.
+ * @param c   Receives a cursor to read with psnr_user_room_next.
+ * @return 1 ok, 0 bad (also when m is not a USERS reply or its entries are not 26 bytes).
+ */
+int psnr_users_room_parse(const psnr_msg* m, psnr_cursor* c);
+
+/**
+ * @brief Reads the next entry from a cursor made by psnr_users_room_parse.
+ *
+ * @param c   The cursor.
+ * @param out Receives the entry.
+ * @return 1 per entry, then 0 at the end.
+ */
+int psnr_user_room_next(psnr_cursor* c, psnr_user_room* out);
+
 /** @} */
 
 /** @addtogroup psnr_scores
@@ -1083,7 +1113,8 @@ enum {
     PSNR_CAP_NOTICE = 1u << 9,     /**< the server sends PSNR_NOTICE pushes to a client that asks with PSNR_WANT_NOTICE */
     PSNR_CAP_MATCHING2 = 1u << 10, /**< SET_MEMBER_DATA, GET_ROOMS_EXTERNAL and GET_USERS, and the PSNR_MEMBER_DATA push */
     PSNR_CAP_SEARCH_FILTER = 1u << 12, /**< PSNR_SEARCH_ROOMS may end with a flags mask and value: `psnr_put32(b + 4, mask); psnr_put32(b + 8, value)` after `start u16 | max u16` (12 bytes in all). Only rooms whose flags AND mask equal value are listed; a value with a bit outside the mask is PSNR_E_BAD_REQUEST. A server from before the bit ignores the extra bytes and lists every room. */
-    PSNR_CAP_SCORE_LATEST = 1u << 13 /**< PSNR_RECORD_SCORE order 2 (higher is better) and 3 (lower is better) keep each player's latest score, not the best. Put the order in byte 4 of the body (`board u32 | order u8 | score s64 | comment blob`). Before the bit, 2 and 3 acted as 0. */
+    PSNR_CAP_SCORE_LATEST = 1u << 13, /**< PSNR_RECORD_SCORE order 2 (higher is better) and 3 (lower is better) keep each player's latest score, not the best. Put the order in byte 4 of the body (`board u32 | order u8 | score s64 | comment blob`). Before the bit, 2 and 3 acted as 0. */
+    PSNR_CAP_USERS_ROOM = 1u << 14 /**< GET_USERS may end with a byte of 1 and then answers with a room id per player (psnr_users_room_parse) */
 };
 
 /**
