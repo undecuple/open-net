@@ -125,7 +125,7 @@ built for that.
 
 **What open-net does differently.** It needs no store release, no Steam account and no developer agreement, which suits fan
 ports built from a game the player owns. It runs on a machine you choose. It does not hide addresses: room members learn each
-other's IP address and P2P port. A relay-only room that keeps them hidden is wanted but not designed yet
+other's IP address and P2P port. A relay-only room that keeps them hidden is planned, not built
 ([features list](features.md#rooms-and-matchmaking)).
 
 ## Streaming the game: Remote Play Together and Parsec
