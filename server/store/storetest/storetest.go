@@ -241,6 +241,47 @@ func Run(t *testing.T, open func(t *testing.T) store.Store) {
 		}
 	})
 
+	t.Run("clear", func(t *testing.T) {
+		s := fresh(t)
+		other := store.Key{Title: "NPWR00009_00", Board: 1}
+		for _, p := range fivePuts {
+			for _, k := range []store.Key{key(1), key(2), other} {
+				if _, err := s.Put(ctx, k, false, entry(p)); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		count := func(k store.Key) int {
+			total, _, err := s.Range(ctx, k, 0, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return total
+		}
+		if n, err := s.Clear(ctx, "", ""); err != nil || n != 0 {
+			t.Fatalf("clear with nothing named: removed %d err %v", n, err)
+		}
+		if n, err := s.Clear(ctx, key(1).Title, "p1"); err != nil || n != 2 || count(key(1)) != 4 || count(other) != 5 {
+			t.Fatalf("clear a name in one title: removed %d err %v; boards %d and %d", n, err, count(key(1)), count(other))
+		}
+		if _, _, ranks, _ := s.Lookup(ctx, key(2), []string{"p1", "p2"}); ranks[0] != 0 || ranks[1] != 1 {
+			t.Fatalf("after clearing p1 the ranks are %v, want [0 1]", ranks)
+		}
+		if n, err := s.Clear(ctx, "", "p2"); err != nil || n != 3 || count(other) != 4 {
+			t.Fatalf("clear a name everywhere: removed %d err %v", n, err)
+		}
+		if n, err := s.Clear(ctx, key(1).Title, ""); err != nil || n != 6 || count(key(1)) != 0 || count(key(2)) != 0 || count(other) != 4 {
+			t.Fatalf("clear a title: removed %d err %v", n, err)
+		}
+		boards, err := s.Boards(ctx)
+		if err != nil || len(boards) != 1 || boards[0].Key != other {
+			t.Fatalf("boards after clearing a title: %+v err %v", boards, err)
+		}
+		if n, err := s.Clear(ctx, key(1).Title, ""); err != nil || n != 0 {
+			t.Fatalf("clear a title with no boards: removed %d err %v", n, err)
+		}
+	})
+
 	t.Run("comment is kept and copied", func(t *testing.T) {
 		s := fresh(t)
 		c := []byte("gg")

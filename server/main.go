@@ -66,6 +66,8 @@ func main() {
 	roomMembers := num("max-room-members", defaultMaxRoomMembers, "the largest room, 2 to 255 members including the owner: a CREATE_ROOM or xlive REGISTER that asks for more gets a room of this size (each member links to every other, so relay use grows with the square of it)")
 	relayIdle := num("relay-idle", int(defaultRelayIdle/time.Second), "close a relay stream after this many seconds with no bytes in either direction (0 for never; needs -relay)")
 	maxConns := num("max-conns", defaultMaxConns, "open TCP connections in total, players and relay legs (0 for no limit)")
+	scoresPerAddr := num("max-scores-per-addr", defaultScoresPerAddr, "leaderboard entries the players of one address (an IPv6 address counts as its /64) may add, counted from the server's start; while it is set they may also start the boards of at most 64 titles. Past either, a new entry gets ERROR 6 (0 for no limit on both)")
+	scoresPerName := num("max-scores-per-name", defaultScoresPerName, "leaderboard entries one online ID may hold across every board of every title; refused with ERROR 6 (0 for no limit)")
 	perAddr := num("max-conns-per-addr", 32, "open connections per remote address; an IPv6 address counts as its /64 (0 for no limit)")
 	reqRate := num("max-req-rate", 200, "requests per second per connection before it is closed (0 for no limit)")
 	udpRate := flag.String("max-udp-rate", "1000", "UDP datagrams per second per source (IPv4 address or IPv6 /64), with the same burst allowance (0 for no limit)")
@@ -166,7 +168,10 @@ func main() {
 			fatal(err)
 		}
 	}
-	scores, err := openStore(dbSet, dbFileSet)
+	if *scoresPerAddr < 0 || *scoresPerName < 0 {
+		fatal(errors.New("-max-scores-per-addr and -max-scores-per-name must not be negative"))
+	}
+	scores, err := openStore(dbSet, dbFileSet, scoreLimits(*scoresPerAddr, *scoresPerName))
 	if err != nil {
 		fatal(err)
 	}

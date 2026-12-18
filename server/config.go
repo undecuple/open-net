@@ -64,6 +64,8 @@ var newOnlyEnv = map[string]bool{
 	"dev-titles":             true,
 	"max-room-members":       true,
 	"http-addr-file":         true,
+	"max-scores-per-addr":    true,
+	"max-scores-per-name":    true,
 }
 
 // lookupEnv returns the variable for flag and the name it came from:
@@ -191,13 +193,31 @@ func dbSetting(db, file setting) (string, string, error) {
 	return "off", "-db", nil
 }
 
-// openStore opens the score store the settings name.
-func openStore(db, file setting) (store.Store, error) {
+// Defaults for -max-scores-per-addr and -max-scores-per-name. Normal play is far below both: a player who sets a score
+// on every board of a title with 200 boards holds 200 entries, and a household or LAN party of 20 such players on one
+// address adds 4000. One address alone stays well below the whole store (100000 entries, 1000 titles).
+const (
+	defaultScoresPerAddr = 5000
+	defaultScoresPerName = 2000
+)
+
+// scoreLimits are the store's limits with the two settings applied. perAddr 0 turns off both per-address limits.
+func scoreLimits(perAddr, perName int) store.Limits {
+	l := store.DefaultLimits()
+	l.NewPerSource, l.EntriesPerName = perAddr, perName
+	if perAddr == 0 {
+		l.TitlesPerSource = 0
+	}
+	return l
+}
+
+// openStore opens the score store the settings name, with the limits l.
+func openStore(db, file setting, l store.Limits) (store.Store, error) {
 	v, name, err := dbSetting(db, file)
 	if err != nil {
 		return nil, err
 	}
-	st, err := store.Open(v)
+	st, err := store.OpenWith(v, l)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", name, err)
 	}

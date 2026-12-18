@@ -408,6 +408,9 @@ func (a *adminServer) handler() http.Handler {
 			case "/admin/v1/notice":
 				method = http.MethodPost
 				serve = func(w http.ResponseWriter, r *http.Request) { a.sendNotice(w, r, got) }
+			case "/admin/v1/scores/clear":
+				method = http.MethodPost
+				serve = func(w http.ResponseWriter, r *http.Request) { a.clearScores(w, r, got) }
 			}
 			if serve != nil {
 				if !write {
@@ -596,6 +599,49 @@ func (a *adminServer) sendNotice(w http.ResponseWriter, r *http.Request, token *
 		Schema int `json:"schema"`
 		Sent   int `json:"sent"`
 	}{1, sent})
+}
+
+// clearScores removes leaderboard entries: a title's boards, one online ID's entries everywhere, or one online ID's
+// entries in one title (store.Store.Clear). The answer is the number removed. With a file store the change is saved
+// like any score.
+func (a *adminServer) clearScores(w http.ResponseWriter, r *http.Request, token *[sha256.Size]byte) {
+	var body struct {
+		Title    string `json:"title"`
+		OnlineID string `json:"online_id"`
+	}
+	if !readModerationBody(w, r, &body) {
+		return
+	}
+	if body.Title == "" && body.OnlineID == "" || len(body.Title) > 12 || len(body.OnlineID) > 16 {
+		http.Error(w, "give title (up to 12 bytes), online_id (up to 16 bytes) or both", http.StatusBadRequest)
+		return
+	}
+	a.changeMu.Lock()
+	defer a.changeMu.Unlock()
+	if !sameAdminToken(token, a.tokens.Load().write) { // the token might have rotated while the caller sent the body
+		w.Header().Set("WWW-Authenticate", "Bearer")
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+	ctx, cancel := storeCtx()
+	defer cancel()
+	removed, err := a.s.scores.Clear(ctx, body.Title, body.OnlineID)
+	if err != nil {
+		a.s.log.Warn("scores clear failed", "reason", "score store", "err", err)
+		http.Error(w, "the score store failed", http.StatusInternalServerError)
+		return
+	}
+	// The title is public; the name is logged as an opaque ID, as moderation actions are.
+	args := []any{"title", body.Title, "removed", removed}
+	if body.OnlineID != "" {
+		args = append(args, "id", subTag("name:"+body.OnlineID))
+	}
+	a.s.log.Info("scores cleared", args...)
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(struct {
+		Schema  int `json:"schema"`
+		Removed int `json:"removed"`
+	}{1, removed})
 }
 
 // failTable remembers recent failures per address in a table of fixed size (least recently used goes first), and

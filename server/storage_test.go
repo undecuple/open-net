@@ -105,7 +105,7 @@ func TestDBSetting(t *testing.T) {
 			for k, v := range c.env {
 				t.Setenv(k, v)
 			}
-			st, err := openStore(lookupSetting("db", c.flags.db, c.flags.db != ""), lookupSetting("db-file", c.flags.file, c.flags.file != ""))
+			st, err := openStore(lookupSetting("db", c.flags.db, c.flags.db != ""), lookupSetting("db-file", c.flags.file, c.flags.file != ""), store.DefaultLimits())
 			if c.errHas == nil {
 				if err != nil || st.Name() != "memory" {
 					t.Fatalf("got %v", err)
@@ -130,12 +130,12 @@ func TestDBSetting(t *testing.T) {
 func TestDBFile(t *testing.T) {
 	clearDBEnv(t)
 	t.Setenv("OPEN_NET_DB_FILE", writeFile(t, "memory\n"))
-	if st, err := openStore(lookupSetting("db", "", false), lookupSetting("db-file", "", false)); err != nil || st.Name() != "memory" {
+	if st, err := openStore(lookupSetting("db", "", false), lookupSetting("db-file", "", false), store.DefaultLimits()); err != nil || st.Name() != "memory" {
 		t.Fatalf("memory from a file: %v", err)
 	}
 	for scheme, dsn := range dsns {
 		p := writeFile(t, dsn+"\n")
-		_, err := openStore(lookupSetting("db", "", false), lookupSetting("db-file", p, true))
+		_, err := openStore(lookupSetting("db", "", false), lookupSetting("db-file", p, true), store.DefaultLimits())
 		if err == nil || !strings.Contains(err.Error(), "-db-file (the file's contents): the "+scheme+" backend is not built yet") {
 			t.Errorf("%s from a file: %v", scheme, err)
 		}
@@ -146,13 +146,13 @@ func TestDBFile(t *testing.T) {
 	// The OS words for a directory differ (Linux "is a directory", Windows "Incorrect function."),
 	// so only require an error that names the variable and the path.
 	dir := t.TempDir()
-	_, err := openStore(lookupSetting("db", "", false), lookupSetting("db-file", dir, true))
+	_, err := openStore(lookupSetting("db", "", false), lookupSetting("db-file", dir, true), store.DefaultLimits())
 	if err == nil || !strings.Contains(err.Error(), "OPEN_NET_DB_FILE") && !strings.Contains(err.Error(), "-db-file") || !strings.Contains(err.Error(), "could not read the file") || !strings.Contains(err.Error(), fmt.Sprintf("%q", dir)) {
 		t.Errorf("a directory: %v", err)
 	}
 	clearDBEnv(t)
 	t.Setenv("PSNR_DB_FILE", writeFile(t, "off"))
-	if _, err := openStore(lookupSetting("db", "", false), lookupSetting("db-file", "", false)); err != nil {
+	if _, err := openStore(lookupSetting("db", "", false), lookupSetting("db-file", "", false), store.DefaultLimits()); err != nil {
 		t.Fatalf("old name: %v", err)
 	}
 	if len(envNotices) != 1 || envNotices[0].old != "PSNR_DB_FILE" || envNotices[0].new != "OPEN_NET_DB_FILE" {
@@ -242,9 +242,10 @@ func (failing) Range(context.Context, store.Key, int, int) (int, []store.Entry, 
 func (failing) Lookup(context.Context, store.Key, []string) (int, []store.Entry, []uint32, error) {
 	return 0, nil, nil, errDown
 }
-func (failing) Boards(context.Context) ([]store.Board, error) { return nil, errDown }
-func (failing) Name() string                                  { return "failing" }
-func (failing) Close() error                                  { return nil }
+func (failing) Boards(context.Context) ([]store.Board, error)      { return nil, errDown }
+func (failing) Clear(context.Context, string, string) (int, error) { return 0, errDown }
+func (failing) Name() string                                       { return "failing" }
+func (failing) Close() error                                       { return nil }
 
 // TestScoreStoreFailure: a failing store answers each score request with
 // ERROR 6, logs it, and leaves the rest of the server working.

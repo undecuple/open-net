@@ -5,7 +5,7 @@
 
 The admin API runs on a separate listener from the [status page](running.md). Operators can read aggregate server state
 with the read token. Optional moderation uses a separate write token, which can also list connected players (with
-their names and addresses) and active bans, and send players a notice.
+their names and addresses) and active bans, send players a notice and remove leaderboard entries.
 
 ## Turning it on
 
@@ -113,6 +113,28 @@ seconds and the player count, never the text. A text or `seconds` outside the ru
 is not one JSON object gets `400`; a read token gets `403`, a method other than `POST` `405`. The wire format is in
 [protocol.md](protocol.md#66-notice-0xa9).
 
+## Scores
+
+With moderation enabled, the write token can also remove leaderboard entries: a title's boards, one player's scores, or
+one player's scores in one title:
+
+```sh
+curl -sS -H "Authorization: Bearer $(cat write.token)" -H 'Content-Type: application/json' \
+  -d '{"title":"NPWR00001_00"}' http://127.0.0.1:9000/admin/v1/scores/clear
+```
+
+| Request | JSON body or response |
+|---|---|
+| `POST /admin/v1/scores/clear` | `title` (the communication ID, up to 12 bytes), `online_id` (up to 16 bytes), or both. Only `title`: every board of that title. Only `online_id`: that player's entries on every board of every title. Both: that player's entries on that title's boards. Names match exactly, as in GET_RANKING_BY_ID. The answer is `200` with `{"schema":1,"removed":N}`, the number of entries removed (0 when nothing matched). |
+
+A board left with no entries is removed. Removed entries stop counting against every limit, the per-address and per-name
+ones included ([running.md](running.md#storage)). With `-db file:PATH` the change is written at the next save (at most 30
+seconds later, or at a clean stop) like any score. Nothing is told to players; a client that shows a ranking sees the new one
+the next time it asks. There is no undo: back up the score file first if you may want the scores back. The log line
+`scores cleared` gives the title, the count and, when a name was given, a short opaque ID for it, not the name. A body with
+neither field, a field over its length, an unknown field or a body that is not one JSON object gets `400`; a read token gets
+`403`, a method other than `POST` `405`.
+
 ## How it refuses
 
 The `Origin` and `Host` checks come first (below). After them, a request without a recognized token gets the same `401`
@@ -123,7 +145,7 @@ allowed can still fail the checks on its body:
 |---|---|---|
 | `state` | `GET`, `HEAD`; any other method `403` | `403` |
 | `connections`, `bans` | `403` | `GET`; any other method, `HEAD` included, `405` with `Allow: GET` |
-| `unban`, `notice` | `403` | `POST`; any other method `405` with `Allow: POST` |
+| `unban`, `notice`, `scores/clear` | `403` | `POST`; any other method `405` with `Allow: POST` |
 | `kick`, `ban` | `GET` and `HEAD` `404` (no read path there); any other method `403` | `POST`; any other method `403` with `Allow: POST` |
 
 With moderation off only the read routes exist: a read token gets `404` on `GET` and `HEAD` and `403` on `POST` for the

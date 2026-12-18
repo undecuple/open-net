@@ -26,9 +26,10 @@ const storeTimeout = 2 * time.Second
 // closest: the request was fine, the server could not take it now.
 const errStoreFailed = errLimitReached
 
-// scorer is who a score request is from, read under s.mu.
+// scorer is who a score request is from, read under s.mu. source is the store's per-address key (addrLimitKey), ""
+// when the connection's address is unknown.
 type scorer struct {
-	commID, onlineID string
+	commID, onlineID, source string
 }
 
 func storeCtx() (context.Context, context.CancelFunc) {
@@ -63,7 +64,7 @@ func (s *Server) recordScore(c *client, who scorer, req uint32, rd *reader) (byt
 	}
 	ctx, cancel := storeCtx()
 	defer cancel()
-	e := store.Entry{OnlineID: who.onlineID, Score: score, Comment: comment, At: time.Now()}
+	e := store.Entry{OnlineID: who.onlineID, Score: score, Comment: comment, At: time.Now(), Source: who.source}
 	key, lowerBetter := store.Key{Title: who.commID, Board: id}, order == 1 || order == 3
 	put := s.scores.Put
 	if order == 2 || order == 3 {
@@ -72,7 +73,7 @@ func (s *Server) recordScore(c *client, who scorer, req uint32, rd *reader) (byt
 	rank, err := put(ctx, key, lowerBetter, e)
 	if errors.Is(err, store.ErrFull) {
 		// a limit, not a failure: the player can keep scoring on boards that have room
-		s.log.Debug("score refused", "client", c.id, "online_id", who.onlineID, "reason", "board limit", "err", err)
+		s.log.Debug("score refused", "client", c.id, "online_id", who.onlineID, "reason", "score store limit", "err", err)
 		return msgError, errReply(req, errStoreFailed)
 	}
 	if err != nil {

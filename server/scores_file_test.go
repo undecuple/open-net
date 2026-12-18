@@ -63,7 +63,7 @@ func TestScoresSurviveRestart(t *testing.T) {
 	clearDBEnv(t)
 	p := filepath.Join(t.TempDir(), "scores.json")
 	t.Setenv("OPEN_NET_DB", "file:"+p)
-	st, err := openStore(lookupSetting("db", "", false), lookupSetting("db-file", "", false))
+	st, err := openStore(lookupSetting("db", "", false), lookupSetting("db-file", "", false), store.DefaultLimits())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +85,7 @@ func TestScoresSurviveRestart(t *testing.T) {
 
 	// a new server on the same file, this time named by -db-file
 	clearDBEnv(t)
-	st2, err := openStore(lookupSetting("db", "", false), lookupSetting("db-file", writeFile(t, "file:"+p+"\n"), true))
+	st2, err := openStore(lookupSetting("db", "", false), lookupSetting("db-file", writeFile(t, "file:"+p+"\n"), true), store.DefaultLimits())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,14 +103,14 @@ func TestScoresSurviveRestart(t *testing.T) {
 
 func TestDBFileSettingErrors(t *testing.T) {
 	clearDBEnv(t)
-	_, err := openStore(lookupSetting("db", "file:relative.json", true), lookupSetting("db-file", "", false))
+	_, err := openStore(lookupSetting("db", "file:relative.json", true), lookupSetting("db-file", "", false), store.DefaultLimits())
 	if err == nil || !strings.Contains(err.Error(), "-db: file: needs an absolute path") {
 		t.Fatalf("relative path: %v", err)
 	}
 	p := filepath.Join(t.TempDir(), "scores.json")
 	os.WriteFile(p, []byte("{not json"), 0o600)
 	t.Setenv("OPEN_NET_DB", "file:"+p)
-	_, err = openStore(lookupSetting("db", "", false), lookupSetting("db-file", "", false))
+	_, err = openStore(lookupSetting("db", "", false), lookupSetting("db-file", "", false), store.DefaultLimits())
 	if err == nil || !strings.Contains(err.Error(), "OPEN_NET_DB: score file "+p+" is not usable") {
 		t.Fatalf("corrupt file: %v", err)
 	}

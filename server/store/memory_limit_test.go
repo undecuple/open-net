@@ -27,17 +27,23 @@ func TestMemoryDefaultLimits(t *testing.T) {
 		t.Fatalf("limits %d, %d, %d and %d, want 1000, 1000, 10000 and 100000",
 			m.maxTitles, m.maxBoardsPerTitle, m.maxEntriesPerBoard, m.maxEntries)
 	}
+	if m.maxEntriesPerTitle != 50000 || m.maxEntriesPerName != 2000 || m.maxNewPerSource != 5000 || m.maxTitlesPerSource != 64 {
+		t.Fatalf("share limits %d, %d, %d and %d, want 50000, 2000, 5000 and 64",
+			m.maxEntriesPerTitle, m.maxEntriesPerName, m.maxNewPerSource, m.maxTitlesPerSource)
+	}
 }
 
 // TestMemoryTotalLimit fills the store NewMemory returns, with its default
-// limits, to 100000 players across ten full boards: the next new player on
-// another board is refused, and a player already kept can still improve.
+// limits, to 100000 players across ten full boards of two titles (one title
+// may hold half): the next new player on another board is refused, and a
+// player already kept can still improve.
 func TestMemoryTotalLimit(t *testing.T) {
 	ctx := context.Background()
 	m := NewMemory()
 	for b := uint32(1); b <= 10; b++ {
+		title := []string{"T", "U"}[b%2]
 		for i := 0; i < 10000; i++ {
-			if _, err := m.Put(ctx, Key{"T", b}, false, Entry{OnlineID: fmt.Sprint(i), Score: int64(i), At: at(i)}); err != nil {
+			if _, err := m.Put(ctx, Key{title, b}, false, Entry{OnlineID: fmt.Sprint(i), Score: int64(i), At: at(i)}); err != nil {
 				t.Fatalf("board %d player %d: %v", b, i, err)
 			}
 		}
@@ -45,10 +51,10 @@ func TestMemoryTotalLimit(t *testing.T) {
 	if _, err := m.Put(ctx, Key{"T", 11}, false, Entry{OnlineID: "new", Score: 1, At: at(0)}); !errors.Is(err, ErrFull) {
 		t.Fatalf("player 100001 on a new board: err %v, want ErrFull", err)
 	}
-	if _, err := m.Put(ctx, Key{"U", 1}, false, Entry{OnlineID: "new", Score: 1, At: at(0)}); !errors.Is(err, ErrFull) {
+	if _, err := m.Put(ctx, Key{"V", 1}, false, Entry{OnlineID: "new", Score: 1, At: at(0)}); !errors.Is(err, ErrFull) {
 		t.Fatalf("player 100001 of another title: err %v, want ErrFull", err)
 	}
-	if rank, err := m.Put(ctx, Key{"T", 1}, false, Entry{OnlineID: "0", Score: 1 << 40, At: at(1)}); err != nil || rank != 1 {
+	if rank, err := m.Put(ctx, Key{"U", 1}, false, Entry{OnlineID: "0", Score: 1 << 40, At: at(1)}); err != nil || rank != 1 {
 		t.Fatalf("a kept player improving at the limit: rank %d err %v, want 1 and nil", rank, err)
 	}
 }

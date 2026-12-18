@@ -561,11 +561,14 @@ before sending. The range helper also requires a starting rank of at least 1. Ra
   An id with no score gets rank 0 and score 0.
 - **Limits** (memory store): the store keeps boards for at most 1000 titles,
   a title has at most 1000 boards, a board at most 10000 players and the
-  whole store at most 100000 players. A
-  RECORD_SCORE that would start a title or a board, or add a player, past
-  any of them gets ERROR 6 and is not kept; a player already on a
-  full board can still improve their score. The limits are fixed in the
-  server, not set by a flag.
+  whole store at most 100000 players; one title holds at most 50000
+  entries, one online ID at most `-max-scores-per-name` (2000) and the
+  players of one address add at most `-max-scores-per-addr` (5000) and
+  start at most 64 titles. A RECORD_SCORE that would start a title or a
+  board, or add a player, past any of them gets ERROR 6 and is not kept; a
+  player already on a full board can still improve their score. The first
+  four limits and the title share are fixed in the server; the other two are
+  flags ([running.md](running.md#storage)).
 
 **Replies:**
 
