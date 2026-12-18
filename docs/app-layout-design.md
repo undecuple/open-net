@@ -170,6 +170,50 @@ Shown in Host and Both. Main action: **Start server** or **Stop server**.
 - **A join or add-server link** opens the game page of a matching game (join), or **+ Add server** filled in (add), with
   today's notes; in a Host only workspace it says where to go, as today.
 
+### First-run setup wizard
+
+On first run the app opens a short setup wizard instead of leaving a new player to find the forms. It does the setup
+with the player, one full screen at a time, and every screen can be skipped. It is the same work the Getting started rows
+describe; a player who skips lands on those rows, so nothing is lost by leaving early.
+
+| Screen | Asks | Does when you press Next |
+|---|---|---|
+| 1 of 4: What do you want to do? | The three first-run choices ("Play games online", "Run a server for friends", "Both") | Saves the workspace; starts nothing |
+| 2 of 4: Add the server you play on (Play, Both) | Address and a name; **Find on my network** with its existing question before the broadcast; a line saying a friend or community gives you the address, and a link to [Servers you can try](servers.md) | Saves the server with today's request; contacts it only if you press **Check it** |
+| 3 of 4: Add your game (Play, Both) | Game name, the server from screen 2 (or another saved one), the program path | Saves the game with today's request; title ID and the rest stay in the game's Details |
+| 4 of 4: Ready | A short summary of what was saved, and where things are now (the sidebar) | Opens the new game's page with **Play** focused; does not start the game |
+
+- **Host only:** screens 2 and 3 become "Choose who can join" (listen address and relay, today's host settings) and
+  "Start your server?" with **Start server** as an explicit button (Next alone starts nothing); screen 4 shows the
+  address to give friends.
+- **Rules:** **Skip** on any screen ends the wizard and marks it seen; **Back** keeps what was typed; nothing is sent to
+  any server, and no broadcast goes out, unless the player presses the button that says so; a value that fails today's
+  checks shows today's message on that screen. The wizard is shown once per settings file (a new `wizard_seen` next to
+  `setup_done`); a settings file that already has `setup_done` never shows it. **Run the setup wizard again** sits
+  under the glossary and in Settings.
+- **Keyboard and screen reader:** each screen is a dialog with its heading focused on open, "2 of 4" in the heading,
+  Enter for Next only when the screen's fields are valid, Escape for Skip after a confirmation, and focus returned to the
+  game page's **Play** at the end.
+- **Tests** (node, in `tools/client_ui.test.js`): the wizard shows once on a new settings file and never with
+  `setup_done`; Skip on each screen marks it seen and lands on Getting started; Next saves with today's requests and no
+  other request is sent (fetch recorded); Find on my network still asks first; Host only never starts the server on
+  Next; Back keeps typed values; the end focuses Play; Run the setup wizard again reopens it. Each with a must-fail control.
+
+```
+┌ open-net · first run ─────────────── 2 of 4 ┐
+│ Add the server you play on                  │
+│                                             │
+│ Address  [ 192.0.2.10:36100              ]  │
+│ Name     [ Friends' server               ]  │
+│ [ Find on my network ]                      │
+│                                             │
+│ A friend or community gives you this        │
+│ address. Servers you can try ›              │
+│                                             │
+│ [ Skip ]                 [ Back ] [ Next ▶ ]│
+└─────────────────────────────────────────────┘
+```
+
 ### Wireframes
 
 First run (unchanged in what it does):
@@ -418,10 +462,10 @@ friends, the Colours table (the edge mark of the current page and chosen workspa
 |---|---|---|
 | a. Navigation shell | Sidebar with search, Games, Servers, Your server and the other pages; the Play / Host / Both buttons move to Settings; game and server rows open the old Play page scrolled to their row; Home and the old pages stay reachable | 2 to 3 days |
 | b. Game page | Game page with Play, server choice, status, rooms, trophies and Details; **+ Add game** with an inline new server; the empty Games page with the setup rows; the start page is the last game | 3 to 4 days |
-| c. Server page | Server page, Servers section page, **+ Add server** with Find on my network and Check without saving; join and add links open the new pages | 2 to 3 days |
+| c. Server page and setup wizard | Server page, Servers section page, **+ Add server** with Find on my network and Check without saving; join and add links open the new pages; the [first-run setup wizard](#first-run-setup-wizard) (decision 8) | 4 to 5 days |
 | d. Retire the old tabs | Remove Home and the old Play page once every control is on a new page (the feature map is the checklist); Host page reworked; screenshots and docs | 2 to 3 days |
 
-ESTIMATE in total: about two weeks of one person, most of it in `app.js` and its tests.
+ESTIMATE in total: about two and a half weeks of one person (two weeks before the setup wizard was added), most of it in `app.js` and its tests.
 
 ## 7. How to check it is friendlier
 
@@ -452,3 +496,5 @@ The maintainers decided these on 2026-12-18. Steps a to d still wait for their g
 5. **A native file chooser comes later,** after step d. Until then the program path is typed.
 6. **Each game row gets a letter mark** in our style. No game art.
 7. **Trophy lists are matched by title ID.** When none matches, the game page offers a choice of trophy list.
+8. **A first-run setup wizard**, not a guided tour: a few skippable screens that do the setup, built with step c
+   ([First-run setup wizard](#first-run-setup-wizard)).
