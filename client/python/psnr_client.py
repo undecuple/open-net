@@ -23,6 +23,17 @@ SET_ROOM_ACCESS, JOIN_BY_CODE, GET_ROOM_ACCESS, SET_MEMBER_DATA = 0x17, 0x18, 0x
 GET_ROOMS_EXTERNAL, GET_USERS, SEND_INVITE = 0x1B, 0x1C, 0x1D
 RECORD_SCORE, GET_RANKING, GET_RANKING_ID = 0x20, 0x21, 0x22
 ERROR = 0x8F
+HELLO_ACK, ROOM_JOINED, ROOM_LIST, OK, CAPS, ROOM_ACCESS, ROOMS_EXTERNAL, USERS = 0x81, 0x90, 0x91, 0x93, 0x94, 0x97, 0x98, 0x99
+SCORE_RECORDED, RANKING = 0xB0, 0xB1
+# The one reply type each request may get besides ERROR (docs/protocol.md, section 3). A reply of another type with the
+# request's id is a fault of the server or of the stream, not an answer.
+REPLY_TYPE = {
+    HELLO: HELLO_ACK, PEER_AUTH: OK, GET_CAPS: CAPS, AUTH: OK, SET_COMPAT_KEY: OK,
+    CREATE_ROOM: ROOM_JOINED, SEARCH_ROOMS: ROOM_LIST, JOIN_ROOM: ROOM_JOINED, LEAVE_ROOM: OK, SET_ROOM_DATA: OK,
+    ROOM_MESSAGE: OK, KICK_MEMBER: OK, SET_ROOM_ACCESS: ROOM_ACCESS, JOIN_BY_CODE: ROOM_JOINED, GET_ROOM_ACCESS: ROOM_ACCESS,
+    SET_MEMBER_DATA: OK, GET_ROOMS_EXTERNAL: ROOMS_EXTERNAL, GET_USERS: USERS, SEND_INVITE: OK,
+    RECORD_SCORE: SCORE_RECORDED, GET_RANKING: RANKING, GET_RANKING_ID: RANKING,
+}
 
 # GET_CAPS bits this module names (docs/api.md, Capabilities).
 CAP_PEER_KEYS, CAP_COMPAT_KEY, CAP_MATCHING2 = 1 << 3, 1 << 8, 1 << 10
@@ -299,6 +310,9 @@ class Client:
                 if len(p) < 8:
                     raise ValueError("short ERROR reply")
                 raise ServerError(struct.unpack_from(">I", p, 4)[0])
+            want = REPLY_TYPE.get(msg_type)
+            if want is not None and t != want:
+                raise ValueError("reply type 0x%02X to request 0x%02X, want 0x%02X" % (t, msg_type, want))
             return p[4:]
 
     def pop_pushes(self):

@@ -198,8 +198,8 @@ at trailing NULs, not at the first NUL; `get_ranking_by_id` accepted rows that d
 `ReplyParserTest` that names the input.
 
 **Cannot see.** The reference and the client share one reading of the layouts, so a mistake in `protocol.md` is not found
-here. The reply type byte is not checked by the client (a CAPS decoder fed a frame of another type with the right request id
-decodes it), so it is not tested. Timeouts in the middle of a frame are covered by the older `OfflineTest`, not here.
+here. Since the reply-type check, the frame test also requires that a reply of any type other than the request's one reply type
+(or ERROR) with the right request id is a `ValueError`. Timeouts in the middle of a frame are covered by the older `OfflineTest`, not here.
 
 ## Coverage of the code that reads input or checks rights
 

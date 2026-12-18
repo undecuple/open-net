@@ -428,6 +428,23 @@ class LaterRequestsTest(ServerCase):
 class ReplyParserTest(unittest.TestCase):
     """What a client does with reply bytes a server should never send."""
 
+    def test_reply_of_another_type_is_refused(self):
+        """GET_CAPS answered by OK (0x93) with the right request id: before the reply-type check this decoded as CAPS."""
+        import socket as _s
+        a, b = _s.socketpair()
+        try:
+            c = pc.Client.__new__(pc.Client)
+            c.sock, c._req, c.pushes = a, iter([7]), []
+            b.sendall(struct.pack(">BH", 0x93, 4) + struct.pack(">I", 7))
+            with self.assertRaises(ValueError):
+                c.call(pc.GET_CAPS)
+            b.sendall(struct.pack(">BH", 0x94, 6) + struct.pack(">I", 8) + b"\x00\x00")
+            c._req = iter([8])
+            self.assertEqual(c.call(pc.GET_CAPS), b"\x00\x00")   # the right type still passes
+        finally:
+            a.close()
+            b.close()
+
     def test_room_access(self):
         self.assertEqual(pc.parse_room_access(b"\x01K7M2Q9XA"), (True, "K7M2Q9XA"))
         self.assertEqual(pc.parse_room_access(b"\x00" + bytes(8)), (False, ""))
