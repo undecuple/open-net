@@ -1289,6 +1289,7 @@
     const bind = state.settings.host_address || '';
     $('wizard-scope').value = bind && !localBind(bind) ? 'network' : 'local';
     $('wizard-bind').value = localBind(bind) ? '' : bind;
+    $('wizard-relay').checked = !!state.settings.host_relay;
     wizardScope();
     wizardStep(0);
   }
@@ -1371,7 +1372,7 @@
       const network = $('wizard-scope').value === 'network';
       const address = network ? $('wizard-bind').value.trim() : (localBind(state.settings.host_address) ? state.settings.host_address : '');
       if (network && (!lanPortFrom(address) || localBind(address))) throw new Error('Enter a network IP address and port that friends can reach.');
-      if (!await wizardSettings({host_address: address})) return;
+      if (!await wizardSettings({host_address: address, host_relay: $('wizard-relay').checked})) return;
       break;
     }
     case 'start': break; // Moving on is never consent to start a server.

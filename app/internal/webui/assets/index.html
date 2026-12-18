@@ -435,6 +435,8 @@
   <div id="wizard-host" hidden>
     <label>Who can join<select id="wizard-scope"><option value="local">This computer only</option><option value="network">Friends on your network or the internet</option></select></label>
     <label id="wizard-bind-label">Listen address (literal IP and port)<input id="wizard-bind" maxlength="255" autocomplete="off"></label>
+    <label class="checkbox"><input id="wizard-relay" type="checkbox">Enable game traffic relay</label>
+    <p class="muted">The relay passes game traffic between players who cannot reach each other directly. It is saved with your host settings and starts only with the server.</p>
     <p>Use your network interface address for friends. People outside your network may need port forwarding. The app changes no firewall or router settings.</p>
   </div>
   <div id="wizard-start" hidden>

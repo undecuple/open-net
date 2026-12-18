@@ -2489,6 +2489,20 @@ test('wizard Host Next never starts a host and a confirmed Start server shows th
   assert.deepEqual(calls.slice(4).map(c => c[0]), ['/api/settings']);
 });
 
+test('wizard Choose who can join saves the relay choice with the listen address and starts nothing', async () => {
+  const h = libraryHarness(true), {$, calls, click} = h;
+  $('wizard-mode').value = 'host'; await click('wizard-next');
+  wizardAt(h, 2, 'Choose who can join');
+  assert.equal($('wizard-relay').checked, false);
+  $('wizard-relay').checked = true;
+  await click('wizard-next');
+  wizardAt(h, 3, 'Start your server?');
+  assert.deepEqual(calls.map(c => c[0]), ['/api/settings', '/api/settings']);
+  assert.equal(calls[1][1].host_relay, true);
+  await click('wizard-back');
+  assert.equal($('wizard-relay').checked, true, 'Back keeps the relay choice');
+});
+
 test('linked server rooms wait for a new list and match both the exact room and title until cleared', () => {
   const {app, state, servers, pair, $, calls} = libraryHarness();
   const room = {id: '8', title: 'TEST00001_00', current: 1, max: 4};

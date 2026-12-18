@@ -52,7 +52,7 @@ Enter advances when the fields are valid. A refused save leaves the screen open 
    press Play and confirm the program.
 
 For Host alone, step 2 is **Choose who can join**. Keep **This computer only** or enter a network address
-and port. Step 3 asks **Start your server?** Only **Start server** starts it. Listening beyond this computer
+and port, and choose whether to enable the game traffic relay; **Next** saves both as your host settings. Step 3 asks **Start your server?** Only **Start server** starts it. Listening beyond this computer
 also asks for confirmation. **Next** continues without starting it. Step 4 shows the running server’s addresses
 to give friends, or where to start it later. The last **Next** opens **Your server**.
 
