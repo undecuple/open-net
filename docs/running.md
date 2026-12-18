@@ -113,6 +113,8 @@ Each row pairs a command-line flag with its environment variable. See
 | `-medius-allow-wide` | `OPEN_NET_MEDIUS_ALLOW_WIDE` | `false` | Confirms that the Medius listener may bind every interface (`-medius-addr 0.0.0.0` or `::`). Checked at start only; refused when this computer has an address that may be reachable from outside, including `100.64.0.0/10`, and it cannot see how a container's port is published (publish it to `127.0.0.1` or a private address only). Needs `-medius` |
 | `-db` | `OPEN_NET_DB` | `off` | Score storage: `off` or `memory` (in memory only), or `file:PATH` (a JSON file at that absolute path, kept across restarts) |
 | `-db-file` | `OPEN_NET_DB_FILE` | none | Read the `-db` setting from this file instead |
+| `-max-scores-per-addr` | `OPEN_NET_MAX_SCORES_PER_ADDR` | `5000` | Leaderboard entries the players of one address (IPv6: its /64) may add since the start, and while set at most 64 titles they may start (0: no limit) |
+| `-max-scores-per-name` | `OPEN_NET_MAX_SCORES_PER_NAME` | `2000` | Leaderboard entries one online ID may hold across all titles (0: no limit) |
 | `-replace` | `OPEN_NET_REPLACE` | off | If an earlier open-net of this user holds the game port, stop it (SIGTERM) and start in its place (Linux only) |
 
 ### Game and status listeners
@@ -566,8 +568,20 @@ request gets ERROR 6 and the failure is logged at warn level.
 
 `-max-req-rate` only limits requests per second on each connection; it does not bound the in-memory score store. The
 store has its own fixed limits: at most 1000 titles, 1000 boards per title, 10000 players per board and 100000 players
-across all boards (with `file:`, that total keeps the file under 64 MiB). A score past any of them
-gets ERROR 6 (see [docs/api.md](api.md#leaderboards)); a player already on a board can still improve.
+across all boards (with `file:`, that total keeps the file under 64 MiB). Three share limits keep one title, one name or one
+address from taking the whole store: one title holds at most half of it (50000 entries), one online ID at most
+`-max-scores-per-name` entries (2000) and the players of one address add at most `-max-scores-per-addr` entries (5000) and
+start at most 64 titles. A score past any of them gets ERROR 6 (see [docs/api.md](api.md#leaderboards)); a player already on a
+board can still improve. The defaults are far above normal play: a player who sets a score on every board of a title with 200
+boards holds 200 entries, and 20 such players behind one address add 4000. Raise `-max-scores-per-addr` for a server where many
+players share one address (a LAN event behind one router, a large carrier NAT). The per-address counts are kept in memory
+only (the score file holds no addresses) and start again at each start. A score file that already holds more than a share
+(from an older version) still loads; the title or name then takes no new entries until it is below its share.
+
+To remove scores, use the admin API (with moderation enabled): `POST /admin/v1/scores/clear` with a title, an online ID or
+both removes that title's boards, that player's entries everywhere, or that player's entries in that title, and the next
+save writes the change to the score file ([admin-api.md](admin-api.md#scores)). Without the admin API, stop the server and
+edit the file, or move it away.
 
 ### Backing up and restoring the score file
 

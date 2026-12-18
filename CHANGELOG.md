@@ -35,6 +35,13 @@ All notable changes to this project are documented here. The format follows
   to the others. New test `client/test_room_sends.c` (`TestCClientRoomSends`) records every datagram the kit sends;
   `TestCClientRoom` also sends the largest datagram (`PSNR_ROOMKIT_MAX_PAYLOAD`) each way, direct and relayed.
 
+- Server: share limits on the score store. One title holds at most half the store (50000 entries), one online ID at most
+  `-max-scores-per-name` entries (default 2000), and the players of one address (an IPv6 address counts as its /64) add at
+  most `-max-scores-per-addr` entries (default 5000) and start at most 64 titles' boards. Past a limit a new entry gets
+  ERROR 6, as for the store's other limits; a player already on a board can still improve. The defaults are far above
+  normal play (docs/running.md, Storage). New admin action `POST /admin/v1/scores/clear` removes a title's boards, a
+  player's entries, or a player's entries in one title (docs/admin-api.md, Scores). The store interface gains `Clear` and
+  `Entry.Source` (the address, kept in memory only: never written to the score file or returned).
 - Maintainers: `tools/privacy_scan.py` scans a branch's commits before a push for author and committer identities,
   attribution lines, private terms (kept outside the repository) and secrets ([Privacy scan](CONTRIBUTING.md#privacy-scan)); CI runs it on every pull request (`privacy-scan.yml`).
 - A [Godot 4 extension](docs/godot.md) wraps the C client for GDScript: `OpenNetClient` for the lobby, `OpenNetRoom` for game traffic.

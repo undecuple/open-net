@@ -100,8 +100,15 @@ type fileEntry struct {
 // a valid score file is refused, never overwritten, and so is a symbolic
 // link at path. On systems with Unix permissions the file and its folder must
 // not be writable by group or others.
-func OpenFile(path string) (Persistent, error) {
-	f, err := openFile(path, nil, nil)
+func OpenFile(path string) (Persistent, error) { return OpenFileWith(path, DefaultLimits()) }
+
+// OpenFileWith is OpenFile with the limits l. The file backend keeps at most
+// 100000 entries in all whatever l says, so its file stays bounded.
+func OpenFileWith(path string, l Limits) (Persistent, error) {
+	if l.Entries <= 0 || l.Entries > maxFileEntries {
+		l.Entries = maxFileEntries
+	}
+	f, err := openFileLimits(path, l, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -111,6 +118,12 @@ func OpenFile(path string) (Persistent, error) {
 // openFile is OpenFile with the save tick given (nil: every SaveEvery), and
 // afterTick, when set, called after each tick is handled (tests).
 func openFile(path string, tick <-chan time.Time, afterTick func()) (*fileStore, error) {
+	l := DefaultLimits()
+	l.Entries = maxFileEntries
+	return openFileLimits(path, l, tick, afterTick)
+}
+
+func openFileLimits(path string, l Limits, tick <-chan time.Time, afterTick func()) (*fileStore, error) {
 	if path == "" || !filepath.IsAbs(path) {
 		return nil, errors.New("file: needs an absolute path, for example file:/var/lib/psnr/scores.json")
 	}
@@ -126,8 +139,7 @@ func openFile(path string, tick <-chan time.Time, afterTick func()) (*fileStore,
 	if groupWritable(di) {
 		return nil, fmt.Errorf("score file folder %s can be written by group or others: chmod go-w it", dir)
 	}
-	f := &fileStore{memory: NewMemory().(*memory), path: path, stop: make(chan struct{}), done: make(chan struct{})}
-	f.maxEntries = maxFileEntries
+	f := &fileStore{memory: newMemory(l), path: path, stop: make(chan struct{}), done: make(chan struct{})}
 	// Lstat, not Stat: a save renames a new file over path, which would
 	// replace a symbolic link with a regular file and leave its target stale.
 	fi, err := os.Lstat(path)
@@ -263,11 +275,12 @@ func (f *fileStore) load(fi os.FileInfo) error {
 			if len(fe.Comment) > maxComment {
 				return bad("board %d entry %d: comment longer than %d bytes", i, j, maxComment)
 			}
-			bd.add(&Entry{OnlineID: id, Score: fe.Score, Comment: fe.Comment, At: fe.At})
+			e := &Entry{OnlineID: id, Score: fe.Score, Comment: fe.Comment, At: fe.At}
+			bd.add(e)
+			m.count(title, e, 1) // the share limits are not checked here: a file within the limits above always loads
 		}
 		m.boards[k] = bd
 		m.titles[title]++
-		m.entries += len(fb.Entries)
 	}
 	return nil
 }

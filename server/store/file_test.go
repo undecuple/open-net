@@ -74,12 +74,12 @@ func TestFileRoundTrip(t *testing.T) {
 		asc bool
 		e   Entry
 	}{
-		{Key{"NPWR00002_00", 1}, false, Entry{"alice", 100, []byte("gg"), t0}},
-		{Key{"NPWR00002_00", 1}, false, Entry{"bob", 100, nil, t0}}, // exact tie: alice was first
-		{Key{"NPWR00002_00", 1}, false, Entry{"carol", -9223372036854775808, []byte{0, 1, 255}, t0.Add(time.Second)}},
-		{Key{"NPWR00002_00", 2}, true, Entry{"alice", 61000, nil, t0}},
-		{Key{"NPWR00002_00", 2}, true, Entry{odd, 59000, nil, t0}},
-		{Key{"T\xfe", 7}, false, Entry{"dave", 9223372036854775807, nil, t0}},
+		{Key{"NPWR00002_00", 1}, false, Entry{OnlineID: "alice", Score: 100, Comment: []byte("gg"), At: t0}},
+		{Key{"NPWR00002_00", 1}, false, Entry{OnlineID: "bob", Score: 100, Comment: nil, At: t0}}, // exact tie: alice was first
+		{Key{"NPWR00002_00", 1}, false, Entry{OnlineID: "carol", Score: -9223372036854775808, Comment: []byte{0, 1, 255}, At: t0.Add(time.Second)}},
+		{Key{"NPWR00002_00", 2}, true, Entry{OnlineID: "alice", Score: 61000, Comment: nil, At: t0}},
+		{Key{"NPWR00002_00", 2}, true, Entry{OnlineID: odd, Score: 59000, Comment: nil, At: t0}},
+		{Key{"T\xfe", 7}, false, Entry{OnlineID: "dave", Score: 9223372036854775807, Comment: nil, At: t0}},
 	}
 	for _, p := range puts {
 		if _, err := f.Put(ctx, p.k, p.asc, p.e); err != nil {
@@ -104,7 +104,7 @@ func TestFileRoundTrip(t *testing.T) {
 		}
 	}
 	// the board order came back too: a better time still ranks first on the lower-is-better board
-	if rank, _ := g.Put(ctx, Key{"NPWR00002_00", 2}, false, Entry{"erin", 1, nil, t0}); rank != 1 {
+	if rank, _ := g.Put(ctx, Key{"NPWR00002_00", 2}, false, Entry{OnlineID: "erin", Score: 1, At: t0}); rank != 1 {
 		t.Fatalf("erin's rank %d on the ascending board, want 1", rank)
 	}
 }

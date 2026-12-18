@@ -30,6 +30,12 @@ type Entry struct {
 	Score    int64
 	Comment  []byte
 	At       time.Time
+
+	// Source says where a new entry came from (the server passes the
+	// client's address, an IPv6 one cut to its /64), for the per-source
+	// limits. It is kept in memory only: never written to the score file and
+	// never returned by Range, Lookup or Boards. Empty: no per-source limit.
+	Source string
 }
 
 // Board is the summary the status page shows.
@@ -71,6 +77,14 @@ type Store interface {
 	// entry is then the zero Entry. Names match exactly.
 	Lookup(ctx context.Context, k Key, ids []string) (total int, rows []Entry, ranks []uint32, err error)
 
+	// Clear removes scores. With title and onlineID both set it removes that
+	// player's entries on the title's boards; with only title, every board of
+	// the title; with only onlineID, that player's entries on every board of
+	// every title. Names match exactly, as in Lookup. A board left with no
+	// entries is removed. It returns the number of entries removed; both
+	// empty removes nothing. The freed room counts again for every limit.
+	Clear(ctx context.Context, title, onlineID string) (removed int, err error)
+
 	// Boards lists every board with its entry count and leader, in no
 	// particular order.
 	Boards(ctx context.Context) ([]Board, error)
@@ -83,8 +97,8 @@ type Store interface {
 	Close() error
 }
 
-// ErrFull is what Put returns when a title, board or player limit would be passed.
-// The score is not recorded.
+// ErrFull is what Put returns when a limit would be passed (the error wraps
+// it and names the limit). The score is not recorded.
 var ErrFull = errors.New("score store is full: a title, board or player limit is reached")
 
 // ErrUnknown is the error for a -db setting that names no backend. It holds
@@ -108,20 +122,23 @@ var planned = []struct{ prefix, name string }{
 	{"mysql://", "mysql"},
 }
 
-// Open returns the backend a -db setting names: off (the default) and
+// Open is OpenWith with the default limits.
+func Open(setting string) (Store, error) { return OpenWith(setting, DefaultLimits()) }
+
+// OpenWith returns the backend a -db setting names: off (the default) and
 // memory both give the memory backend, and file:PATH the file backend on
-// that absolute path (OpenFile). The setting may be a connection string with
+// that absolute path (OpenFileWith), with the limits l. The setting may be a connection string with
 // a password in it, so no error Open returns contains any of it; the file
 // backend's errors name its path, which is no secret.
-func Open(setting string) (Store, error) {
+func OpenWith(setting string, l Limits) (Store, error) {
 	raw := strings.TrimSpace(setting)
 	s := strings.ToLower(raw)
 	switch s {
 	case "off", "memory":
-		return NewMemory(), nil
+		return NewMemoryWith(l), nil
 	}
 	if strings.HasPrefix(s, "file:") {
-		return OpenFile(raw[len("file:"):])
+		return OpenFileWith(raw[len("file:"):], l)
 	}
 	for _, p := range planned {
 		if strings.HasPrefix(s, p.prefix) {

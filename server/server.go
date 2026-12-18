@@ -578,7 +578,11 @@ func (s *Server) scoreIdentity(c *client) (scorer, bool) {
 	if c.commID == "" || c.outputClosed() {
 		return scorer{}, false
 	}
-	return scorer{c.commID, c.onlineID}, true
+	who := scorer{commID: c.commID, onlineID: c.onlineID}
+	if c.addr.IsValid() {
+		who.source = addrLimitKey(c.addr)
+	}
+	return who, true
 }
 
 func (s *Server) handle(c *client, t byte, p []byte) {
