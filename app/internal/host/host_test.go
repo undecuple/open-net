@@ -27,6 +27,9 @@ var serverBuild struct {
 }
 
 func TestMain(m *testing.M) {
+	if mode := os.Getenv("HOSTTEST_FAKE_CHILD"); mode != "" {
+		os.Exit(fakeChild(mode, os.Args[1:])) // started by a Manager in host_addr_test.go
+	}
 	code := m.Run()
 	if serverBuild.dir != "" {
 		_ = os.RemoveAll(serverBuild.dir)
@@ -127,9 +130,9 @@ func freeGameAddress(t *testing.T) string {
 // cannot bind its game or status ports.
 const errBindPorts = "server could not bind its game/status ports"
 
-// startAttempts bounds the retries of a start whose child could not bind its ports. Between picking a port and the child
-// binding it, another process can take it, or (on Windows) the port can sit in an excluded range; Start also picks its
-// own status port the same way, so even a game address that was just released can meet a refused status port.
+// startAttempts bounds the retries of a start whose child could not bind its ports. Between the test picking a game port
+// and the child binding it, another process can take it, or (on Windows) the port can sit in an excluded range. (The
+// status port is the child's own choice, reported back through -http-addr-file, so it is never refused this way.)
 const startAttempts = 16
 
 // startManager starts m on address, the same address on every try (a restart on the port the test just released). It
@@ -271,6 +274,15 @@ func TestManagerRealLifecycleAuthenticatedStatusAndRestart(t *testing.T) {
 	}
 	if st, err := os.Stat(tokenPath); err != nil || (runtime.GOOS != "windows" && st.Mode().Perm()&0077 != 0) {
 		t.Fatal("status token permissions", err)
+	}
+	// The origin is the address the child reported in the private folder, not one the app picked.
+	private := filepath.Dir(tokenPath)
+	if st, err := os.Stat(private); err != nil || (runtime.GOOS != "windows" && st.Mode().Perm() != 0o700) {
+		t.Fatal("private folder permissions", err)
+	}
+	reported, err := os.ReadFile(filepath.Join(private, statusAddrFile))
+	if err != nil || "http://"+strings.TrimSuffix(string(reported), "\n") != origin {
+		t.Fatalf("status origin %q is not the reported address %q (%v)", origin, reported, err)
 	}
 	if code, _ := statusRequest(t, origin, ""); code != 401 {
 		t.Fatal("status did not require private credential", code)

@@ -535,7 +535,10 @@ is shown as "not reported" (a host before 0.18.0 does not send its players per r
 are dropped when the host stops or restarts.
 
 The controller starts its trusted component with bounded, fixed settings and checks its private authenticated status
-source. Port conflicts and startup failures are errors, not permission to replace another server. The page cannot choose
+source. The component picks its own status port on 127.0.0.1 and writes the address it bound into the host's private
+folder (`-http-addr-file`); the app waits for that file within the start timeout, accepts only a loopback address with a
+port from 1 to 65535, and only then sends the status token to it. A host that reports anything else, or nothing, is
+stopped and the start fails. The private folder, with the token and the address, is removed when the host stops. Port conflicts and startup failures are errors, not permission to replace another server. The page cannot choose
 the owned server's program or its arguments, or control a remote server. The only program the page can have the app
 start is a saved game's, which you set in the Games panel; no link, server, status page or watched feed can set it or
 its arguments (see [Games](#games)). Advanced source setups can explicitly select a

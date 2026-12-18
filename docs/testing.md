@@ -227,9 +227,20 @@ stop removes it. `TestHTTPAddrFileRefusals` checks that a folder group or others
 setting without `-http` stop the server at start with an error that does not show the path, and write nothing.
 `TestWriteAddrFileWholeOrNothing` rewrites the file 500 times while another goroutine reads it.
 
-Calibrated with 6 planted faults in the server (writing the configured address instead of the bound one, a wrong port,
-mode 0644, writing in place without the rename, no folder mode check, the file left at stop): all caught. The in-place
-write is caught by the concurrent reader, which depends on timing; it was caught in each of 4 runs on Linux.
+`app/internal/host/host_addr_test.go` runs the app's host helper against the test binary itself as a stand-in server
+(`fakeChild`), which refuses to run unless it was asked for `-http 127.0.0.1:0` and a report file in a 0700 folder.
+`TestStartUsesReportedStatusAddress` checks that `Manager.Start` talks to exactly the address the child reported;
+`TestStartRefusesBadStatusAddress` writes 14 bad reports (0.0.0.0, `[::]`, `localhost`, a TEST-NET address, port 0 or
+65536, a sign or leading zero, no port, no newline, two lines, empty, too long) and checks that each is refused before the
+start timeout, the child is stopped and no request reaches the child's listener; `TestStartTimesOutWithoutStatusAddress`
+checks that a child that reports nothing is stopped when the start timeout ends. The real-server lifecycle test in
+`host_test.go` also checks that the status origin is the address in the private folder.
+
+Calibrated with 11 planted faults (the server writing the configured address instead of the bound one, a wrong port,
+mode 0644, writing in place without the rename, no folder mode check, the file left at stop; the app skipping the loopback
+check, picking the port itself and passing it on as before, skipping the port range check, leaving the child running after
+a refused report, accepting a line without its newline): all caught. The in-place write is caught by the concurrent
+reader, which depends on timing; it was caught in each of 5 runs on Linux.
 
 ## Coverage of the code that reads input or checks rights
 

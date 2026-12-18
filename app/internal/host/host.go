@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"io/fs"
 	"net"
 	"net/http"
 	"os"
@@ -115,14 +116,11 @@ func (m *Manager) Start(ctx context.Context, address string, relay bool) error {
 		os.RemoveAll(temp)
 		return errors.New("host private state unavailable")
 	}
-	ln, err := net.Listen("tcp4", "127.0.0.1:0")
-	if err != nil {
-		os.RemoveAll(temp)
-		return errors.New("host status port unavailable")
-	}
-	statusAddress := ln.Addr().String()
-	ln.Close()
-	cmd := exec.Command(m.binary, "-addr", address, "-http", statusAddress, "-relay="+strconv.FormatBool(relay), "-db", "off", "-admin", "", "-medius=false", "-discover=false", "-replace=false", "-proxy-protocol=false", "-udp-any-source=false", "-log-file", "", "-log-level", "error")
+	// The child binds its status listener on a port of its own choosing and writes the address it bound into the
+	// private folder; the token is sent only to that address. Picking a port here and handing it over would leave it
+	// free for a moment, for any other local program to take.
+	addrFile := filepath.Join(temp, statusAddrFile)
+	cmd := exec.Command(m.binary, "-addr", address, "-http", "127.0.0.1:0", "-http-addr-file", addrFile, "-relay="+strconv.FormatBool(relay), "-db", "off", "-admin", "", "-medius=false", "-discover=false", "-replace=false", "-proxy-protocol=false", "-udp-any-source=false", "-log-file", "", "-log-level", "error")
 	for _, entry := range os.Environ() {
 		name, _, _ := strings.Cut(entry, "=")
 		upper := strings.ToUpper(name)
@@ -150,7 +148,6 @@ func (m *Manager) Start(ctx context.Context, address string, relay bool) error {
 	m.mu.Lock()
 	m.cmd, m.done, m.cleanup = cmd, done, cleanup
 	m.expectedStop = false
-	m.statusURL, m.tokenFile = "http://"+statusAddress, tokenFile
 	m.view.Address = address
 	m.view.Message = "Starting server"
 	m.mu.Unlock()
@@ -173,13 +170,37 @@ func (m *Manager) Start(ctx context.Context, address string, relay bool) error {
 		cleanup()
 		close(done)
 	}()
-	startCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	startCtx, cancel := context.WithTimeout(ctx, startTimeout)
 	defer cancel()
+	tick := time.NewTicker(50 * time.Millisecond)
+	defer tick.Stop()
+	var statusAddress string
+	for {
+		statusAddress, err = readStatusAddress(addrFile)
+		if err != nil {
+			m.stopOwned()
+			return errors.New("server reported an unusable status address")
+		}
+		if statusAddress != "" {
+			break
+		}
+		select {
+		case <-done:
+			return errors.New("server could not bind its game/status ports")
+		case <-startCtx.Done():
+			m.stopOwned()
+			return errors.New("server did not become ready")
+		case <-tick.C:
+		}
+	}
+	m.mu.Lock()
+	if m.cmd == cmd {
+		m.statusURL, m.tokenFile = "http://"+statusAddress, tokenFile
+	}
+	m.mu.Unlock()
 	transport := &http.Transport{Proxy: nil}
 	defer transport.CloseIdleConnections()
 	client := &http.Client{Transport: transport, Timeout: 300 * time.Millisecond, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	tick := time.NewTicker(50 * time.Millisecond)
-	defer tick.Stop()
 	for {
 		req, _ := http.NewRequestWithContext(startCtx, http.MethodGet, "http://"+statusAddress+"/api/stats", nil)
 		req.Header.Set("Authorization", "Bearer "+token)
@@ -219,6 +240,58 @@ func (m *Manager) Start(ctx context.Context, address string, relay bool) error {
 		}
 	}
 }
+
+// statusAddrFile is the name, in the private folder, of the file where the child writes the address its status
+// listener bound (-http-addr-file).
+const statusAddrFile = "status-addr"
+
+// startTimeout bounds a start: the wait for the child's status address and then for its authenticated readiness.
+var startTimeout = 5 * time.Second
+
+// readStatusAddress reads the status address the child wrote: "" with no error while the file does not exist yet. The
+// child writes the file whole or not at all, so anything there that is not one loopback IP and a port from 1 to 65535,
+// then a newline, is refused rather than waited on.
+func readStatusAddress(path string) (string, error) {
+	f, err := os.Open(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	if st, err := f.Stat(); err != nil || !st.Mode().IsRegular() {
+		return "", errors.New("status address is not a regular file")
+	}
+	b, err := io.ReadAll(io.LimitReader(f, 65))
+	if err != nil {
+		return "", err
+	}
+	return parseStatusAddress(string(b))
+}
+
+// parseStatusAddress accepts "IP:port\n" (IPv6 in brackets) with a loopback IP literal and a port from 1 to 65535
+// written without a sign or leading zeros, and returns the address in canonical form.
+func parseStatusAddress(s string) (string, error) {
+	line, ok := strings.CutSuffix(s, "\n")
+	if !ok || len(line) > 64 {
+		return "", errors.New("status address is not one line")
+	}
+	h, p, err := net.SplitHostPort(line)
+	if err != nil {
+		return "", err
+	}
+	ip := net.ParseIP(h)
+	port, err := strconv.Atoi(p)
+	if err != nil || strconv.Itoa(port) != p || port < 1 || port > 65535 {
+		return "", errors.New("status address has no valid port")
+	}
+	if ip == nil || !ip.IsLoopback() {
+		return "", errors.New("status address is not a loopback IP")
+	}
+	return net.JoinHostPort(ip.String(), p), nil
+}
+
 func (m *Manager) stopOwned() {
 	m.mu.Lock()
 	cmd, done := m.cmd, m.done
