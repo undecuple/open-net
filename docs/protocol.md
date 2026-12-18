@@ -791,10 +791,11 @@ being exactly these.
    `psnr_ranking_parse` and `psnr_caps_parse`) return failure when bytes follow the last entry, so a server MUST NOT grow
    those replies without a capability bit a client has to ask for. This was read from `client/psnr.c`, not run
    (untested).
-6. **Flags and bits.** Ignore the ones you do not know. HELLO_ACK bits 4 to 7, ROUTE bits 1 to 7, CAPS bits 10 and
+6. **Flags and bits.** Ignore the ones you do not know. HELLO_ACK bits 4 to 7, ROUTE bits 1 to 7, CAPS bits 11 and
    up and GET_CAPS `want` bits 1 and up are reserved. CAPS bit 8 and SET_COMPAT_KEY came in 0.13.0, without a protocol
    version change, as point 3 allows. CAPS bit 9 (notice) came in 0.14.0, and so did the GET_CAPS `want` field and
-   the NOTICE push: a server from 0.13.0 or before ignores `want` and never sends NOTICE.
+   the NOTICE push: a server from 0.13.0 or before ignores `want` and never sends NOTICE. CAPS bit 10 (the Matching2
+   calls, [7.6](#76-matching2-calls)) came after 0.17.0; a server without it answers those requests with ERROR 1.
 7. **Names are title-scoped.** Two titles never see each other's rooms or boards.
 8. The release marks in api.md ("0.3 on", "after 0.4") name released versions of this server, not protocol numbers.
 
@@ -946,7 +947,7 @@ in-process server.
 | Go client: rooms, scores, errors, route | `TestConformanceRoomsAndScores`, `TestConformanceRelayRoute`, `TestConformanceErrors`, `TestConformanceHeartbeatReportsRTT`, `TestHelloChecksFieldsBeforeSending`, `TestDecodeTruncatedPush` |
 | Go client: AUTH | `TestAuthConnectMode`, `TestAuthRefusals`, `TestAuthRelayOnlyMode`, `TestAuthOldServerAnswersBadRequest`, `TestAuthTokenOptional` |
 | HELLO and names | `TestSecondHelloRefused`, `TestSameAddr`, `TestSameNetworkNeedsIPv4`, `TestIPv6NameNotTakenFromAnotherAddress`, `TestEndpointIPv6PlayersNotSameLAN`, `TestRelayStreamIPv6Viewer` |
-| Capabilities | `TestCapsDefault`, `TestCapsRelayDiscoverAndNoPeer`, `TestCapsNeedsHello`, `TestCapsOnlyOnRequest` |
+| Capabilities | `TestCapsDefault`, `TestCapsRelayDiscoverAndNoPeer`, `TestCapsNeedsHello`, `TestCapsOnlyOnRequest`, `TestCapsBitsDocumented` (this page names every bit) |
 | Rooms: compatibility keys | `TestCompatKeyCapBit`, `TestCompatKeySearchAndJoin`, `TestCompatKeyBeforeRoomFull`, `TestCompatKeyJoinByCode`, `TestCompatKeyBounds`, `TestCompatKeyOldClientUnchanged`, `TestCompatKeyStatus`; the C client's `psnr_set_compat_key` in `TestCClient` |
 | Notices | `TestNoticeOnlyToClientsThatAsked`, `TestNoticeWantBitCanBeCleared`, `TestNoticeRepeatedToLateAsker`, `TestNoticeBounds`, `TestNoticeWaitsForSignIn`, `TestStopNoticeBeforeShutdown`, `TestStopNoticeIsBounded`, `TestStopSignalSendsNotice`, `TestNoticeTextNeverLogged`, `TestAdminNotice`, `TestAdminNoticeNeedsActions`; Go client `TestConformanceNotice`, `TestDecodeNotice`, `TestCleanNotice` |
 | Heartbeat and reported round trip | `TestHeartbeatReportsRTT`, `TestReportedRTTGoesStale` |

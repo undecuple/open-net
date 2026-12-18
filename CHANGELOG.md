@@ -142,6 +142,9 @@ All notable changes to this project are documented here. The format follows
   and the app README name it, and the release's `THIRD-PARTY-GO.txt` carries its licence text.
 - Docs: the README, `docker/README.md`, the roadmap and the protocol page name 0.17.0 as the newest release and its image
   `ghcr.io/undecuple/re-psn:0.17.0`; 0.16.0 joins the list of older images that are still available.
+- Docs: the protocol page's compatibility rules no longer call CAPS bit 10 reserved; it is the Matching2 calls bit, after
+  0.17.0. A new test, `TestCapsBitsDocumented`, checks that every bit `server/caps.go` sets has a row in the GET_CAPS table
+  and that the reserved range starts above the highest one.
 
 ## [0.17.0] - 2026-12-15
 
