@@ -22,6 +22,10 @@ All notable changes to this project are documented here. The format follows
 - Docs: the README is sorted by reader: Play (the desktop app, installing it, joining a server), Host (quick start,
   install, configuration, security and privacy), Build (for recomp and game developers, with a list of the client
   libraries), then the project itself. Its sections moved; none was removed, and the links into it still work.
+- Docs: "Why not just use something else?" in the README answers the question in one table (RPCN, RePSN, VPN overlays,
+  Steam and game backends, streaming, rollback and emulator netplay), and the new `docs/alternatives.md` compares each in
+  more detail: when it is the better choice, what open-net does differently or where the two combine, with sources checked
+  on 2026-12-18.
 - Client: the pair kit could fail a healthy connection at once. A reply or push handled during a step set the punch or
   phase start time after that step had read the clock, and the unsigned elapsed-time check then wrapped around. Direct-only
   pairs failed with `PSNR_PAIR_E_PUNCH`, a host could fail with `PSNR_PAIR_E_SERVER` before its room code arrived, and

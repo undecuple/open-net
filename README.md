@@ -42,7 +42,7 @@
 - [Play: for players](#play-for-players): [desktop app](#desktop-app), [install the app](#install-the-app), [join a server](#join-a-server)
 - [Host: run a server](#host-run-a-server): [quick start](#quick-start-host-a-server), [install](#install), [configuration](#configuration), [security and privacy](#security-and-privacy)
 - [Build: for recomp and game developers](#build-for-recomp-and-game-developers): [start here](#start-here), [overview](#overview), [example](#example), [client libraries](#client-libraries)
-- [The project](#the-project): [what makes it different](#what-makes-it-different), [features](#features), [coming soon](#coming-soon), [about](#about-this-project), [more](#more), [website](#website), [credits](#credits), [licence](#licence), [how AI was used](#how-ai-was-used)
+- [The project](#the-project): [why not something else](#why-not-just-use-something-else), [what makes it different](#what-makes-it-different), [features](#features), [coming soon](#coming-soon), [about](#about-this-project), [more](#more), [website](#website), [credits](#credits), [licence](#licence), [how AI was used](#how-ai-was-used)
 
 <p align="center"><img src="docs/img/divider.svg" alt="" width="660"></p>
 
@@ -531,6 +531,20 @@ and the times are fixed example values (tools/art/pin.mjs), so the screenshot co
 
 ## The project
 
+### Why not just use something else?
+
+Often you should. open-net is for recompiled ports whose online code needs a server to answer: rooms and leaderboards on a server
+you or your community run, with no account of its own. [open-net and the alternatives](docs/alternatives.md) has more, with sources.
+
+| If you | Use | open-net's part |
+|---|---|---|
+| play PS3 games in the RPCS3 emulator | RPCN, RPCS3's own service | none: open-net serves recompiled ports, not RPCS3 |
+| want the PS3 menu on PC with a PSN-style account | RePSN | none: a separate project |
+| have a game with LAN or direct-IP play, and friends on one Tailscale, ZeroTier or Radmin VPN network | that network | works alongside: run open-net on the same network |
+| ship a game on Steam, or write a new one and want a full backend | Steamworks, Nakama, Epic Online Services or PlayFab | smaller (one binary, no database, no developer account) and shaped like the PS3 calls a port already makes |
+| want local co-op over the internet when only the host has the game | Steam Remote Play Together or Parsec | different: each open-net player runs their own copy |
+| need rollback netcode, or play in Dolphin or RetroArch | GGPO, or the emulator's netplay | a different layer: open-net finds the players, it does not sync frames |
+
 ### What makes it different
 
 | Claim | Proof |
@@ -605,6 +619,7 @@ not affiliated with Sony. Bug reports still belong in [issues](https://github.co
 | [docs/fail2ban.md](docs/fail2ban.md) | Optional status-token jail, JSON journal logging, firewall placement, tests and recovery; host enforcement unverified |
 | [docs/features.md](docs/features.md) | Every feature with its status and evidence (generated from [docs/features.tsv](docs/features.tsv)) |
 | [docs/connecting.md](docs/connecting.md) | Ways players connect: LAN, port forwarding, a public server, Tailscale or ZeroTier |
+| [docs/alternatives.md](docs/alternatives.md) | RPCN, RePSN, VPNs, Steam, game backends, streaming, rollback and emulator netplay: when each fits better, and where they combine with open-net |
 | [docs/releasing.md](docs/releasing.md) | The version, the bump and cutting a pre-release (for maintainers) |
 | [deploy/README.md](deploy/README.md) | Settings file, systemd unit, Traefik, nginx and HAProxy examples |
 | [docker/README.md](docker/README.md) | Building and running the container with Docker or Podman |
