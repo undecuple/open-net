@@ -77,3 +77,58 @@ It never records payload bytes, checksum values, tickets, names, hashes of any o
 loopback. If the first bytes do not fit the assumed framing it records the total length and "unknown framing", then
 stops. A synthetic responder for a first message is considered only after a layout is established from such records, and
 needs its own review.
+
+## Proposal, not decided: a third candidate family (two collection titles, "DLHD" and "RC3")
+
+**This section is a proposal.** It records what a separate lane's static reading reports about two games of a console
+collection, which this page calls DLHD and RC3 (the abbreviations of that lane's notes; no serial number, version or
+application ID is recorded here). It has **not been accepted**: the project owner has not decided whether these titles join
+the Medius work, and until they do nothing in it changes the scope above, the roadmap or the code. Compatibility is **not
+tested and not supported**, every rule above applies unchanged, and every item below is a source report, not something
+observed on a live exchange.
+
+### What the reading reports
+
+- **Servers.** The two games use an authentication server (TCP, one port, up to four attempts), a lobby server named in the
+  authentication answer, and a game-world server reached over client-server UDP (host type 5, with an auxiliary UDP link),
+  not peer to peer. A UPnP port mapping is also attempted. No HTTP or HTTPS client is used, so there are no certificates.
+- **Framing (reported).** A message is an id byte, a two-byte length and a payload; encrypted ids carry a flag bit and a 4-byte
+  tag; several messages may share one TCP read or UDP datagram; message and packet sizes are bounded (about 0x578 and 0x643
+  bytes). The handshake reported is a HELLO, a CONNECT, one more client message and the Medius traffic proper, with a 15 s
+  keep-alive echo and a drop after 30 s of silence.
+- **Encryption (reported, to be verified).** The client accepts plaintext frames on every link and starts encrypting only if
+  the server hands it a 512-bit key; it also discards the result of checking the server's key. If a controlled run confirms
+  this, a compatible endpoint would need no console vendor key. The connection information the server hands out would have to
+  carry a zero server key.
+- **Lobby surface (reported).** About 17 request kinds need an answer (channel and game lists, create and join for channels
+  and games, a text filter that must pass, server time, player names and info, session end) and a few are fire-and-forget (user
+  state and periodic reports). A request the server ignores costs the player a 15 s wait and an error box. Several message
+  kinds the game's library can start (internal file and upload replies) must never be sent.
+- **What stays on the platform side.** The ticket the authentication server checks, the end-of-match scores and per-player
+  values, friends and block lists, and the clan feature are platform services, not Medius ones.
+
+### Gates this proposal would have to pass first
+
+1. **DNAS.** The reported authentication flow includes a DNAS signature step that the port currently stubs. Above, any request
+   that bears DNAS must be rejected in full and there is no DNAS emulation or fake success. If the real client cannot complete
+   its sign-in without answering that step, this family is out of scope, like any other excluded requirement. This is the first
+   thing a controlled run would have to settle.
+2. **The ticket.** The authentication server receives the game's ticket. Only the locally generated, explicitly unauthenticated
+   synthetic envelope for a named profile is permitted above, and what the runtime may hand the game as a ticket is itself an
+   open decision. Neither is settled here.
+3. **Evidence.** The same first observation as for the other candidates (a passive loopback listener, kept by the title's own
+   project) would be needed for the handshake, the framing, the plaintext claim and the DNAS step before any responder is
+   written. The data plane, authorization and world semantics are unknown, and Medius worlds are not psnr rooms.
+4. **Two titles, two binaries.** The reading reports that the two games differ in their lobby kinds and in their server
+   tables, so a profile would be named per title and per build, as the rules above require, never shared silently.
+
+### Options the owner would choose between
+
+| | Keep the game's own Medius client and run a compatible endpoint | Cut Medius in the port and rebuild the networking |
+|---|---|---|
+| Game changes | none, if the plaintext reading holds | hooks per binary |
+| Server work | an authentication, lobby and game-world endpoint on this page's rules | a new backend plus emulating the game-world server's behaviour in the client |
+| Fit | the page's existing approach (a named profile, off by default) | outside it |
+
+The reading recommends the first; **that is a recommendation from that lane, not a decision of this project.** ESTIMATE for
+the first, after the gates: not given here, because the DNAS gate decides whether there is any work.
