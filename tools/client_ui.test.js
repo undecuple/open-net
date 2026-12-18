@@ -1349,6 +1349,8 @@ test('addOfferFields uses the host as the name when the link has none', () => {
   assert.deepEqual(ui.addOfferFields({server: '192.0.2.1:1', name: 'Café über ネット'}), {server: '192.0.2.1:1', name: 'Café über ネット'});
   assert.match(ui.addOfferNote({server: 'play.example.org:36100'}), /Nothing was saved, and the link's server was not contacted.*press Add server/);
   assert.match(ui.addOfferElsewhere({server: 'play.example.org:36100'}), /Play page.*Nothing was saved, and the link's server was not contacted/);
+  // The workspace buttons left the header in layout step a, so the note says where they are now.
+  assert.match(ui.addOfferElsewhere({server: 'play.example.org:36100'}), /Choose Play or Both \(on the first-run cards, or later at the top of Settings\)/);
 });
 // Since 0.14.0 the app may contact the player's own watched or saved servers while a link note is shown, so no link note
 // may say that nothing was contacted; each names the link's server (or the server Use filled in) instead.
@@ -1441,6 +1443,7 @@ test('joinOfferFields takes the largest room ID and the notes say nothing was sa
   assert.match(ui.joinLaunchNote(fields, {name: 'Racer'}), /Your game Racer.*press Use on it under Games.*room 42/);
   assert.match(ui.joinLaunchNote(fields, {name: 'Racer'}, true), /Press Play to start the chosen game.*PSNR_ROOM joins room 42/);
   assert.match(ui.joinOfferElsewhere(fields), /room 42.*Play page.*No server or setting was saved, and nothing (?:has )?contacted the link's server/);
+  assert.match(ui.joinOfferElsewhere(fields), /Choose Play or Both \(on the first-run cards, or later at the top of Settings\)/);
 });
 // applyJoinOffer and renderJoin run after app.js's browser-only early return, so the test cuts their block out and runs it
 // against a small fake DOM. state is the test's own object, so a test can change it as a state refresh would.

@@ -150,7 +150,7 @@ See [Servers you can try](servers.md) for addresses you can copy and add by hand
 
 A website can also offer an `open-net://add?server=...` link. Clicking it opens the app on Play with the **Add server** form
 filled in and a note saying so (in a Host only workspace, or on first run before you choose one, it only says where Saved
-servers are; choose Play or Both and open the link again). No server or setting is saved, and nothing contacts the link's server,
+servers are; choose Play or Both, at the top of Settings once a workspace is chosen, and open the link again). No server or setting is saved, and nothing contacts the link's server,
 until you press **Add server**; starting the app still does its usual refresh of the servers you chose to watch. **Cancel**
 clears the form.
 Links can only fill in this form. How they are checked, registered and turned off:
@@ -165,7 +165,7 @@ server step if not). The panel shows the room ID with **Copy room ID** and follo
 closes it, clears the room and puts the Play boxes back to your saved settings. No server or setting is saved, and nothing
 contacts the link's server, until you press **Save & check server** or another button; starting the app still does its usual
 refresh of the servers you chose to watch. In a Host only workspace, or on first run before you choose one, the app only
-shows a message: choose Play or Both, then open the link again. A link never starts anything. When a saved game has the
+shows a message: choose Play or Both (at the top of Settings once a workspace is chosen), then open the link again. A link never starts anything. When a saved game has the
 link's title ID and a program, the panel shows **Play** with that game (choose one when several have it; the one you last
 started for that title is chosen first) and says what Play
 starts: the program path, its arguments, and `PSNR_SERVER`, `PSNR_TITLE` and `PSNR_ROOM`. Play uses the link's server only

@@ -218,7 +218,7 @@ open-net://add?server=play.example.org&port=36100&name=Friends
 
 Clicking it starts the app, or the one already running, with the **Add server** form on Play filled in and focused. In a
 Host only workspace, or on first run before you choose a workspace, the app only says that Saved servers are on the Play
-page; choose Play or Both and open the link again. No server or setting is saved, and nothing contacts the link's
+page; choose Play or Both (at the top of Settings once a workspace is chosen) and open the link again. No server or setting is saved, and nothing contacts the link's
 server, until you press **Add server**. Starting the app still does its usual refresh of the servers you chose to watch.
 **Cancel** clears the form. The same works from a
 terminal:
@@ -313,7 +313,8 @@ A refused join link is handled like a refused add link: the app opens with the s
 server or setting is saved, nothing contacts any server named in the link, and the reason goes to standard error. A valid link reaches a running
 app over the same authenticated reopen exchange as an add link (in its own signed `join` field), and only the page opened
 by that new launch link gets it. In a Host only workspace, or on first run before you choose a workspace, the app only
-shows a message that joining is done from the Play page: choose Play or Both, then open the link again.
+shows a message that joining is done from the Play page: choose Play or Both (at the top of Settings once a
+workspace is chosen), then open the link again.
 
 ```sh
 open-net-app open-url 'open-net://join?server=play.example.org&title=NPWR00860_00&room=42'

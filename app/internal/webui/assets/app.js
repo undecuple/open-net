@@ -62,7 +62,7 @@
   }
   function addOfferNote(fields) { return 'A link filled in ' + fields.server + ' below. Nothing was saved, and the link\'s server was not contacted. Check the address, then press Add server to save it, or Cancel.'; }
   const LINK_REFUSED = 'An open-net link was refused: it was not a valid open-net:// link, so the app opened without it. Nothing was saved, and no server named in the link was contacted.';
-  function addOfferElsewhere(fields) { return 'A link asked to add ' + fields.server + ' to Saved servers, which are on the Play page. Choose the Play or Both workspace, then open the link again. Nothing was saved, and the link\'s server was not contacted.'; }
+  function addOfferElsewhere(fields) { return 'A link asked to add ' + fields.server + ' to Saved servers, which are on the Play page. Choose Play or Both (on the first-run cards, or later at the top of Settings), then open the link again. Nothing was saved, and the link\'s server was not contacted.'; }
   // A join link (open-net://join?server=...&title=...&room=...) reaches the page the same way, already checked by the app. It is
   // checked again here and only preselects Play: the person still presses Save & check server, and the app starts no game.
   // The server is checked like the app's Go check for host names and IPv4: a host name whose labels are 1 to 63 letters,
@@ -175,7 +175,7 @@
     if (replace) body.replace = replace;
     return body;
   }
-  function joinOfferElsewhere(fields) { return 'A link asked to join room ' + fields.room + ' on ' + fields.server + ', which is done from the Play page. Choose the Play or Both workspace, then open the link again. No server or setting was saved, and nothing contacted the link\'s server.'; }
+  function joinOfferElsewhere(fields) { return 'A link asked to join room ' + fields.room + ' on ' + fields.server + ', which is done from the Play page. Choose Play or Both (on the first-run cards, or later at the top of Settings), then open the link again. No server or setting was saved, and nothing contacted the link\'s server.'; }
   async function openSession(capture, storage, fetcher, onAdd, onJoin) {
     if (!capture.bootstrap) return capture.token;
     const controller = new AbortController(), deadline = setTimeout(() => controller.abort(), 10000);
