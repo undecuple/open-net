@@ -34,13 +34,15 @@ const (
 	ErrNameTaken    ErrorCode = 8
 	ErrNoRelay      ErrorCode = 9
 	ErrPass         ErrorCode = 10
+	// ErrIncompatible: JOIN_ROOM or JOIN_BY_CODE for a room whose compatibility key is not this player's (SetCompatKey).
+	ErrIncompatible ErrorCode = 11
 )
 
 var codeNames = map[ErrorCode]string{
 	ErrBadRequest: "bad request", ErrNotFound: "not found", ErrRoomFull: "room full",
 	ErrNotOwner: "not the room owner", ErrNotInRoom: "not in that room", ErrLimitReached: "limit reached",
 	ErrNoHello: "no HELLO yet", ErrNameTaken: "name taken", ErrNoRelay: "no relay",
-	ErrPass: "pass needed or refused",
+	ErrPass: "pass needed or refused", ErrIncompatible: "incompatible room",
 }
 
 func (c ErrorCode) String() string {

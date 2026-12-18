@@ -228,11 +228,15 @@ func decodeRanking(d *decoder) Ranking {
 
 // CAPS bits this package names (docs/api.md, Capabilities); ignore the others.
 const (
+	CapPeerKeys     = 1 << 3  // PEER_AUTH, and PEER_KEY pushes to a client that sent it (PeerAuth)
 	CapRelay        = 1 << 5  // the server relays streams and datagrams for this player
+	CapCompatKey    = 1 << 8  // SET_COMPAT_KEY, and rooms matched by key (SetCompatKey)
 	CapNotice       = 1 << 9  // the server sends NOTICE pushes to a client that asks with WantNotice
+	CapMatching2    = 1 << 10 // SET_MEMBER_DATA, GET_ROOMS_EXTERNAL and GET_USERS (SetMemberData, RoomsExternal, Users)
 	CapInvites      = 1 << 11 // SEND_INVITE, and INVITE pushes to a client that asks with WantInvite
 	CapSearchFilter = 1 << 12 // SEARCH_ROOMS takes a flags mask and value (SearchRoomsFlags)
 	CapScoreLatest  = 1 << 13 // RECORD_SCORE orders 2 and 3: the latest score stands
+	CapUsersRoom    = 1 << 14 // GET_USERS can also return each player's room id (UsersRoom)
 )
 
 // GET_CAPS want bits: the optional pushes this client can read.
@@ -425,4 +429,156 @@ func (r *Room) Apply(p Push) bool {
 		return false
 	}
 	return true
+}
+
+// RoomDataKind says which part of a room SetRoomData replaces.
+type RoomDataKind uint8
+
+const (
+	RoomExternal RoomDataKind = 0 // what searchers see
+	RoomInternal RoomDataKind = 1 // what members see
+	RoomFlags    RoomDataKind = 2 // the room's flags, 4 bytes (see SetRoomFlags)
+)
+
+// RoomAccess is the ROOM_ACCESS reply to GET_ROOM_ACCESS and SET_ROOM_ACCESS.
+type RoomAccess struct {
+	InviteOnly bool   // the room has a code and is not listed by SearchRooms
+	Code       string // the 8-symbol code; empty for a public room
+}
+
+func decodeRoomAccess(d *decoder) RoomAccess {
+	mode, code := d.u8(), d.take(codeLen)
+	if d.err == nil && mode > 1 {
+		d.err = fmt.Errorf("room access mode %d", mode)
+	}
+	a := RoomAccess{InviteOnly: mode == 1}
+	if mode == 1 {
+		a.Code = string(code)
+	}
+	return a
+}
+
+// roomCodeAlphabet is the code's symbols (docs/protocol.md 7.2). The server reads a code in either case, with O as 0 and
+// I and L as 1.
+const roomCodeAlphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+
+// NormalizeRoomCode returns the form of a room code the server stores, or false if s is not one: 8 symbols from the
+// alphabet, in either case, with O read as 0 and I and L as 1. JoinByCode uses it, because the server counts a code with a
+// bad symbol as a miss against the connection and closes it after 5.
+func NormalizeRoomCode(s string) (string, bool) {
+	if len(s) != codeLen {
+		return "", false
+	}
+	b := []byte(strings.ToUpper(s))
+	for i, c := range b {
+		switch c {
+		case 'O':
+			c = '0'
+		case 'I', 'L':
+			c = '1'
+		}
+		if strings.IndexByte(roomCodeAlphabet, c) < 0 {
+			return "", false
+		}
+		b[i] = c
+	}
+	return string(b), true
+}
+
+// ExternalResult is one answer of GET_ROOMS_EXTERNAL.
+type ExternalResult struct {
+	ID    uint64
+	Found bool     // false for an unknown room, another title's room, and a private room the caller is not in: they look the same
+	Room  RoomInfo // valid only when Found
+}
+
+func decodeExternal(d *decoder, want []uint64) []ExternalResult {
+	n := int(d.u8())
+	if d.err == nil && n != len(want) {
+		d.err = fmt.Errorf("%d results for %d room ids", n, len(want))
+	}
+	var out []ExternalResult
+	for i := 0; i < n && d.err == nil; i++ {
+		r := ExternalResult{ID: d.u64()}
+		switch found := d.u8(); found {
+		case 0:
+		case 1:
+			r.Found = true
+			r.Room = RoomInfo{ID: r.ID, Owner: d.str(onlineIDLen), Cur: d.u8(), Max: d.u8(), Flags: d.u32()}
+			r.Room.External = d.blob()
+		default:
+			if d.err == nil {
+				d.err = fmt.Errorf("found byte %d", found)
+			}
+		}
+		if d.err == nil && r.ID != want[i] {
+			d.err = fmt.Errorf("result %d is for room %d, asked %d", i, r.ID, want[i])
+		}
+		out = append(out, r)
+	}
+	return out
+}
+
+// User is one answer of GET_USERS.
+type User struct {
+	OnlineID    string // as asked
+	Online      bool   // this player is in a room that counts for the caller (docs/protocol.md 7.6)
+	InRoomCount uint8  // how many rooms count, at most 255
+	Room        uint64 // UsersRoom only: the lowest id of those rooms, 0 when none (JoinRoom takes it)
+}
+
+// decodeUsers reads one entry per name asked, which are 18 bytes each, or 26 with the room id when rooms is set. A
+// server from before CapUsersRoom answers 18 bytes to a request that asked for rooms: that is returned with Room 0.
+func decodeUsers(d *decoder, names []string, rooms bool) []User {
+	size := 18
+	if rooms && len(d.b) == 26*len(names) {
+		size = 26
+	}
+	if d.err == nil && len(d.b) != size*len(names) {
+		d.err = fmt.Errorf("%d bytes for %d names", len(d.b), len(names))
+	}
+	var out []User
+	for i := 0; i < len(names) && d.err == nil; i++ {
+		u := User{OnlineID: d.str(onlineIDLen)}
+		switch online := d.u8(); online {
+		case 0, 1:
+			u.Online = online == 1
+		default:
+			d.err = fmt.Errorf("online byte %d", online)
+		}
+		u.InRoomCount = d.u8()
+		if size == 26 {
+			u.Room = d.u64()
+		}
+		if d.err == nil && u.OnlineID != names[i] {
+			d.err = fmt.Errorf("entry %d is for %q, asked %q", i, u.OnlineID, names[i])
+		}
+		out = append(out, u)
+	}
+	return out
+}
+
+func checkNames(names []string) error {
+	if len(names) == 0 || len(names) > maxLookups {
+		return fmt.Errorf("%d names: want 1-%d", len(names), maxLookups)
+	}
+	for _, n := range names {
+		if n == "" || len(n) > onlineIDLen || strings.IndexByte(n, 0) >= 0 {
+			return fmt.Errorf("online id %q: want 1-%d bytes without NUL", n, onlineIDLen)
+		}
+	}
+	return nil
+}
+
+// checkCompatKey follows docs/protocol.md 7.5: 1 to 64 bytes, each from 0x21 to 0x7E.
+func checkCompatKey(k string) error {
+	if k == "" || len(k) > maxCompat {
+		return fmt.Errorf("compatibility key of %d bytes: want 1-%d", len(k), maxCompat)
+	}
+	for i := 0; i < len(k); i++ {
+		if k[i] < 0x21 || k[i] > 0x7E {
+			return fmt.Errorf("compatibility key byte %d is %#x: want 0x21-0x7E", i, k[i])
+		}
+	}
+	return nil
 }

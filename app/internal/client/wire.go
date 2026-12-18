@@ -12,18 +12,29 @@ import (
 
 // Message types this package sends or reads (docs/api.md).
 const (
-	typeHello        = 0x01
-	typeHeartbeat    = 0x02
-	typeGetCaps      = 0x04
-	typeAuth         = 0x05
-	typeCreateRoom   = 0x10
-	typeSearchRooms  = 0x11
-	typeJoinRoom     = 0x12
-	typeLeaveRoom    = 0x13
-	typeSendInvite   = 0x1D
-	typeRecordScore  = 0x20
-	typeGetRanking   = 0x21
-	typeGetRankingID = 0x22
+	typeHello            = 0x01
+	typeHeartbeat        = 0x02
+	typePeerAuth         = 0x03
+	typeGetCaps          = 0x04
+	typeAuth             = 0x05
+	typeSetCompatKey     = 0x06
+	typeCreateRoom       = 0x10
+	typeSearchRooms      = 0x11
+	typeJoinRoom         = 0x12
+	typeLeaveRoom        = 0x13
+	typeSetRoomData      = 0x14
+	typeRoomMessage      = 0x15
+	typeKickMember       = 0x16
+	typeSetRoomAccess    = 0x17
+	typeJoinByCode       = 0x18
+	typeGetRoomAccess    = 0x19
+	typeSetMemberData    = 0x1A
+	typeGetRoomsExternal = 0x1B
+	typeGetUsers         = 0x1C
+	typeSendInvite       = 0x1D
+	typeRecordScore      = 0x20
+	typeGetRanking       = 0x21
+	typeGetRankingID     = 0x22
 
 	typeHelloAck      = 0x81
 	typeError         = 0x8F
@@ -31,6 +42,9 @@ const (
 	typeRoomList      = 0x91
 	typeOK            = 0x93
 	typeCaps          = 0x94
+	typeRoomAccess    = 0x97
+	typeRoomsExternal = 0x98
+	typeUsers         = 0x99
 	typeScoreRecorded = 0xB0
 	typeRanking       = 0xB1
 
@@ -54,6 +68,9 @@ const (
 	maxComment  = 64   // RECORD_SCORE comment
 	maxRows     = 100  // GET_RANKING count, GET_RANKING_BY_ID n
 	maxNotice   = 200  // NOTICE text
+	maxLookups  = 20   // GET_ROOMS_EXTERNAL ids, GET_USERS names
+	maxCompat   = 64   // SET_COMPAT_KEY key, bytes
+	codeLen     = 8    // a room's invite code
 
 	maxInviteSubject = 54   // SEND_INVITE subject, bytes
 	maxInviteBody    = 512  // SEND_INVITE body, bytes

@@ -236,3 +236,196 @@ func (c *Conn) RankingByID(ctx context.Context, board uint32, ids []string) (Ran
 	}
 	return finish(op, d, decodeRanking(d))
 }
+
+// PeerAuth sends PEER_AUTH, which asks for peer keys: while this connection and another are in one room, each gets a
+// PEER_KEY push (a RawPush of type 0xA8) with the same new key about the other. Check CapPeerKeys, or HELLO_ACK flag
+// bit 2. Sending it twice changes nothing.
+func (c *Conn) PeerAuth(ctx context.Context) error {
+	_, err := c.call(ctx, "peer auth", typePeerAuth, typeOK, nil)
+	return err
+}
+
+// SetCompatKey sets this connection's compatibility key, which keeps players with different builds or mods apart: rooms
+// carry their creator's key, SearchRooms lists only rooms with this key, and JoinRoom and JoinByCode answer ErrIncompatible for
+// another. The key is 1 to 64 bytes from 0x21 to 0x7E, set once, before this player is in any room; the same key again is
+// fine, a different one is ErrBadRequest. Check CapCompatKey: a server from before it answers ErrBadRequest and does not filter.
+func (c *Conn) SetCompatKey(ctx context.Context, key string) error {
+	const op = "set compat key"
+	if err := checkCompatKey(key); err != nil {
+		return fmt.Errorf("%s: %w", op, err)
+	}
+	_, err := c.call(ctx, op, typeSetCompatKey, typeOK, func(e *encoder) { e.blob([]byte(key)) })
+	return err
+}
+
+// SetRoomData replaces a part of a room (RoomExternal, RoomInternal or RoomFlags, whose data is 4 bytes). Only the owner may:
+// ErrNotOwner otherwise, ErrNotInRoom for a room this player is not in. The other members get a ROOM_DATA push (a RawPush of
+// type 0xA3). ErrLimitReached when the room's ROOM_JOINED reply would no longer fit.
+func (c *Conn) SetRoomData(ctx context.Context, room uint64, which RoomDataKind, data []byte) error {
+	op := fmt.Sprintf("set room data of room %d", room)
+	switch {
+	case which > RoomFlags:
+		return fmt.Errorf("%s: part %d: want 0 (external), 1 (internal) or 2 (flags)", op, which)
+	case which == RoomFlags && len(data) != 4:
+		return fmt.Errorf("%s: flags of %d bytes: want 4", op, len(data))
+	}
+	if err := blobsFit(data); err != nil {
+		return fmt.Errorf("%s: %w", op, err)
+	}
+	_, err := c.call(ctx, op, typeSetRoomData, typeOK, func(e *encoder) {
+		e.u64(room)
+		e.u8(uint8(which))
+		e.blob(data)
+	})
+	return err
+}
+
+// SetRoomFlags is SetRoomData of the room's flags.
+func (c *Conn) SetRoomFlags(ctx context.Context, room uint64, flags uint32) error {
+	var e encoder
+	e.u32(flags)
+	return c.SetRoomData(ctx, room, RoomFlags, e.b)
+}
+
+// RoomMessage sends data to every other member of a room (to 0) or to one member, by member id. A member id that is not
+// in the room still gets a nil error and nothing is delivered. Recipients get a ROOM_MSG push (a RawPush of type 0xA4).
+func (c *Conn) RoomMessage(ctx context.Context, room uint64, to uint16, data []byte) error {
+	op := fmt.Sprintf("room message to room %d", room)
+	if err := blobsFit(data); err != nil {
+		return fmt.Errorf("%s: %w", op, err)
+	}
+	_, err := c.call(ctx, op, typeRoomMessage, typeOK, func(e *encoder) {
+		e.u64(room)
+		e.u16(to)
+		e.blob(data)
+	})
+	return err
+}
+
+// KickMember removes a member from a room: owner only (ErrNotOwner), and not the owner itself or a member that is not there
+// (ErrNotFound). The member gets a KICKED push (a RawPush of type 0xA5) and the others a MemberLeft.
+func (c *Conn) KickMember(ctx context.Context, room uint64, member uint16) error {
+	op := fmt.Sprintf("kick member %d of room %d", member, room)
+	_, err := c.call(ctx, op, typeKickMember, typeOK, func(e *encoder) {
+		e.u64(room)
+		e.u16(member)
+	})
+	return err
+}
+
+// SetRoomAccess makes a room invite-only (true) or public (false) and returns the new access: owner only. An invite-only room
+// has a code and is left out of SearchRooms; asking again returns the same code. Nobody else is told.
+func (c *Conn) SetRoomAccess(ctx context.Context, room uint64, inviteOnly bool) (RoomAccess, error) {
+	op := fmt.Sprintf("set access of room %d", room)
+	d, err := c.call(ctx, op, typeSetRoomAccess, typeRoomAccess, func(e *encoder) {
+		e.u64(room)
+		if inviteOnly {
+			e.u8(1)
+		} else {
+			e.u8(0)
+		}
+	})
+	if err != nil {
+		return RoomAccess{}, err
+	}
+	return finish(op, d, decodeRoomAccess(d))
+}
+
+// GetRoomAccess returns a room's access and, when it is invite-only, its code. Any member may ask.
+func (c *Conn) GetRoomAccess(ctx context.Context, room uint64) (RoomAccess, error) {
+	op := fmt.Sprintf("get access of room %d", room)
+	d, err := c.call(ctx, op, typeGetRoomAccess, typeRoomAccess, func(e *encoder) { e.u64(room) })
+	if err != nil {
+		return RoomAccess{}, err
+	}
+	return finish(op, d, decodeRoomAccess(d))
+}
+
+// JoinByCode joins an invite-only room by its code, in either case (see NormalizeRoomCode). A code that is not 8 symbols is
+// refused here and never sent, because the server counts every wrong code against the connection and closes it after 5. An
+// unknown code is ErrNotFound, another compatibility key ErrIncompatible, a full room ErrRoomFull.
+func (c *Conn) JoinByCode(ctx context.Context, code string, memberData []byte) (Room, error) {
+	const op = "join by code"
+	norm, ok := NormalizeRoomCode(code)
+	if !ok {
+		return Room{}, fmt.Errorf("%s: want a code of %d symbols from %s", op, codeLen, roomCodeAlphabet)
+	}
+	if err := blobsFit(memberData); err != nil {
+		return Room{}, fmt.Errorf("%s: %w", op, err)
+	}
+	d, err := c.call(ctx, op, typeJoinByCode, typeRoomJoined, func(e *encoder) {
+		e.b = append(e.b, norm...)
+		e.blob(memberData)
+	})
+	if err != nil {
+		return Room{}, err
+	}
+	return finish(op, d, decodeRoom(d))
+}
+
+// SetMemberData replaces this player's own data in a room. The other members get a MEMBER_DATA push (a RawPush of type
+// 0xAA); this player does not. Check CapMatching2. ErrNotInRoom, or ErrLimitReached when the room's ROOM_JOINED reply would no longer fit.
+func (c *Conn) SetMemberData(ctx context.Context, room uint64, data []byte) error {
+	op := fmt.Sprintf("set member data in room %d", room)
+	if err := blobsFit(data); err != nil {
+		return fmt.Errorf("%s: %w", op, err)
+	}
+	_, err := c.call(ctx, op, typeSetMemberData, typeOK, func(e *encoder) {
+		e.u64(room)
+		e.blob(data)
+	})
+	return err
+}
+
+// RoomsExternal looks up 1 to 20 rooms by id and returns what a searcher sees of each, in the order asked. A room that does
+// not exist, belongs to another title, or is private and not this player's is Found false, never an error. A full room is
+// found. Check CapMatching2.
+func (c *Conn) RoomsExternal(ctx context.Context, ids []uint64) ([]ExternalResult, error) {
+	const op = "get rooms external"
+	if len(ids) == 0 || len(ids) > maxLookups {
+		return nil, fmt.Errorf("%s: %d room ids: want 1-%d", op, len(ids), maxLookups)
+	}
+	d, err := c.call(ctx, op, typeGetRoomsExternal, typeRoomsExternal, func(e *encoder) {
+		e.u8(uint8(len(ids)))
+		for _, id := range ids {
+			e.u64(id)
+		}
+	})
+	if err != nil {
+		return nil, err
+	}
+	return finish(op, d, decodeExternal(d, ids))
+}
+
+// Users asks whether 1 to 20 players can be found: for each name, whether this player shares a room with it or could see a
+// room it owns in SearchRooms, and in how many rooms. Names are not case sensitive. Players of another title and names nobody
+// uses are Online false. Check CapMatching2.
+func (c *Conn) Users(ctx context.Context, names []string) ([]User, error) {
+	return c.users(ctx, names, false)
+}
+
+// UsersRoom is Users that also fills User.Room with the lowest id of the rooms that count, so a friends list can JoinRoom it.
+// A server without CapUsersRoom ignores the request for rooms: every Room is then 0.
+func (c *Conn) UsersRoom(ctx context.Context, names []string) ([]User, error) {
+	return c.users(ctx, names, true)
+}
+
+func (c *Conn) users(ctx context.Context, names []string, rooms bool) ([]User, error) {
+	const op = "get users"
+	if err := checkNames(names); err != nil {
+		return nil, fmt.Errorf("%s: %w", op, err)
+	}
+	d, err := c.call(ctx, op, typeGetUsers, typeUsers, func(e *encoder) {
+		e.u8(uint8(len(names)))
+		for _, n := range names {
+			e.str(n, onlineIDLen)
+		}
+		if rooms {
+			e.u8(1)
+		}
+	})
+	if err != nil {
+		return nil, err
+	}
+	return finish(op, d, decodeUsers(d, names, rooms))
+}
