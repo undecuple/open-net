@@ -11,6 +11,7 @@ missing tests, skips, failed builds and timeouts fail the command.
 - [Isolation and cleanup](#isolation-and-cleanup)
 - [Limits](#limits)
 - [Room delivery ordering](#room-delivery-ordering)
+- [Coverage of the code that reads input or checks rights](#coverage-of-the-code-that-reads-input-or-checks-rights)
 - [Throughput and latency baseline](#throughput-and-latency-baseline)
 - [Windows build of the C client (MinGW and Wine)](#windows-build-of-the-c-client-mingw-and-wine)
 - [Fuzzing the C client](#fuzzing-the-c-client)
@@ -88,6 +89,45 @@ kicks a member. It checks the remaining client's event order against room state.
 limits, the in-flight frame, payload ownership, a legal default-limit peer-key burst, write failures and shutdown.
 The TCP slow-member test also checks that a client which stops reading is removed while other clients remain usable.
 These checks use synthetic clients and controlled local sockets; real games and router behavior need separate runs.
+
+## Coverage of the code that reads input or checks rights
+
+Per-package coverage, measured with `go test -cover` on 2026-12-18 (host2 lane, Linux, `-covermode=atomic`; later changes
+move the numbers):
+
+| Package | Statements covered |
+|---|---|
+| `server` | 92.2%, then 92.6% |
+| `server/store` | 92.5% |
+| `app/framework` | 81.4%, then 84.6% with the tests below |
+| `app/internal/client` | 87.6% |
+| `app/internal/config` | 88.9%, then 92.5% |
+| `app/internal/webui` | 85.9%, then 87.5% |
+
+To list the weakest functions, and to see which lines of one function no test reaches:
+
+```sh
+cd server && go test -coverpkg=./... -coverprofile=/tmp/server.cover ./... && go tool cover -func=/tmp/server.cover | sort -k3 -n | head -40
+go tool cover -html=/tmp/server.cover   # opens the line-by-line view
+```
+
+`-coverpkg=./...` counts a function as covered when any package's tests reach it; without it, a package is credited
+only for its own tests. Rank the functions that parse input (decoders, file readers, validators) or decide who may do
+what (membership, rights, origins, permissions) before the rest. The last pass added tests for the refusals of:
+
+- `ROOM_MESSAGE`, `JOIN_ROOM` and `JOIN_BY_CODE`: a player outside the room cannot send into it, and a blob over 4096
+  bytes is refused without a delivery, a seat or a code miss (`server/room_rights_test.go`).
+- The app settings checkers: friend-service origin, host address and online ID (`app/internal/config/validators_test.go`,
+  `app/framework/origin_test.go`). This found that an origin ending in `#` was accepted.
+- The web UI's action decoder and its restore and friends paths: duplicate or upper-case keys, depth, a second value,
+  unknown fields, strict base64, the archive size limit (`app/internal/webui/actions_input_test.go`).
+- Restore of an authentic archive with a bad profile, restore destination rules, and the friend-state validators
+  (`app/framework/validation_test.go`).
+- The secret-file readers, key ids and `remoteIP` (`server/secret_files_test.go`).
+
+Each of these was checked by planting a fault in the code and seeing the test fail. Some checks are written twice on
+purpose (a friend's revoked flag is tested from both sides in `validateSocialDisk`); removing one copy alone cannot be
+detected, and the tests do not claim to.
 
 ## Soak test
 

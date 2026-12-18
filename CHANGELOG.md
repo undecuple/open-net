@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+- App: the friend service origin in `[social] origin` and in the friend client no longer accepts an origin ending in `#`
+  (Go drops an empty fragment while parsing, so it passed as a bare origin). New tests for the refusals of the server's
+  room requests, the app's settings checkers, the web UI's action decoder and restore path, the profile restore and
+  friend-state validators, and the secret-file readers; see [Coverage](docs/testing.md#coverage-of-the-code-that-reads-input-or-checks-rights).
 - Tests: `BenchmarkJoinRoomSize` in `server/bench_test.go`, join cost at room sizes 2 to 255 with the joining clients spread over rooms; docs/testing.md has the table and the profile of the one-room case (the time is the per-member `write` system call, so no change was made to the server).
 - Tests: a throughput and latency baseline for the server, `BenchmarkServer` in `server/bench_test.go`: create, join, search, room message and score at 1, 10 and 100 clients, reporting ops/s and p50 and p99 latency. Not run by `go test`; the baseline figures and how to run it are in docs/testing.md.
 - Client (C): `psnr_room.c` copied a member name with `strncpy` into a buffer that was already zeroed, which GCC at `-O3` warned about (output may be truncated); it is now a bounded copy that gives the same bytes. Found by the MinGW build below; the same warning showed on Linux at `-O3`.
