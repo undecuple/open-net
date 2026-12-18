@@ -2491,6 +2491,7 @@ test('wizard Host Next never starts a host and a confirmed Start server shows th
 
 test('wizard Choose who can join saves the relay choice with the listen address and starts nothing', async () => {
   const h = libraryHarness(true), {$, calls, click} = h;
+  h.state.settings.host_address = '127.0.0.1:36100';
   $('wizard-mode').value = 'host'; await click('wizard-next');
   wizardAt(h, 2, 'Choose who can join');
   assert.equal($('wizard-relay').checked, false);
@@ -2499,6 +2500,7 @@ test('wizard Choose who can join saves the relay choice with the listen address 
   wizardAt(h, 3, 'Start your server?');
   assert.deepEqual(calls.map(c => c[0]), ['/api/settings', '/api/settings']);
   assert.equal(calls[1][1].host_relay, true);
+  assert.equal($('wizard-host-note').textContent, 'Start on 127.0.0.1:36100 (this computer only)?');
   await click('wizard-back');
   assert.equal($('wizard-relay').checked, true, 'Back keeps the relay choice');
 });

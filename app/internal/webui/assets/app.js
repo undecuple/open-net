@@ -1271,7 +1271,7 @@
     if (wizardScreen === 'start') {
       show('wizard-host-start', !state.host.running && state.host.available);
       text('wizard-host-note', state.host.running ? 'Your server is already running.' : state.host.available ?
-        'Start on ' + state.settings.host_address + '?' : 'The host component is unavailable. You can start later from Your server.');
+        'Start on ' + state.settings.host_address + (localBind(state.settings.host_address) ? ' (this computer only)' : '') + '?' : 'The host component is unavailable. You can start later from Your server.');
     }
     if (wizardScreen === 'share') {
       text('wizard-share-note', state.host.running ? '' : 'Your server is stopped. Start it from Your server to see the addresses to give friends.');
