@@ -151,7 +151,7 @@ client's `psnr_poll` sends a HEARTBEAT every 20 seconds.
 | 2 | room codes | always: invite-only rooms and join by code |
 | 3 | peer keys | always: PEER_AUTH and PEER_KEY pushes |
 | 4 | probe | the server answers a UDP PROBE from this player's P2P socket; clear for a title in `-no-peer-titles` or with a `-title-rules` entry with `peer` false |
-| 5 | relay | the server relays streams and datagrams for this player: `-relay` is on, the title is not in `-no-peer-titles` and its `-title-rules` entry sets neither `peer` nor `relay` false |
+| 5 | relay | the server runs `-relay`, the title allows peer and relay traffic, and any required relay pass is valid for this player |
 | 6 | discover | the server answers LAN discovery (`-discover`) |
 | 7 | pass for relay | `-relay` and `-require-pass relay` are on, the title is not in `-no-peer-titles` and its `-title-rules` entry sets neither `peer` nor `relay` false (before AUTH under `-require-pass connect` this is the only bit GET_CAPS shows, and its version text is empty): the relay needs a pass (see [Sign-in passes](#sign-in-passes)); bit 5 stays clear until one with the `relay` scope is accepted |
 | 8 | compatibility keys | always, from 0.13.0: SET_COMPAT_KEY is understood and rooms match only players with the same key (see [Compatibility keys](#compatibility-keys)) |
@@ -162,7 +162,10 @@ client's `psnr_poll` sends a HEARTBEAT every 20 seconds.
 | 13 | latest score | always, after 0.17.0: RECORD_SCORE `order` 2 and 3 keep each player's latest score, not the best. |
 | 14 | users with room | always, after 0.17.0: GET_USERS may end with a byte of 1 and then returns each player's room id. |
 
-A clear bit means the server does not offer the feature to this player. Ignore bits you do not know: later versions may add them. GET_CAPS before HELLO gets ERROR 7 (no hello). A server that predates GET_CAPS answers it with ERROR 1 (bad request); treat that as "nothing reported". The relay bit matches HELLO_ACK's bit 0, except under `-require-pass relay`, where it stays clear until a pass with the `relay` scope is accepted.
+A clear bit means the server does not offer the feature to this player. Ignore bits you do not know: later versions may add them. GET_CAPS before HELLO gets ERROR 7 (no hello). A server that predates GET_CAPS answers it with ERROR 1 (bad request); treat that as "nothing reported".
+
+In C, `psnr_relay_available(c)` returns HELLO_ACK bit 0, the title's relay hint. This can be 1 while the player
+still needs a pass. After AUTH, refresh GET_CAPS and check `PSNR_CAP_RELAY` (bit 5) for current eligibility.
 
 **Notices (from 0.14.0).** The operator can send every player a short text, such as "Server restarting in 5 minutes for
 an update", and the server sends "Server stopping" on a clean stop just before it closes the connection. Only a client that
@@ -442,6 +445,8 @@ A server from before them answers ERROR 1.
   blob that would make the room's reply too big is ERROR 6 and nothing changes, as for SET_ROOM_DATA). A caller who is not
   in the room, or a room that does not exist, is ERROR 5. The reply is OK. Every other member gets MEMBER_DATA
   (0xAA); the sender does not. Later ROOM_JOINED replies and MEMBER_JOINED pushes carry the new data.
+  In C, `psnr_set_member_data` returns `PSNR_AUTH_E_ARG` without sending above `PSNR_MEMBER_DATA_MAX` (4096 bytes).
+  A raw `psnr_call` can still receive ERROR 1 from the server.
 - **GET_ROOMS_EXTERNAL** answers ROOMS_EXTERNAL: one entry per requested id, in order (a repeated id is answered
   again). `count` outside 1 to 20 or a short body is ERROR 1. An entry is `found` = 1 when the room is in the caller's
   title, is not an xlive session, and either the caller is a member or the room is public and has the caller's
@@ -460,11 +465,12 @@ A server from before them answers ERROR 1.
   and `online` is 1 exactly when it is not 0. Everything else is `online` 0, `in_room_count` 0: a player of another
   title, a player who is only a member of rooms the caller is not in (member names stay private) or who owns only
   invite-only, full or differently keyed rooms, a player connected and in no room, and a name nobody uses. These cannot be
-  told apart. Names compare without regard to case, as in HELLO. The default reply has no user id, address or room id.
-  With GET_CAPS bit 14 the request may end with one more byte (exactly one after the names) whose bit 0 is set: each entry is
-  then 26 bytes, the 18 above and `room_id u64`, the lowest id of the rooms behind `in_room_count`, 0 when none. It is a room
-  the caller shares with the player or one SEARCH_ROOMS lists to it, so a friends search can JOIN_ROOM it. A server from before
-  the bit ignores the byte and answers 18-byte entries.
+  told apart. Names compare without regard to case, as in HELLO. Neither form carries a user id or address.
+  With GET_CAPS bit 14, exactly one byte after the names with bit 0 set asks for 26-byte entries. Each adds
+  `room_id u64`, the lowest id of the rooms counted by `in_room_count`, or 0 when none count. It is a room the caller
+  shares with the player or one SEARCH_ROOMS lists to it, so a friends search can use that id with JOIN_ROOM. A server from before bit 14 ignores the byte and sends plain entries.
+  In C, check `psnr_users_parse_count(&reply, requested, 1, &cursor)` before reading room ids, and again with 0 for a
+  plain reply: thirteen plain entries and nine entries with room ids are both 234 bytes.
 
 ### Invites
 
@@ -536,6 +542,9 @@ These are modelled on sceNpScore.
 | 0x20 | RECORD_SCORE | `board u32` `order u8` (0 higher is better, 1 lower; 2 and 3 the same with the latest score kept, bit 13) `score s64` `comment blob` (≤ 64 bytes) | SCORE_RECORDED |
 | 0x21 | GET_RANKING | `board u32` `start u32` `count u16` (≤ 100) | RANKING |
 | 0x22 | GET_RANKING_BY_ID | `board u32` `n u16` (≤ 100) `online_id [16] × n` | RANKING |
+
+The C guide helpers check `PSNR_SCORE_COMMENT_MAX` (64 bytes) and `PSNR_RANKING_MAX` (100 rows or names)
+before sending. The range helper also requires a starting rank of at least 1. Raw calls leave these checks to the server.
 
 **Details:**
 - The first record sets the board direction. Higher wins for 0 or 2 and lower wins for 1 or 3.
@@ -633,9 +642,9 @@ such a member:
    `to_user u32` `vport u16`.
 2. The target gets a STREAM_OFFER push and opens its own new connection with
    STREAM_ACCEPT: `req u32` `user_id u32` `token u32` `stream_id u32`.
-3. The server answers both connections with STREAM_READY (0x96, `req u32`),
-   then copies bytes between them until either side closes. From here on
-   there is no framing; the connection is the stream.
+3. The server answers each connection with STREAM_READY (0x96). Its four-byte payload echoes that connection's
+   `req u32`. The C stream helpers close the leg and return -1 on a wrong type, length or id. After READY the server
+   copies raw bytes between the two connections until either side closes.
 
 Both players must share a room. The target has 10 seconds to accept; after
 that, and on any other failure, the connecting side gets an ERROR instead of

@@ -654,7 +654,7 @@ The flags the C client exposes:
 
 | Bit | Meaning | Accessor |
 |---|---|---|
-| 0 | the server relays | `psnr_relay_available(c)` |
+| 0 | the server advertises a relay for this title | `psnr_relay_available(c)` |
 | 1 | invite-only rooms exist | none |
 | 2 | the server issues peer keys | none |
 | 3 | a pass is needed to connect (`-require-pass connect`) | `psnr_pass_hint(c)` |
@@ -1376,11 +1376,12 @@ answered `0x1f` with the version text `0.9.0`; the Python client's `caps()` retu
 0.16.0 server answers `0x31f` (bits 0 to 4, 8 and 9) with `0.16.0`, and the v0.17.0 tag has the same default bits. Current nightly source can still report `0.17.0` while returning `0x7f1f` (bits 0 to 4 and 8 to 14). Negotiate capabilities on each connection. See
 [protocol.md 6.3](protocol.md#63-get_caps-0x04) and [api.md](api.md#session).
 
-### `psnr_relay_available` is not the relay capability
+### Checking relay eligibility
 
-`psnr_relay_available(c)` reflects HELLO_ACK bit 0, which is a per-title flag ("this server relays this title": set when the server runs `-relay` and the title is not in
-`-no-peer-titles` and has no `-title-rules` entry with `peer` or `relay` false). It is not whether **this player** may use the relay: with `-require-pass relay` bit 0 can be set while `PSNR_CAP_RELAY` is clear. Decide with the capability
-bit and treat `PSNR_CAP_PASS_RELAY` as a hint that a pass is needed. Use `psnr_relay_available` only as a fallback for a server
+`psnr_relay_available(c)` reflects HELLO_ACK bit 0. The server sets it when it runs `-relay` and allows relay traffic
+for this title. With `-require-pass relay` the hint can be 1 while `PSNR_CAP_RELAY` is clear. After each successful
+`psnr_auth`, send `GET_CAPS` again and check `PSNR_CAP_RELAY` (bit 5) for this player's current eligibility.
+Treat `PSNR_CAP_PASS_RELAY` as a hint that a pass is needed. Fall back to `psnr_relay_available` only for a server
 that does not answer `GET_CAPS`.
 
 ### Writing the client
@@ -2151,6 +2152,16 @@ Decoders and helpers:
 | `psnr_get16`, `psnr_get32`, `psnr_get64` | the value | for the parts that have no decoder (HELLO_ACK, ERROR) |
 | `psnr_put16`, `psnr_put32`, `psnr_put64` | pointer after the value | for building bodies |
 
+For `GET_USERS`, keep the request count. Check `psnr_users_parse_count(&reply, requested, 1, &cursor)` before
+using `psnr_user_room_next` for a request with room ids (CAPS bit 14). An older server can ignore the extra byte.
+For a plain reply use `psnr_users_parse_count(&reply, requested, 0, &cursor)` and `psnr_user_next`. Reject a reply
+that fits neither. If using the older parsers, check `cursor.count == requested` before iteration. Thirteen
+plain entries and nine entries with room ids both occupy 234 bytes.
+
+`psnr_set_member_data` accepts zero through `PSNR_MEMBER_DATA_MAX` (4096) bytes. More returns `PSNR_AUTH_E_ARG`
+locally. A raw `psnr_call` still lets the server return ERROR 1 for an oversized blob. Even within the limit the
+server can return ERROR 6 if the resulting ROOM_JOINED would be too large.
+
 Limits, in one place (values are server defaults):
 
 | Limit | Value |
@@ -2547,6 +2558,10 @@ title supplies).
 
 Wire layout: [api.md](api.md#leaderboards), [protocol.md](protocol.md#8-scores).
 
+The helpers below check `PSNR_SCORE_COMMENT_MAX` (64 bytes) and `PSNR_RANKING_MAX` (100 rows or names)
+locally. A bad length sets `*err` to `PSNR_E_BAD_REQUEST` without sending. The record and name helpers return
+`CALL_ODD`. The range helper returns -1 and also rejects a starting rank of zero. A count of zero is valid.
+
 ### Record a score
 
 RECORD_SCORE body: `board u32`, `order u8`, `score s64` (two's complement; cast to `uint64_t` for `psnr_put64`),
@@ -2562,11 +2577,11 @@ enum { ORDER_HIGHER_IS_BETTER = 0, ORDER_LOWER_IS_BETTER = 1 };
 static inline int score_record(psnr_client* c, uint32_t board, uint8_t order, int64_t score,
                                blob_t comment, uint32_t* rank, uint32_t* err)
 {
-    uint8_t body[4 + 1 + 8 + 2 + 64];
+    uint8_t body[4 + 1 + 8 + 2 + PSNR_SCORE_COMMENT_MAX];
     uint8_t* p = psnr_put32(body, board);
     psnr_msg r;
     int rc;
-    if (comment.n > 64) { *err = PSNR_E_BAD_REQUEST; return CALL_ODD; }
+    if (comment.n > PSNR_SCORE_COMMENT_MAX) { *err = PSNR_E_BAD_REQUEST; return CALL_ODD; }
     *p++ = order;
     p = psnr_put64(p, (uint64_t)score);
     p = put_blob(p, comment);
@@ -2603,6 +2618,7 @@ static inline int score_top(psnr_client* c, uint32_t board, uint32_t start, uint
     psnr_rank row;
     uint32_t total = 0;
     int rows = 0;
+    if (start == 0 || count > PSNR_RANKING_MAX) { *err = PSNR_E_BAD_REQUEST; return -1; }
     psnr_put16(psnr_put32(psnr_put32(body, board), start), count);
     if (call_ok(c, PSNR_GET_RANKING, body, sizeof body, PSNR_RANKING, &r, err) != CALL_OK) return -1;
     if (!psnr_ranking_parse(&r, &cur, &total)) { psnr_msg_free(&r); return -1; }
@@ -2639,13 +2655,13 @@ the board. A name with no score comes back with rank 0, score 0, an empty commen
 /* psnr_util.h, part 12: ranks of a list of names */
 static inline int score_by_names(psnr_client* c, uint32_t board, const char* const* names, uint16_t n, uint32_t* err)
 {
-    static uint8_t body[4 + 2 + 100 * 16];
+    static uint8_t body[4 + 2 + PSNR_RANKING_MAX * 16];
     uint8_t* p;
     psnr_msg r;
     psnr_cursor cur;
     psnr_rank row;
     uint16_t i;
-    if (n > 100) { *err = PSNR_E_BAD_REQUEST; return CALL_ODD; }
+    if (n > PSNR_RANKING_MAX) { *err = PSNR_E_BAD_REQUEST; return CALL_ODD; }
     p = psnr_put16(psnr_put32(body, board), n);
     for (i = 0; i < n; i++) {
         size_t len = strlen(names[i]);
@@ -3473,8 +3489,9 @@ A stream is a rendezvous of two blocking calls on two players.
 2. The server pushes `STREAM_OFFER` (`0xA6`) to B's **control** connection: `stream_id` u32 | `from_user` u32 | `vport` u16
    (10 bytes, no request id). B sees it only by calling `psnr_poll`.
 3. B calls `psnr_stream_accept(c, stream_id, timeout_ms)`: another new TCP connection and `STREAM_ACCEPT` (`0x31`).
-4. The server answers both legs with `STREAM_READY` (`0x96`) and then copies bytes in both directions, without framing,
-   until one side closes. Closing one closes both.
+4. The server answers each leg with `STREAM_READY` (`0x96`). Its entire payload is that leg's four-byte request id.
+   Both helpers check the type, length and echoed id before handing back the socket. A mismatch closes the leg
+   and returns -1. After READY the server copies raw bytes in both directions until either side closes.
 
 `vport` is a 16-bit number that the two sides agree on to say what the stream is for. The server does not interpret it.
 Both calls return a connected **blocking** TCP socket (a `SOCKET` on Windows, a file descriptor elsewhere) as an `int64_t`,

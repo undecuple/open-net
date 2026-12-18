@@ -661,6 +661,7 @@ static void do_connect(psnr_room_kit* r, uint64_t now, int cap)
     }
     psnr_report_rtt(r->c, 1);
     psnr_server_addr(r->c, r->server_ip, &r->server_port);
+    /* HELLO advertises a path to try. A pass requirement can still prevent a link. */
     r->relay_avail = psnr_relay_available(r->c) != 0;
     psnr_punch_packet(r->c, r->punch);
     if (r->cfg.relay == PSNR_ROOM_RELAY_ONLY && !r->relay_avail) { fail(r, PSNR_ROOM_E_NO_RELAY); return; }

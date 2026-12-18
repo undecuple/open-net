@@ -332,11 +332,11 @@ enum { ORDER_HIGHER_IS_BETTER = 0, ORDER_LOWER_IS_BETTER = 1 };
 static inline int score_record(psnr_client* c, uint32_t board, uint8_t order, int64_t score,
                                blob_t comment, uint32_t* rank, uint32_t* err)
 {
-    uint8_t body[4 + 1 + 8 + 2 + 64];
+    uint8_t body[4 + 1 + 8 + 2 + PSNR_SCORE_COMMENT_MAX];
     uint8_t* p = psnr_put32(body, board);
     psnr_msg r;
     int rc;
-    if (comment.n > 64) { *err = PSNR_E_BAD_REQUEST; return CALL_ODD; }
+    if (comment.n > PSNR_SCORE_COMMENT_MAX) { *err = PSNR_E_BAD_REQUEST; return CALL_ODD; }
     *p++ = order;
     p = psnr_put64(p, (uint64_t)score);
     p = put_blob(p, comment);
@@ -357,6 +357,7 @@ static inline int score_top(psnr_client* c, uint32_t board, uint32_t start, uint
     psnr_rank row;
     uint32_t total = 0;
     int rows = 0;
+    if (start == 0 || count > PSNR_RANKING_MAX) { *err = PSNR_E_BAD_REQUEST; return -1; }
     psnr_put16(psnr_put32(psnr_put32(body, board), start), count);
     if (call_ok(c, PSNR_GET_RANKING, body, sizeof body, PSNR_RANKING, &r, err) != CALL_OK) return -1;
     if (!psnr_ranking_parse(&r, &cur, &total)) { psnr_msg_free(&r); return -1; }
@@ -379,13 +380,13 @@ static inline int score_around(psnr_client* c, uint32_t board, uint32_t my_rank,
 /* psnr_util.h, part 12: ranks of a list of names */
 static inline int score_by_names(psnr_client* c, uint32_t board, const char* const* names, uint16_t n, uint32_t* err)
 {
-    static uint8_t body[4 + 2 + 100 * 16];
+    static uint8_t body[4 + 2 + PSNR_RANKING_MAX * 16];
     uint8_t* p;
     psnr_msg r;
     psnr_cursor cur;
     psnr_rank row;
     uint16_t i;
-    if (n > 100) { *err = PSNR_E_BAD_REQUEST; return CALL_ODD; }
+    if (n > PSNR_RANKING_MAX) { *err = PSNR_E_BAD_REQUEST; return CALL_ODD; }
     p = psnr_put16(psnr_put32(body, board), n);
     for (i = 0; i < n; i++) {
         size_t len = strlen(names[i]);

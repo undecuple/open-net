@@ -476,7 +476,11 @@ int  psnr_is_control(const void* buf, size_t len);
 int  psnr_probe_reply(const void* buf, size_t len, uint8_t ip[4], uint16_t* port);
 
 /**
- * @brief Tells whether the relay is available.
+ * @brief Returns the relay hint from HELLO_ACK flag bit 0 for this title.
+ *
+ * This hint stays the same after AUTH. A relay can require a pass even when this returns 1.
+ * For this player's current eligibility, send GET_CAPS again after AUTH and check PSNR_CAP_RELAY
+ * (bit 5) in the result of psnr_caps_parse.
  *
  * The relay, for peers that can't reach each other directly. It is there only
  * if the server runs with -relay.
@@ -490,7 +494,8 @@ int  psnr_probe_reply(const void* buf, size_t len, uint8_t ip[4], uint16_t* port
  *   Streams: when a ROUTE push says a peer takes streams only through the
  *   relay, psnr_stream_connect opens one to it; the peer gets a STREAM_OFFER
  *   push (stream_id u32 | from_user u32 | vport u16) and answers with
- *   psnr_stream_accept. Both return a connected, blocking socket carrying the
+ *   psnr_stream_accept. Each requires STREAM_READY with exactly four bytes echoing
+ *   that leg's request id. Both return a connected, blocking socket carrying the
  *   stream's raw bytes (a SOCKET on Windows, an fd elsewhere), or -1. A nonnegative
  *   timeout_ms bounds the complete TCP connect, setup write and READY reply; fragments
  *   share that one budget, including retries after interrupted waits. A negative
@@ -498,7 +503,7 @@ int  psnr_probe_reply(const void* buf, size_t len, uint8_t ip[4], uint16_t* port
  *   before that budget starts.
  *
  * @param c The connection.
- * @return Nonzero if the server offers the relay (see PSNR_CAP_RELAY), 0 if not.
+ * @return 1 if HELLO_ACK advertised the relay, 0 otherwise (also for NULL).
  */
 int     psnr_relay_available(const psnr_client* c);
 
@@ -941,22 +946,25 @@ int psnr_room_list_parse(const psnr_msg* m, psnr_cursor* c, uint16_t* total);
  */
 int psnr_room_next(psnr_cursor* c, psnr_room* out);
 
+#define PSNR_MEMBER_DATA_MAX 4096 /**< maximum member data in bytes, at join or in SET_MEMBER_DATA */
+
 /**
  * @brief Replaces this player's own member data in a room (Matching2 SetRoomMemberDataInternal).
  *
  * Sends SET_MEMBER_DATA and waits up to timeout_ms for the reply. The other members get a PSNR_MEMBER_DATA push (see
  * psnr_member_data_parse); the sender does not. Later ROOM_JOINED and MEMBER_JOINED messages carry the new data. The
- * blob may be empty, and is limited like the member data given at join (4096 bytes; the server answers PSNR_E_BAD_REQUEST
- * for more), and by the size of the room's ROOM_JOINED reply (PSNR_E_LIMIT, nothing changed). Check
+ * blob may be empty. The server also checks the size of the room's ROOM_JOINED reply (PSNR_E_LIMIT, nothing changed).
+ * A raw psnr_call with an oversized blob still gets PSNR_E_BAD_REQUEST from the server. Check
  * PSNR_CAP_MATCHING2 in GET_CAPS first: a server from before it answers PSNR_E_BAD_REQUEST.
  *
  * @param c          The connection, after HELLO.
  * @param room_id    The room; the caller must be a member (else PSNR_E_NOT_IN_ROOM).
  * @param data       The new member data; may be NULL when len is 0.
- * @param len        Length of data in bytes.
+ * @param len        Length of data in bytes, at most PSNR_MEMBER_DATA_MAX.
  * @param timeout_ms How long to wait for the reply, in milliseconds; 0 or less is refused.
  * @return 0 when the server accepted it, a positive ERROR code from the server, or a negative PSNR_AUTH_E_* value
- *         (PSNR_AUTH_E_ARG for a NULL c, data NULL with len above 0, or a timeout_ms of 0 or less; nothing is sent).
+ *         (PSNR_AUTH_E_ARG for a NULL c, data NULL with len above 0, len over PSNR_MEMBER_DATA_MAX,
+ *         or a timeout_ms of 0 or less). On PSNR_AUTH_E_ARG nothing is sent.
  */
 int psnr_set_member_data(psnr_client* c, uint64_t room_id, const void* data, uint16_t len, int timeout_ms);
 
@@ -1023,7 +1031,8 @@ int psnr_score_recorded_parse(const psnr_msg* m, uint32_t* rank);
 /**
  * @brief Checks a STREAM_READY reply (to a stream leg, PSNR_STREAM_CONNECT or PSNR_STREAM_ACCEPT).
  *
- * It carries nothing after the request id; the reply only says the stream is open.
+ * The frame reader has already moved the four-byte request id into m->req. This checks only
+ * the type and empty remaining body. Compare m->req with the request id separately.
  *
  * @param m The reply.
  * @return 1 ok, 0 bad (it has a payload, or m is not a STREAM_READY reply).
@@ -1254,6 +1263,7 @@ typedef struct {
  * `online` shows what SEARCH_ROOMS and the rooms this client is in show already: it is 1 when the player is in a room with
  * this client, or owns a room that SEARCH_ROOMS would list to it, and in_room_count is the number of such rooms. A player
  * of another title, one who only sits in other people's rooms, and a name nobody uses are all offline (0, 0).
+ * Check c->count against the requested count before iteration, or use psnr_users_parse_count.
  *
  * @param m   The reply.
  * @param c   Receives a cursor to read with psnr_user_next.
@@ -1282,14 +1292,27 @@ typedef struct {
  * With PSNR_CAP_USERS_ROOM in GET_CAPS, GET_USERS may carry one more byte after the names, with bit 0 set (send 1). Each
  * entry is then 26 bytes: the 18 of a plain entry and `room_id u64`, the lowest id of the rooms behind `in_room_count`
  * (rooms the client shares with the player, or the player owns and SEARCH_ROOMS lists to it), so a friends search can join
- * the player's room. A server from before the bit ignores the byte and answers with 18-byte entries: psnr_users_parse
- * accepts those, this function does not.
+ * the player's room. Older servers ignore the byte and send plain entries. This function checks divisibility alone.
+ * Thirteen plain entries and nine extended entries both occupy 234 bytes. Check c->count against the requested count
+ * before iteration, or use psnr_users_parse_count.
  *
  * @param m   The reply.
  * @param c   Receives a cursor to read with psnr_user_room_next.
- * @return 1 ok, 0 bad (also when m is not a USERS reply or its entries are not 26 bytes).
+ * @return 1 for a nonempty USERS body whose length is a multiple of 26, otherwise 0.
  */
 int psnr_users_room_parse(const psnr_msg* m, psnr_cursor* c);
+
+/**
+ * @brief Checks the USERS layout against the original GET_USERS request before iteration.
+ *
+ * If an older server may have ignored the room byte, retry with with_room zero and the same requested count.
+ * @param m         The reply.
+ * @param requested Number of names sent, 1 to 20.
+ * @param with_room Nonzero for 26-byte entries (psnr_user_room_next), zero for plain entries (psnr_user_next).
+ * @param c         Receives the cursor on success.
+ * @return 1 for exactly the requested number of entries in that layout, 0 otherwise.
+ */
+int psnr_users_parse_count(const psnr_msg* m, uint8_t requested, int with_room, psnr_cursor* c);
 
 /**
  * @brief Reads the next entry from a cursor made by psnr_users_room_parse.
@@ -1304,6 +1327,10 @@ int psnr_user_room_next(psnr_cursor* c, psnr_user_room* out);
 
 /** @addtogroup psnr_scores
  *  @{ */
+
+/* Check these before building a request. Raw psnr_send and psnr_call leave field validation to the server. */
+#define PSNR_SCORE_COMMENT_MAX 64 /**< maximum RECORD_SCORE comment in bytes */
+#define PSNR_RANKING_MAX 100      /**< maximum GET_RANKING rows or GET_RANKING_BY_ID names */
 
 /**
  * @brief Decodes a RANKING reply.

@@ -137,11 +137,13 @@ int main(int argc, char** argv)
         assert(psnr_pass_hint(c) == 0);
         hello_token = udp_token(c);
         assert(hello_token != 0);
+        assert(psnr_relay_available(c) == 1);             /* HELLO advertises the relay before sign-in */
         assert((caps_bits(c) & PSNR_CAP_PASS_RELAY) && !(caps_bits(c) & PSNR_CAP_RELAY));
         arguments(c, good, n);
         assert(psnr_auth(c, good, n, 2000) == PSNR_AUTH_OK);
         assert(udp_token(c) == hello_token);               /* no token in the reply: the HELLO one stays */
         assert(caps_bits(c) & PSNR_CAP_RELAY);             /* the relay opens once a pass is accepted */
+        assert(psnr_relay_available(c) == 1);
         psnr_close(c);
     } else if (strcmp(mode, "old") == 0) {
         uint8_t pass[] = "v1.AAAA.BBBB";
