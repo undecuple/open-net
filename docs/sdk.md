@@ -28,7 +28,8 @@ static library and a pkg-config file:
 make -C client PREFIX=/tmp/psnr-prefix install
 ```
 
-This installs `lib/libpsnr.a`, `include/psnr.h`, `include/psnr_app.h` and `lib/pkgconfig/psnr.pc`. `DESTDIR` is
+This installs `lib/libpsnr.a` (the client, the trophy SDK and the pair, lockstep and room kits), the headers `include/psnr.h`,
+`include/psnr_app.h`, `include/psnr_pair.h`, `include/psnr_lockstep.h` and `include/psnr_room.h`, and `lib/pkgconfig/psnr.pc`. `DESTDIR` is
 honored. A `PREFIX` containing a space is not supported. The version in `psnr.pc` is the repository's `VERSION` file, which names the server release; the client has
 no version number of its own yet.
 

@@ -224,16 +224,17 @@ endif()
 target_link_libraries(your_game_target PRIVATE open_net_client)
 ```
 
-**Route 3: `make install`.** This builds `libpsnr.a` (from `psnr.o` and `psnr_app.o`) and `psnr.pc`, and installs
-`lib/libpsnr.a`, `include/psnr.h`, `include/psnr_app.h` and `lib/pkgconfig/psnr.pc`:
+**Route 3: `make install`.** This builds `libpsnr.a` (from `psnr.o`, `psnr_app.o`, `psnr_peer.o` and the pair, lockstep and room
+kits) and `psnr.pc`, and installs `lib/libpsnr.a`, `include/psnr.h`, `include/psnr_app.h`, `include/psnr_pair.h`,
+`include/psnr_lockstep.h`, `include/psnr_room.h` and `lib/pkgconfig/psnr.pc`:
 
 ```sh
 make -C client PREFIX=/tmp/psnr-prefix install
 ```
 
 `DESTDIR` is honored; a `PREFIX` containing a space is not. The version in `psnr.pc` is the repository's `VERSION` file,
-which names the server release: the client has no version number of its own. Be aware that `make` writes `psnr.o`,
-`psnr_app.o`, `libpsnr.a` and `psnr.pc` into `client/` itself, so build in a copy if you want to keep the checkout clean.
+which names the server release: the client has no version number of its own. Be aware that `make` writes the object files, `libpsnr.a` and
+`psnr.pc` into `client/` itself, so build in a copy if you want to keep the checkout clean.
 
 **Route 4: CMake package.** `client/CMakeLists.txt` (CMake 3.13 or newer) builds a static target `psnr`, with the alias
 `psnr::psnr`, from `psnr.c` and `psnr_app.c`. It keeps compiler extensions on (`C_STANDARD 11`, `C_EXTENSIONS ON`), exports a
@@ -340,12 +341,13 @@ Against a fresh 0.9.0 server it prints this (user ids and port will differ):
 
 ```text
 user_id=1 public_ip=127.0.0.1 relay_flag=0
-caps=0x1f version=0.9.0
+caps=0x7f1f version=0.17.0
 0 room(s) in total
 ```
 
-The output above is from 0.9.0. A plain 0.16.0 server reports `caps=0x31f version=0.16.0` (compatibility keys and notices
-are bits 8 and 9); the other lines are the same.
+The output above is from a plain 0.17.0 server; `user_id` counts up from 1 for each connection, so it is higher on a
+server that has seen others. A plain 0.9.0 server reported `caps=0x1f version=0.9.0` and a plain 0.16.0 server `caps=0x31f
+version=0.16.0` (compatibility keys and notices are bits 8 and 9); the other lines are the same.
 
 Read it line by line:
 
@@ -354,8 +356,9 @@ Read it line by line:
 - `public_ip` is the address the server sees you at: `127.0.0.1` on loopback. For an IPv6 client the server reports
   `0.0.0.0`.
 - `relay_flag=0` is bit 0 of HELLO_ACK's flags, the server's "I relay" flag. This server was started without `-relay`.
-- `caps=0x1f` is bits 0 to 4: rooms, scores, room codes, peer keys and probe. Relay (bit 5) and discover (bit 6) are off
-  because the server was started without those flags.
+- `caps=0x7f1f` is bits 0 to 4 (rooms, scores, room codes, peer keys and probe) and bits 8 to 14 (compatibility key, notices,
+  the Matching2 requests, invites, the search filter, the latest score and users with their room). Relay (bit 5) and discover
+  (bit 6) are off because the server was started without those flags.
 - `psnr_call` with `PSNR_GET_CAPS` and no body sends the request and waits for the reply. The reply is freed with
   `psnr_msg_free` even when it is an `ERROR`, and the code of an `ERROR` is `psnr_get32(reply.data)`.
 - `SEARCH_ROOMS` has a body of `start u16` (0-based) and `max u16`. An empty list on a fresh server is normal.
@@ -1349,11 +1352,16 @@ the server answers `CAPS`, a `u32` of bits and a blob with its version text. The
 | `PSNR_CAP_PASS_RELAY` | 7 | `-relay` plus `-require-pass relay`, and the title is not in `-no-peer-titles` and has no `-title-rules` entry with `peer` or `relay` false: the relay needs a pass; a hint |
 | `PSNR_CAP_COMPAT_KEY` | 8 | always, from 0.13.0: `psnr_set_compat_key` is understood and rooms match only players with the same key ([integrating.md](integrating.md#compatibility-keys)) |
 | `PSNR_CAP_NOTICE` | 9 | always, from 0.14.0: the server sends NOTICE pushes (0xA9) to a client that asks with `PSNR_WANT_NOTICE` |
+| `PSNR_CAP_MATCHING2` | 10 | always, after 0.17.0: SET_MEMBER_DATA, GET_ROOMS_EXTERNAL and GET_USERS, and the MEMBER_DATA push |
+| `PSNR_CAP_INVITES` | 11 | always, after 0.17.0: SEND_INVITE, and INVITE pushes to a client that asks with `PSNR_WANT_INVITE` |
+| `PSNR_CAP_SEARCH_FILTER` | 12 | always, after 0.17.0: SEARCH_ROOMS may end with a flags mask and value |
+| `PSNR_CAP_SCORE_LATEST` | 13 | always, after 0.17.0: RECORD_SCORE orders 2 and 3 keep the latest score |
+| `PSNR_CAP_USERS_ROOM` | 14 | always, after 0.17.0: GET_USERS can also return each player's room id |
 
-Bits 10 and up are reserved. A clear bit means "not offered to this player". `GET_CAPS` before HELLO gets `ERROR 7`. Under
+Bits 15 and up are reserved. A clear bit means "not offered to this player". `GET_CAPS` before HELLO gets `ERROR 7`. Under
 `-require-pass connect`, before `AUTH` is accepted `GET_CAPS` shows only bit 7 (or 0) and an empty version. A plain 0.9.0 server
 answered `0x1f` with the version text `0.9.0`; the Python client's `caps()` returns `(31, '0.9.0')` against it. A plain
-0.16.0 server answers `0x31f` (bits 0 to 4, 8 and 9) with `0.16.0`. See
+0.16.0 server answers `0x31f` (bits 0 to 4, 8 and 9) with `0.16.0`, and a plain 0.17.0 server `0x7f1f` (bits 0 to 4 and 8 to 14) with `0.17.0`. See
 [protocol.md 6.3](protocol.md#63-get_caps-0x04) and [api.md](api.md#session).
 
 ### `psnr_relay_available` is not the relay capability
