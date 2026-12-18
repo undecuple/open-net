@@ -475,8 +475,8 @@ player's room limit). ERROR 11 when the room's compatibility key is not the call
 ### 7.3 Order of messages around a join
 
 The joiner's ROOM_JOINED is queued first. Then, in this order: MEMBER_JOINED to each existing member; with `-relay`, ROUTE
-for each pair in both directions; and PEER_KEY for each pair that both sent PEER_AUTH, to both sides. The position of
-PEER_KEY relative to the rest is read from the source (untested).
+for each pair in both directions; and PEER_KEY for each pair that both sent PEER_AUTH, to both sides. A member already in the room receives MEMBER_JOINED, ROUTE and
+PEER_KEY in that order (`TestProtocolLayouts`).
 
 ### 7.4 Member endpoint
 
@@ -840,11 +840,13 @@ being exactly these.
    add a field there. Replies are different: the C client's parse functions (`psnr_room_joined_parse`, `psnr_room_list_parse`,
    `psnr_ranking_parse` and `psnr_caps_parse`) return failure when bytes follow the last entry, so a server MUST NOT grow
    those replies without a capability bit a client has to ask for. This was read from `client/psnr.c`, not run
-   (untested).
-6. **Flags and bits.** Ignore the ones you do not know. HELLO_ACK bits 4 to 7, ROUTE bits 1 to 7, CAPS bits 10 and
+   (untested). The Go client's decoders (`app/internal/client/messages.go`) do the opposite and ignore bytes after the last
+   field; that too was read from the source. A server that grows a reply therefore breaks the C client first.
+6. **Flags and bits.** Ignore the ones you do not know. HELLO_ACK bits 4 to 7, ROUTE bits 1 to 7, CAPS bits 11 and
    up and GET_CAPS `want` bits 1 and up are reserved. CAPS bit 8 and SET_COMPAT_KEY came in 0.13.0, without a protocol
    version change, as point 3 allows. CAPS bit 9 (notice) came in 0.14.0, and so did the GET_CAPS `want` field and
-   the NOTICE push: a server from 0.13.0 or before ignores `want` and never sends NOTICE.
+   the NOTICE push: a server from 0.13.0 or before ignores `want` and never sends NOTICE. CAPS bit 10 (Matching2 calls) came
+   after 0.17.0, with SET_MEMBER_DATA, GET_ROOMS_EXTERNAL, GET_USERS and the MEMBER_DATA push.
 7. **Names are title-scoped.** Two titles never see each other's rooms or boards.
 8. The release marks in api.md ("0.3 on", "after 0.4") name released versions of this server, not protocol numbers.
 
@@ -1003,6 +1005,7 @@ in-process server.
 | Rooms: limits and sizes | `TestBlobLimit`, `TestPlayerRoomLimit`, `TestSetRoomDataReplyLimit`, `TestJoinReplyLimitJoinRoom`, `TestJoinReplyLimitByCode`, `TestJoinReplyLimitRejoin`, `TestJoinedSizeMatchesReply`, `TestSearchReplyFitsPacket`, `TestSearchFirstEntryTooBig` |
 | Rooms: kick, access and codes | `TestRoomKick`, `TestRoomKickDispatchOrder`, `TestInviteOnlyRoom`, `TestRoomAccessErrors`, `TestCodeGuessesCloseTheConnection`, `TestCodeLeavesWithTheRoom`, `TestCodeShape`, `TestCodeMissesCountByAddressAcrossConnections`, `TestAddressCodeMissesExpireWithTheWindow`, `TestAddressCodeMissesAreForgotten` |
 | Rooms: message order | `TestRoomEventsFollowTransitions` |
+| Layouts of the replies and pushes (sizes and fields, with the fixed sizes of section 4 read out of this page) | `TestProtocolLayouts`, `TestProtocolEdgeAnswers` |
 | Peer keys | `TestPeerKeyPair`, `TestPeerKeysPerPair`, `TestPeerKeyNeedsBoth`, `TestPeerKeyLateOptIn`, `TestPeerKeyRepeatAndRejoin`, `TestPeerAuthNeedsHello` |
 | Scores | `TestBoardLimitAnswersSix`, `TestRankingByIDRefusesBeforeReading`, `TestRankingByIDLargeCountWire` |
 | Connection limits and rate | `TestConnLimitPerAddr`, `TestRequestRateLimit`, `TestMaxConnsRefusesBeyondTheTotal`, `TestMaxConnsAndPerAddrCountSeparately`, `TestMaxConnsDefault` |
@@ -1021,13 +1024,8 @@ in-process server.
 
 These are stated above from the source. A client or server MAY rely on them, but a change would not fail a test today.
 
-- A frame with a payload under 4 bytes is dropped silently.
-- RECORD_SCORE `order` values other than 1 act as 0; score names are case-sensitive.
-- HEARTBEAT before HELLO answers ERROR 7; a 1-byte HEARTBEAT body is ignored.
-- An unknown request type answers ERROR 1 after HELLO and ERROR 7 before.
-- GET_RANKING `start` 0 and `count` over 100 answer ERROR 1; a `count` of 0 returns no rows.
-- ROOM_MESSAGE to an absent member or oneself answers OK and delivers nothing.
-- The order of PEER_KEY after MEMBER_JOINED and ROUTE at a join.
+- That the request rate limit counts a frame with a payload under 4 bytes (the silent drop itself is in `TestProtocolEdgeAnswers`).
+- Score names are case-sensitive.
 - The 62-minute bound on pass lifetime and the 65490-byte
   relay payload limit: both are arithmetic over the constants.
 - A stream from a player to themselves.
@@ -1042,6 +1040,8 @@ the PROXY header; the HTTP and admin endpoints; Windows. See also [testing.md](t
 ## 16. What this page does not cover
 
 - The status page, the admin API and `/api/stats`.
+- The xlive listener (`-xlive`), which speaks a different session protocol on its own TCP port; see [xlive.md](xlive.md). Its
+  sessions are rooms of this server, so they count toward the room limits and are never listed to the titles of this protocol.
 - The desktop app's trophy store and local broker.
 - What a title does on top: how it maps its own online calls onto rooms and scores. See [integrating.md](integrating.md).
 - A game's behavior over the relay, or any compatibility with a title, a platform service or a Sony protocol.
