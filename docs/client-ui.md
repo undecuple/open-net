@@ -43,7 +43,8 @@ Enter advances when the fields are valid. A refused save leaves the screen open 
 2. For Play or Both, name the server you play on and type its address and port. Add its status page if you
    know it. A friend or community gives you the address; the screen points to Servers you can try in the
    project documentation. **Check it** asks that address once without saving anything, the same check as
-   **Check without saving**. **Find on my network** asks before broadcasting. **Next** saves the server
+   **Check without saving**. **Find on my network** asks before broadcasting. Choosing **Use** fills the new
+   address and clears the status page and previous result. Press **Check it** to test this server. **Next** saves the server
    without checking it or turning on room watching. When you run the wizard again with servers already
    saved, you can leave the boxes empty and choose one on the next screen.
 3. Choose the game's server: the one from step 2, or another saved server. Name your game and type the full
@@ -134,7 +135,7 @@ a host or making a connection. The doctor contacts only the game address. It lea
 The same button on **Play / connect** checks the saved Play target. Each page shows a checklist. Each line has a word and a
 sign, not only a colour: OK, Check, Problem, Could not tell or Not tried. A line that fails or looks risky says what to
 try. A run takes up to about 15 seconds; it is never repeated on its own, and the answer is kept only in the page and
-dropped when the saved server changes. On Play only, while the boxes hold unsaved edits the button waits and says to press Save &
+cleared when the saved server or the title filter changes. On Play only, while the boxes hold unsaved edits the button waits and says to press Save &
 check server first.
 
 A server can have its own rules for each game, such as whether it relays. So the doctor says hello under a title

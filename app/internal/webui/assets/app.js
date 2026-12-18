@@ -570,6 +570,8 @@
       $('doctor-run').disabled = blocked || !activeServer();
     } else {
       $('doctor-run').disabled = blocked || !state.settings.server || playDirty;
+      // Both typing and opening a room link can change the title on Play.
+      if (currentPage === 'play') renderDoctor();
     }
     text('doctor-dirty', doctorGate(playDirty)); show('doctor-dirty', currentPage === 'play' && playDirty);
     $('use-host').disabled = blocked || state.settings.mode !== 'both' || !state.host.running;
@@ -1151,7 +1153,8 @@
   function doctorTarget() {
     if (currentPage === 'server') return JSON.stringify([serverKey, $('server-title-id').value.trim()]);
     const game = currentPage === 'game' && activeGame();
-    return game ? JSON.stringify([game.name, ref(game), game.title_id, !!gameServer(game)]) : state.settings.server || '';
+    if (game) return JSON.stringify([game.name, ref(game), game.title_id, !!gameServer(game)]);
+    return JSON.stringify(['play', state.settings.server || '', $('play-title-id').value.trim()]);
   }
   function renderDoctor() {
     if (!state) return;
@@ -2276,7 +2279,8 @@
     if (field !== 'play-server') {
       $(field).value = button.dataset.lanUse;
       $(field === 'wizard-address' ? 'wizard-url' : 'server-status-url').value = '';
-      show('preview-result', false);
+      if (field === 'wizard-address') text('wizard-check-result', '');
+      else show('preview-result', false);
       lanMessage = 'Filled in ' + button.dataset.lanUse + ' and cleared the status page. Nothing was saved.';
       renderLan(); $(field).focus(); return;
     }

@@ -2524,3 +2524,51 @@ test('linked server rooms wait for a new list and match both the exact room and 
   assert.equal($('server-linked').hidden, true);
   assert.deepEqual(calls, []);
 });
+
+test('wizard forgets an earlier check when Use selects a discovered server', async () => {
+  const h = libraryHarness(true), {$, click, calls} = h;
+  await reachWizard(h, 2);
+  $('wizard-address').value = 'example.org:12';
+  $('wizard-url').value = 'https://example.org/status';
+  await click('wizard-check');
+  assert.match($('wizard-check-result').textContent, /Server answers/);
+  await click('lan-find');
+  await click('lan-go');
+  calls.length = 0;
+  $('lan-list').querySelector('button').click();
+  assert.equal($('wizard-address').value, '192.0.2.8:5');
+  assert.equal($('wizard-url').value, '');
+  assert.equal($('wizard-check-result').textContent, '');
+  assert.deepEqual(calls, []);
+});
+
+test('changing the Play title clears the old doctor report without making a request', async () => {
+  const {$, click, calls, state, app, pair, page} = libraryHarness();
+  Object.assign(state.settings, pair);
+  app.render(state);
+  page('play').click();
+  await click('doctor-run');
+  assert.equal($('doctor-report').value, 'Example report');
+  assert.deepEqual(calls, [['/api/doctor', {title: ''}]]);
+  $('play-title-id').value = 'TEST00002_00';
+  $('play-title-id').fire('input');
+  assert.equal($('doctor-report').value, '');
+  assert.ok($('doctor-report-box').hidden);
+  assert.equal(calls.length, 1);
+});
+
+test('a late doctor reply cannot replace the prompt after the title changes', async () => {
+  const {$, click, state, app, pair, page} = libraryHarness();
+  Object.assign(state.settings, pair);
+  app.render(state);
+  page('play').click();
+  let finish;
+  app.api.post = () => new Promise(resolve => { finish = resolve; });
+  await click('doctor-run');
+  $('play-title-id').value = 'TEST00002_00';
+  $('play-title-id').fire('input');
+  finish({report: 'Old title'});
+  await settled();
+  assert.equal($('doctor-report').value, '');
+  assert.ok($('doctor-report-box').hidden);
+});
