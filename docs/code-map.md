@@ -74,6 +74,7 @@ sits behind one mutex (`Server.mu`, `server/server.go:90`); the score store has 
 | Sign-in pass | `server/pass.go`: `checkPass`, `handleAuth`, `loadPassKeys`, `reloadPass`, `passAllows` |
 | Caps, peer keys | `server/caps.go` `capsFor`, `getCaps`; `server/peerkey.go` `peerAuth`, `peerKeyPush` |
 | Output queue | `server/output.go`: `clientOutput`, `send`, `writeOutput` (bounded, non-blocking) |
+| Soak test | `server/soak_test.go` (skipped unless `OPEN_NET_SOAK` is set; goroutine, descriptor and heap bounds, see [Testing](testing.md)) |
 | Users with room id | `server/matching2.go` `getUsers` (optional last byte; capability `capUsersRoom`); tests `server/users_room_test.go`, `client/test_matching2.c` |
 | Latest score mode | `server/scores.go` `recordScore` (order 2 and 3), `server/store` `PutLatest`; tests `server/score_latest_test.go`, `store/storetest` "latest score stands", `TestFilePutLatestIsSaved` |
 | Search filter | `server/rooms.go` `searchRooms` (the optional flags mask and value; capability `capSearchFilter`); tests `server/search_filter_test.go` |

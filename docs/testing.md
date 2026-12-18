@@ -88,6 +88,27 @@ limits, the in-flight frame, payload ownership, a legal default-limit peer-key b
 The TCP slow-member test also checks that a client which stops reading is removed while other clients remain usable.
 These checks use synthetic clients and controlled local sockets; real games and router behavior need separate runs.
 
+## Soak test
+
+`server/soak_test.go` runs many players against one in-process server for a chosen time and watches goroutines, open file
+descriptors and heap. It is skipped unless `OPEN_NET_SOAK` holds a Go duration of at least 10 s, so the normal suite is not
+slowed:
+
+```sh
+OPEN_NET_SOAK=10m OPEN_NET_SOAK_LOG=/tmp/soak.csv \
+  systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=2G \
+  go test -count=1 -timeout 30m -run '^TestSoak$' -v ./server
+```
+
+`OPEN_NET_SOAK_WORKERS` sets the players at a time (default 40, over three titles). Each player connects, signs in, makes
+random requests (create, search, join, leave, room data, room message, score, ranking, user lookup) for 1 to 6 seconds, then
+closes, a third of the time with a reset, and connects again. `OPEN_NET_SOAK_LOG` writes one CSV row every 5 seconds.
+The test fails on any unexpected error or reply for the wrong request, on goroutines or descriptors beyond a bound per open
+connection while running, on rooms beyond a bound per player, on a heap that grows by more than 16 MB between the second and
+the last quarter, and, once everyone has left, on any client or room left over or goroutines, descriptors or heap that do not
+return to where they started (descriptors are counted on Linux only). Planted leak checked: a server that forgets one in four
+clients on disconnect is caught.
+
 ## Windows build of the C client (MinGW and Wine)
 
 `scripts/check-mingw.sh` cross-compiles the C client with MinGW-w64 and, when Wine is available, runs its tests. On NixOS:
