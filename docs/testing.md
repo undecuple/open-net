@@ -11,6 +11,7 @@ missing tests, skips, failed builds and timeouts fail the command.
 - [Isolation and cleanup](#isolation-and-cleanup)
 - [Limits](#limits)
 - [Room delivery ordering](#room-delivery-ordering)
+- [Throughput and latency baseline](#throughput-and-latency-baseline)
 - [Windows build of the C client (MinGW and Wine)](#windows-build-of-the-c-client-mingw-and-wine)
 - [Fuzzing the C client](#fuzzing-the-c-client)
 - [Optional fail2ban filter check](#optional-fail2ban-filter-check)
@@ -130,6 +131,61 @@ board must be the ones it gave before. Linux only.
 Planted faults checked: a server that forgets one client in four on disconnect, a stream left in the live list, a score
 file saved with a changed score (both tests), and a `Close` that skips closing one connection in five (client test) are each
 caught.
+## Throughput and latency baseline
+
+`server/bench_test.go` is a Go benchmark of five requests at 1, 10 and 100 clients against an in-process server on
+loopback. `go test` does not run it. Run it under a memory cap with a fixed count, so a run repeats:
+
+```sh
+systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=2G \
+  go test -run '^$' -bench '^BenchmarkServer$' -benchtime 20000x -count 3 ./server
+```
+
+Each sub-benchmark starts a fresh server, connects its clients (not timed), then every client sends requests one after the
+other, as fast as the server answers, until `b.N` have been timed. It reports `ops/s` (timed requests per second of wall
+time) and the `p50-µs` and `p99-µs` of the time from the request being written to its reply being read. The per-connection
+request-rate limit (200 a second by default) is switched off for it; it would close a connection that works at the speed of
+the server. What each one sends:
+
+- **create**: CREATE_ROOM, then the client leaves the room (untimed) so the player-room limit is not reached. The wall time
+  includes that LEAVE_ROOM, so ops/s is for a create-and-leave pair; the latency is the create's.
+- **join**: JOIN_ROOM into one room of 255 seats, all clients into the same room, then a LEAVE_ROOM (untimed, in the wall
+  time). A join answers with the member list and tells the other members, so its cost grows with the clients in the room.
+- **search**: SEARCH_ROOMS for the first 20 of 200 public rooms.
+- **message**: ROOM_MESSAGE of 64 bytes to the other member of the client's own room of two; that member's connection reads and
+  discards what it is sent.
+- **score**: RECORD_SCORE of a random value on one board, from every client.
+
+**Baseline** (host2, a 12-thread Intel Core i5-12500T on Linux, Go 1.27.5, measured at integration commit 2700bec plus the
+benchmark file; the median of 3 runs of 20000 requests, with the range of the three for ops/s). The clients and the server
+share this machine's 12 threads, so the figures at 100 clients include the cost of the load generator.
+
+| Request | Clients | ops/s | ops/s, range of 3 | p50 µs | p99 µs |
+|---|---|---|---|---|---|
+| create | 1 | 22,911 | 21,386-23,748 | 18.3 | 52.6 |
+| create | 10 | 79,030 | 78,862-101,300 | 28.8 | 354 |
+| create | 100 | 58,437 | 55,829-60,172 | 135 | 8,661 |
+| join | 1 | 16,271 | 15,721-18,551 | 26.3 | 72.3 |
+| join | 10 | 15,736 | 15,223-16,811 | 141 | 1,265 |
+| join | 100 | 2,929 | 2,920-2,942 | 12,541 | 68,002 |
+| search | 1 | 12,771 | 12,603-14,229 | 70.8 | 233 |
+| search | 10 | 37,301 | 36,954-37,446 | 87.2 | 1,643 |
+| search | 100 | 34,970 | 34,771-35,355 | 3,006 | 5,321 |
+| message | 1 | 45,879 | 44,294-45,967 | 20.3 | 41.2 |
+| message | 10 | 73,908 | 66,799-84,153 | 134 | 619 |
+| message | 100 | 94,648 | 69,027-96,069 | 745 | 4,955 |
+| score | 1 | 40,439 | 39,689-42,634 | 20.6 | 55.3 |
+| score | 10 | 174,595 | 166,881-213,825 | 31.0 | 269 |
+| score | 100 | 158,442 | 139,354-159,437 | 398 | 3,800 |
+
+The p99 at 10 and 100 clients is mostly queueing: the server answers each connection on its own goroutine and the client
+goroutines compete with them for the same threads. The numbers are for comparing one build with another on one machine, run
+back to back; they are not a promise about any other machine, and a run on a busy machine is not comparable. Spread between
+runs is up to about 20% for the ops/s, and more for message at 10 and 100 clients.
+
+Checked that it measures what it says: a 500 µs sleep planted in the SEARCH_ROOMS handler took search at 1 client from 71 µs
+to 1,191 µs at p50 and from 12,771 to 836 ops/s, and left score at 1 client in the same range (32,010 ops/s in that shorter run of 5000 requests, against 40,439).
+
 
 ## Windows build of the C client (MinGW and Wine)
 

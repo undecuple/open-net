@@ -6,6 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+- Tests: a throughput and latency baseline for the server, `BenchmarkServer` in `server/bench_test.go`: create, join, search, room message and score at 1, 10 and 100 clients, reporting ops/s and p50 and p99 latency. Not run by `go test`; the baseline figures and how to run it are in docs/testing.md.
 - Client (C): `psnr_room.c` copied a member name with `strncpy` into a buffer that was already zeroed, which GCC at `-O3` warned about (output may be truncated); it is now a bounded copy that gives the same bytes. Found by the MinGW build below; the same warning showed on Linux at `-O3`.
 - Tests: `scripts/check-mingw.sh` cross-compiles the C client with MinGW-w64 (every source at five optimisation levels with `-Wall -Wextra -Werror`, and the single header as strict c99) and, when Wine is available, runs eight of the test programs, three of them against a loopback server; docs/testing.md says what is and is not covered.
 - Client (Python): the requests it lacked, so it sends every request on the control connection: `search_rooms` with a flag
