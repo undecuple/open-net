@@ -19,6 +19,9 @@ All notable changes to this project are documented here. The format follows
 - Docs: the public server's page is now open-net.undecuple.com (re-psn.undecuple.com still works as an alias), in the
   README, the documentation index, the public-server page and the rename page. The repository check no longer allows the
   old host name outside the changelog and the rename page.
+- Docs: the README is sorted by reader: Play (the desktop app, installing it, joining a server), Host (quick start,
+  install, configuration, security and privacy), Build (for recomp and game developers, with a list of the client
+  libraries), then the project itself. Its sections moved; none was removed, and the links into it still work.
 - Client: the pair kit could fail a healthy connection at once. A reply or push handled during a step set the punch or
   phase start time after that step had read the clock, and the unsigned elapsed-time check then wrapped around. Direct-only
   pairs failed with `PSNR_PAIR_E_PUNCH`, a host could fail with `PSNR_PAIR_E_SERVER` before its room code arrived, and
