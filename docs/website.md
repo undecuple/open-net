@@ -17,12 +17,26 @@ does not connect to a game server or change its configuration.
 The site has one dark theme and stores nothing in the browser; a theme choice saved by an earlier version of the page is
 removed.
 
+## Docs search
+
+`site/docs/index.html` searches the C client's API, the headings of the guides in `docs/` and the features list. The main
+page links it from its link box (**docs search**) and its Docs section, the other pages from their link boxes, and the
+terminal view's `docs` command lists it first. Each result links to its file on GitHub (`blob/main`, as the site's other
+repository links do). The page has the site's content policy: its script is the file `site/docs/search.js` beside it, the
+catalog is embedded in the page as data and also written as `site/docs/catalog.json`, and nothing is requested from
+another site.
+
+It is the index of [the local documentation index](docs-index.md#on-the-website), built by `tools/site.py` with the header
+scan (no Doxygen), from files Git tracks only and with no proposals, and stamped with `VERSION`, so the output depends only
+on the repository's files. The price: changing a header in `client/`, a heading in `docs/` or the features list makes
+`python3 tools/site.py --check` fail until you run `python3 tools/site.py` and commit `site/docs/` with the change.
+
 ## Contributor checks
 
-`tools/site.py` generates `site/index.html`, `site/action.html`, `site/discuss.html`, `site/data.json` and the footer's Discord badge, `site/discord-badge.svg`
-(drawn from the dark palette; the invite address is `DISCORD_URL` in the script). Edit their repository sources, then regenerate;
+`tools/site.py` generates `site/index.html`, `site/action.html`, `site/discuss.html`, `site/data.json`, the footer's Discord badge, `site/discord-badge.svg`
+(drawn from the dark palette; the invite address is `DISCORD_URL` in the script), and the [docs search](#docs-search) in `site/docs/`. Edit their repository sources, then regenerate;
 `site/style.css`, `site/terminal.js`, `site/action.js`, `site/discuss.js`, `site/nav.js` and `site/favicon.svg` are maintained directly. Each page loads its own script, with no dependencies;
-`action.html` and `discuss.html` also load the shared `nav.js`. Data comes only from the same origin. The one outside
+`action.html`, `discuss.html` and `docs/index.html` also load the shared `nav.js`. Data comes only from the same origin. The one outside
 script is the giscus embed on the discussion page, which `discuss.js` loads only after the visitor presses
 **Load the discussion**.
 
@@ -30,7 +44,7 @@ script is the giscus embed on the discussion page, which `discuss.js` loads only
 python3 tools/features.py --check
 python3 tools/site.py --check
 python3 -m unittest
-node --test tools/terminal.test.js tools/status.test.js tools/status_role.test.js tools/action.test.js tools/discuss.test.js tools/nav.test.js
+node --test tools/terminal.test.js tools/status.test.js tools/status_role.test.js tools/action.test.js tools/discuss.test.js tools/nav.test.js tools/docs_index.test.js
 ```
 
 The optional browser check requires Node 22 or newer and a locally installed Chromium-compatible browser. It adds no

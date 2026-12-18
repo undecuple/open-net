@@ -142,3 +142,24 @@ test('source links are opt-in, and a proposal never points to a released source'
   ui.search('');
   assert.ok(ui.filter('Proposals').every(row => !row.find('a')));
 });
+
+test('the website page: the same script from a file, no proposals, links only to the public repository', () => {
+  const site = path.join(__dirname, '..', 'site', 'docs');
+  const html = fs.readFileSync(path.join(site, 'index.html'), 'utf8');
+  const script = fs.readFileSync(path.join(site, 'search.js'), 'utf8');
+  assert.equal(script, fs.readFileSync(path.join(__dirname, 'docs_index.js'), 'utf8'));
+  assert.ok(!/<script>/.test(html));
+  const ui = load(html, undefined, script);
+  assert.deepEqual(ui.buttons.map(b => b.textContent), ['All', 'API', 'Guides', 'Features']);
+  assert.ok(ui.results.children.length > 0);
+  assert.ok(ui.results.children.every(row => row.className !== 'proposal'));
+  const base = 'https://github.com/undecuple/open-net/blob/main/';
+  for (const row of ui.results.children) {
+    const link = row.find('a');
+    assert.ok(link && link.href.startsWith(base), row.textContent);
+  }
+  const [api] = ui.search('psnr_room_broadcast');
+  assert.match(api.find('a').href, /^https:\/\/github\.com\/undecuple\/open-net\/blob\/main\/client\/psnr_room\.h#L[0-9]+$/);
+  const catalog = JSON.parse(fs.readFileSync(path.join(site, 'catalog.json'), 'utf8'));
+  assert.equal(catalog.revision, fs.readFileSync(path.join(__dirname, '..', 'VERSION'), 'utf8').trim());
+});

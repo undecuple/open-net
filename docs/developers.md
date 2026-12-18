@@ -71,6 +71,7 @@ difference; CI runs it.
 | `docs/features.tsv` (and `ROADMAP.md` tags) | `python3 tools/features.py` | `docs/features.md` |
 | `docs/features.tsv` | `python3 tools/badges.py` | `docs/img/badges/*.svg`, status badges |
 | features, `VERSION`, the README settings table, `CHANGELOG.md`, `go.mod` | `python3 tools/site.py` | `site/index.html`, `site/action.html`, `site/discuss.html`, `site/data.json`, `site/discord-badge.svg` |
+| the public C headers, headings of the tracked guides in `docs/`, features, `VERSION` | `python3 tools/site.py` | `site/docs/index.html`, `site/docs/catalog.json`, `site/docs/search.js` (the [docs search](docs-index.md#on-the-website)) |
 | `docs/art/palette.json`, `VERSION` | `python3 tools/project_facts.py` | `docs/project-facts.svg`, the README's Project Facts label |
 | `docs/art/palette.json`, `docs/art/transcripts/` | `python3 tools/art/make_art.py` | `docs/img/banner.svg`, `banner.png`, `social.png`, `term-*.png`, `tools/art/art.json` |
 

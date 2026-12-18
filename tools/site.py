@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Project website: site/index.html and site/data.json are generated; site/style.css is written by hand.
+"""Project website: site/index.html, site/data.json and the other pages are generated; site/style.css is written by hand.
 
-    python3 tools/site.py            # write site/index.html and site/data.json
+    python3 tools/site.py            # write site/index.html, site/data.json, the other pages and site/docs/
     python3 tools/site.py --check    # write nothing; exit 1 if a file is missing or not what the sources generate
     python3 tools/site.py --root DIR # use another repository root (the tests use this)
 
@@ -12,6 +12,8 @@ Sources, one for each kind of content, so no number or status is copied by hand:
     README.md           the settings table (the one that starts with | Flag | Variable | Default |)
     CHANGELOG.md        the Unreleased section and the latest release
     go.mod              the Go version named in the build steps
+    client/psnr*.h, the tracked docs/*.md and docs/*/*.md, docs/features.tsv
+                        the docs search page, site/docs/ (through tools/docs_index.py: the header scan, no Doxygen)
 
 The page works without script. site/terminal.js (hand-written, no dependencies) turns it into a terminal-style interface when
 it runs; it reads site/data.json from the same origin and nothing else. The page loads nothing from another site (see CSP
@@ -26,6 +28,7 @@ import re
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import docs_index  # noqa: E402
 import features  # noqa: E402
 import site_action  # noqa: E402
 
@@ -34,6 +37,10 @@ OUT_JSON = "site/data.json"
 OUT_ACTION = "site/action.html"
 OUT_DISCUSS = "site/discuss.html"
 OUT_BADGE = "site/discord-badge.svg"
+# The docs search page: the catalog and the search script of tools/docs_index.py, with this site's frame around them.
+OUT_DOCS = "site/docs/index.html"
+OUT_DOCS_JSON = "site/docs/catalog.json"
+OUT_DOCS_JS = "site/docs/search.js"
 CSS = "site/style.css"
 JS = "site/terminal.js"
 ICON = "site/favicon.svg"
@@ -361,6 +368,19 @@ def read_go_version(root):
 
 # ---------------------------------------------------------------- the data file
 
+def build_docs_catalog(root, version):
+    """The docs search page's catalog (JSON text). Deterministic: the C headers are scanned (no Doxygen), the stamp is the
+    version, not a commit, and source links go to the main branch on GitHub, as every other repository link of the site does.
+    Only files Git tracks are listed, and no proposal."""
+    tracked = docs_index.tracked_docs(root)
+    if tracked is None:
+        raise SourceError("the docs page lists only the docs Git tracks; run tools/site.py in a Git checkout")
+    try:
+        return docs_index.catalog(root, revision=version, source_base=f"{REPO_URL}/blob/main", tracked=tracked)
+    except (OSError, ValueError) as e:
+        raise SourceError(f"docs page (tools/docs_index.py): {e}") from e
+
+
 def build_data(root):
     version = read_version(root)
     rows = read_features(root)
@@ -540,10 +560,10 @@ def render_changes(data, w):
             w('</ul>\n')
 
 
-def page_nav():
+def page_nav(up=""):
     """The way back from a page that stands apart from the main page. The link needs no script; the button is shown by site/nav.js
-    only when the reader came from another page of this site."""
-    return ('<nav class="pagenav" aria-label="Return">\n<a class="pn" href="index.html">&larr; Main page</a>\n'
+    only when the reader came from another page of this site. up is "../" on a page in a folder (site/docs/)."""
+    return (f'<nav class="pagenav" aria-label="Return">\n<a class="pn" href="{up}index.html">&larr; Main page</a>\n'
             '<button type="button" class="pn prev-page" hidden>&larr; Previous page</button>\n</nav>\n')
 
 
@@ -584,7 +604,8 @@ def render_page(data):
                  ("repository", f'<a href="{esc(REPO_URL)}">{esc(REPO_URL.split("//", 1)[1])}</a>')],
                 "Sections",
                 [(f"#{slug}", slug) for slug in ("overview", "features", "roadmap", "changes", "settings", "install", "connect",
-                                                 "docs", "credits")] + [("action.html", "in action"), ("discuss.html", "discuss")]))
+                                                 "docs", "credits")]
+                + [("docs/index.html", "docs search"), ("action.html", "in action"), ("discuss.html", "discuss")]))
     w('<main>\n')
 
     w('<section id="overview">\n<h2>Overview</h2>\n')
@@ -637,7 +658,8 @@ def render_page(data):
         w(f'<li>{inline(pt)}</li>\n')
     w(f'</ul>\n<p>{inline(con["client"])}</p>\n</section>\n')
 
-    w('<section id="docs">\n<h2>Docs</h2>\n<ul class="docs">\n')
+    w('<section id="docs">\n<h2>Docs</h2>\n')
+    w('<p><a href="docs/index.html">Search the docs</a>: the C API, every guide heading and the features list in one page.</p>\n<ul class="docs">\n')
     for d in data["docs"]:
         w(f'<li><a href="{esc(d["url"])}">{esc(d["title"])}</a> <span class="note">{esc(d["summary"])}</span></li>\n')
     w(f'</ul>\n<p>Source and issues: <a href="{REPO_URL}">{esc(REPO_URL)}</a>.</p>\n</section>\n')
@@ -686,7 +708,7 @@ def render_action_page(data):
                  ("scenarios", str(len(site_action.SCENARIOS)) + ", simulated")],
                 "Scenarios",
                 [("index.html", "home")] + [(f"#{s['id']}", s["title"].split(":")[0].lower()) for s in site_action.SCENARIOS]
-                + [("discuss.html", "discuss")]))
+                + [("docs/index.html", "docs search"), ("discuss.html", "discuss")]))
     w(page_nav())
     w('<main>\n')
     w('<section id="scenarios">\n<h2>How the pieces talk</h2>\n')
@@ -733,7 +755,7 @@ def render_discuss_page(data):
     w(banner_svg())
     w(banner_side_svg())
     w(top_block([("page", "discussion"), ("version", f"{esc(v)} ({esc(data['stage'])})"), ("thread", "GitHub Discussions, via giscus")],
-                "Pages", [("index.html", "home"), ("action.html", "in action")]))
+                "Pages", [("index.html", "home"), ("action.html", "in action"), ("docs/index.html", "docs search")]))
     w(page_nav())
     w('<main>\n')
     w('<section id="discussion">\n<h2>Discussion</h2>\n')
@@ -749,6 +771,46 @@ def render_discuss_page(data):
     w('<div class="giscus" id="comments"></div>\n')
     w('</section>\n</main>\n')
     w(page_nav())
+    w('<footer>\n')
+    w(f'<p>{esc(UNOFFICIAL)} {esc(AI_LINE)}</p>\n</footer>\n')
+    w('<a class="totop" href="#top"><span aria-hidden="true">&uarr;</span> Top</a>\n</body>\n</html>\n')
+    return "".join(o)
+
+
+def render_docs_page(data, catalog_text):
+    """site/docs/index.html: the search of tools/docs_index.py (its markup, catalog and script) in this site's frame and under its
+    content policy. The script is the file search.js beside it; the catalog is embedded and also written as catalog.json."""
+    v = data["version"]
+    kinds = [r["kind"] for r in json.loads(catalog_text)["records"]]
+    o = []
+    w = o.append
+    w('<!doctype html>\n<!-- Generated by tools/site.py from the repository; do not edit by hand. -->\n')
+    w('<html lang="en">\n<head>\n<meta charset="utf-8">\n')
+    w('<meta name="viewport" content="width=device-width, initial-scale=1">\n')
+    w(f'<meta http-equiv="Content-Security-Policy" content="{esc(CSP)}">\n')
+    w('<meta name="color-scheme" content="dark">\n')
+    w(f'<meta name="description" content="Search the open-net docs: the C client API, the guides and the features list. {esc(UNOFFICIAL)}">\n')
+    w('<title>open-net docs search</title>\n')
+    w('<link rel="icon" href="../favicon.svg" type="image/svg+xml">\n<link rel="stylesheet" href="../style.css">\n'
+      '<script src="search.js" defer></script>\n<script src="../nav.js" defer></script>\n</head>\n<body id="top">\n')
+    w('<a class="skip" href="#search">Skip to the search</a>\n')
+    w(f'<h1 class="sr">open-net docs search, v{esc(v)}, {esc(data["stage"])}</h1>\n')
+    w(banner_svg())
+    w(banner_side_svg())
+    w(top_block([("page", "docs search"), ("version", f"{esc(v)} ({esc(data['stage'])})"),
+                 ("entries", f"{kinds.count('api')} API, {kinds.count('guide')} guide headings, {kinds.count('feature')} features")],
+                "Pages", [("../index.html", "home"), ("../index.html#docs", "docs list"), ("../action.html", "in action"),
+                          ("../discuss.html", "discuss")]))
+    w(page_nav("../"))
+    w('<main>\n<section id="search">\n<h2>Docs</h2>\n')
+    w(f'<p>Search the C client\'s API (the public headers in <code>client/</code>), the headings of the guides in <code>docs/</code> and '
+      f'the features list, as of version {esc(v)}. Each result links to its file on GitHub. The search runs in this page and sends '
+      'nothing.</p>\n')
+    w('<noscript><p class="notice">The search needs script. The same entries are in <a href="catalog.json">catalog.json</a>, and the '
+      'main page has the <a href="../index.html#docs">list of guides</a>.</p></noscript>\n')
+    w(docs_index.search_html(catalog_text))
+    w('</section>\n</main>\n')
+    w(page_nav("../"))
     w('<footer>\n')
     w(f'<p>{esc(UNOFFICIAL)} {esc(AI_LINE)}</p>\n</footer>\n')
     w('<a class="totop" href="#top"><span aria-hidden="true">&uarr;</span> Top</a>\n</body>\n</html>\n')
@@ -812,11 +874,14 @@ def main(argv=None):
         data = build_data(root)
         badge = render_badge(root)
         favicon = render_favicon(root)
-    except SourceError as e:
+        docs_catalog = build_docs_catalog(root, data["version"])
+        docs_script = docs_index.script()
+    except (SourceError, OSError, ValueError) as e:
         print(f"site: problems:\n  - {e}", file=sys.stderr)
         return 1
     outputs = {OUT_HTML: render_page(data), OUT_JSON: render_json(data), OUT_ACTION: render_action_page(data),
-               OUT_DISCUSS: render_discuss_page(data), OUT_BADGE: badge, ICON: favicon}
+               OUT_DISCUSS: render_discuss_page(data), OUT_BADGE: badge, ICON: favicon,
+               OUT_DOCS: render_docs_page(data, docs_catalog), OUT_DOCS_JSON: docs_catalog + "\n", OUT_DOCS_JS: docs_script}
     try:
         guard(outputs)
     except SourceError as e:
@@ -846,7 +911,7 @@ def main(argv=None):
             (root / rel).parent.mkdir(parents=True, exist_ok=True)
             with open(root / rel, "w", encoding="utf-8", newline="\n") as f:
                 f.write(text)
-    print(f"site: {'OK' if a.check else 'wrote ' + OUT_HTML + ', ' + OUT_ACTION + ', ' + OUT_DISCUSS + ', ' + OUT_BADGE + ' and ' + OUT_JSON}: "
+    print(f"site: {'OK' if a.check else 'wrote ' + ', '.join(list(outputs)[:-1]) + ' and ' + list(outputs)[-1]}: "
           f"{len(data['features'])} features, {len(data['settings'])} settings, version {data['version']}")
     return 0
 

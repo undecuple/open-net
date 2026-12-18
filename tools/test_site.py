@@ -11,6 +11,7 @@ import io
 import json
 import pathlib
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -21,6 +22,7 @@ sys.path.insert(0, str(HERE))
 _spec = importlib.util.spec_from_file_location("open_net_site", HERE / "site.py")
 sitegen = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(sitegen)
+import docs_index  # noqa: E402
 import features  # noqa: E402
 import site_action  # noqa: E402
 
@@ -88,6 +90,14 @@ class Fixture:
             p.parent.mkdir(parents=True, exist_ok=True)
             if not p.exists():
                 p.write_text("x\n")
+        # The docs search page: the public C headers (scanned, as the real build does) and a guide with headings. Git must track a
+        # guide for it to be listed.
+        (self.root / "client").mkdir()
+        for header in docs_index.HEADERS:
+            (self.root / header).write_bytes((ROOT / header).read_bytes())
+        (self.root / "docs/guide.md").write_text("# A guide\n\n## Rooms and codes\n\nText.\n", encoding="utf-8")
+        subprocess.run(["git", "-C", str(self.root), "init", "-q"], check=True)
+        subprocess.run(["git", "-C", str(self.root), "add", "docs", "client"], check=True)
 
     def run(self, *args):
         out, err = io.StringIO(), io.StringIO()
@@ -590,6 +600,146 @@ class DiscussPageTest(unittest.TestCase):
         self.assertIn("site/discuss.js is missing", self.f.run("--check")[2])
 
 
+class DocsPageTest(unittest.TestCase):
+    """site/docs/: the docs search of tools/docs_index.py as a page of this site. Generated from tracked files only, the same on every
+    run, stamped with the version, under the site's content policy, with no proposal and no path outside the repository."""
+
+    OUT = (sitegen.OUT_DOCS, sitegen.OUT_DOCS_JSON, sitegen.OUT_DOCS_JS)
+
+    def setUp(self):
+        self.f = Fixture()
+        self.addCleanup(self.f.tmp.cleanup)
+        code, out, err = self.f.run()
+        self.assertEqual(code, 0, err)
+
+    def outputs(self):
+        return {rel: self.f.read(rel) for rel in self.OUT}
+
+    def test_generated_and_checked(self):
+        page = self.f.read(sitegen.OUT_DOCS).decode()
+        catalog = json.loads(self.f.read(sitegen.OUT_DOCS_JSON))
+        self.assertEqual(self.f.read(sitegen.OUT_DOCS_JS), (HERE / "docs_index.js").read_bytes())
+        embedded = re.search(r'<script id="catalog" type="application/json">(.*?)</script>', page, re.S)[1]
+        self.assertEqual(json.loads(embedded), catalog)
+        kinds = {r["kind"] for r in catalog["records"]}
+        self.assertEqual(kinds, {"api", "guide", "feature"})
+        heading = [r for r in catalog["records"] if r.get("heading") == "Rooms and codes"]
+        self.assertEqual([(r["path"], r["anchor"]) for r in heading], [("docs/guide.md", "rooms-and-codes")])
+        # A header change (a line moves) makes --check fail until the site is regenerated.
+        header = self.f.root / "client/psnr_room.h"
+        header.write_bytes(b"\n" + header.read_bytes())
+        code, _, err = self.f.run("--check")
+        self.assertEqual(code, 1)
+        self.assertIn(f"{sitegen.OUT_DOCS_JSON} is not what the sources generate", err)
+        self.assertIn(f"{sitegen.OUT_DOCS} is not what the sources generate", err)
+        self.assertEqual(self.f.run()[0], 0)
+        self.assertEqual(self.f.run("--check")[0], 0)
+        (self.f.root / sitegen.OUT_DOCS_JS).unlink()
+        self.assertIn(f"{sitegen.OUT_DOCS_JS} is missing", self.f.run("--check")[2])
+
+    def test_deterministic_and_stamped_with_the_version(self):
+        first = self.outputs()
+        self.f.run()
+        self.assertEqual(first, self.outputs())
+        catalog = json.loads(first[sitegen.OUT_DOCS_JSON])
+        self.assertEqual(catalog["revision"], "0.1.0")  # VERSION, not a commit
+        text = b"".join(first.values()).decode()
+        self.assertIsNone(re.search(r"\b20[0-9]{2}-[0-9]{2}-[0-9]{2}\b|\b[0-9]{2}:[0-9]{2}:[0-9]{2}\b", text))
+        self.assertIsNone(re.search(r"\b[0-9a-f]{7,40}\b", catalog["revision"]))
+
+    def test_only_tracked_docs_and_no_proposal(self):
+        first = self.outputs()
+        (self.f.root / "docs/private-draft.md").write_text("# Private draft\n", encoding="utf-8")
+        (self.f.root / "docs/sub").mkdir()
+        (self.f.root / "docs/sub/private-draft.md").write_text("# Private draft\n", encoding="utf-8")
+        self.assertEqual(self.f.run()[0], 0)
+        self.assertEqual(first, self.outputs())
+        for rel, data in first.items():
+            self.assertNotIn("Private draft", data.decode(), rel)
+        for root, files in ((self.f.root, first), (ROOT, {rel: (ROOT / rel).read_bytes() for rel in self.OUT})):
+            records = json.loads(files[sitegen.OUT_DOCS_JSON])["records"]
+            self.assertFalse([r for r in records if r["kind"] == "proposal" or "label" in r], root)
+            self.assertNotIn(docs_index.PROPOSAL, files[sitegen.OUT_DOCS].decode(), root)
+            self.assertNotIn('<button value="proposal"', files[sitegen.OUT_DOCS].decode(), root)
+
+    def test_refuses_to_build_outside_a_git_checkout(self):
+        import shutil
+        shutil.rmtree(self.f.root / ".git")
+        code, _, err = self.f.run("--check")
+        self.assertEqual(code, 1)
+        self.assertIn("Git checkout", err)
+
+    def test_no_absolute_paths(self):
+        for root, files in ((self.f.root, self.outputs()), (ROOT, {rel: (ROOT / rel).read_bytes() for rel in self.OUT})):
+            text = b"".join(files.values()).decode()
+            for private in (str(root), str(ROOT), "file:"):
+                self.assertNotIn(private, text, private)
+            # no catalog value is an absolute path (POSIX or Windows)
+            self.assertIsNone(re.search(r'":"(?:/|[A-Za-z]:)', files[sitegen.OUT_DOCS_JSON].decode()))
+            for row in json.loads(files[sitegen.OUT_DOCS_JSON])["records"]:
+                path = row["path"]
+                self.assertFalse(path.startswith("/") or "\\" in path or ".." in path.split("/"), path)
+                self.assertTrue((root / path).is_file(), path)
+
+    def test_csp_scripts_and_no_inline_code(self):
+        page = self.f.read(sitegen.OUT_DOCS).decode()
+        self.assertIn(f'<meta http-equiv="Content-Security-Policy" content="{html.escape(sitegen.CSP)}">', page)
+        self.assertNotIn("&#x27;unsafe", page)
+        self.assertNotIn("giscus", page)
+        self.assertEqual(re.findall(r"<script\b[^>]*>", page),
+                         ['<script src="search.js" defer>', '<script src="../nav.js" defer>',
+                          '<script id="catalog" type="application/json">'])
+        self.assertIsNone(re.search(r"\sstyle=|<style|\son[a-z]+=", page))
+        self.assertEqual(page.count("<h1"), 1)
+        self.assertEqual(page.count('<nav class="pagenav"'), 2)
+        self.assertEqual(page.count('<a class="pn" href="../index.html">&larr; Main page</a>'), 2)
+
+    def test_links_are_relative_or_to_the_public_repository(self):
+        page = self.f.read(sitegen.OUT_DOCS).decode()
+        for attr, url in re.findall(r'\s(href|src)="([^"]*)"', page):
+            self.assertFalse(re.match(r"[a-z][a-z0-9+.-]*:|//", url, re.I), url)
+            self.assertTrue((self.f.root / "site/docs" / url.split("#")[0]).exists() or url.startswith("#"), url)
+        catalog = json.loads(self.f.read(sitegen.OUT_DOCS_JSON))
+        self.assertEqual(catalog["source_base"], features.REPO_URL + "/blob/main")
+        self.assertEqual(features.REPO_URL, "https://github.com/undecuple/open-net")
+
+    def test_the_other_pages_link_to_it(self):
+        index = self.f.read("site/index.html").decode()
+        quick = index.split('<nav class="quick"', 1)[1].split("</nav>", 1)[0]
+        self.assertIn('<a href="docs/index.html">docs search</a>', quick)
+        docs = index.split('<section id="docs">', 1)[1].split("</section>", 1)[0]
+        self.assertIn('<a href="docs/index.html">Search the docs</a>', docs)
+        for rel in ("site/action.html", "site/discuss.html"):
+            self.assertIn('<a href="docs/index.html">docs search</a>', self.f.read(rel).decode(), rel)
+
+    def test_the_command_line_writer_is_not_used_and_still_refuses_the_checkout(self):
+        from unittest import mock
+        with mock.patch.object(docs_index, "build", side_effect=AssertionError("site.py must not call the CLI writer")):
+            self.assertEqual(self.f.run()[0], 0)
+        for out in (ROOT / "site/docs", ROOT / "site/docs-test"):
+            err = io.StringIO()
+            with mock.patch.object(docs_index, "catalog", side_effect=AssertionError("accepted in-tree output")), \
+                    contextlib.redirect_stderr(err), self.assertRaises(SystemExit) as exit_status:
+                docs_index.main(["--no-doxygen", "--out", str(out)])
+            self.assertEqual(exit_status.exception.code, 2)
+            self.assertIn("outside the repository", err.getvalue())
+        self.assertFalse((ROOT / "site/docs-test").exists())
+
+    def test_real_page_script_is_safe(self):
+        js = (ROOT / sitegen.OUT_DOCS_JS).read_text(encoding="utf-8")
+        for bad in ("innerHTML", "outerHTML", "insertAdjacentHTML", "eval(", "new Function", "document.write", "fetch(",
+                    "XMLHttpRequest", "localStorage", "sessionStorage", "document.cookie", "sendBeacon", ".style."):
+            self.assertNotIn(bad, js, bad)
+
+    def test_stylesheet_has_the_search_rules(self):
+        css = (ROOT / "site/style.css").read_text(encoding="utf-8")
+        for sel in (".dsearch input {", ".dsearch .filters button {", '.dsearch .filters button[aria-pressed="true"] {',
+                    ".dsearch #results li {"):
+            self.assertIn(sel, css)
+        button = css.split(".dsearch .filters button {", 1)[1].split("}", 1)[0]
+        self.assertIn("border: 1px solid var(--line)", button)
+
+
 class PlainLayoutTest(unittest.TestCase):
     """The plain pages follow the undecuple page: one block of key and value rows and one of links under the banner, no sticky bar;
     the terminal view hides that block and keeps outlined buttons and tabs."""
@@ -598,7 +748,8 @@ class PlainLayoutTest(unittest.TestCase):
         f = Fixture()
         self.addCleanup(f.tmp.cleanup)
         f.run()
-        self.pages = {rel: f.read(rel).decode() for rel in ("site/index.html", "site/action.html", "site/discuss.html")}
+        self.pages = {rel: f.read(rel).decode() for rel in ("site/index.html", "site/action.html", "site/discuss.html",
+                                                             "site/docs/index.html")}
         self.css = (ROOT / "site/style.css").read_text(encoding="utf-8")
 
     def test_every_page_has_one_hidden_h1_a_key_box_and_a_link_box_and_no_title_bar(self):
