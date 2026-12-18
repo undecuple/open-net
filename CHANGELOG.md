@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+- Client (Go library): eleven more requests, so the app's client now sends every request of the protocol except the two
+  stream legs: `PeerAuth`, `SetCompatKey`, `SetRoomData` (and `SetRoomFlags`), `RoomMessage`, `KickMember`, `SetRoomAccess`,
+  `GetRoomAccess`, `JoinByCode`, `SetMemberData`, `RoomsExternal` and `Users` / `UsersRoom` (the room id of GET_USERS), with
+  `ErrIncompatible` (ERROR 11), the capability constants for bits 3, 8, 10 and 14 and `NormalizeRoomCode`. Each checks its
+  arguments before it sends: a room code that is not 8 symbols of the alphabet is never sent, because the server counts it
+  as a miss and closes the connection after 5; a reply that does not answer what was asked (count, order, names, entry
+  size) is refused. The pushes these requests cause (ROOM_DATA, ROOM_MSG, KICKED, MEMBER_DATA, PEER_KEY) still arrive as
+  `RawPush`. Tested against the built server for every request and each error code it can answer, on decoder bytes the
+  server never sends, and with planted faults.
 - Client (C): typed decoders for the replies and pushes that a game had to read by hand: `psnr_room_access_parse`,
   `psnr_score_recorded_parse`, `psnr_stream_ready_parse`, `psnr_member_joined_parse`, `psnr_member_left_parse`,
   `psnr_room_data_parse`, `psnr_room_msg_parse`, `psnr_kicked_parse`, `psnr_route_parse`, `psnr_peer_key_parse` and
