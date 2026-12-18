@@ -74,6 +74,7 @@ sits behind one mutex (`Server.mu`, `server/server.go:90`); the score store has 
 | Sign-in pass | `server/pass.go`: `checkPass`, `handleAuth`, `loadPassKeys`, `reloadPass`, `passAllows` |
 | Caps, peer keys | `server/caps.go` `capsFor`, `getCaps`; `server/peerkey.go` `peerAuth`, `peerKeyPush` |
 | Output queue | `server/output.go`: `clientOutput`, `send`, `writeOutput` (bounded, non-blocking) |
+| Answer rules | `server/never_trigger_test.go`: every request type from 0x00 to 0xFF answered with its own request id within a second in three states; LeaveRoom answered for any room; a dead host handed to a member the others know in one MEMBER_LEFT; nothing about a room after leaving or a kick; only defined room pushes; refused joins and creates leave no ghost; 64 players answered in milliseconds |
 | Soak tests | `server/soak_test.go` and `app/internal/client/soak_test.go` (skipped unless `OPEN_NET_SOAK` is set; goroutine, descriptor and memory bounds, relay streams, the score file across a restart; see [Testing](testing.md)) |
 | Throughput and latency baseline | `server/bench_test.go` (`BenchmarkServer`: create, join, search, room message and score at 1, 10 and 100 clients; not run by `go test`; figures in [Testing](testing.md)) |
 | Users with room id | `server/matching2.go` `getUsers` (optional last byte; capability `capUsersRoom`); tests `server/users_room_test.go`, `client/test_matching2.c` |
