@@ -219,17 +219,20 @@ func Port(s string) (int, error) {
 
 // Name checks a label: valid UTF-8, printable characters only (no control, format or direction characters), at most
 // MaxNameRunes after trimming spaces. An empty label is allowed; the form then uses the host.
-func Name(s string) (string, error) {
+func Name(s string) (string, error) { return checkLabel(s, "name") }
+
+// checkLabel is Name with the word its refusals use: the name in a link that is read, the label in one that is made.
+func checkLabel(s, word string) (string, error) {
 	if !utf8.ValidString(s) {
-		return "", errors.New("the name is not valid text")
+		return "", errors.New("the " + word + " is not valid text")
 	}
 	s = strings.TrimSpace(s)
 	if utf8.RuneCountInString(s) > MaxNameRunes {
-		return "", errors.New("the name is longer than 64 characters")
+		return "", errors.New("the " + word + " is longer than 64 characters")
 	}
 	for _, r := range s {
 		if !unicode.IsPrint(r) {
-			return "", errors.New("the name has a character that cannot be shown")
+			return "", errors.New("the " + word + " has a character that cannot be shown")
 		}
 	}
 	return s, nil
