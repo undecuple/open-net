@@ -58,7 +58,7 @@ func FuzzPassClaims(f *testing.F) {
 	f.Add("github:0", byte(0), int32(5000), int32(1), false, true, true)
 	f.Add("github:11", byte(1), int32(-4000), int32(60), true, true, false) // expired
 	f.Add("github:11", byte(1), int32(4000), int32(60), true, true, false)  // issued in the future
-	f.Add("github:11", byte(9), int32(0), int32(60), true, true, false)    // connect twice
+	f.Add("github:11", byte(9), int32(0), int32(60), true, true, false)     // connect twice
 	f.Fuzz(func(t *testing.T, sub string, scopes byte, iatOff, life int32, issOK, audOK, cnf bool) {
 		pt := newPassTool(t)
 		pt.cfg.revoked["github:7"] = true
