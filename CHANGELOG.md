@@ -329,6 +329,7 @@ All notable changes to this project are documented here. The format follows
   - `tools/loopback.py` reports its five required tests, not four.
   - The code map names the relay's `watchLeg` and `awaitAcceptOr`, and the lockstep kit's sources and CMake target.
   - The server drops an unused UDP punch constant.
+- CI: `tools/check_conformance.py` has `--require-prefix PACKAGE:PREFIX:MIN`: every top-level test of the package whose name starts with the prefix must pass, none may fail or be skipped, and at least MIN must have passed. The Linux app job uses it for the 14 `TestConformance*` tests of the Go client (invites, search filter, latest score, room data and kick, room access and codes, compatibility key, lookups, peer auth and the older ones), so a new conformance test is held to the same rule without a new `--require` line, and renaming or dropping some of them fails. The Windows job is unchanged.
 - Docs: [docs/windows.md](docs/windows.md) says in plain words what is checked on Windows (CI tests, MSVC compile) and what is not (running the server or the C client, the window and links, a real game, file privacy, signing), with a checklist for a real Windows test run. No code or setting changed.
 - App: clearer wording. The welcome heading is "Connect to a server, run one, or both." Every address box is
   "Game server (host and port)" beside "Status page (optional)". The rooms checkbox says it checks every 30 seconds,

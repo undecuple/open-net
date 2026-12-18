@@ -194,6 +194,7 @@ jobs:
           --require github.com/undecuple/open-net/app/internal/client:TestConformanceRelayRoute
           --require github.com/undecuple/open-net/app/internal/client:TestConformanceErrors
           --require github.com/undecuple/open-net/app/internal/client:TestConformanceHeartbeatReportsRTT
+          --require-prefix github.com/undecuple/open-net/app/internal/client:TestConformance:14
           --require github.com/undecuple/open-net/app/internal/webui:TestUIBootstrapOriginAndReopen
           --require github.com/undecuple/open-net/app/internal/webui:TestUIIntentAndLocalTrophyRoundTrip
           --require github.com/undecuple/open-net/app/internal/webui:TestUIPlayHasBackendDeadline
