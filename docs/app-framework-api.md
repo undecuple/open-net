@@ -66,6 +66,13 @@ with the host's certificate and explicit listener. The service uses direct TLS1.
 account identity from the verified Ed25519 key. Use TLS passthrough rather than an HTTP proxy that terminates client
 authentication. Account registration, friend requests, acceptance, blocks and revocations persist per host.
 
+A `SocialState` holds up to `MaxContacts` (64) entries in each list. A game title reads its friend and block lists into
+arrays of its own with no bounds check, and some titles' arrays are smaller (50 entries for two of the titles read so far,
+100 and 256 for others), so a list given to a title goes through `state.ClampFor(framework.TitleLimits{Friends, Blocked})`
+first: it returns a copy with the friend and block lists cut to the title's sizes (the first entries in account-ID order, so
+the cut is the same each time) and whether it cut anything. `framework.SafeTitleLimits` (50 and 50) is for a title whose
+limits are not known. The request lists (`Incoming`, `Outgoing`) are not cut.
+
 `NewSocialClient(store, SocialClientConfig{Origin: httpsOrigin, Roots: optionalCAPool})` makes no network request.
 `Register`, `State`, `Request`, `Accept`, `Decline`, `Cancel`, `Remove`, `Block` and `Unblock` take a context.
 Clients verify the server CA/hostname; no insecure mode, redirects or environment proxies. Origins have no path

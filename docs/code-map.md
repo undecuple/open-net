@@ -127,7 +127,7 @@ sits behind one mutex (`Server.mu`, `server/server.go:90`); the score store has 
 | Play | `app/internal/launch/launch.go` (`CheckServer`, `CheckTitle`, `CheckRoom`, `Env`: starts a saved game's program with checked `PSNR_*` values, no shell); `detach_*.go`, `inherit_*.go` |
 | Check history | `app/internal/history/history.go` (`Store.Add`, `Samples`, `Forget`: the last Check results per saved server) |
 | Browser fallback | `app/internal/desktop/browser.go` (`OpenBrowser`); `terminal.go` (`Launch`: opens the terminal UI when a Linux desktop starts the app without a terminal) |
-| Framework | `app/framework/`: `store.go` (profiles, trophies), `broker.go` (loopback `RPT1` broker), `archive.go` (encrypted export), `social_client.go` and `social.go` (HTTPS mutual-TLS friends), `types.go` (package doc, shared types), `io.go` (strict JSON decoding) with `io_unix.go`/`io_windows.go` |
+| Framework | `app/framework/`: `store.go` (profiles, trophies), `broker.go` (loopback `RPT1` broker), `archive.go` (encrypted export), `social_limits.go` (`TitleLimits`, `ClampFor`: a list cut to a title's array size), `social_client.go` and `social.go` (HTTPS mutual-TLS friends), `types.go` (package doc, shared types), `io.go` (strict JSON decoding) with `io_unix.go`/`io_windows.go` |
 | Native window | `app/shell/` (Rust, Tauri 2; `src/main.rs`, `build.rs`); shipped as `open-net-window` per `scripts/release-build.sh`, with `THIRD-PARTY-WINDOW.txt` written by `tools/third_party.py` (tested by `tools/test_third_party.py`); the Go programs' licence texts, `THIRD-PARTY-GO.txt`, come from `tools/third_party_go.py` (tested by `tools/test_third_party_go.py`) |
 | Packaging | `app/share/applications/open-net.desktop` |
 | Integration test | `app/integration/framework_test.go` |
