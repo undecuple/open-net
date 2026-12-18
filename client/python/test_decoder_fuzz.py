@@ -587,8 +587,10 @@ def ref_call(data, req):
             if n < 8:
                 return ("value", None), pushes, i
             return ("server", int.from_bytes(p[4:8], "big")), pushes, i
-        else:
+        elif t == 0x94:     # CAPS, the one reply type GET_CAPS may get besides ERROR
             return ("ok", p[4:]), pushes, i
+        else:
+            return ("value", None), pushes, i
 
 
 def run_call(data, req, r):
