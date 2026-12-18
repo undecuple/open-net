@@ -960,8 +960,9 @@ test('one Tab stop and Up, Down, Home, End and Enter navigate visible sidebar co
   assert.equal($('navigation').tag, 'nav');
   assert.ok($('navigation').getAttribute('aria-label'));
   onlyStop(page('home')); page('home').focus();
-  press('End', $('shutdown')); press('ArrowUp', $('nav-words')); press('ArrowUp', page('settings'));
-  press('Home', page('home')); press('ArrowDown', page('play'));
+  press('End', $('shutdown')); press('ArrowDown', $('shutdown')); press('ArrowUp', $('nav-words')); press('ArrowUp', page('settings'));
+  // The arrows stop at the ends of the list rather than wrap round: Home and End are the way to the other end.
+  press('Home', page('home')); press('ArrowUp', page('home')); press('ArrowDown', page('play'));
   $('nav-search').value = 'missing'; $('nav-search').fire('input');
   press('ArrowDown', $('add-game')); press('ArrowDown', $('add-server'));
   press('ArrowDown', page('host')); app.render(state); onlyStop(page('host'));
