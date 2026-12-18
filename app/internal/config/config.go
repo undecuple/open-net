@@ -221,7 +221,7 @@ func checkBool(v string) error {
 }
 func checkSocialOrigin(v string) error {
 	u, err := url.Parse(v)
-	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || u.Opaque != "" || u.RawPath != "" || (u.Path != "" && u.Path != "/") {
+	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || strings.Contains(v, "#") || u.Opaque != "" || u.RawPath != "" || (u.Path != "" && u.Path != "/") {
 		return errors.New("want an HTTPS origin without credentials, path, query or fragment")
 	}
 	return nil

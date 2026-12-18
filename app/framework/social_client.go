@@ -45,7 +45,7 @@ type SocialClient struct {
 
 func validOrigin(origin string) bool {
 	u, err := url.Parse(origin)
-	return err == nil && u.Scheme == "https" && u.Host != "" && u.Hostname() != "" && u.User == nil && u.RawQuery == "" && !u.ForceQuery && u.Fragment == "" && u.RawFragment == "" && (u.Path == "" || u.Path == "/") && u.RawPath == "" && !strings.ContainsAny(origin, "\r\n\t ")
+	return err == nil && u.Scheme == "https" && u.Host != "" && u.Hostname() != "" && u.User == nil && u.RawQuery == "" && !u.ForceQuery && u.Fragment == "" && u.RawFragment == "" && (u.Path == "" || u.Path == "/") && u.RawPath == "" && !strings.ContainsAny(origin, "\r\n\t #")
 }
 func NewSocialClient(store *Store, cfg SocialClientConfig) (*SocialClient, error) {
 	if !validOrigin(cfg.Origin) {
