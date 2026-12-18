@@ -225,6 +225,8 @@ All notable changes to this project are documented here. The format follows
 - Docs: the protocol page's compatibility rules no longer call CAPS bit 10 reserved; it is the Matching2 calls bit, after
   0.17.0. A new test, `TestCapsBitsDocumented`, checks that every bit `server/caps.go` sets has a row in the GET_CAPS table
   and that the reserved range starts above the highest one.
+- Docs: a HELLO_ACK token of 0 (in C, `psnr_pass_hint` 1) means the server wants a sign-in first; a client without a pass
+  treats it as "online play unavailable" instead of retrying. `TestHelloTokenZeroOnlyInConnectMode` pins the rule.
 
 ## [0.17.0] - 2026-12-15
 

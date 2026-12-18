@@ -662,6 +662,13 @@ The flags the C client exposes:
 A plain 0.9.0 server sends `0x06`, or `0x07` with `-relay`. Bits 4 to 7 are reserved: ignore them. See
 [protocol.md 6.1](protocol.md#61-hello-0x01) for the exact fields.
 
+`psnr_connect*` returns a connection even when the server wants a sign-in first. The library does not hand you the token,
+but the server sends a token of 0 only under `-require-pass connect`, and always with bit 3, so `psnr_pass_hint(c) == 1`
+after connecting is the same signal: AUTH is needed before most requests (chapter
+[14](#14-sign-in-passes-and-auth-from-the-client)). A title that has no pass should treat it as "online play unavailable
+on this server" and tell the player, not retry its calls: they get `ERROR 10` (`PSNR_E_PASS`) until the server closes the
+connection 30 seconds after accepting it.
+
 HELLO rules you can rely on:
 
 - HELLO must be the first request. Any other request before it, including `HEARTBEAT`, `GET_CAPS`, `AUTH` and an unknown
@@ -3820,6 +3827,7 @@ return -1.
 - **Treating `-3` as a refusal.** The pass may have been accepted; call again.
 - **Calling AUTH from the frame loop.** `psnr_auth` blocks like `psnr_call`.
 - **Expecting a client that never sends AUTH to work under connect mode.** It is refused on purpose, within 30 seconds.
+  With no pass to send, treat `psnr_pass_hint(c) == 1` (the HELLO_ACK token of 0) as "online play unavailable" at once.
 - **Caching packets across AUTH or a refresh.** Rebuild them.
 - **Sending a pass because the server hinted at one** (see the model above).
 
