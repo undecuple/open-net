@@ -1265,8 +1265,9 @@
     show('wizard-back', index > 0);
     placeLan();
     place('host-invite', wizardScreen === 'share' ? 'wizard-invite' : 'host-invite-slot');
-    if (wizardScreen === 'game') text('wizard-uses', 'Server · ' + wizardServer.saved.server);
-    if (wizardScreen === 'ready') text('wizard-summary', wizardGame.name + ' · ' + wizardServer.saved.server);
+    if (wizardScreen === 'server') show('wizard-saved-note', savedServers().entries.length > 0);
+    if (wizardScreen === 'game') wizardGameServers();
+    if (wizardScreen === 'ready') text('wizard-summary', wizardGame.name + ' · ' + wizardGame.server);
     if (wizardScreen === 'start') {
       show('wizard-host-start', !state.host.running && state.host.available);
       text('wizard-host-note', state.host.running ? 'Your server is already running.' : state.host.available ?
@@ -1284,6 +1285,7 @@
     wizardServer = wizardGame = null;
     $('wizard-mode').value = state.settings.mode || 'play';
     for (const id of ['wizard-server-name', 'wizard-address', 'wizard-url', 'wizard-game-name', 'wizard-program']) $(id).value = '';
+    $('wizard-game-server').value = ''; text('wizard-check-result', '');
     const bind = state.settings.host_address || '';
     $('wizard-scope').value = bind && !localBind(bind) ? 'network' : 'local';
     $('wizard-bind').value = localBind(bind) ? '' : bind;
@@ -1300,9 +1302,21 @@
     render(next);
     return true;
   }
+  // Screen 3 offers the server saved on screen 2 first, then every other saved server.
+  function wizardGameServers() {
+    const select = $('wizard-game-server'), entries = savedServers().entries;
+    const choices = entries.map(s => [JSON.stringify(ref(s)), serverChoiceLabel(s)]);
+    const ids = choices.map(([id]) => id), fresh = wizardServer && JSON.stringify(wizardServer.saved);
+    // A server just saved on screen 2 is chosen; otherwise Back and Next keep the choice made here.
+    const pick = wizardServer?.fresh && ids.includes(fresh) ? fresh : ids.includes(select.value) ? select.value : ids.includes(fresh) ? fresh : ids[0] || '';
+    fillChoices(select, choices, 'Choose a saved server', pick);
+    if (wizardServer) wizardServer.fresh = false;
+  }
   async function wizardSaveServer() {
     const address = $('wizard-address').value.trim();
     const fields = {name: $('wizard-server-name').value, server: address, statusURL: $('wizard-url').value, watching: false};
+    // A player who already saved servers may leave the boxes empty and choose one on the next screen. Nothing is sent.
+    if (!fields.name.trim() && !address && !fields.statusURL.trim() && savedServers().entries.length) return;
     if (!fields.name.trim()) throw new Error('The server name must be 1 to 64 characters.');
     if (!lanPortFrom(address)) throw new Error('Enter a host:port with a port from 1 to 65535.');
     const draft = JSON.stringify(serverFormBody(fields));
@@ -1313,11 +1327,12 @@
     // Adds append. Use the server's normalized address pair, including on a retry.
     const entry = savedServers().entries.at(index);
     if (!entry || entry.name !== fields.name.trim()) throw new Error('The saved server list changed. Check the list before continuing.');
-    wizardServer = {draft, saved: ref(entry)};
+    wizardServer = {draft, saved: ref(entry), fresh: true};
   }
   async function wizardSaveGame() {
-    const server = wizardServer.saved;
-    const fields = {name: $('wizard-game-name').value, server: server.server, statusURL: server.status_url,
+    const server = savedServers().entries.find(s => JSON.stringify(ref(s)) === $('wizard-game-server').value);
+    if (!server) throw new Error('Choose the saved server this game uses.');
+    const fields = {name: $('wizard-game-name').value, server: server.server, statusURL: server.status_url || '',
       player: '', title: '', program: $('wizard-program').value};
     if (!fields.name.trim()) throw new Error('The game name must be 1 to 64 characters.');
     if (!/^(?:\/|[A-Za-z]:[\\/])/.test(fields.program.trim())) throw new Error('Enter the full path of the program Play starts.');
@@ -1325,7 +1340,7 @@
     if (wizardGame?.draft === draft) return;
     const body = gameFormBody(fields, wizardGame?.name);
     render(await api.post('/api/games/add', body));
-    wizardGame = {draft, name: body.name};
+    wizardGame = {draft, name: body.name, server: server.name + ' (' + server.server + ')'};
   }
   function finishWizard(skip) {
     const host = wizardScreen === 'share';
@@ -1375,6 +1390,20 @@
     });
   }
   $('wizard-scope').addEventListener('change', wizardScope);
+  // Check it tries the typed pair once through the same isolated request as Check without saving. It saves nothing and
+  // is the only thing on this screen that contacts the server.
+  $('wizard-check').addEventListener('click', () => action(async () => {
+    const pair = () => ({server: $('wizard-address').value.trim(), status_url: $('wizard-url').value.trim()}), target = pair();
+    if (wizardScreen !== 'server') return null;
+    if (!lanPortFrom(target.server)) throw new Error('Enter a host:port with a port from 1 to 65535.');
+    text('wizard-check-result', 'Checking ' + target.server + '…');
+    let p;
+    try { p = await api.post('/api/play/preview', target); } catch (error) { text('wizard-check-result', ''); throw error; }
+    const same = wizardScreen === 'server' && sameTarget(pair(), target.server, target.status_url);
+    text('wizard-check-result', same ? [target.server, checkWords(p.status), pingWord(p.round_trip_ms), ...failureHints(p)].filter(Boolean).join(' · ') : '');
+    return null;
+  }));
+  for (const id of ['wizard-address', 'wizard-url']) $(id).addEventListener('input', () => text('wizard-check-result', ''));
   $('wizard-host-start').addEventListener('click', () => action(async () => {
     if (wizardScreen !== 'start' || state.host.running || !state.host.available) return;
     const address = state.settings.host_address, publicBind = !localBind(address);

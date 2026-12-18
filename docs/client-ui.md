@@ -41,10 +41,13 @@ Enter advances when the fields are valid. A refused save leaves the screen open 
 
 1. Choose **Play games online**, **Run a server for friends** or **Both**. Choosing starts nothing.
 2. For Play or Both, name the server you play on and type its address and port. Add its status page if you
-   know it. **Find on my network** asks before broadcasting. **Next** saves the server without checking it
-   or turning on room watching.
-3. Name your game and type the full path of a program you trust. **Next** checks the file locally and saves
-   the game with the server from step 2.
+   know it. A friend or community gives you the address; the screen points to Servers you can try in the
+   project documentation. **Check it** asks that address once without saving anything, the same check as
+   **Check without saving**. **Find on my network** asks before broadcasting. **Next** saves the server
+   without checking it or turning on room watching. When you run the wizard again with servers already
+   saved, you can leave the boxes empty and choose one on the next screen.
+3. Choose the game's server: the one from step 2, or another saved server. Name your game and type the full
+   path of a program you trust. **Next** checks the file locally and saves the game.
 4. On **Ready**, press **Next** to open the game page with **Play** focused. The game stays closed until you
    press Play and confirm the program.
 

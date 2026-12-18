@@ -417,13 +417,16 @@
   </div>
   <div id="wizard-server" hidden>
     <p>Next saves this server on this computer. It does not check the address.</p>
+    <p class="muted" id="wizard-saved-note" hidden>Leave these empty to choose one of your saved servers on the next screen.</p>
     <label>Name<input id="wizard-server-name" maxlength="64" autocomplete="off"></label>
     <label>Address (host and port)<input id="wizard-address" maxlength="255" autocomplete="off" placeholder="play.example.org:36100"></label>
     <label>Status page (optional)<input id="wizard-url" maxlength="2048" autocomplete="off"></label>
+    <p class="muted">A friend or community gives you this address. For public servers, see Servers you can try in the project documentation (docs/servers.md). The app never downloads a list.</p>
+    <div class="actions"><button type="button" id="wizard-check" data-mutates>Check it</button><span id="wizard-check-result" role="status" aria-live="polite"></span></div>
     <div id="wizard-lan"></div>
   </div>
   <div id="wizard-game" hidden>
-    <p id="wizard-uses"></p>
+    <label>Server<select id="wizard-game-server"></select></label>
     <label>Game name<input id="wizard-game-name" maxlength="64" autocomplete="off"></label>
     <label>Program (full path)<input id="wizard-program" maxlength="4096" autocomplete="off" spellcheck="false"></label>
     <p>Choose a program you trust. Next checks the file and saves your game. Play asks before the first start.</p>

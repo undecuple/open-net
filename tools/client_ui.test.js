@@ -2427,6 +2427,44 @@ test('wizard network search still waits for Send and Use fills only the wizard a
   assert.deepEqual(calls, [['/api/lan/find', {port: 12}]]);
 });
 
+test('wizard Check it tries only the typed pair and saves nothing; Next never checks', async () => {
+  const h = libraryHarness(true), {$, click, calls} = h;
+  await reachWizard(h, 2); calls.length = 0;
+  const html = fs.readFileSync(path.join(__dirname, '../app/internal/webui/assets/index.html'), 'utf8');
+  assert.match(html.slice(html.indexOf('id="wizard-server"'), html.indexOf('id="wizard-game"')), /friend or community gives you this address\. For public servers, see Servers you can try/);
+  await click('wizard-check');
+  assert.deepEqual(calls, []); assert.match($('wizard-error').textContent, /port/);
+  $('wizard-address').value = ' example.org:12 '; $('wizard-url').value = 'https://example.org/status';
+  await click('wizard-check');
+  assert.deepEqual(calls, [['/api/play/preview', {server: 'example.org:12', status_url: 'https://example.org/status'}]]);
+  assert.match($('wizard-check-result').textContent, /^example\.org:12 · ✓ Server answers/);
+  wizardAt(h, 2, 'Add the server you play on');
+  $('wizard-address').value = 'example.org:13'; $('wizard-address').fire('input');
+  assert.equal($('wizard-check-result').textContent, '');
+  $('wizard-server-name').value = 'East'; calls.length = 0;
+  await click('wizard-next');
+  assert.deepEqual(calls.map(c => c[0]), ['/api/servers/add']);
+});
+
+test('wizard screen 3 offers the new server or another saved one, and a re-run may skip adding a server', async () => {
+  const h = libraryHarness(), {$, click, calls, state, page} = h;
+  state.settings = {mode: 'play', setup_done: true, wizard_seen: true}; h.app.render(state);
+  page('settings').click(); await click('settings-wizard'); await click('wizard-next');
+  wizardAt(h, 2, 'Add the server you play on');
+  assert.equal($('wizard-saved-note').hidden, false);
+  calls.length = 0; await click('wizard-next');
+  wizardAt(h, 3, 'Add your game'); assert.deepEqual(calls, []);
+  const second = state.servers.entries[1];
+  $('wizard-game-server').value = JSON.stringify({server: second.server, status_url: second.status_url || ''});
+  $('wizard-game-name').value = 'Other'; $('wizard-program').value = '/example/other';
+  await click('wizard-next');
+  assert.deepEqual(calls.map(c => c[0]), ['/api/games/add']);
+  assert.equal(calls[0][1].server, second.server);
+  wizardAt(h, 4, 'Ready');
+  await click('wizard-back');
+  assert.equal($('wizard-game-server').value, JSON.stringify({server: second.server, status_url: second.status_url || ''}), 'Back keeps the choice');
+});
+
 test('wizard Host Next never starts a host and a confirmed Start server shows the address to give friends', async () => {
   const h = libraryHarness(true), {$, calls, click} = h;
   $('wizard-mode').value = 'host'; await click('wizard-next');
