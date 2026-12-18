@@ -391,7 +391,7 @@ func TestAdminFailTable(t *testing.T) {
 // A valid token is not delayed while failures pile up from another address. (The flooding address is held to its own
 // share of connections, so some of its requests are closed; that is the point.)
 func TestAdminValidTokenDuringFailures(t *testing.T) {
-	_, _, _, base := startAdmin(t, nil, func(a *adminServer) { a.fail.base, a.fail.max = 50*time.Millisecond, 50*time.Millisecond })
+	_, _, _, base := startAdmin(t, nil, func(a *adminServer) { a.fail.base, a.fail.max = time.Second, time.Second })
 	from := func(ip string) *http.Client {
 		return &http.Client{Transport: &http.Transport{DisableKeepAlives: true,
 			DialContext: (&net.Dialer{LocalAddr: &net.TCPAddr{IP: net.ParseIP(ip)}}).DialContext}}
@@ -418,7 +418,9 @@ func TestAdminValidTokenDuringFailures(t *testing.T) {
 		t.Skipf("cannot dial from 127.0.0.3: %v", err)
 	}
 	resp.Body.Close()
-	if resp.StatusCode != 200 || time.Since(start) > 40*time.Millisecond {
+	// Each refused request waits the full second; the valid one must not wait behind them. Half the penalty leaves
+	// room for a loaded machine and still fails if the valid request was held for the penalty.
+	if resp.StatusCode != 200 || time.Since(start) > 500*time.Millisecond {
 		t.Errorf("valid token during a flood: %d after %v", resp.StatusCode, time.Since(start))
 	}
 	wg.Wait()
