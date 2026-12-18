@@ -275,6 +275,8 @@ frames follow [undecuple/me](https://undecuple.github.io/me/), with Light and Sy
 With `open-net-window` beside it (app archives from v0.8.0 on hold it) the same interface opens in a window of its
 own instead of a browser tab ([the native window](docs/client-ui.md#the-native-window)).
 
+*This screenshot predates the [sidebar](docs/client-ui.md#sidebar). The workspace buttons are now in Settings.*
+
 ![The app's Home page in Both mode: a checked Play target at 127.0.0.1:36100 and the app's own running host at 127.0.0.1:37100, with local trophies and friends below](docs/img/app-overview.png)
 
 Choose **Play / connect** to save/check a remote game server and inspect public snapshots, **Host** to explicitly

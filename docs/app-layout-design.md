@@ -1,8 +1,8 @@
 # Design note: a library-style layout for the desktop client
 
-**Status: Design, not built; decisions taken ([section 8](#8-decisions)).** Nothing here exists in the app yet, and
-no code is written until the maintainers say to start. Sizes of work are ESTIMATEs. It describes the optional
-desktop client in [client-ui.md](client-ui.md) as of this source.
+**Step a is built.** The [sidebar](client-ui.md#sidebar) opens the existing pages and Home stays the start page.
+Steps b to d remain proposals ([decisions](#8-decisions)). Sizes of work are ESTIMATEs. “Today” below describes
+the [desktop client](client-ui.md) before step a.
 
 The maintainers want the desktop client to feel more like a game library: a sidebar that lists your games, one page per
 game with one obvious main action, details tucked into the game, a clear empty state, search and a "+" to add. The model
@@ -416,7 +416,7 @@ friends, the Colours table (the edge mark of the current page and chosen workspa
 
 | Step | What ships | ESTIMATE |
 |---|---|---|
-| a. Navigation shell | Sidebar with search, Games, Servers, Your server and the other pages; the Play / Host / Both buttons move to Settings; game and server rows open the old Play page scrolled to their row; Home and the old pages stay reachable | 2 to 3 days |
+| a. Navigation shell **(built)** | The searchable sidebar opens saved rows and forms on Play. Workspace buttons moved to Settings. Home and all other pages stay reachable. | 2 to 3 days |
 | b. Game page | Game page with Play, server choice, status, rooms, trophies and Details; **+ Add game** with an inline new server; the empty Games page with the setup rows; the start page is the last game | 3 to 4 days |
 | c. Server page | Server page, Servers section page, **+ Add server** with Find on my network and Check without saving; join and add links open the new pages | 2 to 3 days |
 | d. Retire the old tabs | Remove Home and the old Play page once every control is on a new page (the feature map is the checklist); Host page reworked; screenshots and docs | 2 to 3 days |
@@ -441,7 +441,7 @@ A small first-time-user test, run on today's build and again after step b and st
 
 ## 8. Decisions
 
-The maintainers decided these on 2026-12-18. Steps a to d still wait for their go before any code is written.
+The maintainers decided these on 2026-12-18. Only step a has their go.
 
 1. **First run keeps three choices:** Play games, Run a server, or Both.
 2. **The doctor checks the page's own server.** The game and server pages run the connection doctor on their own saved

@@ -6,7 +6,9 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-- Docs: [a design note](docs/app-layout-design.md) for a library-style desktop client layout; a design, nothing is built.
+- Desktop app: the [sidebar](docs/client-ui.md#sidebar) lists saved games and servers. Search by name without contacting
+  a server, jump to a row on Play or open either Add form. The Play, Host and Both buttons moved to Settings. Home
+  stays the start page. This is the first step in the [layout design](docs/app-layout-design.md).
 - **Renamed: re-psn is now open-net.** The repository is `undecuple/open-net`, the server binary `open-net`, the app
   `open-net-app`, settings `OPEN_NET_*`, metrics `open_net_*` and the image `ghcr.io/undecuple/open-net`. Old names keep
   working: `RE_PSN_*` and `PSNR_*` settings and `re-psn://` links until 1.0, `re_psn_*` metrics and the `re-psn` image tags

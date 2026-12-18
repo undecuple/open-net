@@ -26,7 +26,7 @@ Words such as title, online ID, room, push, PROBE, PUNCH, relay and pass are exp
 - [Servers you can try](servers.md) lists addresses that operators share for players to add by hand.
 - [Optional desktop client](client-ui.md): run `open-net-app` to open the Windows/Linux client in its own window when `open-net-window` is installed beside it, otherwise in your browser.
 - [Desktop app](../app/README.md): the optional app for Play, Host or Both, local trophies and authenticated friends.
-- [Design note: a library-style desktop client layout](app-layout-design.md): a design only, nothing is built.
+- [Design note: a library-style desktop client layout](app-layout-design.md): the sidebar is built. The later steps are proposals.
 - [Features](features.md): what open-net does today and what is planned, with the evidence for each row.
 - [Renamed from re-psn](renamed.md): the old names that still work after the rename, and until when.
 

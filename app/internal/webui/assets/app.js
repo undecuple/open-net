@@ -581,26 +581,227 @@
       dialog.showModal();
     });
   }
-  function navigate(page, focus = true) {
+  // Search has its own Tab stop. All the buttons and the glossary summary share one more.
+  const nav = $('navigation'), search = $('nav-search'), home = $('nav-home');
+  const narrow = matchMedia('(max-width: 719px)');
+  let selected = null, tabStop = null, sidebarGames = '', sidebarServers = '';
+  function navItems() {
+    return [...nav.querySelectorAll('button, summary')].filter(b => !b.disabled && !nav.contains(b.closest('[hidden]')));
+  }
+  function setTabStop(button) {
+    if (tabStop) tabStop.tabIndex = -1;
+    tabStop = button;
+    button.tabIndex = 0;
+  }
+  function moveTo(button) {
+    setTabStop(button);
+    button.focus();
+  }
+  function syncNavigation() {
+    const items = navItems(), page = items.find(b => b.dataset.page === currentPage);
+    const current = items.includes(selected) ? selected : page;
+    const homeButton = home.querySelector('button');
+    if (!nav.contains(homeButton)) {
+      if (currentPage === 'home') homeButton.setAttribute('aria-current', 'page');
+      else homeButton.removeAttribute('aria-current');
+    }
+    if (!items.includes(tabStop)) tabStop = current || items[0];
+    for (const b of nav.querySelectorAll('button, summary')) {
+      const index = b === tabStop ? 0 : -1;
+      if (b.tabIndex !== index) b.tabIndex = index;
+      const marked = b.getAttribute('aria-current') === 'page';
+      if (b === current && !marked) b.setAttribute('aria-current', 'page');
+      if (b !== current && marked) b.removeAttribute('aria-current');
+    }
+    const group = current && current.dataset.group;
+    text('sidebar-toggle', $('pages').hidden ? '‹ Back to page' : group ? '‹ ' + group : '≡ Menu');
+  }
+  function sidebarScreen(open) {
+    const list = narrow.matches && open;
+    show('sidebar-toggle', narrow.matches);
+    $('sidebar-toggle').setAttribute('aria-expanded', String(list));
+    show('sidebar', !narrow.matches || list);
+    show('pages', !list);
+    syncNavigation();
+  }
+  function focusPage() {
+    const title = $('page-' + currentPage).querySelector('h1');
+    title.tabIndex = -1;
+    title.focus();
+  }
+  function showPage(page) {
     if (!state) return;
     if (['play', 'trophies', 'friends', 'profile'].includes(page) && !personal(state.settings.mode)) page = 'home';
     if (page === 'host' && !hosting(state.settings.mode)) page = 'home';
     currentPage = page;
     for (const section of document.querySelectorAll('.page')) section.hidden = section.id !== 'page-' + page;
-    for (const button of document.querySelectorAll('.navigation [data-page]')) { if (button.dataset.page === page) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current'); }
     renderInvite(); renderHostStatus();
-    if (focus) { const title = $('page-' + page).querySelector('h1'); title.tabIndex = -1; title.focus(); }
   }
-  const settingFields = {mode: 'setting-mode', theme: 'setting-theme', name: 'setting-name', server: 'setting-server', status_url: 'setting-status-url', social_origin: 'setting-social-origin', social_ca_file: 'setting-social-ca', host_address: 'setting-host-address', host_relay: 'setting-host-relay'};
+  function navigate(page, focus = true, item = null) {
+    showPage(page);
+    selected = tabStop = item;
+    sidebarScreen(false);
+    if (focus) focusPage();
+  }
+  function openRow(group, index, button) {
+    navigate('play', false, button);
+    const row = $(group === 'Games' ? 'games-body' : 'servers-body').rows[index];
+    row.tabIndex = -1;
+    row.focus({preventScroll: true});
+    row.scrollIntoView({block: 'center', inline: 'start'});
+  }
+  // The next visible name (or Add at the end of a list) takes focus after a confirmed removal.
+  function afterRemove(next, list, key, add) {
+    const rows = [...list.children], index = rows.findIndex(li => li.firstChild.dataset.item === key);
+    render(next);
+    if (currentPage !== 'play' || index < 0) return;
+    const following = [...list.children].slice(index).find(li => !li.hidden);
+    sidebarScreen(true);
+    moveTo(following ? following.firstChild : add);
+  }
+  function filterSidebar() {
+    const query = search.value.trim().toLowerCase();
+    let matches = 0;
+    for (const button of nav.querySelectorAll('[data-name]')) {
+      const hide = !button.dataset.name.toLowerCase().includes(query);
+      if (button.parentNode.hidden !== hide) button.parentNode.hidden = hide;
+      if (!hide) matches++;
+    }
+    text('nav-matches', query ? matches + (matches === 1 ? ' match' : ' matches') : '');
+    syncNavigation();
+  }
+  function gameMark(game) {
+    if (!game.server_name) return ['✕ server removed', 'server removed', 'tone-alert'];
+    return game.program ? ['▶ ready', 'ready to play', 'tone-good'] : ['! no program', 'no program', 'tone-warn'];
+  }
+  function serverMark(server) {
+    const check = server.check, status = check.status;
+    const [mark, words] = status === 'reachable' ? ['✓ answers', 'server answers'] :
+      status === 'unavailable' ? ['✕ no answer', 'no answer'] : ['– not checked', 'not checked'];
+    const when = check.checked_at ? ', checked ' + stamp(check.checked_at) : '';
+    return [mark + (server.partner ? ' · rooms' : ''), words + when + (server.partner ? ', watching rooms' : ''), statusTone(status)];
+  }
+  // Keep the same buttons across polls. The table and sidebar use the same order, even when search hides a name.
+  function sidebarRows(list, group, entries, mark) {
+    const old = new Map([...list.children].map(li => [li.firstChild.dataset.item, li]));
+    entries.forEach((entry, index) => {
+      const key = group === 'Games' ? entry.name : JSON.stringify(ref(entry));
+      const li = old.get(key) || node('li'), button = li.firstChild || node('button');
+      old.delete(key);
+      const name = clean(entry.name), [symbol, words, tone] = mark(entry);
+      const label = name + ', ' + words;
+      if (!li.firstChild) {
+        button.type = 'button';
+        button.dataset.group = group;
+        button.dataset.item = key;
+        button.addEventListener('click', () => openRow(group, Number(button.dataset.index), button));
+        li.append(button);
+      }
+      button.dataset.index = String(index);
+      if (button.getAttribute('aria-label') !== label) {
+        button.dataset.name = name;
+        button.setAttribute('aria-label', label);
+        const title = node('span', name, 'nav-name');
+        if (group === 'Games') {
+          const letter = node('span', (Array.from(name)[0] || '?').toUpperCase(), 'nav-letter');
+          letter.setAttribute('aria-hidden', 'true');
+          title.prepend(letter);
+        }
+        button.replaceChildren(title, node('span', symbol, 'nav-mark ' + tone));
+      }
+      if (list.children[index] !== li) list.insertBefore(li, list.children[index] || null);
+    });
+    for (const li of old.values()) li.remove();
+  }
+  function renderSidebar() {
+    // Keep the glossary and Stop app available on first run and during setup, too.
+    const tools = $('nav-tools'), parent = $('workspace').hidden ? $('content') : nav;
+    if (tools.parentNode !== parent) parent.append(tools);
+    const player = personal(state.settings.mode), running = state.host.running;
+    // Host has just Your server and Settings. Home stays reachable beside the brand.
+    if ((player || $('workspace').hidden) && home.parentNode !== nav) nav.insertBefore(home, nav.querySelector('[data-page="play"]'));
+    if ($('workspace').hidden) {
+      $('nav-words').tabIndex = $('shutdown').tabIndex = 0;
+      return;
+    }
+    if (!player && home.parentNode !== $('app-header')) {
+      $('app-header').append(home);
+      home.querySelector('button').tabIndex = 0;
+      search.value = '';
+    }
+    text('nav-host', running ? '● running' : '○ stopped');
+    $('nav-host').className = running ? 'nav-mark tone-good' : 'nav-mark';
+    $('nav-host').parentNode.setAttribute('aria-label', running ? 'Your server, running' : 'Your server, stopped');
+    text('nav-reporting', state.grant.active ? 'Reporting for ' + state.grant.title_id : '');
+    // The Play tables already compare these lists on each poll.
+    const games = player ? gamesKey : '', servers = player ? serversKey : '';
+    if (games !== sidebarGames) sidebarRows($('nav-games'), 'Games', player ? savedGames().entries : [], gameMark);
+    if (servers !== sidebarServers) sidebarRows($('nav-servers'), 'Servers', player ? savedServers().entries : [], serverMark);
+    sidebarGames = games; sidebarServers = servers;
+    if (!player || !nav.contains(selected)) selected = null;
+    filterSidebar();
+  }
+  nav.addEventListener('focusin', event => {
+    if (event.target !== tabStop && navItems().includes(event.target)) setTabStop(event.target);
+  });
+  nav.addEventListener('keydown', event => {
+    const items = navItems(), i = items.indexOf(event.target);
+    if (i < 0) return;
+    const positions = {ArrowUp: Math.max(0, i - 1), ArrowDown: Math.min(items.length - 1, i + 1), Home: 0, End: items.length - 1};
+    if (!Object.hasOwn(positions, event.key)) return;
+    event.preventDefault();
+    moveTo(items[positions[event.key]]);
+  });
+  search.addEventListener('input', filterSidebar);
+  document.addEventListener('keydown', event => {
+    if ($('workspace').hidden || event.ctrlKey || event.metaKey || event.altKey || $('confirm-dialog').open) return;
+    if (event.key === '/' && !event.target.matches('input, textarea, select, [contenteditable]')) {
+      event.preventDefault();
+      sidebarScreen(true);
+      search.focus();
+    } else if (event.key === 'Escape' && (event.target === search || nav.contains(event.target))) {
+      event.preventDefault();
+      search.value = '';
+      filterSidebar();
+    }
+  });
+  $('sidebar-toggle').addEventListener('click', () => {
+    const open = $('sidebar').hidden;
+    sidebarScreen(open);
+    if (open) moveTo(tabStop);
+    else focusPage();
+  });
+  narrow.addEventListener('change', () => sidebarScreen($('sidebar').contains(document.activeElement)));
+  sidebarScreen(false);
+  $('skip').addEventListener('click', event => {
+    if ($('workspace').hidden) return;
+    event.preventDefault();
+    sidebarScreen(false);
+    focusPage();
+  });
+  function bindAdd(button, group, name, editing, reset) {
+    button.dataset.group = group;
+    button.addEventListener('click', async () => {
+      if (editing()) {
+        if (!await confirm('Discard this edit?', 'Opening the add form clears the changes you are editing.', 'Discard edit')) return;
+        reset();
+      }
+      navigate('play', false, button);
+      name.focus();
+    });
+  }
+  bindAdd($('add-game'), 'Games', $('game-name'), () => editingGame, resetGameForm);
+  bindAdd($('add-server'), 'Servers', $('server-name'), () => editingServer, resetServerForm);
+  const settingFields = {theme: 'setting-theme', name: 'setting-name', server: 'setting-server', status_url: 'setting-status-url', social_origin: 'setting-social-origin', social_ca_file: 'setting-social-ca', host_address: 'setting-host-address', host_relay: 'setting-host-relay'};
   function fillSettings(force = false) {
-    if (!settingsDirty || force) { for (const [key, id] of Object.entries(settingFields)) { if (key === 'host_relay') $(id).checked = !!state.settings[key]; else $(id).value = state.settings[key] || (key === 'mode' ? 'play' : key === 'theme' ? 'dark' : ''); } }
+    if (!settingsDirty || force) { for (const [key, id] of Object.entries(settingFields)) { if (key === 'host_relay') $(id).checked = !!state.settings[key]; else $(id).value = state.settings[key] || (key === 'theme' ? 'dark' : ''); } }
     if (!playDirty || force) { $('play-server').value = state.settings.server || ''; $('play-status-url').value = state.settings.status_url || ''; }
     if (!hostDirty || force) { $('host-bind').value = state.settings.host_address || '127.0.0.1:36100'; $('host-relay').checked = !!state.settings.host_relay; }
     text('settings-dirty', settingsDirty ? 'Unsaved edits' : 'Saved');
     syncPicked();
   }
   // setup_done has no form control, so it is carried over here; otherwise saving Settings would reset it.
-  function draftSettings() { const out = {}; for (const [key, id] of Object.entries(settingFields)) out[key] = key === 'host_relay' ? $(id).checked : $(id).value.trim(); out.setup_done = !!state.settings.setup_done; return out; }
+  function draftSettings() { const out = {mode: state.settings.mode}; for (const [key, id] of Object.entries(settingFields)) out[key] = key === 'host_relay' ? $(id).checked : $(id).value.trim(); out.setup_done = !!state.settings.setup_done; return out; }
   async function saveSettings(next, discard = false) {
     let stop = false;
     if (next.mode === 'play' && state.host.running) { if (!await confirm('Stop your owned host?', 'Switching to Play will stop the server this app is hosting. Your separate Play target and local profile are kept.', 'Stop host & switch')) return null; stop = true; }
@@ -1239,7 +1440,7 @@
   }
   async function removeGame(e) {
     if (!await confirm('Remove this game?', e.name + ' is removed from your list. Your saved servers and settings are not changed.', 'Remove')) return null;
-    return api.post('/api/games/remove', {name: e.name});
+    afterRemove(await api.post('/api/games/remove', {name: e.name}), $('nav-games'), e.name, $('add-game'));
   }
   async function clearServerHistory(e) { const next = await api.post('/api/servers/clear-history', ref(e)); message('Cleared the check history of ' + e.name + '. The server stays in your list.'); return next; }
   async function clearAllHistory() { const next = await api.post('/api/servers/clear-history', {all: true}); message('Check history cleared. Your saved servers stay.'); return next; }
@@ -1252,7 +1453,7 @@
   async function removeServer(e) {
     if (!await confirm('Remove this server?', e.name + ' (' + e.server + ') is removed from your list. Nothing else changes.', 'Remove')) return null;
     copyNote('');
-    return api.post('/api/servers/remove', ref(e));
+    afterRemove(await api.post('/api/servers/remove', ref(e)), $('nav-servers'), JSON.stringify(ref(e)), $('add-server'));
   }
   async function checkAllServers() {
     const entries = savedServers().entries; if (!entries.length) { message('Add a server first.'); return null; }
@@ -1287,7 +1488,7 @@
     const title = titles.find(t => t.catalog.title_id === $('trophy-title').value), unlocks = new Map((title && title.unlocks || []).map(u => [u.trophy_id, u]));
     tableRows('trophies-body', title && title.catalog.trophies, 3, 'No catalog yet. Approve a developer catalog below.', t => { const name = node('span', t.name, 'trophy-name'); if (t.description) name.append(node('span', t.description, 'trophy-description')); const u = unlocks.get(t.id); return [name, t.grade, u && u.unlocked ? 'Reported ' + stamp(u.unlocked_at) : 'Locked']; });
     const count = titles.reduce((n, t) => n + (t.unlocks || []).length, 0);
-    text('overview-trophies', count + ' reported'); text('trophy-total', count + ' reported across ' + titles.length + ' titles'); text('nav-trophies', titles.length);
+    text('overview-trophies', count + ' reported'); text('trophy-total', count + ' reported across ' + titles.length + ' titles'); text('nav-trophies', count);
   }
   function renderFriends() {
     const relay = selectedRelay(state), key = JSON.stringify([state.settings.social_origin, relay, !!state.profile]); if (key === friendsKey) return; friendsKey = key;
@@ -1324,9 +1525,6 @@
     for (const e of document.querySelectorAll('[data-host]')) e.hidden = !hosting(mode);
     for (const b of document.querySelectorAll('[data-role]')) b.setAttribute('aria-pressed', String(b.dataset.role === mode));
     text('workspace-label', mode === 'both' ? 'Player + operator workspace' : mode === 'host' ? 'Operator workspace' : 'Player workspace'); text('workspace-badge', mode === 'both' ? 'Both' : mode === 'host' ? 'Host' : 'Play / connect');
-    text('activity-play', 'Play · ' + (state.play.status === 'reachable' ? 'checked / reachable' : state.play.status === 'unavailable' ? 'last check unavailable' : 'not checked'));
-    text('activity-host', 'Host · ' + (state.host.running ? 'running on ' + state.host.address : 'stopped'));
-    text('activity-grant', 'Trophies · ' + (state.grant.active ? 'reporting enabled for ' + state.grant.title_id : 'local service off'));
     text('overview-target', state.settings.server || 'No server selected');
     text('overview-host-tag', hostWord(state.host.running)); $('overview-host-tag').className = state.host.running ? 'tag tone-good' : 'tag'; text('overview-host-address', state.host.address || state.settings.host_address || 'Not configured');
     text('overview-host-note', state.host.message || 'No owned server is running.'); text('host-message', state.host.message || 'No host is running.');
@@ -1337,7 +1535,7 @@
     text('profile-label', profile ? profile.label : 'Local profile'); $('profile-id').value = profile ? profile.account_id : '';
     text('profile-error', state.profile_error || ''); text('restore-note', profile ? 'A profile already exists here. Restore into a new private profile location using the CLI; this interface never replaces it.' : 'Restore into this new, empty profile. Remote registration and friendships are fetched from each relay after authentication.');
     text('grant-message', state.grant.message || (state.grant.active ? 'Game reporting is enabled. Keep this app running; revoke it when finished.' : 'Local game reporting is off.')); show('grant-path', state.grant.active && !!state.grant.path); text('grant-path', state.grant.active ? 'Private descriptor: ' + state.grant.path : '');
-    fillSettings(); fillColours(); renderPlay(); renderAge(); renderPartners(); renderServers(); renderPicker(); renderHistoryAges(); renderHistoryConfirm(); renderGames(); renderGameServers(); renderLan(); renderDoctor(); renderJoin(); renderTrophies(); renderFriends(); navigate(currentPage, false); controls();
+    fillSettings(); fillColours(); renderPlay(); renderAge(); renderPartners(); renderServers(); renderPicker(); renderHistoryAges(); renderHistoryConfirm(); renderGames(); renderGameServers(); renderLan(); renderDoctor(); renderJoin(); renderTrophies(); renderFriends(); showPage(currentPage); controls(); renderSidebar();
     text('bridge-state', 'Private app session · local state updated'); text('bridge-time', new Date().toLocaleTimeString());
   }
   async function readState(initial = false) {
@@ -1496,9 +1694,16 @@
     const body = gameFormBody({name: $('game-name').value, server: e.server, statusURL: e.status_url || '', player: $('game-player').value, title: $('game-title-id').value, program: $('game-program').value, args: argValues(), allowShared: $('game-allow-shared').checked}, editingGame);
     const next = await api.post('/api/games/add', body);
     const saved = ((next && next.games && next.games.entries) || []).find(g => g.name === body.name);
+    const added = !editingGame && saved && currentPage === 'play';
     resetGameForm();
+    if (added) {
+      search.value = '';
+      render(next);
+      const index = next.games.entries.indexOf(saved);
+      openRow('Games', index, $('nav-games').children[index].firstChild);
+    }
     message(saved && saved.program ? 'Saved ' + saved.name + '. Play starts ' + saved.program + '.' : 'Saved ' + body.name + '.');
-    return next;
+    return added ? null : next;
   });
   $('game-edit-cancel').addEventListener('click', () => { resetGameForm(); $('game-name').focus(); });
   $('game-args-add').addEventListener('click', () => {

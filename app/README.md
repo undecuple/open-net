@@ -54,6 +54,12 @@ The app is its own Go 1.26 module, `github.com/undecuple/open-net/app`. The game
 
 ## Play, Host and Both
 
+Choose one of the three cards on first run. To switch later use **Play**, **Host** or **Both** at the top of
+**Settings**. After setup the app opens on **Home**. The [sidebar](../docs/client-ui.md#sidebar) replaces the tabs.
+Search filters saved names locally. A game or server takes you to its row on Play, and **+ Add game** and
+**+ Add server** open the forms there. **Your server** opens Host. In Host alone, **Home** is beside the app
+name. Use **Menu** in a narrow window.
+
 | Workspace | Working actions |
 |---|---|
 | **Play / connect** | Save a remote game target, explicitly check it, view public snapshots and use optional Profile/Trophies/Friends. A check is not a live game session or game configuration adapter. The Play page can also search the local network: after one confirmation the app broadcasts a discovery message to this computer's subnets, lists the servers that answer (up to 16, with the name, player count and version each reports) and fills the Game server box when you press Use. The list is kept in memory only; nothing is saved and the server you chose is not contacted until you press Save & check server. **Run connection doctor** checks the saved game server step by step (name, TCP game port, UDP probe, the address the server sees, whether the router kept the UDP port, and whether the server relays) and gives plain advice and a report to copy; see [client-ui.md](../docs/client-ui.md#connection-doctor). |

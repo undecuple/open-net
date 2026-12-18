@@ -332,7 +332,7 @@ test('every static id that app.js looks up exists in index.html', () => {
   const root = path.join(__dirname, '../app/internal/webui/assets'), html = fs.readFileSync(path.join(root, 'index.html'), 'utf8'), js = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   const ids = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(x => x[1]));
   // Matches $('id'), text('id', ...), show('id', ...), submit('id', ...) and tableRows('id', ...): a quoted literal followed by , or ).
-  // A literal followed by anything else, such as $('page-' + page), is built at run time and is covered by the allow-list below.
+  // A literal followed by anything else, such as $('page-' + currentPage), is built at run time and is covered by the allow-list below.
   const lookup = /(?:\$|\b(?:text|show|submit|tableRows))\(\s*'([a-z][a-z0-9-]*)'\s*[,)]/g;
   const used = new Set([...js.matchAll(lookup)].map(x => x[1]));
   assert.ok(used.size > 50, 'the scan found only ' + used.size + ' ids; the pattern no longer matches the helpers');
@@ -340,11 +340,11 @@ test('every static id that app.js looks up exists in index.html', () => {
   // Ids app.js reads through a variable, so the scan above cannot see them. Each is listed with where it is built.
   const dynamic = [
     ...[...js.matchAll(/'(setting-[a-z-]+)'/g)].map(x => x[1]), // settingFields values, read with $(id) in fillSettings
-    ...[...html.matchAll(/data-page="([a-z]+)"/g)].map(x => 'page-' + x[1]) // navigate() reads $('page-' + page)
+    ...[...html.matchAll(/data-page="([a-z]+)"/g)].map(x => 'page-' + x[1]) // focusPage() reads $('page-' + currentPage)
   ];
   assert.ok(dynamic.length > 8);
   assert.deepEqual(dynamic.filter(id => !ids.has(id)), [], 'dynamically read ids missing from index.html');
-  assert.match(js, /\$\('page-' \+ page\)/); assert.match(js, /const settingFields = \{/);
+  assert.match(js, /\$\('page-' \+ currentPage\)/); assert.match(js, /const settingFields = \{/);
 });
 // The picker lives after app.js's browser-only early return, so these tests cut its source out and run it against a small fake DOM.
 // Each cut is asserted to exist, so a rename fails loudly instead of leaving a test that checks nothing.
@@ -733,6 +733,8 @@ test('Home is the first page, every nav button has its page, and the status word
   const nav = [...html.matchAll(/<button[^>]* data-page="([a-z]+)"[^>]*>/g)].map(m => m[1]);
   for (const page of new Set(nav)) assert.match(html, new RegExp('<section id="page-' + page + '" class="page"'), page);
   assert.ok(nav.includes('home') && !nav.includes('overview'));
+  const sidebar = html.match(/<nav [^>]*aria-label="Workspace sections">([\s\S]*?)<\/nav>/)[1];
+  assert.deepEqual([...sidebar.matchAll(/data-page="([a-z]+)"/g)].map(m => m[1]), ['home', 'play', 'host', 'trophies', 'friends', 'profile', 'settings']);
   assert.doesNotMatch(html, /page-overview|overview-title/);
   assert.match(html, /<button type="button" data-page="home">Home<\/button>/);
   assert.match(js, /currentPage = 'home'/);
@@ -742,6 +744,267 @@ test('Home is the first page, every nav button has its page, and the status word
   assert.equal(ui.statusWord(''), '○ Not checked');
   assert.equal(ui.hostWord(true), '● Running');
   assert.equal(ui.hostWord(false), '○ Not running');
+});
+
+// Exercise the page's own markup, render, event handlers and table order. Leave out only the launch exchange
+// and interval. The small DOM below supports the selectors and native button activation used by these tests.
+function sidebarHarness(mode = 'both', width = 1200) {
+  const root = path.join(__dirname, '../app/internal/webui/assets');
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8'), src = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  const calls = [], ids = new Map();
+  const dataKey = key => key.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+  class Element {
+    constructor(tag) {
+      Object.assign(this, {tag, children: [], dataset: {}, attrs: {}, handlers: {}, value: '', textContent: '', hidden: false});
+    }
+    get firstChild() { return this.children[0]; }
+    get rows() { return this.children; }
+    setAttribute(k, v) { this.attrs[k] = v; }
+    getAttribute(k) { return this.attrs[k] ?? null; }
+    removeAttribute(k) { delete this.attrs[k]; }
+    remove() { if (this.parentNode) this.parentNode.children.splice(this.parentNode.children.indexOf(this), 1); this.parentNode = null; }
+    insertBefore(el, before) {
+      el.remove(); el.parentNode = this;
+      this.children.splice(before ? this.children.indexOf(before) : this.children.length, 0, el);
+    }
+    append(...els) {
+      for (const el of els) {
+        if (typeof el === 'string') this.textContent += el;
+        else if (el.tag === 'fragment') this.append(...el.children);
+        else this.insertBefore(el, null);
+      }
+    }
+    prepend(el) { this.insertBefore(el, this.firstChild); }
+    replaceChildren(...els) { for (const el of [...this.children]) el.remove(); this.append(...els); }
+    contains(el) { return !!el && (el === this || this.contains(el.parentNode)); }
+    matches(selector) {
+      return selector.split(', ').some(part => {
+        if (part.includes(' ')) {
+          const [ancestor, child] = part.split(' ');
+          return this.matches(child) && this.parentNode?.closest(ancestor);
+        }
+        if (part.startsWith('.')) return this.className === part.slice(1);
+        if (part === '[hidden]') return this.hidden;
+        const attr = part.match(/^([a-z]*)\[([\w-]+)(?:="([^"]*)")?\]$/);
+        if (!attr) return this.tag === part;
+        const [, tag, name, value] = attr, actual = name.startsWith('data-') ? this.dataset[dataKey(name)] : this.attrs[name];
+        return (!tag || tag === this.tag) && actual !== undefined && (value === undefined || value === actual);
+      });
+    }
+    closest(selector) { return this.matches(selector) ? this : this.parentNode?.closest(selector); }
+    querySelectorAll(selector) { return this.children.flatMap(el => [...(el.matches(selector) ? [el] : []), ...el.querySelectorAll(selector)]); }
+    querySelector(selector) { return this.querySelectorAll(selector)[0]; }
+    addEventListener(type, fn) { this.handlers[type] = fn; }
+    fire(type, key) {
+      const event = {target: this, key, preventDefault() { this.prevented = true; }};
+      for (let el = this; el; el = el.parentNode) el.handlers[type]?.(event);
+      if (type === 'keydown' && key === 'Enter' && !event.prevented && this.tag === 'button') this.fire('click');
+      return !!event.prevented;
+    }
+    focus() { assert.ok(!this.closest('[hidden]'), 'focus target is visible'); document.activeElement = this; this.fire('focusin'); }
+    scrollIntoView(options) { this.scrolled = options; }
+    reset() { for (const input of this.querySelectorAll('input, select')) input.value = ''; }
+  }
+  const document = new Element('document'), $ = id => ids.get(id);
+  document.getElementById = $;
+  document.createElement = tag => new Element(tag);
+  document.createDocumentFragment = () => new Element('fragment');
+  let parent = document;
+  for (const [, close, tag, attributes] of html.matchAll(/<(\/?)([a-z][\w-]*)\b([^>]*)>/g)) {
+    if (close) { assert.equal(parent.tag, tag); parent = parent.parentNode; continue; }
+    const el = new Element(tag);
+    for (const [, name, value = ''] of attributes.matchAll(/ ([\w-]+)(?:="([^"]*)")?/g)) {
+      el.setAttribute(name, value);
+      if (name === 'id') { ids.set(value, el); el.id = value; }
+      if (name === 'class') el.className = value;
+      if (name === 'hidden') el.hidden = true;
+      if (name.startsWith('data-')) el.dataset[dataKey(name)] = value;
+    }
+    parent.append(el);
+    if (!['meta', 'link', 'input', 'br', 'hr'].includes(tag)) parent = el;
+  }
+  document.documentElement = document.firstChild;
+  const media = new Element('media');
+  const matchMedia = query => {
+    if (query.includes('color-scheme')) return new Element('media');
+    assert.equal(query, '(max-width: 719px)');
+    media.matches = width < 720;
+    return media;
+  };
+  const state = {
+    settings: {mode, setup_done: true}, host: {running: false}, grant: {}, play: {},
+    games: {entries: [{name: 'Amber', server_name: 'East', program: 'demo'}, {name: 'Blue', server_name: 'West'}, {name: 'Cyan'}]},
+    servers: {entries: [
+      {name: 'East', server: 'east.example.org:1', check: {status: 'reachable', checked_at: 1000}, partner: true},
+      {name: 'West', server: 'west.example.org:1', check: {status: 'unavailable'}},
+      {name: 'East', server: 'other.example.org:1', check: {status: 'unchecked'}}
+    ]}
+  };
+  const end = src.indexOf('  (async () => {\n    let offer = null');
+  assert.ok(end > src.indexOf("$('shutdown').addEventListener") && end > 0);
+  const start = new Function('document', 'Node', 'matchMedia', 'fetch', 'module', 'initial',
+    src.slice(0, end).replace('(() => {', 'return (() => {') +
+    'authenticated = true; api = {post: fetch, state: fetch}; render(initial); return {render, draftSettings, afterRemove, api}; })();');
+  const app = start(document, Element, matchMedia, (...args) => calls.push(args), undefined, state);
+  const items = () => $('navigation').querySelectorAll('button, summary').filter(el => !el.closest('[hidden]'));
+  const page = name => document.querySelector('[data-page="' + name + '"]');
+  const games = () => $('nav-games').querySelectorAll('button'), servers = () => $('nav-servers').querySelectorAll('button');
+  return {document, $, state, app, items, page, games, servers, calls, media};
+}
+
+test('sidebar lists every saved game and server with letter marks, status words and one spoken label', () => {
+  const {games, servers, state, app, $, page} = sidebarHarness();
+  assert.deepEqual(games().map(b => b.dataset.name), ['Amber', 'Blue', 'Cyan']);
+  assert.deepEqual(games().map(b => b.firstChild.firstChild.textContent), ['A', 'B', 'C']);
+  assert.deepEqual(games().map(b => b.children[1].textContent), ['▶ ready', '! no program', '✕ server removed']);
+  assert.deepEqual(games().map(b => b.getAttribute('aria-label')), ['Amber, ready to play', 'Blue, no program', 'Cyan, server removed']);
+  assert.deepEqual(servers().map(b => b.dataset.name), ['East', 'West', 'East']);
+  assert.deepEqual(servers().map(b => b.children[1].textContent), ['✓ answers · rooms', '✕ no answer', '– not checked']);
+  assert.match(servers()[0].getAttribute('aria-label'), /^East, server answers, checked .+, watching rooms$/);
+  assert.equal($('nav-host').textContent, '○ stopped');
+  state.host.running = true;
+  app.render(state);
+  assert.equal($('nav-host').textContent, '● running');
+  assert.equal(page('host').getAttribute('aria-label'), 'Your server, running');
+  assert.equal(sidebarHarness('play').page('host').hidden, true);
+});
+
+test('sidebar search filters names only, announces the count, clears with Escape and never fetches', () => {
+  const {items, $, calls, app, state} = sidebarHarness();
+  const names = () => items().filter(b => b.dataset.name).map(b => b.dataset.name);
+  const search = $('nav-search');
+  assert.equal($('game-name').fire('keydown', '/'), false);
+  assert.equal($('home-title').fire('keydown', '/'), true);
+  assert.equal($('nav-matches').getAttribute('role'), 'status');
+  search.value = ' E '; search.fire('input');
+  assert.deepEqual(names(), ['Amber', 'Blue', 'East', 'West', 'East']);
+  assert.equal($('nav-matches').textContent, '5 matches');
+  search.value = 'bL'; search.fire('input'); app.render(state);
+  assert.deepEqual(names(), ['Blue']); assert.equal($('nav-matches').textContent, '1 match');
+  search.value = 'ready'; search.fire('input');
+  assert.deepEqual(names(), []); assert.equal($('nav-matches').textContent, '0 matches');
+  search.fire('keydown', 'Escape');
+  assert.equal(search.value, ''); assert.equal(names().length, 6);
+  assert.deepEqual(calls, []);
+});
+
+test('Host-only sidebar has Your server then Settings, glossary and Stop app, with Home still reachable', () => {
+  const {items, page, $, state, app, games, servers} = sidebarHarness('host');
+  assert.deepEqual(items().map(b => b.dataset.page || b.id), ['host', 'settings', 'nav-words', 'shutdown']);
+  assert.equal(games().length + servers().length, 0);
+  assert.ok($('app-header').contains(page('home')));
+  page('host').fire('click'); assert.equal($('page-host').hidden, false);
+  page('home').fire('click'); assert.equal($('page-home').hidden, false);
+  state.settings.mode = 'both'; app.render(state);
+  assert.equal(games().length + servers().length, 6);
+  assert.ok($('navigation').contains(page('home')));
+});
+
+test('workspace buttons live in Settings and first run only and saving keeps the current mode', () => {
+  const {$, app, state, document} = sidebarHarness('host');
+  for (const id of ['page-settings', 'welcome']) {
+    const buttons = $(id).querySelectorAll('[data-role]');
+    assert.deepEqual(buttons.map(b => b.dataset.role), ['play', 'host', 'both']);
+    assert.deepEqual(buttons.map(b => b.getAttribute('aria-pressed')), ['false', 'true', 'false']);
+    assert.ok(buttons.every(b => b.tag === 'button' && b.handlers.click && b.dataset.mutates !== undefined));
+  }
+  assert.equal(document.querySelectorAll('[data-role]').length, 6);
+  assert.equal($('app-header').querySelectorAll('[data-role]').length, 0);
+  assert.equal(app.draftSettings().mode, 'host');
+  state.settings.mode = ''; app.render(state);
+  assert.equal($('welcome').hidden, false);
+  assert.equal($('app-header').querySelectorAll('[data-page]').length, 0);
+  assert.ok(!$('glossary').closest('[hidden]') && !$('shutdown').closest('[hidden]'));
+});
+
+test('a saved row opens Play and scrolls to and focuses the matching table row, and Add opens each form', async () => {
+  const {games, servers, $, document, calls, app, state} = sidebarHarness();
+  const row = (id, index) => {
+    assert.equal($('page-home').hidden, true); assert.equal($('page-play').hidden, false);
+    const target = $(id).rows[index];
+    assert.equal([...$(id).rows].indexOf(document.activeElement), index);
+    assert.equal(target.tabIndex, -1); assert.equal(target.scrolled.block, 'center');
+  };
+  $('nav-search').value = 'Blue'; $('nav-search').fire('input');
+  games()[1].fire('click'); row('games-body', 1);
+  $('nav-search').fire('keydown', 'Escape');
+  servers()[2].fire('click'); row('servers-body', 2);
+  for (const kind of ['game', 'server']) {
+    $('add-' + kind).fire('click'); assert.equal(document.activeElement, $(kind + '-name'));
+  }
+  const next = {...state, games: {entries: state.games.entries.slice(1)}};
+  app.afterRemove(next, $('nav-games'), 'Amber', $('add-game'));
+  assert.equal(document.activeElement, games()[0]);
+  assert.deepEqual(calls, []);
+  $('add-game').fire('click');
+  $('game-name').value = 'New'; $('game-server').value = '0';
+  app.api.post = (url, body) => {
+    calls.push(url);
+    return {...next, games: {entries: [...next.games.entries, {...body, server_name: 'East'}]}};
+  };
+  $('games-form').fire('submit');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(calls, ['/api/games/add']);
+  row('games-body', 2);
+  assert.equal(games()[2].getAttribute('aria-current'), 'page');
+});
+
+test('one Tab stop and Up, Down, Home, End and Enter navigate visible sidebar controls', () => {
+  const {items, page, $, document, app, state} = sidebarHarness();
+  const onlyStop = b => assert.deepEqual(items().filter(item => item.tabIndex === 0).map(item => item.id || item.dataset.page), [b.id || b.dataset.page]);
+  const press = (key, b) => {
+    assert.equal(document.activeElement.fire('keydown', key), true);
+    assert.equal(items().indexOf(document.activeElement), items().indexOf(b));
+    onlyStop(b);
+  };
+  assert.equal($('navigation').tag, 'nav');
+  assert.ok($('navigation').getAttribute('aria-label'));
+  onlyStop(page('home')); page('home').focus();
+  press('End', $('shutdown')); press('ArrowUp', $('nav-words')); press('ArrowUp', page('settings'));
+  press('Home', page('home')); press('ArrowDown', page('play'));
+  $('nav-search').value = 'missing'; $('nav-search').fire('input');
+  press('ArrowDown', $('add-game')); press('ArrowDown', $('add-server'));
+  press('ArrowDown', page('host')); app.render(state); onlyStop(page('host'));
+  document.activeElement.fire('keydown', 'Enter');
+  assert.equal(document.activeElement, $('host-title'));
+});
+
+test('the narrow window toggle swaps screens and returns focus to the selected item', () => {
+  const {games, $, document, media, state, app} = sidebarHarness('both', 719);
+  const css = fs.readFileSync(path.join(__dirname, '../app/internal/webui/assets/app.css'), 'utf8');
+  assert.match(css, /@media\(max-width:719px\)\{\s*\.workspace\{display:block\}/);
+  const toggle = $('sidebar-toggle');
+  function screen(list) {
+    assert.equal(toggle.hidden, false); assert.equal(toggle.getAttribute('aria-expanded'), String(list));
+    assert.equal($('sidebar').hidden, !list); assert.equal($('pages').hidden, list);
+  }
+  screen(false); toggle.fire('click'); screen(true);
+  games()[1].fire('click'); screen(false); assert.equal(toggle.textContent, '‹ Games');
+  app.render(state); toggle.fire('click'); screen(true);
+  assert.equal(document.activeElement, games()[1]);
+  toggle.fire('click'); screen(false);
+  $('play-title').fire('keydown', '/'); screen(true);
+  assert.equal(document.activeElement, $('nav-search'));
+  media.matches = false; media.fire('change');
+  assert.ok(toggle.hidden && !$('sidebar').hidden && !$('pages').hidden);
+  assert.equal(sidebarHarness('play', 720).$('sidebar-toggle').hidden, true);
+});
+
+test('aria-current marks just the open sidebar destination through navigation, filtering and refresh', () => {
+  const {games, servers, page, $, app, state, document} = sidebarHarness();
+  function current(button) {
+    const marked = document.querySelectorAll('[aria-current="page"]');
+    assert.equal(marked.length, 1);
+    assert.equal(marked[0], button);
+  }
+  current(page('home')); games()[1].fire('click'); current(games()[1]);
+  app.render(state); current(games()[1]);
+  $('nav-search').value = 'West'; $('nav-search').fire('input'); current(page('play'));
+  servers()[1].fire('click'); current(servers()[1]);
+  state.servers.entries[1].check.status = 'reachable'; app.render(state); current(servers()[1]);
+  for (const name of ['settings', 'profile', 'friends', 'trophies', 'host', 'play', 'home']) {
+    page(name).fire('click'); current(page(name)); assert.equal($('page-' + name).hidden, false);
+  }
 });
 
 test('saved-server status and ping words carry a tone and never rely on colour', () => {

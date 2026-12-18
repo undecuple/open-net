@@ -9,25 +9,15 @@
   <script defer src="/app.js"></script>
 </head>
 <body>
-<a class="skip" href="#content">Skip to workspace</a>
+<a id="skip" class="skip" href="#content">Skip to workspace</a>
 <div class="app-shell">
-  <header class="app-header">
+  <header class="app-header" id="app-header">
     <a class="brand" href="/" aria-label="open-net home"><span class="brand-mark" aria-hidden="true">&gt;_</span><strong>open-net</strong><span class="brand-caption">your network</span></a>
     <span class="version" id="version">optional desktop client</span>
-    <div class="role-switch" role="group" aria-label="Workspace">
-      <button type="button" data-role="play" data-mutates>Play <span>connect</span></button>
-      <button type="button" data-role="host" data-mutates>Host</button>
-      <button type="button" data-role="both" data-mutates>Both</button>
-    </div>
-    <button type="button" class="quiet" id="refresh-state">Refresh local view</button>
   </header>
 
   <div id="error" class="notice error" role="alert" hidden></div>
   <div id="notice" class="notice" role="status" hidden></div>
-  <div class="activity" aria-label="Service activity">
-    <span id="activity-play">Play · not checked</span><span id="activity-host">Host · stopped</span><span id="activity-grant">Trophies · local service off</span>
-    <button type="button" class="text-button" id="shutdown" data-mutates>Stop app</button>
-  </div>
 
   <main id="content" tabindex="-1">
     <section id="welcome" class="welcome" aria-labelledby="welcome-title" hidden>
@@ -52,21 +42,35 @@
     </section>
 
     <div id="workspace" class="workspace" hidden>
-      <nav class="navigation" aria-label="Workspace sections">
-        <span class="nav-label">WORKSPACE</span>
-        <button type="button" data-page="home">Home</button>
-        <button type="button" data-page="play" data-personal>Play / connect</button>
-        <button type="button" data-page="host" data-host>Host server</button>
-        <span class="nav-label" data-personal>YOUR EXTRAS</span>
-        <button type="button" data-page="trophies" data-personal>Trophies <span id="nav-trophies" class="nav-count">0</span></button>
-        <button type="button" data-page="friends" data-personal>Friends <span id="nav-friends" class="nav-count">0</span></button>
-        <button type="button" data-page="profile" data-personal>Profile &amp; backup</button>
-        <span class="nav-label">PREFERENCES</span>
-        <button type="button" data-page="settings">Settings</button>
-        <div class="nav-note">Local app.<br>Your games connect directly.</div>
-      </nav>
+      <button type="button" id="sidebar-toggle" aria-controls="sidebar" aria-expanded="false" hidden>≡ Menu</button>
+      <div id="sidebar" class="sidebar">
+        <label class="nav-search">Search games and servers
+          <input id="nav-search" type="search" autocomplete="off" placeholder="Search by name  /" aria-describedby="nav-matches">
+        </label>
+        <p id="nav-matches" class="muted" role="status"></p>
+        <nav id="navigation" class="navigation" aria-label="Workspace sections">
+          <h2 class="nav-label">Workspace</h2>
+          <div id="nav-home"><button type="button" data-page="home">Home</button></div>
+          <button type="button" data-page="play" data-personal>Play / connect</button>
+          <div data-personal>
+            <h2 class="nav-label" id="nav-games-title">Games</h2>
+            <ul id="nav-games" aria-labelledby="nav-games-title"></ul>
+            <button type="button" id="add-game">+ Add game</button>
+            <h2 class="nav-label" id="nav-servers-title">Servers</h2>
+            <ul id="nav-servers" aria-labelledby="nav-servers-title"></ul>
+            <button type="button" id="add-server">+ Add server</button>
+          </div>
+          <button type="button" data-page="host" data-host>Your server <span id="nav-host"></span></button>
+          <h2 class="nav-label nav-rule">More</h2>
+          <button type="button" data-page="trophies" data-personal>Trophies <span id="nav-trophies" class="nav-count">0</span></button>
+          <p id="nav-reporting" class="muted" data-personal></p>
+          <button type="button" data-page="friends" data-personal>Friends <span id="nav-friends" class="nav-count">0</span></button>
+          <button type="button" data-page="profile" data-personal>Profile &amp; backup</button>
+          <button type="button" data-page="settings">Settings</button>
+        </nav>
+      </div>
 
-      <div class="pages">
+      <div class="pages" id="pages" tabindex="-1">
         <section id="page-home" class="page" aria-labelledby="home-title">
           <div class="page-heading"><div><p class="eyebrow" id="workspace-label">Your workspace</p><h1 id="home-title">Your workspace.</h1></div><span class="badge" id="workspace-badge">Local</span></div>
           <p class="lede">Your game connection, local host and personal extras each have their own controls.</p>
@@ -192,8 +196,16 @@
 
         <section id="page-settings" class="page" aria-labelledby="settings-title" hidden>
           <div class="page-heading"><div><p class="eyebrow">Preferences</p><h1 id="settings-title">Set it up your way.</h1></div><span class="badge" id="settings-dirty">Saved</span></div>
+          <div class="panel"><h2>Workspace</h2>
+            <div class="role-switch" role="group" aria-label="Workspace">
+              <button type="button" data-role="play" data-mutates>Play <span>connect</span></button>
+              <button type="button" data-role="host" data-mutates>Host</button>
+              <button type="button" data-role="both" data-mutates>Both</button>
+            </div>
+            <p class="muted">Choose a workspace to switch now. Choosing starts nothing.</p>
+          </div>
           <form id="settings-form">
-            <div class="panel"><h2>Workspace &amp; appearance</h2><div class="form-grid"><label>Workspace<select id="setting-mode"><option value="play">Play / connect</option><option value="host">Host</option><option value="both">Both</option></select></label><label>Appearance<select id="setting-theme"><option value="dark">Dark / project palette</option><option value="light">Light</option><option value="system">Follow system</option></select></label><label>Player display name<input id="setting-name" maxlength="16" autocomplete="off"></label></div><p class="muted">Host-only operation needs no player name or profile.</p></div>
+            <div class="panel"><h2>Appearance &amp; player</h2><div class="form-grid"><label>Appearance<select id="setting-theme"><option value="dark">Dark / project palette</option><option value="light">Light</option><option value="system">Follow system</option></select></label><label>Player display name<input id="setting-name" maxlength="16" autocomplete="off"></label></div><p class="muted">Host-only operation needs no player name or profile.</p></div>
             <div class="panel"><h2>Play target</h2><div class="form-grid"><label>Game server<input id="setting-server" maxlength="255" autocomplete="off" placeholder="play.example.org:36100"></label><label>Optional status URL<input id="setting-status-url" type="url" maxlength="2048" autocomplete="off" placeholder="https://relay.example.org/status"></label></div></div>
             <div class="panel"><h2>Friend relay</h2><div class="form-grid"><label>HTTPS origin<input id="setting-social-origin" type="url" maxlength="2048" autocomplete="off" placeholder="https://relay.example.org:36443"></label><label>Optional private CA file on this computer<input id="setting-social-ca" maxlength="4096" autocomplete="off" spellcheck="false" placeholder="Leave empty for system trust"></label></div><p class="muted">Saving a relay does not register or contact it. Trust settings are not imported from a portable backup.</p></div>
             <div class="panel"><h2>Local host</h2><div class="form-grid"><label>Listen on<input id="setting-host-address" maxlength="255" autocomplete="off" placeholder="127.0.0.1:36100"></label><label class="checkbox"><input id="setting-host-relay" type="checkbox">Enable game traffic relay</label></div><p class="muted">Saved separately from your Play target. Start hosting explicitly from Host.</p></div>
@@ -219,23 +231,29 @@
         </section>
       </div>
     </div>
-  <details id="glossary" class="words">
-    <summary>What do these words mean?</summary>
-    <dl>
-      <dt>Play target</dt><dd>The remote game server you connect to: its address and, optionally, its status URL. Saving it contacts nothing; you check it yourself.</dd>
-      <dt>Game server</dt><dd>The address (host:port) your game connects to. The game connects on its own; this app does not carry game traffic.</dd>
-      <dt>Status URL</dt><dd>The web address of a server's status page, the same page you can open in a browser. When it is set, the app reads rooms, leaderboards and counters from it, read-only, instead of asking over the game connection.</dd>
-      <dt>Reachable</dt><dd>Your last check completed and the app got the server's snapshot. It does not mean a game is running, or that the server is still up now. Unavailable means the check failed or timed out; Not checked means you have not asked.</dd>
-      <dt>Protocol filters, title communication ID</dt><dd>Optional. A title communication ID names one game (for example NPWR00001_00); with it set, the rooms and leaderboards shown are that game's only.</dd>
-      <dt>Saved servers</dt><dd>A list you keep on this computer. A server in it is contacted only when you press Check, except one you chose to show rooms for, which the app asks about every 30 seconds or so while this window is open. "Local network address" means the entry is on your own network, so checking it reaches inside it.</dd>
-      <dt>Owned host</dt><dd>A game server this app started on your computer (the Host page). Stop owned host or Stop app ends it; a server you started yourself is never touched.</dd>
-      <dt>Both</dt><dd>Keeps your Play target and your owned host separate. Use this host as Play target copies the host's address into the Play target when you press it.</dd>
-      <dt>Relay (on a host)</dt><dd>An optional mode where a game server passes game traffic between players who cannot reach each other directly. It is off unless you enable it.</dd>
-      <dt>Friend relay</dt><dd>A different thing: an HTTPS service that keeps friend lists for people who register with it. Optional; saving one contacts nothing, and each one has its own registrations.</dd>
-    </dl>
-  </details>
+    <div id="nav-tools" class="nav-rule">
+      <details id="glossary" class="words">
+        <summary id="nav-words">What do these words mean?</summary>
+        <dl>
+          <dt>Ready</dt><dd>The game has a program and a saved server. Play still checks the program before starting it.</dd>
+          <dt>Answers / no answer</dt><dd>Reachable / Unavailable at the last saved-server check. The rooms mark means you chose to watch this server.</dd>
+          <dt>Your server</dt><dd>The owned host. Running means this app has started it.</dd>
+          <dt>Play target</dt><dd>The remote game server you connect to: its address and, optionally, its status URL. Saving it contacts nothing; you check it yourself.</dd>
+          <dt>Game server</dt><dd>The address (host:port) your game connects to. The game connects on its own; this app does not carry game traffic.</dd>
+          <dt>Status URL</dt><dd>The web address of a server's status page, the same page you can open in a browser. When it is set, the app reads rooms, leaderboards and counters from it, read-only, instead of asking over the game connection.</dd>
+          <dt>Reachable</dt><dd>Your last check completed and the app got the server's snapshot. It does not mean a game is running, or that the server is still up now. Unavailable means the check failed or timed out; Not checked means you have not asked.</dd>
+          <dt>Protocol filters, title communication ID</dt><dd>Optional. A title communication ID names one game (for example NPWR00001_00); with it set, the rooms and leaderboards shown are that game's only.</dd>
+          <dt>Saved servers</dt><dd>A list you keep on this computer. A server in it is contacted only when you press Check, except one you chose to show rooms for, which the app asks about every 30 seconds or so while this window is open. "Local network address" means the entry is on your own network, so checking it reaches inside it.</dd>
+          <dt>Owned host</dt><dd>A game server this app started on your computer (the Host page). Stop owned host or Stop app ends it; a server you started yourself is never touched.</dd>
+          <dt>Both</dt><dd>Keeps your Play target and your owned host separate. Use this host as Play target copies the host's address into the Play target when you press it.</dd>
+          <dt>Relay (on a host)</dt><dd>An optional mode where a game server passes game traffic between players who cannot reach each other directly. It is off unless you enable it.</dd>
+          <dt>Friend relay</dt><dd>A different thing: an HTTPS service that keeps friend lists for people who register with it. Optional; saving one contacts nothing, and each one has its own registrations.</dd>
+        </dl>
+      </details>
+      <button type="button" id="shutdown" data-mutates>Stop app</button>
+    </div>
   </main>
-  <footer class="app-footer"><span>open-net <span id="footer-version"></span> · local client</span><span><span id="bridge-state" role="status">Opening private app session…</span> <span id="bridge-time" aria-hidden="true"></span></span></footer>
+  <footer class="app-footer"><span>open-net <span id="footer-version"></span> · local client</span><span><span id="bridge-state" role="status">Opening private app session…</span> <span id="bridge-time" aria-hidden="true"></span></span><button type="button" class="quiet" id="refresh-state" aria-label="Refresh local view">Refresh</button></footer>
 </div>
 <dialog id="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-description"><form method="dialog"><p class="eyebrow">Confirm action</p><h2 id="confirm-title"></h2><p id="confirm-description"></p><div class="actions"><button value="cancel" autofocus>Cancel</button><button id="confirm-accept" class="primary" value="accept">Continue</button></div></form></dialog>
 <noscript><div class="notice error">This local interface needs JavaScript. The terminal app, CLI and standalone game server remain available.</div></noscript>

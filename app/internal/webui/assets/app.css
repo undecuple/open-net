@@ -107,14 +107,6 @@ button.primary:hover:not(:disabled){
 button.quiet{
   background:transparent
 }
-.text-button{
-  border:0;
-  background:transparent;
-  min-height:32px;
-  text-decoration:underline;
-  text-underline-offset:4px;
-  padding:.15rem .3rem
-}
 .actions{
   display:flex;
   flex-wrap:wrap;
@@ -203,24 +195,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,su
   color:var(--muted);
   line-height:1
 }
-.activity{
-  display:flex;
-  flex-wrap:wrap;
-  gap:.5rem 1.3rem;
-  padding:.8rem 0;
-  border-bottom:1px solid var(--frame);
-  font-size:.75rem;
-  color:var(--muted);
-  align-items:center
-}
-.activity span::before{
-  content:"· ";
-  color:var(--accent)
-}
-.activity .text-button{
-  margin-left:auto;
-  font-size:inherit
-}
 .notice{
   padding:.9rem 1rem;
   border:1px solid var(--frame);
@@ -233,54 +207,104 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,su
   border-left-color:var(--bad);
   color:var(--bad)
 }
+/* The list scrolls independently of a long Play page. */
 .workspace{
   display:grid;
-  grid-template-columns:210px minmax(0,1fr);
-  gap:2rem;
-  min-height:70vh
+  grid-template-columns:18rem minmax(0,1fr);
+  gap:1.2rem
 }
+.sidebar{
+  position:sticky;
+  top:0;
+  align-self:start;
+  max-height:100vh;
+  overflow:auto;
+  scrollbar-color:var(--frame) var(--panel);
+  border-right:3px double var(--line);
+  padding:1.2rem 1rem 1rem .25rem;
+  overflow-wrap:anywhere
+}
+.nav-search{margin:0 0 .5rem}
+#nav-matches,#nav-reporting{margin:0 .6rem}
 .navigation{
-  border-right:1px solid var(--frame);
-  padding:2rem 1.3rem 2rem 0;
   display:flex;
   flex-direction:column;
-  align-items:stretch;
-  gap:.35rem
+  min-height:calc(100vh - 15rem)
+}
+.navigation ul{
+  list-style:none;
+  margin:0;
+  padding:0
 }
 .nav-label{
   color:var(--muted);
-  font-size:.65rem;
-  letter-spacing:.18em;
-  margin:1.1rem .8rem .45rem
+  letter-spacing:.14em;
+  text-transform:uppercase;
+  margin:.8rem 0 .3rem;
+  padding-left:.6rem
 }
-.nav-label:first-child{
-  margin-top:0
+.nav-rule{
+  border-top:1px solid var(--line);
+  padding-top:.6rem
 }
+.navigation #nav-tools{margin-top:auto}
+.navigation .words{margin:0}
+.navigation .words summary{min-height:44px;padding:.65rem .4rem}
+.navigation .words dl{padding:0 .6rem 1rem}
 .navigation button{
+  width:100%;
   text-align:left;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:.2rem .5rem;
   border:1px solid transparent;
   background:transparent;
-  display:flex;
-  justify-content:space-between;
-  gap:.4rem;
-  padding:.5rem .8rem
+  padding:.45rem .55rem;
+  font-size:.9rem
 }
-.navigation button[aria-current="page"]{
-  background:var(--hover);
-  border-color:var(--frame);
-  box-shadow:inset 3px 0 var(--accent);
+.nav-count,.nav-mark{font-size:.78rem;color:var(--muted)}
+.nav-name{
+  display:flex;
+  align-items:center;
+  gap:.55rem;
+  min-width:0
+}
+.nav-letter{
+  flex:none;
+  border:1px solid var(--line);
+  border-top:3px solid var(--detail);
+  width:1.65rem;
+  text-align:center;
+  font-weight:bold;
   color:var(--accent)
 }
-.nav-count{
-  font-size:.75rem;
-  color:var(--muted)
+.navigation [data-group],.navigation [data-page="host"]{background:var(--panel);margin-bottom:2px}
+.navigation button[id^="add-"]:not([aria-current]){color:var(--accent);background:transparent}
+.navigation button[aria-current="page"],#nav-home button[aria-current="page"],
+.navigation button[aria-current="page"]:hover:not(:disabled){
+  background:var(--text);
+  color:var(--page);
+  border-color:var(--text)
 }
-.nav-note{
-  color:var(--muted);
-  font-size:.7rem;
-  padding:2rem .8rem 0;
-  margin-top:auto
+.navigation button[aria-current="page"] span{
+  color:inherit;
+  border-color:currentColor
 }
+.navigation :is(button,summary):focus-visible,#nav-search:focus-visible{
+  outline:2px solid var(--accent);
+  outline-offset:-2px
+}
+.navigation button[aria-current="page"]:focus-visible{
+  outline:2px dashed currentColor;
+  outline-offset:-4px
+}
+.page h1:focus,.table-scroll tr:focus{
+  outline:2px solid var(--strong);
+  outline-offset:-2px
+}
+.table-scroll tr:focus td:first-child{box-shadow:inset 3px 0 var(--accent)}
 .pages{
   min-width:0;
   padding:2rem 0 3rem
@@ -744,31 +768,7 @@ html {
   border-top:1px solid var(--line);
   color:var(--strong);
 }
-.activity {
-  border-color:var(--line);
-  padding:8px 0;
-}
-.workspace {
-  gap:16px;
-  grid-template-columns:205px minmax(0,1fr);
-}
-.navigation {
-  border-right:3px double var(--line);
-  padding:24px 12px 24px 0;
-}
-.navigation button[aria-current="page"] {
-  background:var(--text);
-  color:var(--page);
-  border-color:var(--text);
-  box-shadow:none;
-}
-.navigation button[aria-current="page"]::before {
-  content:"> ";
-}
-.navigation button[aria-current="page"] .nav-count {
-  color:var(--page);
-}
-.role-switch button[aria-pressed="true"] {
+.role-switch button[aria-pressed="true"],.role-switch button[aria-pressed="true"]:hover:not(:disabled) {
   background:var(--text);
   color:var(--page);
   box-shadow:none;
@@ -843,7 +843,7 @@ h2 {
 .nav-label,.brand-caption,.version,.card-number,.app-footer {
   font-size:.75rem;
 }
-.friend-id,.nav-note {
+.friend-id {
   font-size:.8rem;
 }
 .facts dt::after {
@@ -869,13 +869,9 @@ th,td,.friend-item,.friend-group>h2 {
   .app-header{
     gap:.8rem
   }
-  .workspace{
-    grid-template-columns:175px minmax(0,1fr);
-    gap:1.3rem
-  }
-  .navigation{
-    padding-right:.8rem
-  }
+  .workspace{grid-template-columns:13rem minmax(0,1fr);gap:1rem}
+  .sidebar{padding-right:.55rem}
+  .navigation button{padding:.35rem;font-size:.84rem}
   .role-switch button{
     min-width:60px
   }
@@ -889,8 +885,24 @@ th,td,.friend-item,.friend-group>h2 {
     grid-template-columns:1fr
   }
 }
-@media(max-width:720px){
+@media(max-width:719px){
+  .workspace{display:block}
+  .sidebar{
+    position:static;
+    max-height:none;
+    padding:.7rem .25rem;
+    border:0
+  }
+  #sidebar-toggle{
+    position:sticky;
+    top:0;
+    z-index:2;
+    width:100%;
+    text-align:left;
+    border:3px double var(--line)
+  }
   html{
+    scroll-padding-top:4rem;
     font-size:14px
   }
   .app-shell{
@@ -906,46 +918,9 @@ th,td,.friend-item,.friend-group>h2 {
   .version{
     flex:0 1 auto
   }
-  .role-switch{
-    order:3;
-    flex:1
-  }
+  .role-switch{flex-wrap:wrap}
   .role-switch button{
     flex:1
-  }
-  .app-header>.quiet{
-    order:4;
-    font-size:.7rem
-  }
-  .activity{
-    font-size:.65rem;
-    gap:.3rem .8rem
-  }
-  .activity .text-button{
-    margin-left:0
-  }
-  .workspace{
-    display:block
-  }
-  .navigation{
-    flex-direction:row;
-    overflow:auto;
-    border-right:0;
-    border-bottom:1px solid var(--frame);
-    padding:.7rem 0;
-    gap:.4rem
-  }
-  .navigation button{
-    flex-shrink:0;
-    min-height:44px;
-    font-size:.75rem;
-    padding:.45rem .7rem
-  }
-  .nav-label,.nav-note{
-    display:none
-  }
-  .navigation button[aria-current="page"]{
-    box-shadow:inset 0 -3px var(--accent)
   }
   .pages{
     padding-top:1.5rem
@@ -1002,9 +977,11 @@ th,td,.friend-item,.friend-group>h2 {
     background:ButtonFace;
     color:ButtonText
   }
-  .navigation button[aria-current],.role-switch button[aria-pressed="true"]{
-    outline:2px solid Highlight
+  button[aria-current],.role-switch button[aria-pressed="true"]{
+    border:3px double Highlight;
+    text-decoration:underline
   }
+  .navigation :is(button,summary):focus-visible{outline-color:Highlight}
   .brand-mark{
     border-color:CanvasText
   }
@@ -1112,46 +1089,7 @@ th,td,.friend-item,.friend-group>h2 {
   display:none
 }
 
-/* Terminal panels: the pages sit under a row of tabs, and each panel has a title bar numbered from the top of its page. The
-   numbers come from a CSS counter, so no markup changes. Colour is never the only signal: states keep their symbol and word. */
-.workspace{
-  grid-template-columns:minmax(0,1fr);
-  gap:0;
-  min-height:0
-}
-.navigation{
-  flex-direction:row;
-  flex-wrap:nowrap;
-  align-items:flex-end;
-  gap:.15rem;
-  overflow-x:auto;
-  padding:.8rem 0 0;
-  border-right:0;
-  border-bottom:1px solid var(--frame)
-}
-.navigation .nav-label{display:none}
-.navigation button{
-  flex:0 0 auto;
-  border:0;
-  border-bottom:3px solid transparent;
-  padding:.5rem .9rem;
-  white-space:nowrap
-}
-.navigation button[aria-current="page"]{
-  background:transparent;
-  border-color:transparent transparent var(--accent) transparent;
-  box-shadow:none;
-  color:var(--strong)
-}
-.navigation button[aria-current="page"]::before{content:none}
-.navigation button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-.navigation .nav-note{
-  flex:0 0 auto;
-  margin:0 0 0 auto;
-  padding:.5rem 0 .5rem 1rem;
-  font-size:.7rem;
-  white-space:nowrap
-}
+/* Terminal panels are numbered from the top of each page. */
 .pages{padding-top:1.2rem}
 .page{counter-reset:panel}
 .panel{--pad:1.2rem;padding:var(--pad)}
