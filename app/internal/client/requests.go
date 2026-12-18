@@ -168,6 +168,20 @@ func (c *Conn) LeaveRoom(ctx context.Context, room uint64) error {
 	return err
 }
 
+// SendInvite sends an invitation to the player named To. The server answers OK whether or not that player is here, is in
+// this player's title or asked for invites (WantInvite), so a nil error does not mean the invite arrived. Room is 0 or a room
+// this player is in; for an invite-only room the player may then join it once without the code. A server from before invites
+// answers ErrBadRequest: check CapInvites in Caps first. A room this player is not in is ErrNotInRoom. At most 10
+// invites a minute per connection: more gets ErrLimitReached.
+func (c *Conn) SendInvite(ctx context.Context, inv OutInvite) error {
+	const op = "send invite"
+	if err := inv.validate(); err != nil {
+		return fmt.Errorf("%s: %w", op, err)
+	}
+	_, err := c.call(ctx, op, typeSendInvite, typeOK, inv.encode)
+	return err
+}
+
 // RecordScore submits a score and returns the player's rank on the board
 // afterwards (their best stands if this one is worse).
 func (c *Conn) RecordScore(ctx context.Context, s Score) (uint32, error) {

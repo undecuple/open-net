@@ -453,7 +453,7 @@ func TestHelloChecksFieldsBeforeSending(t *testing.T) {
 }
 
 func TestDecodeTruncatedPush(t *testing.T) {
-	for _, typ := range []byte{typeMemberJoined, typeMemberLeft, typeRoute, typeNotice} {
+	for _, typ := range []byte{typeMemberJoined, typeMemberLeft, typeRoute, typeNotice, typeInvite} {
 		if _, err := decodePush(typ, []byte{0, 0, 0}); !errors.Is(err, errTruncated) {
 			t.Errorf("push 0x%02X with 3 bytes: %v, want an error", typ, err)
 		}

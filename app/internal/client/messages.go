@@ -230,12 +230,16 @@ func decodeRanking(d *decoder) Ranking {
 const (
 	CapRelay        = 1 << 5  // the server relays streams and datagrams for this player
 	CapNotice       = 1 << 9  // the server sends NOTICE pushes to a client that asks with WantNotice
+	CapInvites      = 1 << 11 // SEND_INVITE, and INVITE pushes to a client that asks with WantInvite
 	CapSearchFilter = 1 << 12 // SEARCH_ROOMS takes a flags mask and value (SearchRoomsFlags)
 	CapScoreLatest  = 1 << 13 // RECORD_SCORE orders 2 and 3: the latest score stands
 )
 
 // GET_CAPS want bits: the optional pushes this client can read.
-const WantNotice = 1 << 0
+const (
+	WantNotice = 1 << 0
+	WantInvite = 1 << 1 // INVITE pushes (see Invite)
+)
 
 // Caps is the CAPS reply to GET_CAPS.
 type Caps struct {
@@ -249,7 +253,7 @@ func decodeCaps(d *decoder) Caps {
 }
 
 // Push is a server-initiated event. It is one of *MemberJoined, *MemberLeft,
-// *Route, *Notice, or *RawPush for the push types this package does not decode.
+// *Route, *Notice, *Invite, or *RawPush for the push types this package does not decode.
 type Push interface{ push() }
 
 // MemberJoined (0xA1): a member joined a room this client is in.
@@ -308,6 +312,48 @@ func cleanNotice(b []byte) string {
 	return s
 }
 
+// Invite (0xAB, only after GET_CAPS with WantInvite) is another player's invitation, carried by the server unchanged. The
+// subject, body and data are the title's own bytes (a title usually puts text in the first two and its own record in
+// Data); this package does not read or clean them, so check them before showing them.
+type Invite struct {
+	From    string // the sender's online ID
+	Room    uint64 // the room the sender named, or 0. For an invite-only room the server lets this client JOIN_ROOM it once, without the code
+	Subject []byte // at most 54 bytes
+	Body    []byte // at most 512 bytes
+	Data    []byte // at most 1024 bytes
+}
+
+// OutInvite is what SendInvite sends.
+type OutInvite struct {
+	To      string // the recipient's online ID, 1 to 16 bytes
+	Room    uint64 // 0, or a room the sender is in
+	Subject []byte // at most 54 bytes
+	Body    []byte // at most 512 bytes
+	Data    []byte // at most 1024 bytes
+}
+
+func (i OutInvite) validate() error {
+	switch {
+	case i.To == "" || len(i.To) > onlineIDLen:
+		return fmt.Errorf("recipient of %d bytes: want 1-%d", len(i.To), onlineIDLen)
+	case len(i.Subject) > maxInviteSubject:
+		return fmt.Errorf("subject of %d bytes is over %d", len(i.Subject), maxInviteSubject)
+	case len(i.Body) > maxInviteBody:
+		return fmt.Errorf("body of %d bytes is over %d", len(i.Body), maxInviteBody)
+	case len(i.Data) > maxInviteData:
+		return fmt.Errorf("data of %d bytes is over %d", len(i.Data), maxInviteData)
+	}
+	return nil
+}
+
+func (i OutInvite) encode(e *encoder) {
+	e.str(i.To, onlineIDLen)
+	e.u64(i.Room)
+	e.blob(i.Subject)
+	e.blob(i.Body)
+	e.blob(i.Data)
+}
+
 // RawPush is a push this package does not decode (ROOM_DATA, ROOM_MSG, KICKED, STREAM_OFFER).
 type RawPush struct {
 	Type    byte
@@ -318,6 +364,7 @@ func (*MemberJoined) push() {}
 func (*MemberLeft) push()   {}
 func (*Route) push()        {}
 func (*Notice) push()       {}
+func (*Invite) push()       {}
 func (*RawPush) push()      {}
 
 func decodePush(t byte, p []byte) (Push, error) {
@@ -333,6 +380,8 @@ func decodePush(t byte, p []byte) (Push, error) {
 	case typeNotice:
 		seconds := d.u32()
 		out = &Notice{Seconds: seconds, Text: cleanNotice(d.blob()), Arrived: time.Now()}
+	case typeInvite:
+		out = &Invite{From: d.str(onlineIDLen), Room: d.u64(), Subject: d.blob(), Body: d.blob(), Data: d.blob()}
 	default:
 		return &RawPush{Type: t, Payload: append([]byte(nil), p...)}, nil
 	}

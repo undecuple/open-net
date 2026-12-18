@@ -20,6 +20,7 @@ const (
 	typeSearchRooms  = 0x11
 	typeJoinRoom     = 0x12
 	typeLeaveRoom    = 0x13
+	typeSendInvite   = 0x1D
 	typeRecordScore  = 0x20
 	typeGetRanking   = 0x21
 	typeGetRankingID = 0x22
@@ -37,6 +38,7 @@ const (
 	typeMemberLeft   = 0xA2
 	typeRoute        = 0xA7
 	typeNotice       = 0xA9
+	typeInvite       = 0xAB
 
 	pushFirst = 0xA0 // pushes are 0xA0-0xAF and carry no request id
 	pushLast  = 0xAF
@@ -52,6 +54,10 @@ const (
 	maxComment  = 64   // RECORD_SCORE comment
 	maxRows     = 100  // GET_RANKING count, GET_RANKING_BY_ID n
 	maxNotice   = 200  // NOTICE text
+
+	maxInviteSubject = 54   // SEND_INVITE subject, bytes
+	maxInviteBody    = 512  // SEND_INVITE body, bytes
+	maxInviteData    = 1024 // SEND_INVITE attachment, bytes
 )
 
 func isPush(t byte) bool { return t >= pushFirst && t <= pushLast }

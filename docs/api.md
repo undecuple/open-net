@@ -457,6 +457,10 @@ before it answers ERROR 1. The full rules are in [protocol.md](protocol.md#77-in
 - **Invite-only rooms:** an invite that names one lets the player JOIN_ROOM it once within 10 minutes without the code.
   The other join checks still apply. A room holds at most 32 open grants (ERROR 6 beyond that).
 - **Not stored:** an invite to a player who is not there is lost. No friends list, presence or block list goes with it.
+- **Clients (draft, with the carrier):** the C client has `psnr_send_invite` and `psnr_invite_parse` (`PSNR_SEND_INVITE`,
+  `PSNR_INVITE`, `PSNR_CAP_INVITES`, `PSNR_WANT_INVITE`, `PSNR_INVITE_SUBJECT_MAX`/`_BODY_MAX`/`_DATA_MAX`); the desktop app's Go
+  client has `Conn.SendInvite(ctx, client.OutInvite{...})`, the `*Invite` push, `client.CapInvites` and `client.WantInvite`. Both
+  check the limits before sending. Ask for the push with `want` bit 1 (`PSNR_WANT_NOTICE | PSNR_WANT_INVITE` for both pushes).
 
 ### Compatibility keys
 
