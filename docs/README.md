@@ -47,6 +47,7 @@ Words such as title, online ID, room, push, PROBE, PUNCH, relay and pass are exp
 
 - [Add open-net to a ps3recomp port](recomp-quickstart.md): the one-page start for a ps3recomp port: launcher settings, the title's ID, two local instances, what the bridge maps and its limits.
 - [The development server](dev-server.md): `open-net dev`, a one-command local server with no settings or token for testing a game twice on one PC, and the reserved `DEVL` development titles.
+- [A server for your CI](ci-action.md): a GitHub Action that starts a pinned, checksum-checked open-net release on loopback for a port's CI job (Linux runners), with a complete example workflow.
 - [Requesting a title](title-requests.md): what compatibility means here and what to send to ask for a game to be checked.
 - [Integrating open-net into a recompiled game](integrating.md): choose an integration path for your port.
 - [The pair kit](pair-kit.md): two players in a few calls on top of the C client: a room code, UDP punching with relay fallback, a build check and datagrams that hide the path.

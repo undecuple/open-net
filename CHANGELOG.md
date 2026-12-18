@@ -192,6 +192,10 @@ All notable changes to this project are documented here. The format follows
   and the app README name it, and the release's `THIRD-PARTY-GO.txt` carries its licence text.
 - Docs: the README, `docker/README.md`, the roadmap and the protocol page name 0.17.0 as the newest release and its image
   `ghcr.io/undecuple/re-psn:0.17.0`; 0.16.0 joins the list of older images that are still available.
+- CI: `.github/actions/server`, a composite GitHub Action for a port's CI job. It downloads a pinned release (v0.18.0 or
+  later), checks it against `SHA256SUMS` (and an optional `sha256` pin), starts the server on 127.0.0.1 with `port`,
+  `relay` and `dev-titles` inputs, waits for `/healthz` and outputs `address`, `status-url`, `pid` and `log`. Linux runners
+  only; it uses no other action. `.github/actions/server/test.sh` tests it with a stub `curl`. See `docs/ci-action.md`.
 
 ## [0.17.0] - 2026-12-15
 

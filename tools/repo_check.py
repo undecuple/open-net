@@ -107,6 +107,10 @@ OLD_NAME_ALLOWED = [
     ("scripts/check-deploy.sh", re.escape("/etc/re-psn/re-psn.env"), "checks the unit still reads the old env file"),
     ("scripts/install.sh", re.escape("RE_PSN_VERSION"), "the installer still reads the old version variable until 1.0"),
     ("scripts/install.ps1", re.escape("RE_PSN_VERSION"), "the installer still reads the old version variable until 1.0"),
+    # the CI composite action keeps the old setting names out of the server's environment
+    (".github/actions/server/start.sh", re.escape("RE_PSN_"), "the action removes the old setting names, which the server still reads, from the server's environment"),
+    (".github/actions/server/test.sh", re.escape("RE_PSN_RELAY"), "the action's test plants an old setting name to show it is removed"),
+    ("docs/ci-action.md", re.escape("RE_PSN_") + "|" + re.escape("uses the re-psn names"), "says the action removes the old setting names, and that the newest release still uses the old file names"),
 ]
 OLD_NAME_COMPILED = [(where, None if pattern is None else re.compile(pattern), reason) for where, pattern, reason in OLD_NAME_ALLOWED]
 

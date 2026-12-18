@@ -166,6 +166,7 @@ sits behind one mutex (`Server.mu`, `server/server.go:90`); the score store has 
 | Container | `docker/Dockerfile` (two-stage, non-root uid 10001); compose variants in `docker/` |
 | Examples | `deploy/` (env file, systemd unit, proxy configs, fail2ban); nothing there runs by itself |
 | NAT lab | `lab/run.sh`, `lab/docker-compose.yml`, `lab/router.sh`, `lab/player.sh` (routes a player through its router, then runs natcheck), `lab/natcheck.c` |
+| Server action for ports' CI | `.github/actions/server/action.yml` (composite; inputs and outputs), `start.sh` (download, `SHA256SUMS` check, start, health wait), `test.sh`; [ci-action.md](ci-action.md) |
 
 ## Entry points
 
@@ -325,6 +326,7 @@ Commands run from the repository root. [BUILDING.md](../BUILDING.md) and [testin
 | Site and status scripts | `node --test` on `terminal`, `status`, `status_role`, `action`, `discuss`, `nav` tests in `tools/` | `ci.yml` job `test` |
 | README art | `make_art.py --fetch-fonts`, `--check`, `python3 -m unittest -v tools.art.test_make_art` in a pinned Pillow venv | `ci.yml` job `test` |
 | Install scripts | `scripts/test-install.sh` (dash and bash), `scripts/test-install.ps1` | `ci.yml` job `test` |
+| Server action | `bash .github/actions/server/test.sh` (stub curl, a server built from the checkout) | by hand; not seen in the CI file |
 | App module | `gofmt`, `go mod verify`, `go vet -mod=readonly`, `go test -mod=readonly -race -json ./...` (14 required on Linux, 12 without `-race` on Windows) | `ci.yml` job `app` |
 | App web UI script | `node --test tools/client_ui.test.js` | `ci.yml` job `app` |
 | App cross-build | `GOOS=windows` and `GOOS=darwin` builds; guard that root `go.mod` has no `require` | `ci.yml` job `app` |

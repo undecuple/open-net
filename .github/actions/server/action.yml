@@ -1,0 +1,60 @@
+# A composite action that starts an open-net server on loopback for a port's CI job: a pinned release, checked against
+# its SHA256SUMS, running in the background until the job ends. Linux runners only. It uses no other action. The shell is
+# start.sh beside this file; docs/ci-action.md has the inputs, the outputs and a complete example workflow.
+name: open-net server
+description: Start an open-net server on 127.0.0.1 from a pinned release (checked against SHA256SUMS) and wait until it is healthy. Linux runners only.
+inputs:
+  version:
+    description: The open-net release tag to run, such as v0.18.0 (v0.18.0 or later; no "latest").
+    required: true
+  port:
+    description: TCP and UDP port for game clients, on 127.0.0.1.
+    required: false
+    default: "36100"
+  http-port:
+    description: Port of the status listener and /healthz, on 127.0.0.1. Empty means port + 1.
+    required: false
+    default: ""
+  relay:
+    description: Turn on the relay (-relay), true or false.
+    required: false
+    default: "true"
+  dev-titles:
+    description: Accept development titles such as DEVL00001_00 (-dev-titles), true or false.
+    required: false
+    default: "false"
+  sha256:
+    description: Optional SHA-256 of the release's Linux archive for the runner's CPU; when set, the download must match it as well as SHA256SUMS.
+    required: false
+    default: ""
+  health-timeout:
+    description: Seconds to wait for /healthz to answer 200 before the step fails (1 to 600).
+    required: false
+    default: "30"
+outputs:
+  address:
+    description: The game address, 127.0.0.1:PORT (TCP and UDP), for PSNR_SERVER.
+    value: ${{ steps.start.outputs.address }}
+  status-url:
+    description: The status page, http://127.0.0.1:HTTP_PORT/ (no token).
+    value: ${{ steps.start.outputs.status-url }}
+  pid:
+    description: The server's process ID, to stop it before the job ends.
+    value: ${{ steps.start.outputs.pid }}
+  log:
+    description: Path of the server's log file.
+    value: ${{ steps.start.outputs.log }}
+runs:
+  using: composite
+  steps:
+    - id: start
+      shell: bash
+      env:
+        INPUT_VERSION: ${{ inputs.version }}
+        INPUT_PORT: ${{ inputs.port }}
+        INPUT_HTTP_PORT: ${{ inputs.http-port }}
+        INPUT_RELAY: ${{ inputs.relay }}
+        INPUT_DEV_TITLES: ${{ inputs.dev-titles }}
+        INPUT_SHA256: ${{ inputs.sha256 }}
+        INPUT_HEALTH_TIMEOUT: ${{ inputs.health-timeout }}
+      run: bash "$GITHUB_ACTION_PATH/start.sh"
