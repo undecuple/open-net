@@ -337,6 +337,14 @@ func (c *Conn) call(ctx context.Context, op string, t, want byte, body func(*enc
 	case <-ctx.Done():
 		return nil, fmt.Errorf("%s: waiting for the reply: %w", op, ctx.Err())
 	case <-c.done:
+		// The read loop queues a reply before it ends, and select picks at random when both are ready: a server that
+		// answers and hangs up (an ERROR, then close) must still be heard.
+		select {
+		case f := <-ch:
+			c.rtt.note(time.Since(started))
+			return replyFields(op, want, f)
+		default:
+		}
 		return nil, fmt.Errorf("%s: %w", op, c.endErr())
 	}
 }
