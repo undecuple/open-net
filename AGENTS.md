@@ -40,10 +40,10 @@ covers what. Start there; search by symbol name, since line numbers drift. Quick
 | Status page, `/api/*`, `/metrics` | `server/api.go`, `server/status.go` (+ `status.html`, `status.css`, `status.js`), `server/metrics.go`, `server/tags.go`, `server/titles.go` + `titles.tsv` |
 | Admin API, bans | `server/admin.go`, `server/moderation.go`; `docs/admin-api.md` |
 | Leaderboard storage | `server/store/store.go` (`Open`), `memory.go`, `file.go`; contract in `storetest/storetest.go` |
-| The app's commands | `app/cmd/open-net-app/main.go` (`run`: `ui`, `tui`, `host`, `check`, `open-url`, `version`, profile/trophies/friends/account-relay) |
+| The app's commands | `app/cmd/open-net-app/main.go` (`run`: `ui`, `tui`, `host`, `check`, `invite`, `open-url`, `version`, profile/trophies/friends/account-relay) |
 | The app's local web UI | `app/internal/webui/server.go` (routes, sessions), `actions.go` (`/api/*` actions), `assets/app.js`, `index.html`, `app.css`; feature files beside it (`doctor.go`, `gamelist.go`, `partners.go`, `invite.go`, `lan.go`, `host_status.go`, `serverlist.go`, `colours.go`) |
 | Saved servers, games, Play | `app/internal/servers/`, `app/internal/games/`, `app/internal/launch/` (starts a game with checked `PSNR_*` values), `app/internal/history/` |
-| open-net:// links | `app/internal/addlink/` (`addlink.go`, `join.go`) |
+| open-net:// links, invite link, QR code | `app/internal/addlink/` (`addlink.go`, `join.go`, `invite.go`), `app/internal/qr/` |
 | Terminal UI | `app/internal/tui/` |
 | Profiles, trophies, friends | `app/framework/`; the game side is `client/psnr_app.c` |
 | Website | `tools/site.py` (+ `tools/site_action.py`, and `tools/docs_index.py` for the docs search), `site/*.js`, `site/style.css` |

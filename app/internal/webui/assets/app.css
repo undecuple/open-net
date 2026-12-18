@@ -970,6 +970,16 @@ th,td,.friend-item,.friend-group>h2,.friend-group,.setup-list,.setup-step{border
 .invite-warning:empty{
   display:none
 }
+.invite-qr{
+  display:block;
+  max-width:100%;
+  height:auto;
+  background:#fff;
+  image-rendering:pixelated
+}
+#host-invite-link-note:empty{
+  display:none
+}
 #lan-status:empty{
   display:none
 }

@@ -6,7 +6,7 @@
   // Check all runs 4 servers at a time with 5 s each; 64 unreachable ones take 80 s.
   const CHECK_ALL_MS = 100000;
   const SESSION_KEY = 'open-net-ui-token-v1';
-  const ROUTES = new Set(['/api/settings', '/api/play', '/api/play/preview', '/api/host/start', '/api/host/stop', '/api/host/invite', '/api/host/status', '/api/lan/find', '/api/doctor', '/api/profile/create', '/api/catalog', '/api/grant', '/api/revoke', '/api/friends', '/api/profile/export', '/api/profile/restore', '/api/shutdown', '/api/servers/add', '/api/servers/remove', '/api/servers/check', '/api/servers/check-all', '/api/servers/use', '/api/servers/export', '/api/servers/preview', '/api/servers/import', '/api/servers/clear-history', '/api/games/add', '/api/games/remove', '/api/games/use', '/api/colours', '/api/games/play', '/api/recent']);
+  const ROUTES = new Set(['/api/settings', '/api/play', '/api/play/preview', '/api/host/start', '/api/host/stop', '/api/host/invite', '/api/host/invite-link', '/api/host/status', '/api/lan/find', '/api/doctor', '/api/profile/create', '/api/catalog', '/api/grant', '/api/revoke', '/api/friends', '/api/profile/export', '/api/profile/restore', '/api/shutdown', '/api/servers/add', '/api/servers/remove', '/api/servers/check', '/api/servers/check-all', '/api/servers/use', '/api/servers/export', '/api/servers/preview', '/api/servers/import', '/api/servers/clear-history', '/api/games/add', '/api/games/remove', '/api/games/use', '/api/colours', '/api/games/play', '/api/recent']);
   const personal = mode => mode === 'play' || mode === 'both';
   const hosting = mode => mode === 'host' || mode === 'both';
   function readGuard() { let generation = 0; return {capture: () => generation, invalidate: () => {generation++;}, current: value => value === generation}; }
@@ -576,7 +576,7 @@
     if (args[args.length - 2] !== '--play' || !id || catalogID(id) !== id) return null;
     return {mode: flatpak ? 'flatpak' : 'recomp', id};
   }
-  const exported = {catalogID, launcherArgs, savedLauncher, archipelagoTarget, recompOptions, noticeLine, filterRooms, buildWords, displayName, memberLabels, homeCard, recentKeys, copyAddressNote, copyAddressLabel, statusWord, hostWord, statusTone, pingWord, pingTone, gameLine, MAX_ARCHIVE, SESSION_KEY, personal, hosting, ageWords, historyLine, historySpark, historySparkLabel, historyAge, historyClearWords, setupSteps, roomsNote, failureHints, copyText, lanPortFrom, lanRows, lanNote, inviteKind, inviteLoopbackOnly, inviteWanted, statusUptime, statusSummary, statusRows, statusKey, readGuard, clean, fragmentToken, takeToken, openSession, windowKeyOf, windowOnlyNote, WINDOW_HEADER, WINDOW_ONLY_NOTE, catalogBody, base64, clientAddress, localBind, selectedRelay, responseBytes, makeAPI, serverFormBody, doctorWord, doctorSteps, doctorNote, addOfferFields, addOfferNote, addOfferElsewhere, LINK_REFUSED, joinOfferFields, joinOfferNote, joinLaunchNote, joinOfferElsewhere, linkedRoomWords, linkedRoomPendingWords, linkedRoomState, doctorGate, doctorLabel, COLOUR_SLOTS, COLOUR_DERIVED, validColour, contrast, colourSet, colourWarnings, mixColour, colourVars, exportColours, importColours, joinPlayGames, joinPlayChoice, joinPlayProblem, joinPlayWait, playConfirmText, ALLOW_SHARED_OPTION, playStarts, playBody, playTitle, playRoom, gameFormBody};
+  const exported = {inviteLinkNote, catalogID, launcherArgs, savedLauncher, archipelagoTarget, recompOptions, noticeLine, filterRooms, buildWords, displayName, memberLabels, homeCard, recentKeys, copyAddressNote, copyAddressLabel, statusWord, hostWord, statusTone, pingWord, pingTone, gameLine, MAX_ARCHIVE, SESSION_KEY, personal, hosting, ageWords, historyLine, historySpark, historySparkLabel, historyAge, historyClearWords, setupSteps, roomsNote, failureHints, copyText, lanPortFrom, lanRows, lanNote, inviteKind, inviteLoopbackOnly, inviteWanted, statusUptime, statusSummary, statusRows, statusKey, readGuard, clean, fragmentToken, takeToken, openSession, windowKeyOf, windowOnlyNote, WINDOW_HEADER, WINDOW_ONLY_NOTE, catalogBody, base64, clientAddress, localBind, selectedRelay, responseBytes, makeAPI, serverFormBody, doctorWord, doctorSteps, doctorNote, addOfferFields, addOfferNote, addOfferElsewhere, LINK_REFUSED, joinOfferFields, joinOfferNote, joinLaunchNote, joinOfferElsewhere, linkedRoomWords, linkedRoomPendingWords, linkedRoomState, doctorGate, doctorLabel, COLOUR_SLOTS, COLOUR_DERIVED, validColour, contrast, colourSet, colourWarnings, mixColour, colourVars, exportColours, importColours, joinPlayGames, joinPlayChoice, joinPlayProblem, joinPlayWait, playConfirmText, ALLOW_SHARED_OPTION, playStarts, playBody, playTitle, playRoom, gameFormBody};
   if (typeof module !== 'undefined' && module.exports) module.exports = exported;
   if (typeof document === 'undefined') return;
 
@@ -1237,7 +1237,8 @@
     if (!state) return;
     const running = !!state.host.running && hosting(state.settings.mode);
     show('host-invite', running);
-    if (!running) { invite = null; inviteKey = ''; inviteShown = ''; return; }
+    if (!running) { invite = null; inviteKey = ''; inviteShown = ''; clearInviteLink(); return; }
+    if (inviteLinkKey && inviteLinkKey !== statusKey(state)) clearInviteLink(); // made for a host that has since stopped or restarted
     const key = inviteWanted(state, wizardScreen === 'share' ? 'host' : currentPage);
     if (key && key !== inviteKey && !inviteBusy && authenticated && !stopped) { invite = null; loadInvite(key); }
     const shown = JSON.stringify([state.host.address, invite, inviteBusy]);
@@ -1249,7 +1250,12 @@
     list.replaceChildren(...rows.map(a => {
       const info = inviteKind(a.kind), li = node('li', undefined, 'invite-row'), code = node('code', a.address, 'break'), button = node('button', 'Copy');
       button.type = 'button'; button.dataset.inviteCopy = a.address; button.setAttribute('aria-label', 'Copy ' + a.address);
-      li.append(code, node('span', info.label, 'tag'), node('span', info.note, 'muted'), button); return li;
+      li.append(code, node('span', info.label, 'tag'), node('span', info.note, 'muted'), button);
+      // A loopback or link-local address only ever reaches this computer, so it gets no invite link.
+      if (a.kind !== 'loopback' && a.kind !== 'link-local') {
+        const make = node('button', 'Invite link'); make.type = 'button'; make.dataset.inviteMake = a.address; make.setAttribute('aria-label', 'Make an invite link for ' + a.address); li.append(make);
+      }
+      return li;
     }));
     let note = '';
     if (!invite || inviteBusy) note = 'Looking at this computer\u2019s network interfaces.';
@@ -1259,6 +1265,35 @@
     else note = (invite.all_interfaces ? 'The host listens on every network interface, so these are this computer\u2019s addresses. ' : '') + 'This list is a guess made from this computer\u2019s network interfaces' + (invite.truncated ? ' (only the first ' + rows.length + ' are shown)' : '') + '. The app asks nothing outside this computer, so it cannot tell which address friends should use.';
     text('host-invite-list-note', note);
     $('host-invite-refresh').setAttribute('aria-disabled', String(inviteBusy));
+  }
+  // The invite link and its QR code are made only when the person presses Make invite link (or Invite link on an address). The
+  // link holds the server's address, port and an optional label, and nothing else; the server builds it and the page only shows
+  // it. The QR code is an SVG the page shows as an image from a blob, never as markup.
+  let inviteLink = '', inviteQrURL = '', inviteLinkKey = '', inviteLinkBusy = false; // inviteLinkKey is the run of the host the link is for
+  function clearInviteLink() {
+    if (inviteQrURL) URL.revokeObjectURL(inviteQrURL);
+    inviteLink = inviteQrURL = inviteLinkKey = '';
+    if (!$('host-invite-link-box')) return;
+    show('host-invite-link-box', false); text('host-invite-link', ''); text('host-invite-link-note', ''); $('host-invite-qr').removeAttribute('src');
+  }
+  function inviteLinkNote(result) {
+    return result.qr ? 'Link for ' + result.server + '. It has no password or key. Scan the code with a phone camera or copy the link, and try it once before you share it.' : clean(result.qr_error || 'No QR code was made.');
+  }
+  async function makeInviteLink(address) {
+    if (inviteLinkBusy || !authenticated || stopped || !state) return;
+    const key = statusKey(state), stale = () => inviteLinkKey !== key || statusKey(state) !== key;
+    inviteLinkBusy = true; $('host-invite-address').value = address; clearInviteLink(); inviteLinkKey = key; text('host-invite-link-note', 'Making the link.');
+    try {
+      const result = await api.post('/api/host/invite-link', {address: address.trim(), name: $('host-invite-name').value.trim()});
+      if (stale()) return; // the host stopped or restarted meanwhile: this link may name an old port
+      inviteLink = typeof result.link === 'string' ? result.link : '';
+      if (!inviteLink) throw new Error('The app did not return a link.');
+      text('host-invite-link', inviteLink); show('host-invite-link-box', true);
+      if (typeof result.qr === 'string' && result.qr) { inviteQrURL = URL.createObjectURL(new Blob([result.qr], {type: 'image/svg+xml'})); $('host-invite-qr').src = inviteQrURL; show('host-invite-qr', true); }
+      else show('host-invite-qr', false);
+      text('host-invite-link-note', inviteLinkNote(result));
+    } catch (error) { if (!stale()) text('host-invite-link-note', error.message); }
+    finally { inviteLinkBusy = false; }
   }
   // The host status is read only when the person presses Refresh status: never on load, never polled. It is dropped
   // when the host stops or restarts, so a number from an earlier run is never shown beside a new one.
@@ -2844,7 +2879,20 @@
   });
   $('host-invite-refresh').addEventListener('click', () => { if (inviteBusy || !state || !inviteWanted(state, 'host')) return; text('host-invite-copy-note', ''); invite = null; inviteShown = ''; loadInvite(inviteKey || inviteWanted(state, 'host')); renderInvite(); });
   $('host-status-refresh').addEventListener('click', () => { if (hostStatusBusy || !authenticated || stopped || !state) return; const key = hosting(state.settings.mode) ? statusKey(state) : ''; if (key) loadHostStatus(key); });
+  $('host-invite-make').addEventListener('click', () => { makeInviteLink($('host-invite-address').value); });
+  for (const id of ['host-invite-address', 'host-invite-name']) $(id).addEventListener('keydown', event => {
+    if (event.key !== 'Enter' || event.isComposing) return;
+    event.preventDefault(); if (!event.repeat) makeInviteLink($('host-invite-address').value);
+  });
+  $('host-invite-link-copy').addEventListener('click', async () => {
+    if (!inviteLink) return;
+    if (await copyText(inviteLink, navigator.clipboard) === 'copied') { text('host-invite-link-note', 'Invite link copied.'); return; }
+    const selection = getSelection(), range = document.createRange(); range.selectNodeContents($('host-invite-link')); selection.removeAllRanges(); selection.addRange(range);
+    text('host-invite-link-note', blockedCopy('link'));
+  });
   $('host-invite-list').addEventListener('click', async event => {
+    const make = event.target.closest && event.target.closest('button[data-invite-make]');
+    if (make) { makeInviteLink(make.dataset.inviteMake); return; }
     const button = event.target.closest && event.target.closest('button[data-invite-copy]'); if (!button) return;
     const value = button.dataset.inviteCopy, result = await copyText(value, navigator.clipboard);
     if (result === 'copied') { text('host-invite-copy-note', value + ' copied.'); return; }

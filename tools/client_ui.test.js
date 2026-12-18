@@ -522,6 +522,87 @@ test('the host invite markup has the ids the script uses, a status role for the 
   assert.doesNotMatch(js, /https?:\/\/(?!www\.w3\.org)/);
 });
 
+test('the invite link route is a known action, called only from the button, and its QR code is shown as an image, not markup', async () => {
+  const calls = [];
+  const api = ui.makeAPI(token, async (url, options) => {calls.push([url, options.method]); return json({link: 'open-net://add?server=192.0.2.10&port=36100', server: '192.0.2.10:36100'});});
+  await api.post('/api/host/invite-link', {address: '192.0.2.10', name: ''}); assert.deepEqual(calls, [['/api/host/invite-link', 'POST']]);
+  const root = path.join(__dirname, '../app/internal/webui/assets'), html = fs.readFileSync(path.join(root, 'index.html'), 'utf8'), js = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  assert.equal([...js.matchAll(/api\.post\('\/api\/host\/invite-link'/g)].length, 1);
+  assert.equal([...js.matchAll(/makeInviteLink\(/g)].length, 4); // its definition, the two buttons and Enter in a field
+  for (const id of ['host-invite-address', 'host-invite-name', 'host-invite-make', 'host-invite-link-box', 'host-invite-link', 'host-invite-link-copy', 'host-invite-qr', 'host-invite-link-note']) assert.match(html, new RegExp('id="' + id + '"'));
+  assert.match(html, /id="host-invite-link-box" hidden/); assert.match(html, /id="host-invite-link-note" role="status"/); assert.match(html, /<img id="host-invite-qr"[^>]* alt="QR code of the invite link"/);
+  assert.match(js, /new Blob\(\[result\.qr\], \{type: 'image\/svg\+xml'\}\)/); assert.match(js, /\$\('host-invite-qr'\)\.src = inviteQrURL/);
+  const read = js.slice(js.indexOf('async function readState'), js.indexOf('function friendAction'));
+  assert.doesNotMatch(read, /makeInviteLink|invite-link/);
+  assert.match(html, /It carries no password, key or token/);
+  assert.ok(html.includes("A link that adds this server to a friend's app: its address and port, and the label if you give one. It carries no password, key or token. If your server asks friends for a pass, give it to them yourself; it is never put in the link. Press Invite link next to an address above, or type the name or address your friends will use."));
+});
+
+// inviteHarness runs the page with a running host. Each invite-link request waits until its answer is given with answer().
+function inviteHarness(t) {
+  const h = sidebarHarness('host'), sent = [], made = [], revoked = [], real = {create: URL.createObjectURL, revoke: URL.revokeObjectURL};
+  URL.createObjectURL = () => { made.push('blob:' + made.length); return made.at(-1); }; URL.revokeObjectURL = url => { revoked.push(url); };
+  t.after(() => { URL.createObjectURL = real.create; URL.revokeObjectURL = real.revoke; });
+  const rows = [{address: '192.0.2.10:36100', kind: 'public'}, {address: '192.0.2.20:36100', kind: 'public'}, {address: '127.0.0.1:36100', kind: 'loopback'}, {address: '[fe80::1]:36100', kind: 'link-local'}];
+  h.app.api.post = (url, body) => url === '/api/host/invite-link' ? new Promise((resolve, reject) => { sent.push({body, resolve, reject}); }) : Promise.resolve({bind: '0.0.0.0:36100', all_interfaces: true, addresses: rows});
+  const run = (address, started_at) => { h.state.host = {running: true, address, started_at}; h.app.render(h.state); };
+  const settle = () => new Promise(resolve => setImmediate(resolve));
+  const answer = async (i, port = 36100) => { const host = sent[i].body.address.replace(/:\d+$/, ''); sent[i].resolve({link: 'open-net://add?server=' + host + '&port=' + port, server: host + ':' + port, qr: '<svg></svg>'}); await settle(); };
+  const shown = () => h.$('host-invite-link-box').hidden ? null : h.$('host-invite-link').textContent;
+  h.page('host').click(); run('0.0.0.0:36100', 1000);
+  return {...h, sent, made, revoked, run, settle, answer, shown};
+}
+
+test('Make invite link shows the link and its QR code, by the button, by Enter in either field and from an address row', async t => {
+  const {$, sent, made, answer, shown, settle} = inviteHarness(t); await settle();
+  $('host-invite-address').value = ' play.example.org '; $('host-invite-name').value = 'Friends'; $('host-invite-make').click();
+  assert.deepEqual(sent.map(s => s.body), [{address: 'play.example.org', name: 'Friends'}]); assert.equal(shown(), null); assert.equal($('host-invite-link-note').textContent, 'Making the link.');
+  await answer(0); assert.equal(shown(), 'open-net://add?server=play.example.org&port=36100'); assert.equal($('host-invite-qr').src, made[0]); assert.equal($('host-invite-qr').hidden, false);
+  assert.match($('host-invite-link-note').textContent, /^Link for play\.example\.org:36100\. /);
+  for (const id of ['host-invite-address', 'host-invite-name']) { $(id).fire('keydown', 'Enter'); await answer(sent.length - 1); }
+  assert.equal(sent.length, 3, 'Enter in a field makes the link');
+  for (const extra of [{isComposing: true}, {repeat: true}]) $('host-invite-name').handlers.keydown({key: 'Enter', preventDefault() {}, ...extra});
+  assert.equal(sent.length, 3, 'Enter that ends typed composition, or is held down, makes none');
+  const buttons = $('host-invite-list').querySelectorAll('button[data-invite-make]');
+  assert.deepEqual(buttons.map(b => b.dataset.inviteMake), ['192.0.2.10:36100', '192.0.2.20:36100'], 'no invite button on an address that only reaches this computer');
+  buttons[1].click(); await answer(3); assert.equal($('host-invite-address').value, '192.0.2.20:36100'); assert.equal(shown(), 'open-net://add?server=192.0.2.20&port=36100');
+});
+
+test('a made invite link goes when the host stops or runs anew, also when this page never saw the stop', async t => {
+  const {$, state, app, run, answer, shown, made, revoked, settle} = inviteHarness(t); await settle();
+  const make = async () => { $('host-invite-address').value = 'play.example.org'; $('host-invite-make').click(); await answer(made.length); assert.ok(shown()); };
+  await make(); state.host = {running: false}; app.render(state); assert.equal(shown(), null, 'after a stop'); assert.deepEqual(revoked, [made[0]]);
+  run('0.0.0.0:36100', 2000); assert.equal(shown(), null, 'after the next start');
+  await make(); run('0.0.0.0:36200', 3000); assert.equal(shown(), null, 'after a restart on another port'); assert.equal($('host-invite-link-note').textContent, ''); assert.equal($('host-invite-qr').getAttribute('src'), null);
+  await make(); run('0.0.0.0:36200', 4000); assert.equal(shown(), null, 'after a restart on the same port'); assert.deepEqual(revoked, made, 'every QR image is released');
+  await make(); run('0.0.0.0:36200', 4000); assert.ok(shown(), 'it stays while the same host runs');
+});
+
+test('an invite link answer that comes after the host stopped or restarted is not shown', async t => {
+  const {$, state, app, sent, run, answer, shown, made, settle} = inviteHarness(t); await settle();
+  $('host-invite-address').value = 'play.example.org';
+  $('host-invite-make').click(); run('0.0.0.0:36200', 2000); await answer(0); assert.equal(shown(), null, 'restarted'); assert.equal($('host-invite-link-note').textContent, '');
+  $('host-invite-make').click(); state.host = {running: false}; app.render(state); await answer(1); run('0.0.0.0:36200', 3000); assert.equal(shown(), null, 'stopped, then started'); assert.deepEqual(made, [], 'no QR image for either');
+  $('host-invite-make').click(); run('0.0.0.0:36200', 4000); sent[2].reject(new Error('late')); await settle(); assert.equal($('host-invite-link-note').textContent, '', 'a late failure is not shown either');
+  $('host-invite-make').click(); await answer(3, 36200); assert.equal(shown(), 'open-net://add?server=play.example.org&port=36200', 'the next press works');
+});
+
+test('one invite link is made at a time, and a press meanwhile changes nothing', async t => {
+  const {$, sent, answer, shown, settle} = inviteHarness(t); await settle();
+  const [first, second] = $('host-invite-list').querySelectorAll('button[data-invite-make]');
+  first.click(); second.click(); $('host-invite-make').click();
+  assert.equal(sent.length, 1); assert.equal($('host-invite-address').value, '192.0.2.10:36100', 'the field names the link being made');
+  await answer(0); assert.equal(shown(), 'open-net://add?server=192.0.2.10&port=36100');
+  $('host-invite-make').click(); sent[1].reject(new Error('No invite link can be made: a reason')); await settle();
+  assert.equal(shown(), null); assert.equal($('host-invite-link-note').textContent, 'No invite link can be made: a reason'); second.click(); assert.equal(sent.length, 3, 'a failure frees the button');
+});
+
+test('the note under a made invite link says what it holds, or why it has no QR code', () => {
+  assert.equal(ui.inviteLinkNote({server: '192.0.2.10:36100', qr: '<svg></svg>'}), 'Link for 192.0.2.10:36100. It has no password or key. Scan the code with a phone camera or copy the link, and try it once before you share it.');
+  assert.equal(ui.inviteLinkNote({server: '192.0.2.10:36100', qr_error: 'This link is too long for a QR code.'}), 'This link is too long for a QR code.');
+  assert.equal(ui.inviteLinkNote({server: '192.0.2.10:36100'}), 'No QR code was made.');
+});
+
 test('statusUptime says the time in words and not reported for anything odd', () => {
   assert.equal(ui.statusUptime(0), '0 seconds'); assert.equal(ui.statusUptime(1), '1 second'); assert.equal(ui.statusUptime(59), '59 seconds');
   assert.equal(ui.statusUptime(60), '1 minute'); assert.equal(ui.statusUptime(125), '2 minutes');
@@ -839,7 +920,7 @@ function sidebarHarness(mode = 'both', width = 1200) {
       if (name.startsWith('data-')) el.dataset[dataKey(name)] = value;
     }
     parent.append(el);
-    if (!['meta', 'link', 'input', 'br', 'hr'].includes(tag)) parent = el;
+    if (!['meta', 'link', 'input', 'br', 'hr', 'img'].includes(tag)) parent = el;
   }
   document.documentElement = document.firstChild;
   document.body = document.querySelector('body');
