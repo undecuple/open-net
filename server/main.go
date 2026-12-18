@@ -28,6 +28,15 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == "dev" { // open-net dev: a throwaway server for game developers (dev.go)
 		os.Exit(runDev(os.Args[2:]))
 	}
+	if len(os.Args) > 1 && os.Args[1] == "init" { // open-net init: write a settings file and a unit or compose snippet (initcmd.go)
+		os.Exit(runInit(os.Args[2:]))
+	}
+	if len(os.Args) > 1 && os.Args[1] == "host" { // open-net host: a friends-only server and its join link (hostcmd.go)
+		os.Exit(runHost(os.Args[2:]))
+	}
+	if len(os.Args) > 1 && os.Args[1] == "pass" { // open-net pass: a pass for a friend of a friends-only server (hostcmd.go)
+		os.Exit(runPass(os.Args[2:]))
+	}
 	if len(os.Args) > 1 && os.Args[1] == "netem" { // open-net netem: a bad-network UDP proxy for local testing (netem.go)
 		os.Exit(runNetem(os.Args[2:]))
 	}

@@ -32,6 +32,7 @@ All notable changes to this project are documented here. The format follows
   players start together. A run fails, naming the value, when the pacing leaves the baseline. `--compare` runs the same
   with a jittered copy of the kits' two probe timers beside it; the kits themselves are unchanged
   ([Probe pacing](lab/README.md#probe-pacing)).
+- Server: `open-net init`, `open-net host` and `open-net pass`, for people who run a server. `init` asks four questions (public address, port, who may join, where data is kept) and writes a settings file and a systemd unit or Docker Compose snippet (printed, or written with mode 0600 into a folder you name; it never replaces a file without `-force`); a friends-only server uses the sign-in passes the server already has, with a signing key that is never printed. `host` starts a friends-only server in one command and prints an `open-net://add` link with the address and port only; `pass` makes a one-hour pass for a friend. Flags and settings of the server itself are unchanged. See [docs/public-server.md](docs/public-server.md#set-a-server-up-with-open-net-init). Tests: every combination of the answers is run by the real server, bad answers and existing files are refused, a client signs in to `host`, and the app's parser reads the printed link ([docs/testing.md](docs/testing.md#the-init-and-host-commands)).
 
 ## [0.18.1] - 2026-12-22
 

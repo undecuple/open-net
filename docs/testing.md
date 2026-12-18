@@ -21,6 +21,7 @@ pull request are in [CONTRIBUTING.md](../CONTRIBUTING.md).
 - [Windows build of the C client (MinGW and Wine)](#windows-build-of-the-c-client-mingw-and-wine)
 - [Fuzzing the C client](#fuzzing-the-c-client)
 - [Optional fail2ban filter check](#optional-fail2ban-filter-check)
+- [The init and host commands](#the-init-and-host-commands)
 
 ## Local loopback checks
 
@@ -546,3 +547,18 @@ installed. This separately exercises synthetic HTTP/logger fixtures through the 
 required tools and fixture tests must execute. It makes no live journal, daemon or firewall changes. Normal CI runs
 the Go fixture tests but does not install fail2ban. Run the optional checker again after changing the refusal logs,
 filter or jail example, then verify the intended host's journal and firewall separately before enabling it.
+
+## The init and host commands
+
+`server/init_test.go`, `server/host_test.go` and `app/internal/addlink/hostlink_test.go` test `open-net init`, `open-net host` and
+`open-net pass` ([docs/public-server.md](public-server.md#set-a-server-up-with-open-net-init)). Run them with
+`go test -run 'TestInit|TestHost|TestPass|TestCheckPublicHost|TestJoinLink|TestSigningKey' ./server` and, for the app's parser,
+`cd app && go test ./internal/addlink`.
+
+| Test | What it checks |
+|---|---|
+| `TestInitEveryAnswerCombinationIsAccepted` | 24 combinations (who, data, snippet, kind of address): `init` writes a settings file and the real `main`, started in a subprocess on it, runs; an open server registers a player at HELLO, a friends-only one does not until AUTH with a pass made from the signing key `init` wrote. Only the data folder and the key file's mount path are replaced by test paths. |
+| `TestInitRefusesBadAnswers`, `TestInitDoesNotOverwrite`, `TestInitSecretsAreModeAndNeverPrinted` | bad port, empty or malformed address, bad data folder, an existing file (nothing else written, `-force` replaces it, a symlink is never followed), files mode 0600, a folder others can enter refused, keys absent from the output |
+| `TestInitSettingsAreRealFlags`, `TestInitUnitKeepsDeployHardening` | every variable written is in `deploy/open-net.env.example`; the unit has every sandboxing line of `deploy/open-net.service` |
+| `TestHostServesFriendsOnly` and the other `TestHost*` | `host` runs a server a client can HELLO to and sign in to with the pass it prints, refuses a pass from another key or for another address, prints a link with the address, port and label only, keeps the pass out of the log, leaves no file in memory mode, keeps the key in a data folder (mode 0700 and 0600), and refuses a bad port, address, label, data folder, mode or environment |
+| `TestHostPrintsALinkTheAppParses`, `TestInitAndHostAgreeWithTheAppOnAddresses` (app) | the printed link is read by `addlink.Parse`, is in its normal form, and `init` accepts an address exactly when `addlink.Host` does |
