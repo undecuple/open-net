@@ -6,6 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+- **Fixed (Go client library): `Room.Apply` rewrote lists a caller still held.** A MEMBER_LEFT filtered the member list in place, so a slice read earlier or a copy of the room saw members shifted and owner flags changed under it (a data race if another goroutine read it); a MEMBER_JOINED could write into spare room in an array that copies of the room share, and a ROUTE wrote into a map they share. `Apply` now builds a new list or map each time, and a join into a room that already lists 255 members (the most ROOM_JOINED can carry) is refused. Found by `FuzzApply`.
 - App: the friend service origin in `[social] origin` and in the friend client no longer accepts an origin ending in `#`
   (Go drops an empty fragment while parsing, so it passed as a bare origin). New tests for the refusals of the server's
   room requests, the app's settings checkers, the web UI's action decoder and restore path, the profile restore and

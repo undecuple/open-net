@@ -68,6 +68,7 @@ const (
 	maxComment  = 64   // RECORD_SCORE comment
 	maxRows     = 100  // GET_RANKING count, GET_RANKING_BY_ID n
 	maxNotice   = 200  // NOTICE text
+	maxMembers  = 255  // members in a ROOM_JOINED reply (a u8 count)
 	maxLookups  = 20   // GET_ROOMS_EXTERNAL ids, GET_USERS names
 	maxCompat   = 64   // SET_COMPAT_KEY key, bytes
 	codeLen     = 8    // a room's invite code

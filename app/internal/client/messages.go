@@ -5,6 +5,7 @@ package client
 
 import (
 	"fmt"
+	"maps"
 	"net/netip"
 	"strings"
 	"time"
@@ -396,20 +397,25 @@ func decodePush(t byte, p []byte) (Push, error) {
 }
 
 // Apply updates r with a push about it: a member joining or leaving, or a
-// route. It reports whether the push was about r.
+// route. It reports whether the push was about r (a join into a room that already lists 255 members, the most a
+// ROOM_JOINED reply can carry, is refused and reports false). It never writes into a member list that r held before: a copy of the
+// room, or a slice of Members read earlier, keeps what it had.
 func (r *Room) Apply(p Push) bool {
 	switch ev := p.(type) {
 	case *MemberJoined:
 		if ev.Room != r.ID {
 			return false
 		}
-		r.Members = append(r.Members, ev.Member)
+		if len(r.Members) >= maxMembers {
+			return false // a server cannot have more members than ROOM_JOINED can list; this also bounds the copy below
+		}
+		r.Members = append(r.Members[:len(r.Members):len(r.Members)], ev.Member) // the full slice expression: a copy of the room never shares the new slot
 	case *MemberLeft:
 		if ev.Room != r.ID {
 			return false
 		}
 		r.Owner = ev.Owner
-		kept := r.Members[:0]
+		kept := make([]Member, 0, len(r.Members)) // not r.Members[:0]: a copy of the room, or a slice read earlier, shares that array
 		for _, m := range r.Members {
 			if m.ID != ev.Member {
 				m.Owner = m.ID == ev.Owner
@@ -421,10 +427,10 @@ func (r *Room) Apply(p Push) bool {
 		if ev.Room != r.ID {
 			return false
 		}
-		if r.Routes == nil {
-			r.Routes = map[uint32]Route{}
-		}
-		r.Routes[ev.UserID] = *ev
+		routes := make(map[uint32]Route, len(r.Routes)+1) // a new map: a copy of the room shares the old one
+		maps.Copy(routes, r.Routes)
+		routes[ev.UserID] = *ev
+		r.Routes = routes
 	default:
 		return false
 	}
