@@ -1,8 +1,8 @@
 # Design note: a library-style layout for the desktop client
 
-**Status: Design, not built.** Nothing here exists in the app yet, and no code is written until the maintainers have read
-this note. Sizes of work are ESTIMATEs. It describes the optional desktop client in [client-ui.md](client-ui.md) as of
-this source.
+**Status: Design, not built; decisions taken ([section 8](#8-decisions)).** Nothing here exists in the app yet, and
+no code is written until the maintainers say to start. Sizes of work are ESTIMATEs. It describes the optional
+desktop client in [client-ui.md](client-ui.md) as of this source.
 
 The maintainers want the desktop client to feel more like a game library: a sidebar that lists your games, one page per
 game with one obvious main action, details tucked into the game, a clear empty state, search and a "+" to add. The model
@@ -21,7 +21,7 @@ and Windows support.
 - [5. Accessibility and keyboard](#5-accessibility-and-keyboard)
 - [6. What it costs](#6-what-it-costs)
 - [7. How to check it is friendlier](#7-how-to-check-it-is-friendlier)
-- [8. Open questions](#8-open-questions)
+- [8. Decisions](#8-decisions)
 
 ## What we take from Bottles
 
@@ -139,8 +139,8 @@ One saved server. Main action: **Check server**.
 - **Show this server's rooms** (watching), and the rooms and leaderboards from the last check or feed, with the room
   filter, Members and the display-name rule unchanged.
 - **Games that use this server**, each linking to its game page.
-- **Details:** **Connection doctor**, Protocol filters, **Edit**, **Remove**, "Use as Play target" (see
-  [open questions](#8-open-questions)).
+- **Details:** **Connection doctor**, Protocol filters, **Edit**, **Remove**. "Use as Play target" moves to
+  Settings → Details ([decision 3](#8-decisions)).
 - The Servers section's own page (its heading in the sidebar) holds the list-wide actions: **Check all**,
   **Export list**, **Import a list**, **Clear history**, and the count "3 of 64".
 - **+ Add server** opens a form with **Find on my network** under it (the broadcast keeps its confirmation), and a
@@ -153,8 +153,8 @@ Shown in Host and Both. Main action: **Start server** or **Stop server**.
 - Status: "Running on 192.0.2.10:36100 since 14:02" or "Stopped".
 - **What to give friends** (today's panel, unchanged) right under the button.
 - **Host status** with **Refresh status**.
-- **Details:** listen address, relay, **Use this host as Play target** (or "Add as a saved server", see open
-  questions), the ownership note, and the terminal command.
+- **Details:** listen address, relay, **Add as a saved server** (the Play target is no longer a player-facing idea,
+  [decision 3](#8-decisions)), the ownership note, and the terminal command.
 
 ### Empty states and first run
 
@@ -376,8 +376,8 @@ entries that point to them.
 
 **Files touched.** `app/internal/webui/assets/index.html`, `app.js` and `app.css` carry nearly all of it. The Go
 handlers need no change for steps a to d if the game and server pages use today's routes (`/api/servers/check`,
-`/api/games/add`, `/api/games/play`, `/api/games/use`). Two small optional Go changes depend on the open questions:
-letting `/api/doctor` check a named saved server instead of only the Play target (`doctor.go`), and remembering the last
+`/api/games/add`, `/api/games/play`, `/api/games/use`). Two small Go changes follow from the [decisions](#8-decisions):
+letting `/api/doctor` check a named saved server instead of only the Play target (`doctor.go`; limited to saved servers, with a Go test), and remembering the last
 started game for the start page (`gamelist.go` or `games/lastused.go`). The terminal UI is untouched.
 
 **Tests to change.** In `tools/client_ui.test.js`, the tests that pin today's places: "the games panel has the ids the
@@ -439,16 +439,16 @@ A small first-time-user test, run on today's build and again after step b and st
 - **Target** (ASSUMPTION, to be agreed): task 2 in one press and under 10 seconds with no wrong turns; task 1 with fewer
   wrong turns than today and no one entering the server in the Play target form by mistake.
 
-## 8. Open questions
+## 8. Decisions
 
-1. Keep the three-way workspace choice at first run, or ask only "Do you also want to run a server?" and show Your
-   server when the answer is yes?
-2. Should the game and server pages run the connection doctor on their own server (a small `/api/doctor` change), or
-   should opening a game set the Play target first, as **Use** does?
-3. Should the Play target stop being a player-facing idea (kept for the terminal UI and `check`), with the Settings panel
-   behind Details?
-4. Drop Home in step d, or keep a small overview page?
-5. The program path is typed today. Should the native window offer a file chooser? That is a change to `app/shell/` and
-   a new message between the window and the app.
-6. Game rows have no pictures (we ship no game art). A letter mark in our style, or text only?
-7. Match trophy lists to games by title ID, or let the player choose the trophy list on the game page?
+The maintainers decided these on 2026-12-18. Steps a to d still wait for their go before any code is written.
+
+1. **First run keeps three choices:** Play games, Run a server, or Both.
+2. **The doctor checks the page's own server.** The game and server pages run the connection doctor on their own saved
+   server: a small `/api/doctor` change, limited to saved servers, with a Go test.
+3. **The Play target stops being a player-facing idea.** It stays only in Settings, behind Details, for the terminal UI
+   and `check`.
+4. **Home goes in step d.** The game you last started is the start page.
+5. **A native file chooser comes later,** after step d. Until then the program path is typed.
+6. **Each game row gets a letter mark** in our style. No game art.
+7. **Trophy lists are matched by title ID.** When none matches, the game page offers a choice of trophy list.
