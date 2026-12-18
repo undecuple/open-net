@@ -85,7 +85,8 @@ OLD_NAME_ALLOWED = [
      "the seed text derives the pass test vectors' key and the format label names that file; renaming either changes published test data"),
     (None, re.escape("(formerly re-psn)"), "the project's own statement of its old name"),
     (None, re.escape("Renamed from re-psn"), "title of docs/renamed.md, in the links that point at it"),
-    (None, re.escape("RE_PSN_<FLAG>"), "the documented old setting-name pattern, which the server still reads"),
+    (None, re.escape("RE_PSN_<FLAG>") + "|" + re.escape("RE_PSN_&lt;FLAG&gt;"),
+     "the documented old setting-name pattern, which the server still reads (also as the site's HTML writes it)"),
     # named lines
     ("README.md", re.escape("**open-net was called re-psn**") + "|" + re.escape("`re-psn://`"), "the README's renamed note"),
     (".github/workflows/container.yml", r"ghcr\.io/\S*re-psn", "keeps tagging the old container image name while people move"),
