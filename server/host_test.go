@@ -309,6 +309,17 @@ func TestHostRefusals(t *testing.T) {
 		}
 	})
 	if runtime.GOOS != "windows" {
+		t.Run("folder others can enter holding a key", func(t *testing.T) {
+			dir := filepath.Join(root, "wide-with-key")
+			os.Mkdir(dir, 0o755)
+			os.Chmod(dir, 0o755)
+			k, _ := newSigningKey("play.example.org:" + heldPort)
+			os.WriteFile(filepath.Join(dir, signingName), []byte(k.encode()), 0o600)
+			code, _, errOut := runHostRefused(t, []string{"-port", "0", "-listen", "127.0.0.1", "-data", dir}, nil)
+			if code != 1 || !strings.Contains(errOut, "chmod 700") {
+				t.Fatalf("exit %d: %q", code, errOut)
+			}
+		})
 		t.Run("key file others can read", func(t *testing.T) {
 			dir := filepath.Join(root, "loose")
 			os.Mkdir(dir, 0o700)
@@ -365,18 +376,21 @@ func TestPassCommand(t *testing.T) {
 	if strings.Contains(errOut.String(), pass) || !strings.Contains(errOut.String(), "github:55") {
 		t.Fatalf("stderr: %q", errOut.String())
 	}
-	for name, args := range map[string][]string{
-		"no key":           {},
-		"missing file":     {"-key", filepath.Join(filepath.Dir(key), "nope")},
-		"minutes zero":     {"-key", key, "-minutes", "0"},
-		"minutes too big":  {"-key", key, "-minutes", "61"},
-		"friend zero lead": {"-key", key, "-friend", "007"},
-		"friend letters":   {"-key", key, "-friend", "bob"},
-		"stray":            {"-key", key, "extra"},
+	for name, c := range map[string]struct {
+		args []string
+		want string
+	}{
+		"no key":           {[]string{}, "usage"},
+		"missing file":     {[]string{"-key", filepath.Join(filepath.Dir(key), "nope")}, "no such file"},
+		"minutes zero":     {[]string{"-key", key, "-minutes", "0"}, "-minutes must be from 1 to 60"},
+		"minutes too big":  {[]string{"-key", key, "-minutes", "61"}, "-minutes must be from 1 to 60"},
+		"friend zero lead": {[]string{"-key", key, "-friend", "007"}, "friend number"},
+		"friend letters":   {[]string{"-key", key, "-friend", "bob"}, "friend number"},
+		"stray":            {[]string{"-key", key, "extra"}, "usage"},
 	} {
 		var o, e bytes.Buffer
-		if code := runPassWith(args, &o, &e); code == 0 || o.Len() != 0 {
-			t.Errorf("%s: exit %d, stdout %q", name, code, o.String())
+		if code := runPassWith(c.args, &o, &e); code == 0 || o.Len() != 0 || !strings.Contains(e.String(), c.want) {
+			t.Errorf("%s: exit %d, stdout %q, stderr %q; want a refusal saying %q", name, code, o.String(), e.String(), c.want)
 		}
 	}
 }
