@@ -11,6 +11,7 @@ missing tests, skips, failed builds and timeouts fail the command.
 - [Isolation and cleanup](#isolation-and-cleanup)
 - [Limits](#limits)
 - [Room delivery ordering](#room-delivery-ordering)
+- [Fuzzing the C client](#fuzzing-the-c-client)
 - [Optional fail2ban filter check](#optional-fail2ban-filter-check)
 
 ## Run
@@ -85,6 +86,35 @@ kicks a member. It checks the remaining client's event order against room state.
 limits, the in-flight frame, payload ownership, a legal default-limit peer-key burst, write failures and shutdown.
 The TCP slow-member test also checks that a client which stops reading is removed while other clients remain usable.
 These checks use synthetic clients and controlled local sockets; real games and router behavior need separate runs.
+
+## Fuzzing the C client
+
+The C client parses bytes in the game's own process that a server, or another player, chooses. Four mutation fuzzers in
+`client/` feed it mutated input, built with AddressSanitizer and UndefinedBehaviorSanitizer. There is no libFuzzer or AFL in
+the toolchain, so each is a plain program: it builds valid seeds by hand, mutates them with a seeded generator (bit flips,
+boundary values, insertions, deletions, truncation, repeats, splices, blobs sized at and around every limit) and checks what
+the code must promise, not only that it does not crash. `fuzz_common.h` holds the engine; `server/client_fuzz_test.go`
+(`TestCClientFuzz`) builds and runs all four on two seeds, about 25 seconds, and skips where the compiler has no sanitizers.
+
+| Program | What it feeds | Checks beyond "no crash" |
+|---|---|---|
+| `fuzz_wire.c` | the TCP frame reader behind `psnr_poll` (random cuts into reads), every payload decoder and cursor, the relay datagram unwrap and the probe reply, the server, title and room text parsers | a decoder that returns 1 walks its whole list to exactly the end with every pointer inside the payload (the users list is the exception: its parse checks lengths only, by design, and the walk may stop at an entry with a bad flag); the frame reader delivers what an independent model of the framing says, however the bytes are cut; a parser accepts only its grammar |
+| `fuzz_peer.c` | the pair kit's datagram handlers with a pair made by hand, the hello, room code and room text parsers | an address that is neither the server nor the peer, or a relayed datagram of another user, changes nothing; a game datagram is held only when ready, inside the buffer; a name is printable and bounded; the result does not depend on the bytes after the datagram (two runs with different bytes there, a fixed clock, must end in identical state) |
+| `fuzz_room.c` | the room kit's handlers with several members, learned and not | the same, for members: an incompatible member stays ignored, a held datagram belongs to a ready member, the event queue stays in bounds |
+| `fuzz_lockstep.c` | the lockstep kit's parser for the peer's input datagrams | the ack only moves forward and never past what was sent, a held frame is never overwritten and is the bytes sent, a datagram of the wrong size or type changes nothing, no more than 32 frames and 2 hashes are taken |
+
+A failure prints the file and line and aborts; replay it with `fuzz_x ITERATIONS SEED` as printed. A longer run:
+
+```sh
+OPEN_NET_FUZZ_ITERATIONS=1000000 go test -count=1 -timeout 60m -run TestCClientFuzz -v ./server
+```
+
+Calibration: each program catches planted faults (an off-by-one in a blob length, a missing trailing-bytes check, a reply with
+too short a request id, a relay unwrap that reads one byte too many, a missing source check, a stale ack, a frame count past
+the limit, a name copy that leaks stack bytes). What it cannot see: handlers read a datagram out of a 64 KB buffer inside
+their struct, so an overread there is caught only by the "does not depend on the bytes after" check, not by the sanitizer; the
+HELLO_ACK that `psnr_connect_timeout` reads needs a live socket and is not fuzzed (the CAPS decoder is); the Windows and
+macOS builds are not run.
 
 ## Optional fail2ban filter check
 
