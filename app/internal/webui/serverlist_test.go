@@ -391,7 +391,7 @@ func TestCancelledProbeKeepsTheEarlierResult(t *testing.T) {
 	f.server.fetch = &fakeFetch{hold: time.Hour, fail: map[string]bool{"up.example.org:1": true}}
 	ctx, cancel := context.WithCancel(context.Background())
 	time.AfterFunc(50*time.Millisecond, cancel)
-	f.server.probeAndRecord(ctx, servers.Entry{Name: "Up", Server: "up.example.org:1"})
+	f.server.probeAndRecord(ctx, servers.Entry{Name: "Up", Server: "up.example.org:1"}, checkFilters{})
 	f.server.checkAll(ctx, []servers.Entry{{Name: "Up", Server: "up.example.org:1"}})
 	if c := serverState(t, f).Entries[0].Check; c.Status != "reachable" {
 		t.Errorf("a cancelled probe changed the result to %q", c.Status)
@@ -619,10 +619,10 @@ func TestCancelledProbeAddsNothing(t *testing.T) {
 	s := &Server{servers: st, fetch: &fakeFetch{hold: time.Hour}}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, record := s.probe(ctx, e); record {
+	if _, record := s.probe(ctx, e, checkFilters{}); record {
 		t.Fatal("a cancelled probe asked to be recorded")
 	}
-	s.probeAndRecord(ctx, e)
+	s.probeAndRecord(ctx, e, checkFilters{})
 	if n := len(st.hist.Samples(servers.Key(e))); n != 0 || st.hist.Len() != 0 || saves != 0 {
 		t.Fatalf("a cancelled probe left %d samples, %d servers, %d saves", n, st.hist.Len(), saves)
 	}
@@ -710,7 +710,7 @@ func TestReachableWithoutRoomListStoresNoRooms(t *testing.T) {
 
 func TestProbeWithoutRoomsIsNoRoomList(t *testing.T) {
 	srv := &Server{fetch: emptyRooms{}}
-	c, ok := srv.probe(context.Background(), servers.Entry{Server: "10.0.0.2:36100"})
+	c, ok := srv.probe(context.Background(), servers.Entry{Server: "192.0.2.2:36100"}, checkFilters{})
 	if !ok || c.Status != "reachable" || !c.NoRoomList {
 		t.Fatalf("%+v", c)
 	}
@@ -966,7 +966,7 @@ func TestSavedCheckRooms(t *testing.T) {
 	f := &savedRoomFetch{}
 	s := &Server{fetch: f}
 	e := servers.Entry{Server: "play.example.org:1", StatusURL: "https://play.example.org"}
-	c, ok := s.probe(context.Background(), e)
+	c, ok := s.probe(context.Background(), e, checkFilters{})
 	if !ok || c.Rooms != 2 || len(c.RoomList) != 2 || c.RoomList[0].Title != "SAMPLE" || c.RoomList[0].ID != "7" || !c.RoomList[0].SignedIn[0] {
 		t.Fatalf("lost checked rooms: %+v", c)
 	}
@@ -980,5 +980,79 @@ func TestSavedCheckRooms(t *testing.T) {
 	kept := checkedRooms(rows)
 	if b, err := json.Marshal(kept); err != nil || len(kept) == 0 || len(b) > 32<<10 {
 		t.Fatalf("room list size %d, error %v", len(b), err)
+	}
+}
+
+func TestPreviewIsIsolated(t *testing.T) {
+	s := newSetupServer(t)
+	fetch := &replyFetch{snap: tui.Snapshot{HTTP: &tui.HTTPStats{Boards: []tui.HTTPBoard{{Title: "TEST", Board: 3}}}}}
+	s.fetch = fetch
+	var view Play
+	const body = "{\"server\":\"try.example.org:5\",\"status_url\":\"https://try.example.org/status\"}"
+	if localPost(t, s, "/api/play/preview", body, &view) == nil {
+		t.Fatal("preview without a player role")
+	}
+	s.file.Mode = "play"
+	s.file.Server = "saved.example.org:1"
+	s.file.StatusTokenFile = "unused"
+	s.play.Address = s.file.Server
+	before, _ := json.Marshal(s.state())
+	for _, bad := range []string{"{}", "{\"server\":\"missing-port\"}", "{\"server\":\"example.org:1\",\"partner\":true}"} {
+		if localPost(t, s, "/api/play/preview", bad, &view) == nil {
+			t.Fatal("preview accepted invalid fields")
+		}
+	}
+	if err := localPost(t, s, "/api/play/preview", body, &view); err != nil {
+		t.Fatal(err)
+	}
+	want := tui.Query{Server: "try.example.org:5", StatusURL: "https://try.example.org/status"}
+	if len(fetch.queries) != 1 || fetch.queries[0] != want || view.Status != "reachable" || view.Address != want.Server || len(view.Boards) != 1 {
+		t.Fatal("wrong query or result")
+	}
+	after, _ := json.Marshal(s.state())
+	files, err := os.ReadDir(filepath.Dir(s.opts.ConfigPath))
+	if err != nil || len(files) != 0 || string(before) != string(after) {
+		t.Fatal("preview modified local state")
+	}
+}
+
+func TestServerPageFiltersAndBoards(t *testing.T) {
+	s := newSetupServer(t)
+	s.file.Mode = "play"
+	s.file.StatusTokenFile = "unused"
+	var st State
+	const address = "test.example.org:1"
+	const route = "/api/servers/check"
+	fetch := &replyFetch{}
+	s.fetch = fetch
+	if err := localPost(t, s, "/api/servers/add", "{\"server\":\"test.example.org:1\",\"name\":\"Test\"}", &st); err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []string{"{\"server\":\"other.example.org:1\",\"title\":\"TEST\"}", "{\"server\":\"test.example.org:1\",\"title\":\"!\"}"} {
+		if localPost(t, s, route, bad, &st) == nil {
+			t.Fatal("invalid filtered check accepted")
+		}
+	}
+	fetch.snap.Rooms.Rooms = []client.RoomInfo{{ID: 7, Owner: "Owner", Cur: 1, Max: 2}}
+	fetch.snap.Ranking = client.Ranking{Total: 1, Rows: []client.RankRow{{OnlineID: "Leader", Score: 8}}}
+	if err := localPost(t, s, route, "{\"server\":\"test.example.org:1\",\"title\":\"TEST\",\"board\":2,\"boards\":true}", &st); err != nil {
+		t.Fatal(err)
+	}
+	c := st.Servers.Entries[0].Check
+	want := tui.Query{Server: address, Title: "TEST", Board: 2, Boards: true}
+	if len(fetch.queries) != 1 || fetch.queries[0] != want || len(c.RoomList) != 1 || c.RoomList[0].Title != "TEST" || len(c.Boards) != 1 || c.Boards[0].ID != 2 || c.Boards[0].Best != "8" {
+		t.Fatal("wrong filtered query or lost game connection results")
+	}
+	fetch.snap.HTTP = &tui.HTTPStats{Boards: make([]tui.HTTPBoard, 400)}
+	for i := range fetch.snap.HTTP.Boards {
+		fetch.snap.HTTP.Boards[i] = tui.HTTPBoard{Board: 3, Title: "OTHER", Leader: strings.Repeat("X", 250)}
+	}
+	if err := localPost(t, s, route, "{\"server\":\"test.example.org:1\"}", &st); err != nil {
+		t.Fatal(err)
+	}
+	boards := st.Servers.Entries[0].Check.Boards
+	data, err := json.Marshal(boards)
+	if err != nil || len(boards) == 0 || boards[0].ID != 3 || len(boards) > 200 || len(data) > 32<<10 || st.Servers.Entries[0].History.Checks != 2 {
+		t.Fatal("saved checks must keep bounded leaderboard rows and history")
 	}
 }

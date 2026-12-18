@@ -1,7 +1,7 @@
 # Design note: a library-style layout for the desktop client
 
-**Steps a and b are built.** The [sidebar](client-ui.md#sidebar) opens a [game page](client-ui.md#game-page). Home stays the start page.
-Steps c and d remain proposals ([decisions](#8-decisions)). Sizes of work are ESTIMATEs. “Today” below describes
+**Steps a to c are built.** The [sidebar](client-ui.md#sidebar) opens a [game page](client-ui.md#game-page) or a [server page](client-ui.md#server-page). Home stays the start page.
+Step d remains a proposal ([decisions](#8-decisions)). Sizes of work are ESTIMATEs. “Today” below describes
 the [desktop client](client-ui.md) before step a.
 
 The maintainers want the desktop client to feel more like a game library: a sidebar that lists your games, one page per
@@ -418,7 +418,7 @@ friends, the Colours table (the edge mark of the current page and chosen workspa
 |---|---|---|
 | a. Navigation shell **(built)** | The searchable sidebar opens saved rows and forms on Play. Workspace buttons moved to Settings. Home and all other pages stay reachable. | 2 to 3 days |
 | b. Game page **(built)** | Play, server choice, status, rooms, trophies and Details. **+ Add game** can save a server first. Empty Games has setup rows. Home remains the start page until step d. | 3 to 4 days |
-| c. Server page | Server page, Servers section page, **+ Add server** with Find on my network and Check without saving; join and add links open the new pages | 2 to 3 days |
+| c. Server page and setup wizard **(built)** | [Server page](client-ui.md#server-page), Servers, **+ Add server**, join and add links and the [first-run wizard](client-ui.md#first-run-setup-wizard) | 2 to 3 days |
 | d. Retire the old tabs | Remove Home and the old Play page once every control is on a new page (the feature map is the checklist); Host page reworked; screenshots and docs | 2 to 3 days |
 
 ESTIMATE in total: about two weeks of one person, most of it in `app.js` and its tests.
@@ -441,7 +441,7 @@ A small first-time-user test, run on today's build and again after step b and st
 
 ## 8. Decisions
 
-The maintainers decided these on 2026-12-18. They approved steps a and b.
+The maintainers decided these on 2026-12-18. They approved steps a to c.
 
 1. **First run keeps three choices:** Play games, Run a server, or Both.
 2. **The doctor checks the page's own server.** The game and server pages run the connection doctor on their own saved

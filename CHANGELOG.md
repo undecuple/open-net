@@ -6,12 +6,17 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+- Desktop app: the [setup wizard](docs/client-ui.md#first-run-setup-wizard) guides new players and hosts.
+  Open a [server page](docs/client-ui.md#server-page) to check one server, watch rooms or find its games.
+  **Servers** manages the list. **+ Add server** can try an address without saving it. Join and add links
+  open the matching game or the filled-in form. Home remains the start page after setup.
+
 - Desktop app: open a [game page](docs/client-ui.md#game-page) from the sidebar or Games table to play, choose
   and check a server, see matching rooms and trophies, or run the connection doctor on that game’s saved server.
   Add game can save a new server first. A trophy list chosen for a game is kept in `games-trophies.json`, so
   `games.json` keeps its format and older builds still read it.
 - Desktop app: the [sidebar](docs/client-ui.md#sidebar) lists saved games and servers. Search by name without contacting
-  a server, jump to a server on Play or open either Add form. The Play, Host and Both buttons moved to Settings. Home
+  a server, open a saved server or open either Add form. The Play, Host and Both buttons moved to Settings. Home
   stays the start page. This is the first step in the [layout design](docs/app-layout-design.md).
 - **Renamed: re-psn is now open-net.** The repository is `undecuple/open-net`, the server binary `open-net`, the app
   `open-net-app`, settings `OPEN_NET_*`, metrics `open_net_*` and the image `ghcr.io/undecuple/open-net`. Old names keep

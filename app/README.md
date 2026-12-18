@@ -54,11 +54,15 @@ The app is its own Go 1.26 module, `github.com/undecuple/open-net/app`. The game
 
 ## Play, Host and Both
 
-Choose one of the three cards on first run. To switch later use **Play**, **Host** or **Both** at the top of
+The [first-run setup wizard](../docs/client-ui.md#first-run-setup-wizard) saves your workspace, a server
+and a game. Type the full program path. Ready opens the game with Play focused and starts nothing.
+Host alone offers **Start server** explicitly before showing addresses for friends. Next never starts it.
+Skip opens Getting started. Reopen the wizard from Settings or below the glossary. To switch later use **Play**, **Host** or **Both** at the top of
 **Settings**. After setup the app opens on **Home**. The [sidebar](../docs/client-ui.md#sidebar) replaces the tabs.
 Search filters saved names locally. Choose a game in the sidebar or Games table for its [game page](../docs/client-ui.md#game-page).
-**+ Add game** can save a new server first and opens the game after saving. A server still takes you to its row on
-Play, and **+ Add server** opens the form there. **Your server** opens Host. In Host alone, **Home** is beside the app
+**+ Add game** can save a new server first and opens the game after saving. Choose a server for its
+[server page](../docs/client-ui.md#server-page), **Servers** for list actions, or **+ Add server** for a
+new entry, a one-time check or confirmed network discovery. **Your server** opens Host. In Host alone, **Home** is beside the app
 name. Use **Menu** in a narrow window.
 
 | Workspace | Working actions |
@@ -72,7 +76,14 @@ Games form in **Details**. Changing **Server** saves the game. **Check server** 
 app keeps up to 200 complete public room rows per check in memory (32 KiB per server, omitted if the full view
 exceeds its limit). The game page filters rooms and trophies by title ID.
 
-**Run connection doctor** in **Details** sends the saved pair `server` and `status_url` with the title to
+The server page shows **Server answers**, **No answer at the last check** or **Not checked yet**, plus
+history, rooms, leaderboards and links to games. **Check server** posts the saved address pair to
+`/api/servers/check`. Protocol filters can add a title and board request. Leaderboards have their own
+200-row, 32 KiB limit per saved server. **Check without saving** posts the typed pair to
+`/api/play/preview` for a single Play snapshot without a saved reader credential or any change to the
+Play target, last Play snapshot, saved list or history. **Use as Play target** is in Settings under Details.
+
+**Run connection doctor** in game or server **Details** sends the saved pair `server` and `status_url` with the title to
 `POST /api/doctor`. Only a matching saved entry can be checked. The doctor contacts its game address and leaves
 the Play target alone. On Play the same request omits the pair and still checks the saved Play target.
 
@@ -125,7 +136,7 @@ For a Windows browser build, use `open-net-host.exe` beside `open-net-app.exe`; 
 `-ldflags "-H=windowsgui"` to the app so normal launch does not open a console. A console build is useful for
 interactive terminal development. `ui --server-binary PATH` can explicitly select a trusted compatible component;
 the page cannot choose the owned server's program or its arguments. The only program the page can have the app start
-is a saved game's, and that program and its arguments are set only by you in the Games form on Play or in game Details; a link, a server, a
+is a saved game's, and that program and its arguments are set only by you in the wizard, the Games form on Play or in game Details; a link, a server, a
 status page or a watched feed cannot set them (see [Play](#play)).
 
 ```sh
@@ -226,10 +237,10 @@ A website can offer a link that adds a server to your Saved servers:
 open-net://add?server=play.example.org&port=36100&name=Friends
 ```
 
-Clicking it starts the app, or the one already running, with the **Add server** form on Play filled in and focused. In a
+Clicking it starts the app, or the one already running, with **+ Add server** filled in and focused. In a
 Host only workspace, or on first run before you choose a workspace, the app only says that Saved servers are on the Play
-page; choose Play or Both (at the top of Settings once a workspace is chosen) and open the link again. No server or setting is saved, and nothing contacts the link's
-server, until you press **Add server**. Starting the app still does its usual refresh of the servers you chose to watch.
+page; choose Play or Both (at the top of Settings once a workspace is chosen) and open the link again. The link saves nothing and makes no check.
+**Add server** saves the entry. **Check without saving** tries the address once. The app still refreshes watched servers.
 **Cancel** clears the form. The same works from a
 terminal:
 
@@ -281,7 +292,9 @@ A website that lists rooms can offer a link per room that opens the app ready to
 open-net://join?server=play.example.org:36100&title=NPWR00860_00&room=42
 ```
 
-Clicking it starts the app, or the one already running, on Play with:
+Clicking it opens the matching game page and focuses the join panel. The panel uses the last game started
+for that title when available. Without a matching title the app opens Play. Either way it prepares the
+same controls on Play / connect.
 
 - the **Game server** box set to that address. If it is one of your saved servers, its status URL is filled in too and the
   note names it; if not, the note says it is not in your saved servers and **Fill in Add server** fills in the Add server
@@ -300,8 +313,7 @@ No server or setting is saved, and nothing contacts the link's server, until you
 does its usual refresh of the servers you chose to watch. **Save & check server** is
 the existing Play button: it saves the address as your Play target and asks the server for its rooms for that title. The
 panel follows what you do: once the server is in your saved servers it drops **Fill in Add server**, and once you have
-saved or checked it no longer says that nothing was saved. While the Play boxes hold unsaved edits, such as the ones a link
-fills in, **Run connection doctor** waits, because it checks the saved game server. A link never starts anything.
+saved or checked it no longer says that nothing was saved. While the Play boxes hold unsaved edits, the doctor on Play waits. The game and server pages can still check their own saved server. A link never starts anything.
 When a game in your [Games](#games-file) list has the link's title ID and a program, the panel shows **Play** with that game
 (a list to choose from when several have it, with the one you last started for that title chosen first) and says in full what Play starts: the program path, its arguments and the
 values it is given (see [Play](#play)). Play uses the link's server only once you saved it with **Fill in Add server** and
@@ -377,7 +389,7 @@ address or status URL, deletes its history; renaming it keeps it. A file that is
 history stays off, and the Saved servers panel says so. The keys cannot be read back, but someone who has the file and already
 knows an address can check whether it is in the list.
 
-The Saved servers table shows it in a Recent checks column: one character per kept check, oldest first (a low, middle or
+The server page and Saved servers table show **Recent checks** with one character per kept check, oldest first (a low, middle or
 full block for a Fast, OK or Slow ping, a cross for not reachable, named in words for screen readers), a line such as
 "Reachable 9 of last 10 · best 18 ms, worst 240 ms" and how long ago the newest check ran, or a dash with no history. The
 page gets only counts, round trips and the newest time in the saved-servers state, never the file. **Clear** on a row, or
@@ -426,7 +438,7 @@ and goes when the game is removed. An unreadable file is left as it is: no choic
 ### Play
 
 **Play** starts a saved game's program, and only when you press it in the app window. The program is set only by you, in
-the Games form (**Add game** or **Edit**, also available in game Details); no link, server, status page, watched feed or import can set or change it or
+the setup wizard or the Games form (**Add game** or **Edit**, also available in game Details); no link, server, status page, watched feed or import can set or change it or
 its arguments.
 
 - Saving a program checks it on this computer. Links in the path are resolved, and the resolved path is what is saved,
@@ -505,7 +517,8 @@ must be private. INI writes preserve unknown keys/comments and use temporary rep
 |---|---|---|
 | `[app]` | `mode` | `play`, `host` or `both`; selecting it starts nothing |
 | `[app]` | `theme` | `dark`, `light` or `system`; browser defaults to dark |
-| `[app]` | `setup_done` | `true` or `false`; whether the first-run checklist is finished or skipped. When unset (a settings file from before the checklist) it counts as done; the first workspace choice in the interface stores `false` |
+| `[app]` | `setup_done` | `true` or `false` for the Getting started checklist. An older file with a chosen workspace and no value counts as done. Skipping the wizard opens the checklist. Finishing either setup marks it done. |
+| `[app]` | `wizard_seen` | `true` after saving the wizard’s workspace choice or skipping it. A new installation starts with neither flag set. Older INI readers preserve unknown entries when saving. |
 | `[player]` | `name` | Optional player display name; Host needs none |
 | `[server]` | `server` | Remote game target, `HOST:PORT` |
 | `[server]` | `status_url` | Explicit HTTP(S) read-only status base |

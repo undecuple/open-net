@@ -350,7 +350,7 @@ test('every static id that app.js looks up exists in index.html', () => {
 // Each cut is asserted to exist, so a rename fails loudly instead of leaving a test that checks nothing.
 function pickerHarness(list, fields = {}) {
   const src = fs.readFileSync(path.join(__dirname, '../app/internal/webui/assets/app.js'), 'utf8');
-  const start = src.indexOf('let pickerKey'), end = src.indexOf('// Games: a name');
+  const start = src.indexOf('let pickerKey'), end = src.indexOf('let serverKey =');
   assert.ok(start > 0 && end > start, 'picker block not found');
   const change = src.match(/\$\('play-saved-select'\)\.addEventListener\('change', async \(\) => \{[\s\S]*?\n  \}\);/), input = src.match(/\$\('play-form'\)\.addEventListener\('input', event => \{[^\n]*\}\);/), manage = src.match(/\$\('play-saved-manage'\)\.addEventListener\('click', [^\n]*\);/);
   assert.ok(change && input && manage, 'picker listeners not found');
@@ -364,7 +364,7 @@ function pickerHarness(list, fields = {}) {
   const text = (id, value) => { $(id).textContent = value; }, show = (id, visible) => { $(id).hidden = !visible; }, node = (tag, value) => ({tag, textContent: value, value: ''});
   const body = src.slice(start, end) + change[0] + input[0] + manage[0] + '\nreturn {renderPicker, syncPicked, entries: () => pickerEntries, dirty: () => playDirty};';
   const h = {answer: true}, state = {settings: {server: fields.__saved_server || '', status_url: ''}}, confirm = async (title) => { confirms.push(title); return h.answer; };
-  const run = new Function('$', 'text', 'show', 'node', 'savedServers', 'document', 'api', 'fetch', 'state', 'confirm', 'controls', 'let playDirty = false;\n' + body)($, text, show, node, () => list, doc, trap, () => {requests.push('fetch');}, state, confirm, () => {});
+  const run = new Function('$', 'text', 'show', 'node', 'savedServers', 'document', 'api', 'fetch', 'state', 'confirm', 'controls', 'localBind', 'let playDirty = false;\n' + body)($, text, show, node, () => list, doc, trap, () => {requests.push('fetch');}, state, confirm, () => {}, ui.localBind);
   return Object.assign(h, {els, handlers, requests, confirms, run, list});
 }
 const entry = (name, server, extra = {}) => ({name, server, status_url: '', ...extra});
@@ -619,7 +619,7 @@ test('the LAN search is sent only after the confirm sentence, never polled and n
   assert.equal([...js.matchAll(/findOnLan\b/g)].length, 2); // its definition and the Send handler
   const find = js.slice(js.indexOf("$('lan-find').addEventListener"), js.indexOf("$('lan-cancel').addEventListener"));
   assert.match(find, /lanConfirming = true/); assert.doesNotMatch(find, /api\.|action\(/);
-  assert.match(js, /\$\('lan-go'\)\.addEventListener\('click', \(\) => \{ if \(lanSearching\) return; if \(busy\) \{[^}]*\} action\(findOnLan/);
+  assert.match(js, /\$\('lan-go'\)\.addEventListener\('click', \(\) => \{ if \(lanSearching \|\| !lanConfirming\) return; if \(busy\) \{[^}]*\} action\(findOnLan/);
   assert.match(js, /\$\('lan-confirm'\)\.addEventListener\('keydown'[^\n]*Escape/);
   assert.doesNotMatch(js, /setInterval\([^)]*[lL]an/);
   const read = js.slice(js.indexOf('async function readState'), js.indexOf('function friendAction'));
@@ -696,7 +696,7 @@ test('the doctor is a known POST route and nothing else under that prefix is rea
 test('the doctor runs only from its button, is never polled or loaded with the state, and the Play page sends no address of its own', () => {
   const js = fs.readFileSync(path.join(__dirname, '../app/internal/webui/assets/app.js'), 'utf8');
   assert.equal([...js.matchAll(/api\.post\('\/api\/doctor'/g)].length, 1);
-  assert.match(js, /const body = game \? \{\.\.\.ref\(server\), title: game\.title_id \|\| ''\} : \{title: \$\('play-title-id'\)\.value\.trim\(\)\};/);
+  assert.match(js, /const body = currentPage === 'server' \? \{\.\.\.ref\(activeServer\(\)\), title: \$\('server-title-id'\)\.value\.trim\(\)\} :\s+game \? \{\.\.\.ref\(server\), title: game\.title_id \|\| ''\} : \{title: \$\('play-title-id'\)\.value\.trim\(\)\};/);
   assert.match(js, /api\.post\('\/api\/doctor', body\)/);
   assert.equal([...js.matchAll(/runDoctor\b/g)].length, 2); // its definition and the button handler
   assert.match(js, /\$\('doctor-run'\)\.addEventListener\('click', \(\) => \{\s+if \(doctorRunning[\s\S]{1,160}action\(runDoctor, null\)/);
@@ -738,7 +738,7 @@ test('Home is the first page, every nav button has its page, and the status word
   for (const page of new Set(nav)) assert.match(html, new RegExp('<section id="page-' + page + '" class="page"'), page);
   assert.ok(nav.includes('home') && !nav.includes('overview'));
   const sidebar = html.match(/<nav [^>]*aria-label="Workspace sections">([\s\S]*?)<\/nav>/)[1];
-  assert.deepEqual([...sidebar.matchAll(/data-page="([a-z]+)"/g)].map(m => m[1]), ['home', 'play', 'host', 'trophies', 'friends', 'profile', 'settings']);
+  assert.deepEqual([...sidebar.matchAll(/data-page="([a-z]+)"/g)].map(m => m[1]), ['home', 'play', 'servers', 'host', 'trophies', 'friends', 'profile', 'settings']);
   assert.doesNotMatch(html, /page-overview|overview-title/);
   assert.match(html, /<button type="button" data-page="home">Home<\/button>/);
   assert.match(js, /currentPage = 'home'/);
@@ -759,7 +759,7 @@ function sidebarHarness(mode = 'both', width = 1200) {
   const dataKey = key => key.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
   class Element {
     constructor(tag) {
-      Object.assign(this, {tag, children: [], dataset: {}, attrs: {}, handlers: {}, value: '', textContent: '', hidden: false});
+      Object.assign(this, {tag, children: [], dataset: {}, attrs: {}, handlers: {}, value: '', textContent: '', hidden: false, checked: false});
     }
     get firstChild() { return this.children[0]; }
     get rows() { return this.children; }
@@ -805,14 +805,15 @@ function sidebarHarness(mode = 'both', width = 1200) {
     close(value) { this.open = false; this.returnValue = value; this.fire('close'); }
     click() { if (!this.disabled) this.fire('click'); }
     fire(type, key) {
-      const event = {target: this, currentTarget: this, key, preventDefault() { this.prevented = true; }};
+      const event = {target: this, currentTarget: this, key, preventDefault() { this.defaultPrevented = this.prevented = true; }};
       for (let el = this; el; el = el.parentNode) el.handlers[type]?.(event);
       if (type === 'keydown' && key === 'Enter' && !event.prevented && this.tag === 'button') this.fire('click');
       return !!event.prevented;
     }
-    focus() { assert.ok(!this.closest('[hidden]'), 'focus target is visible'); document.activeElement = this; this.fire('focusin'); }
-    scrollIntoView(options) { this.scrolled = options; }
-    reset() { for (const input of this.querySelectorAll('input, select')) input.value = ''; }
+    focus() { if (this.disabled) return; assert.ok(!this.closest('[hidden]'), 'focus target is visible'); document.activeElement = this; this.fire('focusin'); }
+    checkValidity() { return true; }
+    select() { this.selected = true; }
+    reset() { for (const input of this.querySelectorAll('input, select')) {input.value = ''; input.checked = false;} }
   }
   const document = new Element('document'), $ = id => ids.get(id);
   document.getElementById = $;
@@ -834,6 +835,7 @@ function sidebarHarness(mode = 'both', width = 1200) {
     if (!['meta', 'link', 'input', 'br', 'hr'].includes(tag)) parent = el;
   }
   document.documentElement = document.firstChild;
+  document.body = document.querySelector('body');
   const media = new Element('media');
   const matchMedia = query => {
     if (query.includes('color-scheme')) return new Element('media');
@@ -852,14 +854,15 @@ function sidebarHarness(mode = 'both', width = 1200) {
   };
   const end = src.indexOf('  (async () => {\n    let offer = null');
   assert.ok(end > src.indexOf("$('shutdown').addEventListener") && end > 0);
-  const start = new Function('document', 'Node', 'matchMedia', 'fetch', 'module', 'initial',
+  const start = new Function('document', 'Node', 'matchMedia', 'fetch', 'module', 'initial', 'navigator',
     src.slice(0, end).replace('(() => {', 'return (() => {') +
-    'authenticated = true; api = {post: fetch, state: fetch}; render(initial); return {render, draftSettings, afterRemove, api}; })();');
-  const app = start(document, Element, matchMedia, (...args) => calls.push(args), undefined, state);
+    'authenticated = true; api = {post: fetch, state: fetch}; render(initial); return {render, draftSettings, afterRemove, api, firstRun, applyJoinOffer, applyAddOffer}; })();');
+  const copies = [];
+  const app = start(document, Element, matchMedia, (...args) => calls.push(args), undefined, state, {clipboard: {writeText: value => copies.push(value)}});
   const items = () => $('navigation').querySelectorAll('button, summary').filter(el => !el.closest('[hidden]'));
   const page = name => document.querySelector('[data-page="' + name + '"]');
   const games = () => $('nav-games').querySelectorAll('button'), servers = () => $('nav-servers').querySelectorAll('button');
-  return {document, $, state, app, items, page, games, servers, calls, media};
+  return {document, $, state, app, items, page, games, servers, calls, media, copies};
 }
 
 test('sidebar lists every saved game and server with letter marks, status words and one spoken label', () => {
@@ -900,7 +903,7 @@ test('sidebar search filters names only, announces the count, clears with Escape
 
 test('Host-only sidebar has Your server then Settings, glossary and Stop app, with Home still reachable', () => {
   const {items, page, $, state, app, games, servers} = sidebarHarness('host');
-  assert.deepEqual(items().map(b => b.dataset.page || b.id), ['host', 'settings', 'nav-words', 'shutdown']);
+  assert.deepEqual(items().map(b => b.dataset.page || b.id), ['host', 'settings', 'nav-words', 'words-wizard', 'shutdown']);
   assert.equal(games().length + servers().length, 0);
   assert.ok($('app-header').contains(page('home')));
   page('host').fire('click'); assert.equal($('page-host').hidden, false);
@@ -927,14 +930,8 @@ test('workspace buttons live in Settings and first run only and saving keeps the
   assert.ok(!$('glossary').closest('[hidden]') && !$('shutdown').closest('[hidden]'));
 });
 
-test('a game focuses its heading, a server scrolls to its Play row, and Add opens each form', async () => {
+test('a game and a server focus their own headings, and Add opens each form', async () => {
   const {games, servers, $, document, calls, app, state} = sidebarHarness();
-  const row = (id, index) => {
-    assert.equal($('page-home').hidden, true); assert.equal($('page-play').hidden, false);
-    const target = $(id).rows[index];
-    assert.equal([...$(id).rows].indexOf(document.activeElement), index);
-    assert.equal(target.tabIndex, -1); assert.equal(target.scrolled.block, 'center');
-  };
   $('nav-search').value = 'Blue'; $('nav-search').fire('input');
   const gamePage = name => {
     assert.equal($('page-home').hidden, true); assert.equal($('page-play').hidden, true);
@@ -943,10 +940,16 @@ test('a game focuses its heading, a server scrolls to its Play row, and Add open
   };
   games()[1].fire('click'); gamePage('Blue');
   $('nav-search').fire('keydown', 'Escape');
-  servers()[2].fire('click'); row('servers-body', 2);
+  servers()[2].fire('click');
+  assert.ok($('page-play').hidden && $('page-home').hidden && !$('page-server').hidden);
+  assert.equal(document.activeElement, $('server-heading'));
+  assert.equal(document.activeElement.tabIndex, -1);
+  assert.equal($('server-endpoint').value, state.servers.entries[2].server);
   for (const kind of ['game', 'server']) {
     $('add-' + kind).fire('click'); assert.equal(document.activeElement, $(kind + '-name'));
   }
+  assert.ok(!$('page-addserver').hidden && $('page-addserver').contains($('servers-form')));
+  games()[0].click();
   const next = {...state, games: {entries: state.games.entries.slice(1)}};
   app.afterRemove(next, $('nav-games'), 'Amber', $('add-game'));
   assert.equal(document.activeElement, games()[0]);
@@ -975,11 +978,11 @@ test('one Tab stop and Up, Down, Home, End and Enter navigate visible sidebar co
   assert.equal($('navigation').tag, 'nav');
   assert.ok($('navigation').getAttribute('aria-label'));
   onlyStop(page('home')); page('home').focus();
-  press('End', $('shutdown')); press('ArrowDown', $('shutdown')); press('ArrowUp', $('nav-words')); press('ArrowUp', page('settings'));
+  press('End', $('shutdown')); press('ArrowDown', $('shutdown')); press('ArrowUp', $('words-wizard')); press('ArrowUp', $('nav-words')); press('ArrowUp', page('settings'));
   // The arrows stop at the ends of the list rather than wrap round: Home and End are the way to the other end.
   press('Home', page('home')); press('ArrowUp', page('home')); press('ArrowDown', page('play'));
   $('nav-search').value = 'missing'; $('nav-search').fire('input');
-  press('ArrowDown', $('add-game')); press('ArrowDown', $('add-server'));
+  press('ArrowDown', $('add-game')); press('ArrowDown', page('servers')); press('ArrowDown', $('add-server'));
   press('ArrowDown', page('host')); app.render(state); onlyStop(page('host'));
   document.activeElement.fire('keydown', 'Enter');
   assert.equal(document.activeElement, $('host-title'));
@@ -1130,7 +1133,7 @@ test('game page Check server uses the saved pair and announces only the last sav
   $('game-check').click(); await settled();
   assert.deepEqual(calls, [['/api/servers/check', {server: server.server, status_url: server.status_url}]]);
   assert.match($('game-status').textContent, /Server answers/); assert.match($('game-age').textContent, /ago · 18 ms/);
-  assert.match($('game-check-detail').textContent, /Reachable/);
+  assert.equal($('game-check-detail').textContent, '✓ Server answers');
   server.check.status = 'unavailable'; app.render(state);
   assert.match($('game-status').textContent, /No answer/); assert.doesNotMatch($('game-age').textContent, /ms/);
   state.servers.entries.shift(); app.render(state);
@@ -1678,7 +1681,7 @@ test('an add-server link fills in the Add server form, focuses it, and saves or 
   assert.equal(h.$('servers-link-note').hidden, false); assert.match(h.$('servers-link-note').textContent, /play\.example\.org:36100.*Nothing was saved/);
   assert.equal(h.run.editing(), null, 'an edit in progress became the target of the link');
   assert.equal(h.run.setupLeft(), true);
-  assert.deepEqual(h.calls, ['render', 'navigate:play:false', 'reset:servers-form', 'focus:server-name']);
+  assert.deepEqual(h.calls, ['render', 'navigate:addserver:false', 'reset:servers-form', 'focus:server-name']);
 });
 test('an add-server link in a host-only workspace only says where Saved servers are', () => {
   const h = addOfferHarness('host');
@@ -1752,9 +1755,9 @@ function joinOfferHarness(mode, servers = [], gamesList = []) {
   const body = 'let setupLeft = false, playDirty = false;\n' + src.slice(start, end) + check[0] + '\nreturn {applyJoinOffer, renderJoin, clearLinkedRoom, dismissJoin, playCheck, setupLeft: () => setupLeft, playDirty: () => playDirty, setDirty: v => { playDirty = v; }, joinOffer: () => joinOffer, linkedRoom: () => linkedRoom};';
   const sent = [];
   const saveSettings = async next => { sent.push(['settings', {server: next.server, status_url: next.status_url}]); return null; };
-  const run = new Function('$', 'text', 'show', 'state', 'personal', 'joinOfferNote', 'joinLaunchNote', 'joinOfferElsewhere', 'savedServers', 'syncPicked', 'renderRooms', 'renderPartners', 'controls', 'render', 'navigate', 'message', 'api', 'fetch', 'saveSettings', 'joinPlayGames', 'renderJoinPlay', body)(
+  const run = new Function('$', 'text', 'show', 'state', 'personal', 'joinOfferNote', 'joinLaunchNote', 'joinOfferElsewhere', 'savedServers', 'syncPicked', 'renderRooms', 'renderPartners', 'controls', 'render', 'navigate', 'message', 'api', 'fetch', 'saveSettings', 'joinPlayGames', 'renderJoinPlay', 'openGame', 'focusPage', body)(
     $, text, show, state, ui.personal, ui.joinOfferNote, ui.joinLaunchNote, ui.joinOfferElsewhere, () => state.servers, () => calls.push('sync'), () => calls.push('rooms'), () => calls.push('partners'), () => calls.push('controls'),
-    () => calls.push('render'), (page, focus) => calls.push('navigate:' + page + ':' + focus), value => calls.push('message:' + value), trap, () => calls.push('fetch'), saveSettings, ui.joinPlayGames, () => {});
+    () => calls.push('render'), (page, focus) => calls.push('navigate:' + page + ':' + focus), value => calls.push('message:' + value), trap, () => calls.push('fetch'), saveSettings, ui.joinPlayGames, () => {}, name => calls.push('game:' + name), () => $('play-title').focus());
   return {els, calls, run, $, state, sent};
 }
 const joinFields = {server: 'play.example.org:36100', title: 'NPWR00860_00', room: '42'};
@@ -1777,6 +1780,7 @@ test('a join link for a saved server uses its status URL and points at a matchin
   h.run.applyJoinOffer(joinFields);
   assert.equal(h.$('play-status-url').value, 'https://play.example.org/status'); assert.equal(h.$('play-join-add').hidden, true);
   assert.match(h.$('play-join-note').textContent, /your saved server Friends.*No server or setting was saved, and nothing (?:has )?contacted the link's server/); assert.match(h.$('play-join-launch').textContent, /Your game Racer/);
+  assert.ok(h.calls.includes('game:Racer'));
   assert.ok(!h.calls.includes('api') && !h.calls.includes('fetch'));
 });
 test('the join panel follows the state: Add server and Save & check end the nothing-saved note', () => {
@@ -2060,4 +2064,409 @@ test('the confirm dialog keeps spaces as entered, and no dialog text starts a li
   // Every description is built from quoted strings, never a template literal that could carry indentation.
   for (const m of js.matchAll(/await confirm\(/g)) assert.doesNotMatch(js.slice(m.index, js.indexOf(')', m.index + 15) + 1), /`/);
   for (const t of [ui.playConfirmText('A', '/g', ['x'], true), ui.playConfirmText('A', '/g', [], false)]) assert.doesNotMatch(t, /^[ \t]|\n[ \t]/);
+});
+
+// Record the real API client's fetches, including unexpected state reads.
+// Return a fresh JSON snapshot after each simulated local save.
+function libraryHarness(first = false, width = 1200) {
+  const h = sidebarHarness('play', width), {state, app, calls, $} = h;
+  const pair = {server: 'east.example.org:1', status_url: 'https://east.example.org/status'};
+  if (first) {
+    state.settings = {mode: '', setup_done: false, wizard_seen: false};
+    state.games.entries = []; state.servers.entries = [];
+  } else {
+    Object.assign(state.servers.entries[0], pair);
+    Object.assign(state.games.entries[0], pair, {title_id: 'TEST00001_00'});
+    Object.assign(state.games.entries[1], {server: pair.server});
+  }
+  state.servers.max = 64;
+  state.host.available = true;
+  const client = ui.makeAPI(token, async (url, options) => {
+    const body = JSON.parse(options.body || '{}');
+    calls.push([url, body]);
+    if (url === h.refuse) return json({error: 'Refused by the app'}, 400);
+    const {replace, ...fields} = body;
+    if (url === '/api/settings') {
+      const {stop_host, ...settings} = body;
+      state.settings = settings;
+    }
+    if (url === '/api/servers/add') {
+      const list = state.servers.entries;
+      const index = replace ? list.findIndex(s => s.server === replace.server && s.status_url === replace.status_url) : list.length;
+      list[index] = {...fields, server: fields.server.toLowerCase(), check: {status: 'unchecked'}};
+    }
+    if (url === '/api/servers/remove') state.servers.entries = state.servers.entries.filter(e => e.server !== body.server);
+    if (url === '/api/games/add') {
+      const list = state.games.entries;
+      list[replace ? list.findIndex(g => g.name === replace) : list.length] = {...fields, server_name: 'East'};
+    }
+    if (url === '/api/doctor') return json({report: 'Example report'});
+    if (url === '/api/play/preview') return json({status: 'reachable', source: 'status_page', rooms: [], boards: []});
+    if (url === '/api/servers/export') return json({version: 1, servers: []});
+    if (url === '/api/servers/preview') return json({add: 1, total: 1, skip: 0});
+    if (url === '/api/host/start') state.host = {running: true, address: state.settings.host_address, started_at: 1};
+    if (url === '/api/host/invite') return json({bind: state.host.address, addresses: [{address: state.host.address, kind: 'private'}]});
+    if (url === '/api/lan/find') state.lan = [{address: '192.0.2.8:5', name: 'Test'}];
+    return json(state);
+  });
+  Object.assign(app.api, client);
+  app.render(state);
+  app.firstRun();
+  const click = async id => { $(id).click(); await settled(); };
+  return {...h, pair, click, setRefusal: url => { h.refuse = url; }};
+}
+
+test('server page checks the exact pair, runs its doctor and clears only that history', async () => {
+  const {$, servers, pair, state, app, calls, click, document} = libraryHarness(false, 719);
+  const e = state.servers.entries[0];
+  e.history = {checks: 2, reachable: 1, last: [[1, 15], [0, 0]]};
+  Object.assign(e.check, {rooms: 7, round_trip_ms: 18, notice: {text: 'News'}});
+  app.render(state);
+  $('sidebar-toggle').click(); servers()[0].fire('keydown', 'Enter');
+  assert.equal(document.activeElement, $('server-heading'));
+  assert.equal($('sidebar-toggle').textContent, '‹ Servers');
+  assert.equal($('server-details').open, false);
+  assert.equal($('page-server').querySelector('button'), $('server-check'));
+  assert.equal($('server-ping').textContent, '18 ms · Fast');
+  assert.equal($('server-room-count').textContent, '7');
+  assert.match($('server-notice').textContent, /News/);
+  assert.equal($('server-history').querySelector('.spark').textContent, '▂✕');
+  assert.deepEqual(calls, []);
+  await click('server-check');
+  $('server-details').open = true;
+  assert.ok($('server-details').contains($('doctor-panel')));
+  $('server-title-id').value = 'TEST';
+  $('server-board-id').value = '42'; $('server-boards').checked = true;
+  await click('doctor-run');
+  assert.equal($('doctor-report').value, 'Example report');
+  $('server-filters').fire('submit'); await settled();
+  await click('server-clear');
+  assert.deepEqual(calls, [
+    ['/api/servers/check', pair], ['/api/doctor', {...pair, title: 'TEST'}],
+    ['/api/servers/check', {...pair, title: 'TEST', board: 42, boards: true}], ['/api/servers/clear-history', pair]
+  ]);
+  assert.ok(!$('page-server').contains($('target-use')));
+  assert.ok($('page-settings').contains($('target-use').closest('details')));
+  $('sidebar-toggle').click(); assert.equal(document.activeElement, servers()[0]);
+  servers()[1].click(); assert.equal($('doctor-report').value, '');
+  assert.equal($('server-title-id').value, '');
+  $('sidebar-toggle').click(); document.querySelector('[data-page="settings"]').click();
+  $('target-choice').value = $('target-choice').children[1].value;
+  await click('target-use');
+  assert.deepEqual(calls.at(-1), ['/api/servers/use', pair]);
+});
+
+test('server addresses copy independently and loopback is this computer on every picker', async () => {
+  const {$, app, servers, state, calls, copies, pair, click} = libraryHarness();
+  servers()[0].click();
+  await click('server-copy'); await click('server-url-copy');
+  assert.deepEqual(copies, [pair.server, pair.status_url]);
+  assert.deepEqual(calls, []);
+  const anyV4 = Array(4).fill(0).join('.'), anyV6 = ':'.repeat(2);
+  for (const address of [ui.clientAddress(anyV4 + ':1'), ui.clientAddress('[' + anyV6 + ']:1'), 'localhost:1', '192.0.2.1:1']) {
+    Object.assign(state.servers.entries[1], {server: address, local: true});
+    app.render(state); servers()[1].click();
+    const label = address.startsWith('192.') ? 'local network address' : 'this computer';
+    assert.equal($('server-local').textContent, label);
+    assert.equal($('server-status-box').hidden, true);
+    for (const id of ['play-saved-select', 'game-server']) assert.ok($(id).children[2].textContent.endsWith(label));
+  }
+});
+
+test('server rooms and leaderboards keep the display rule, filters, Members focus and game links', () => {
+  const {$, app, state, servers, document, calls, pair} = libraryHarness();
+  const room = {id: '7', title: 'TEST', current: 2, max: 4, members: ['A,', 'B✓'], tags: ['abcd'], signed_in: [false, true]};
+  const check = state.servers.entries[0].check;
+  Object.assign(check, {room_list: [room, {...room, id: '87', current: 4}], rooms: 2, boards: [{id: 3, title: 'TEST', leader: 'Me✓', entries: 1, best: '7'}]});
+  state.partners = [{...pair, status_url: '', status: 'reachable', checked_at: 2000, rooms: []}];
+  app.render(state); servers()[0].click();
+  const rows = $('server-rooms');
+  assert.equal(rows.children.length, 2);
+  assert.match($('server-boards-list').firstChild.textContent, /Board 3 .*Me\?/);
+  assert.equal(rows.querySelector('details').open, false);
+  assert.equal(rows.querySelector('.member-tag').textContent, ' ·abcd');
+  assert.equal(rows.querySelector('.member-mark').textContent, ' ✓');
+  $('server-room-free').checked = true; $('server-room-free').fire('input');
+  assert.equal(rows.children.length, 1);
+  $('server-room-text').value = '87'; $('server-room-text').fire('input'); assert.equal(rows.children.length, 0);
+  $('server-room-text').value = 'test'; $('server-room-text').fire('input');
+  rows.querySelector('details').open = true; rows.querySelector('summary').focus();
+  state.partners.push({...pair, status: 'out_of_date', checked_at: 3000, rooms: [{...room, max: 6}]});
+  app.render(state);
+  assert.match(rows.firstChild.textContent, /2 of 6/);
+  assert.match($('server-rooms-note').textContent, /Out of date/);
+  assert.ok(rows.querySelector('details').open); assert.equal(document.activeElement, rows.querySelector('summary'));
+  assert.deepEqual(rows.querySelectorAll('.member-name').map(n => n.textContent), ['A?', 'B?']);
+  assert.deepEqual($('server-games').children.map(b => b.textContent), ['Amber']);
+  $('server-games').firstChild.click();
+  assert.equal(document.activeElement, $('game-heading')); assert.equal($('game-heading-name').textContent, 'Amber');
+  assert.deepEqual(calls, []);
+});
+
+test('server and game Details use the same three last check phrases as the game heading', () => {
+  const {$, app, state, games, servers} = libraryHarness();
+  for (const [status, words] of [['reachable', '✓ Server answers'], ['unavailable', '✕ No answer at the last check'], ['unchecked', '– Not checked yet']]) {
+    state.servers.entries[0].check = {status};
+    app.render(state); games()[0].click();
+    assert.equal($('game-status').textContent, words);
+    assert.ok($('game-check-detail').textContent.startsWith(words));
+    servers()[0].click(); assert.equal($('server-result').textContent, words);
+    if (status === 'unavailable') assert.match($('server-hints').textContent, /may/);
+  }
+});
+
+test('server watch and edit use the original pair, Remove asks and restores sidebar focus', async () => {
+  const {$, servers, click, calls, pair, document, setRefusal} = libraryHarness();
+  servers()[0].click();
+  const box = $('server-watch');
+  assert.ok(box.checked);
+  setRefusal('/api/servers/add'); box.checked = false; box.fire('change'); await settled();
+  assert.ok(box.checked);
+  setRefusal(''); box.checked = false; box.fire('change'); await settled();
+  assert.deepEqual(calls[1], ['/api/servers/add', {name: 'East', ...pair, partner: false, replace: pair}]);
+  $('server-details').open = true; await click('server-edit');
+  assert.ok($('server-details').contains($('servers-form')));
+  assert.equal(document.activeElement, $('server-name'));
+  $('server-name').value = 'West side'; $('servers-form').fire('submit'); await settled();
+  assert.deepEqual(calls[2], ['/api/servers/add', {name: 'West side', ...pair, partner: false, replace: pair}]);
+  assert.equal($('server-heading').textContent, 'West side');
+  $('server-details').open = true; await click('server-remove');
+  assert.equal(calls.length, 3); assert.ok($('confirm-dialog').open);
+  await click('confirm-accept');
+  assert.deepEqual(calls[3], ['/api/servers/remove', pair]);
+  assert.equal(document.activeElement, servers()[0]);
+  assert.equal($('page-servers').hidden, false);
+});
+
+test('Servers heading offers count, Check all, export, import preview and confirmed Clear history', async () => {
+  const {page, $, state, calls, click, app} = libraryHarness();
+  state.servers.entries[0].history = {checks: 1}; app.render(state);
+  page('servers').click();
+  assert.ok($('page-servers').contains($('servers-actions')));
+  assert.equal($('servers-total').textContent, '3 of 64');
+  await click('servers-check-all'); assert.deepEqual(calls, []); await click('confirm-accept');
+  await click('servers-export');
+  $('servers-import-file').files = [{size: 2, text: async () => '{}'}]; $('servers-import-file').fire('change'); await settled();
+  assert.equal(calls.length, 3); await click('confirm-accept');
+  await click('servers-history-clear'); assert.equal($('servers-history-confirm').hidden, false);
+  assert.equal(calls.length, 4); await click('servers-history-go');
+  assert.deepEqual(calls, [['/api/servers/check-all', {}], ['/api/servers/export', {}],
+    ['/api/servers/preview', {file: '{}'}], ['/api/servers/import', {file: '{}'}], ['/api/servers/clear-history', {all: true}]]);
+  page('play').click(); assert.ok($('servers-panel').contains($('servers-actions')));
+});
+
+test('Add server asks before LAN discovery, fills this form and saves only on Add', async () => {
+  const {page, $, app, state, click, calls} = libraryHarness();
+  state.servers.entries = []; app.render(state); page('servers').click();
+  assert.equal($('servers-empty').hidden, false);
+  await click('servers-find'); assert.equal($('lan-confirm').hidden, false);
+  assert.ok($('page-addserver').contains($('lan-panel')));
+  assert.deepEqual(calls, []); await click('lan-cancel');
+  $('server-address').value = 'test.example.org:33'; $('server-status-url').value = 'https://test.example.org';
+  await click('lan-find'); assert.deepEqual(calls, []);
+  await click('lan-go'); $('lan-list').querySelector('button').click();
+  assert.deepEqual(calls, [['/api/lan/find', {port: 33}]]);
+  assert.equal($('server-address').value, '192.0.2.8:5'); assert.equal($('server-status-url').value, '');
+  $('server-name').value = ' LAN '; $('servers-form').fire('submit'); await settled();
+  assert.deepEqual(calls[1], ['/api/servers/add', {name: 'LAN', server: '192.0.2.8:5', status_url: '', partner: false}]);
+  assert.equal(calls.length, 2); assert.equal($('page-server').hidden, false);
+});
+
+test('Check without saving sends only the typed pair and leaves settings and saved rows alone', async () => {
+  const {$, click, calls, state} = libraryHarness();
+  const before = JSON.stringify(state);
+  await click('add-server');
+  $('server-address').value = ' try.example.org:5 '; $('server-status-url').value = 'https://try.example.org';
+  $('server-watch-rooms').checked = true;
+  await click('server-preview');
+  assert.deepEqual(calls, [['/api/play/preview', {server: 'try.example.org:5', status_url: 'https://try.example.org'}]]);
+  assert.match($('preview-status').textContent, /Server answers/);
+  assert.equal(JSON.stringify(state), before);
+  $('server-address').fire('input'); assert.equal($('preview-result').hidden, true);
+});
+
+test('join and add links open the matching game and filled Add page without requests', () => {
+  const {app, document, $, calls, pair} = libraryHarness();
+  app.applyJoinOffer({server: pair.server, title: 'TEST00001_00', room: '8'});
+  assert.ok($('page-game').contains($('play-join')) && !$('page-game').hidden);
+  assert.equal($('game-heading-name').textContent, 'Amber');
+  assert.equal(document.activeElement, $('play-join-title'));
+  assert.match($('play-join-note').textContent, /No server or setting was saved/);
+  assert.ok($('play-join-play').disabled && $('game-play').hidden);
+  $('play-join-dismiss').click(); assert.ok(!$('game-play').hidden); assert.equal(document.activeElement, $('game-heading'));
+  app.applyAddOffer({server: 'new.example.org:1', name: 'Guest'});
+  assert.ok(!$('page-addserver').hidden && $('page-addserver').contains($('servers-link-note')));
+  assert.equal($('server-name').value, 'Guest'); assert.equal($('server-address').value, 'new.example.org:1');
+  assert.match($('servers-link-note').textContent, /Nothing was saved/);
+  assert.deepEqual(calls, []);
+});
+
+function wizardAt(h, step, title) {
+  assert.equal(h.$('wizard').open, true);
+  assert.equal(h.$('wizard-title').textContent, step + ' of 4 · ' + title);
+  assert.equal(h.document.activeElement, h.$('wizard-title'));
+  assert.equal(h.$('wizard-skip').hidden, false);
+}
+const wizardServer = {name: 'East', server: 'East.example.org:1', status_url: '', partner: false};
+const wizardEntry = {name: 'Amber', server: 'east.example.org:1', status_url: '', player_name: '', title_id: '', program: '/example/demo', args: [], allow_shared: false};
+async function reachWizard(h, step) {
+  const {click, $} = h;
+  if (step < 2) return;
+  await click('wizard-next');
+  if (step < 3) return;
+  $('wizard-address').value = wizardServer.server; $('wizard-server-name').value = wizardServer.name;
+  await click('wizard-next');
+  if (step < 4) return;
+  $('wizard-game-name').value = wizardEntry.name; $('wizard-program').value = wizardEntry.program;
+  await click('wizard-next');
+}
+
+test('wizard appears once on a fresh launch, respects setup_done and reopens from Settings and glossary', async () => {
+  const {state, app, $, click, calls, page} = libraryHarness();
+  for (const settings of [{mode: '', setup_done: true}, {mode: 'play', setup_done: false}, {mode: '', wizard_seen: true}]) {
+    state.settings = settings; app.render(state); app.firstRun();
+    assert.ok(!$('wizard').open);
+  }
+  state.settings = {mode: 'play', setup_done: true, wizard_seen: true}; app.render(state);
+  page('settings').click(); await click('settings-wizard');
+  assert.ok($('wizard').open); assert.deepEqual(calls, []);
+  await click('wizard-skip'); app.firstRun();
+  assert.ok(!$('wizard').open); assert.equal($('setup').hidden, false);
+  assert.ok(app.draftSettings().wizard_seen);
+  await click('words-wizard'); assert.ok($('wizard').open);
+  const src = fs.readFileSync(path.join(__dirname, '../app/internal/webui/assets/app.js'), 'utf8');
+  assert.match(src, /await readState\(true\);[^\n]*else if \(!note\) firstRun\(\)/);
+});
+
+test('wizard Skip on each screen marks seen, leaves setup unfinished and focuses Getting started', async () => {
+  for (const step of [1, 2, 3, 4]) {
+    const h = libraryHarness(true), {$, state, calls, app, document} = h;
+    await reachWizard(h, step);
+    assert.ok($('wizard-title').textContent.startsWith(step + ' of 4'));
+    calls.length = 0;
+    await h.click('wizard-skip');
+    assert.equal(calls.length, 1);
+    assert.deepEqual(calls[0], ['/api/settings', {mode: 'play', setup_done: false, wizard_seen: true, stop_host: false}]);
+    assert.ok(!$('wizard').open && !$('setup').hidden);
+    assert.equal(document.activeElement, $('setup-title'));
+    app.render(state); app.firstRun(); assert.ok(!$('wizard').open);
+  }
+});
+
+test('wizard Escape asks first, cancellation stays, invalid Enter stays and server errors keep drafts', async () => {
+  const h = libraryHarness(true), {$, click, calls, setRefusal} = h;
+  $('wizard-title').fire('keydown', 'Escape');
+  assert.equal($('confirm-dialog').open, true); assert.deepEqual(calls, []);
+  $('confirm-dialog').querySelector('[value="cancel"]').click(); await settled();
+  wizardAt(h, 1, 'What do you want to do?');
+  $('wizard-title').fire('keydown', 'Enter'); await settled();
+  wizardAt(h, 2, 'Add the server you play on');
+  $('wizard-address').fire('keydown', 'Enter'); await settled();
+  assert.equal(calls.length, 1); assert.match($('wizard-error').textContent, /server name/i);
+  $('wizard-server-name').value = 'Demo'; $('wizard-address').value = 'bad';
+  $('wizard-address').fire('keydown', 'Enter'); await settled();
+  assert.equal(calls.length, 1); assert.match($('wizard-error').textContent, /port/);
+  $('wizard-address').value = wizardServer.server;
+  setRefusal('/api/servers/add'); await click('wizard-next');
+  assert.equal($('wizard-error').textContent, 'Refused by the app'); assert.equal($('wizard-address').value, wizardServer.server);
+  assert.equal($('wizard-server').hidden, false);
+  $('wizard-address').fire('keydown', 'Escape'); await click('confirm-accept');
+  assert.equal($('setup').hidden, false);
+  assert.deepEqual(calls.map(c => c[0]), ['/api/settings', '/api/servers/add', '/api/settings']);
+});
+
+test('wizard Play and Both save just settings, server and game, finish on Play and never start or check', async () => {
+  for (const mode of ['play', 'both']) {
+    const h = libraryHarness(true), {$, calls, click, document, app} = h;
+    wizardAt(h, 1, 'What do you want to do?'); assert.deepEqual(calls, []);
+    $('wizard-mode').value = mode;
+    await reachWizard(h, 4);
+    wizardAt(h, 4, 'Ready');
+    assert.ok($('wizard-summary').textContent.includes('Amber'));
+    await click('wizard-next');
+    assert.deepEqual(calls, [
+      ['/api/settings', {mode, setup_done: false, wizard_seen: true, stop_host: false}],
+      ['/api/servers/add', wizardServer], ['/api/games/add', wizardEntry],
+      ['/api/settings', {mode, setup_done: true, wizard_seen: true, stop_host: false}]
+    ]);
+    assert.ok(!$('wizard').open && !$('page-game').hidden);
+    assert.equal(document.activeElement, $('game-play')); assert.equal($('game-heading-name').textContent, 'Amber');
+    assert.equal(app.draftSettings().setup_done, true);
+    assert.equal($('game-play').disabled, false);
+  }
+});
+
+test('wizard Back keeps typed values, reuses saved rows and retries only the refused game', async () => {
+  const h = libraryHarness(true), {$, click, calls, setRefusal} = h;
+  await reachWizard(h, 3); wizardAt(h, 3, 'Add your game');
+  $('wizard-game-name').value = 'First'; $('wizard-program').value = '/example/first';
+  await click('wizard-back');
+  assert.equal($('wizard-address').value, wizardServer.server); assert.equal($('wizard-server-name').value, 'East');
+  await click('wizard-next');
+  assert.equal($('wizard-game-name').value, 'First'); assert.equal($('wizard-program').value, '/example/first');
+  assert.equal(calls.length, 2);
+  setRefusal('/api/games/add'); await click('wizard-next');
+  assert.equal($('wizard-game').hidden, false); assert.match($('wizard-error').textContent, /Refused/);
+  setRefusal(''); await click('wizard-next'); await click('wizard-back');
+  $('wizard-game-name').value = 'Second'; await click('wizard-next');
+  assert.deepEqual(calls.map(c => c[0]), ['/api/settings', '/api/servers/add', '/api/games/add', '/api/games/add', '/api/games/add']);
+  assert.equal(calls[4][1].replace, 'First');
+  wizardAt(h, 4, 'Ready');
+});
+
+test('wizard network search still waits for Send and Use fills only the wizard address', async () => {
+  const h = libraryHarness(true), {$, click, calls} = h;
+  await reachWizard(h, 2); calls.length = 0;
+  assert.ok($('wizard-server').contains($('lan-panel')));
+  $('wizard-address').value = 'example.org:12'; $('wizard-url').value = 'https://example.org';
+  await click('lan-find'); assert.equal($('lan-confirm').hidden, false);
+  assert.deepEqual(calls, []); await click('lan-go');
+  $('lan-list').querySelector('button').click();
+  assert.equal($('wizard-address').value, '192.0.2.8:5'); assert.equal($('wizard-url').value, '');
+  assert.equal($('play-server').value, ''); assert.equal($('server-address').value, '');
+  assert.deepEqual(calls, [['/api/lan/find', {port: 12}]]);
+});
+
+test('wizard Host Next never starts a host and a confirmed Start server shows the address to give friends', async () => {
+  const h = libraryHarness(true), {$, calls, click} = h;
+  $('wizard-mode').value = 'host'; await click('wizard-next');
+  wizardAt(h, 2, 'Choose who can join');
+  $('wizard-scope').value = 'network'; $('wizard-scope').fire('change'); $('wizard-bind').value = '192.0.2.4:5';
+  await click('wizard-next');
+  wizardAt(h, 3, 'Start your server?');
+  $('wizard-title').fire('keydown', 'Enter'); await settled();
+  wizardAt(h, 4, 'Address to give friends');
+  assert.match($('wizard-share-note').textContent, /stopped/);
+  assert.deepEqual(calls.map(c => c[0]), ['/api/settings', '/api/settings']);
+  assert.equal(calls[1][1].host_address, '192.0.2.4:5');
+  await click('wizard-back'); await click('wizard-host-start');
+  assert.equal(calls.length, 2); assert.ok($('confirm-dialog').open);
+  await click('confirm-accept');
+  wizardAt(h, 4, 'Address to give friends');
+  assert.deepEqual(calls.slice(2), [['/api/host/start', {confirm_public: true}], ['/api/host/invite', {}]]);
+  assert.ok($('wizard-share').contains($('host-invite-list')));
+  assert.equal($('host-invite-list').querySelector('code').textContent, '192.0.2.4:5');
+  await click('wizard-next');
+  assert.equal($('page-host').hidden, false); assert.ok($('page-host').contains($('host-invite')));
+  assert.deepEqual(calls.slice(4).map(c => c[0]), ['/api/settings']);
+});
+
+test('linked server rooms wait for a new list and match both the exact room and title until cleared', () => {
+  const {app, state, servers, pair, $, calls} = libraryHarness();
+  const room = {id: '8', title: 'TEST00001_00', current: 1, max: 4};
+  const check = state.servers.entries[0].check;
+  check.room_list = [room, {...room, title: 'OTHER'}, {...room, id: '80'}];
+  app.applyJoinOffer({server: pair.server, title: room.title, room: room.id});
+  servers()[0].click();
+  assert.equal($('server-title-id').value, room.title);
+  assert.equal($('server-rooms').children.length, 0);
+  assert.match($('server-linked-note').textContent, /Check server/);
+  check.checked_at = Date.now() + 1;
+  app.render(state);
+  assert.equal($('server-rooms').children.length, 1);
+  assert.match($('server-rooms').firstChild.textContent, /^Room 8 · TEST/);
+  $('server-linked-clear').click();
+  assert.equal($('server-rooms').children.length, 3);
+  assert.equal($('server-linked').hidden, true);
+  assert.deepEqual(calls, []);
 });

@@ -1183,3 +1183,25 @@ th{
 #game-trophy-table{max-height:18rem}
 #games-body .game-open{max-width:100%;overflow-wrap:anywhere}
 @media(max-width:719px){#game-play{width:100%}}
+
+#page-server,#page-servers,#page-addserver,#wizard{overflow-wrap:anywhere}
+#server-heading{min-width:0;text-transform:none;letter-spacing:normal;font-size:1.3rem}
+#server-heading::before{display:none}
+#server-check{min-height:60px;min-width:min(100%,14rem);font-size:1.25rem}
+#server-details>summary{min-height:44px;padding:.7rem 0}
+#server-boards-list,#preview-boards-list{padding-left:1.2rem}
+#server-games button,#servers-list button{max-width:100%;overflow-wrap:anywhere}
+#page-server .actions label{flex:1 1 16rem;min-width:0;margin:0}
+#server-copied:empty,#server-hints:empty,#server-history-error:empty,#wizard-error:empty,#servers-problem:empty{display:none}
+#servers-problem,#wizard-error{color:var(--alert)}
+#wizard{width:42rem;max-width:calc(100vw - 2rem);max-height:90vh}
+#wizard-title{margin-bottom:1.4rem;line-height:1.45}
+#wizard-title:focus,#setup-title:focus{outline:2px solid var(--accent);outline-offset:4px}
+#wizard .actions:last-child{margin-top:1rem}
+#wizard .panel{margin:1rem 0}
+.navigation .nav-label button{text-transform:uppercase;letter-spacing:inherit}
+@media(max-width:719px){
+  #server-check{width:100%}
+  #wizard{padding:1rem}
+  #wizard .invite-row{display:flex;flex-wrap:wrap}
+}

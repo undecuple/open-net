@@ -74,6 +74,7 @@ type Settings struct {
 	HostAddress  string `json:"host_address"`
 	HostRelay    bool   `json:"host_relay"`
 	SetupDone    bool   `json:"setup_done"`
+	WizardSeen   bool   `json:"wizard_seen"`
 }
 type Room struct {
 	ID      string   `json:"id"`
@@ -292,12 +293,15 @@ func (s *Server) settings() Settings {
 	if address == "" {
 		address = defaultHostAddress
 	}
-	return Settings{string(v.Mode), theme, v.Name, v.Server, v.StatusURL, v.SocialOrigin, v.SocialCAFile, address, v.HostRelay == "true", setupDone(v)}
+	// A file from the checklist era has already offered setup, even when
+	// setup_done is false and the workspace has since been cleared.
+	seen := v.WizardSeen == "true" || (v.WizardSeen == "" && v.SetupDone != "")
+	return Settings{string(v.Mode), theme, v.Name, v.Server, v.StatusURL, v.SocialOrigin, v.SocialCAFile, address, v.HostRelay == "true", setupDone(v), seen}
 }
 
 // setupDone reports whether the first-run checklist is finished. A stored true or false wins. With no stored value (a
-// settings file from before the checklist existed, or none yet) it counts as done: only the first workspace choice in
-// the interface stores false, so nobody who already uses the app is sent back through it.
+// settings file from before the checklist existed), a chosen workspace counts as done.
+// A fresh launch has neither, so the page can distinguish it from an upgrade.
 func setupDone(v config.Settings) bool {
 	switch v.SetupDone {
 	case "true":
@@ -305,7 +309,7 @@ func setupDone(v config.Settings) bool {
 	case "false":
 		return false
 	}
-	return true
+	return v.Mode != ""
 }
 
 // wsaeConnRefused is the code a Windows socket returns for a refused connection (WSAECONNREFUSED). On Windows Go's
@@ -646,6 +650,7 @@ func writeJSON(w http.ResponseWriter, v any) {
 		// before trimming watched feeds, keeping counts and cached data.
 		for i := range state.Servers.Entries {
 			state.Servers.Entries[i].Check.RoomList = nil
+			state.Servers.Entries[i].Check.Boards = nil
 		}
 		b, err = marshalStateWithRoomBudget(state, maxInput)
 	}
