@@ -6,6 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+- Docs: protocol.md says CAPS bits 11 and up are reserved (it said 10, which is assigned), says the PEER_KEY order at a join is tested, lists the Go client's handling of bytes after a reply, points to the xlive listener's own protocol page, and lists two more tests in section 15. Tests: `TestProtocolLayouts` reads every reply and push of section 4 from a running server and compares the fixed sizes with the tables; `TestProtocolEdgeAnswers` pins small answers section 15.3 listed as untested.
 - **Fixed (C client): a hello's name array.** The pair kit copied the whole name array of a peer's hello, including bytes after
   the name's end that came from the stack; the hello parser now clears the array first. It read nothing outside a buffer.
 - Server: `open-net netem`, a bad-network UDP proxy for local testing. It holds datagrams back (`-delay`, `-jitter`) and drops
