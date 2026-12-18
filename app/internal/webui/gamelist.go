@@ -18,6 +18,7 @@ type GameRow struct {
 	games.Entry
 	ServerName string `json:"server_name"`
 	LaunchKey  string `json:"launch_key,omitempty"` // games.LaunchKey: the page sends it back with Play
+	TrophyID   string `json:"trophy_id,omitempty"`  // the trophy list chosen for this game (games.TrophyFileName), if any
 }
 
 // GameList is the games part of the app state. Error is set when games.json is unreadable: the list is then empty and
@@ -32,18 +33,23 @@ type GameList struct {
 
 // gameStore holds the list. Its mutex is separate from Server.mu so a slow save never blocks the state snapshot. last is
 // the game last started per title (games.LastFileName): only a hint, so an unreadable file counts as empty and is replaced
-// at the next Play.
+// at the next Play. trophies is the trophy list chosen per game (games.TrophyFileName), kept outside games.json so older
+// app builds can still read the game list; when that file is unreadable trophyErr is set, no choice is shown and the file
+// is never overwritten.
 type gameStore struct {
-	mu       sync.Mutex
-	path     string
-	list     *games.List
-	err      error
-	lastPath string
-	last     games.LastUsed
+	mu         sync.Mutex
+	path       string
+	list       *games.List
+	err        error
+	lastPath   string
+	last       games.LastUsed
+	trophyPath string
+	trophies   games.TrophyChoices
+	trophyErr  error
 }
 
 func newGameStore(configPath string) *gameStore {
-	st := &gameStore{path: games.PathFor(configPath), lastPath: games.LastPathFor(configPath)}
+	st := &gameStore{path: games.PathFor(configPath), lastPath: games.LastPathFor(configPath), trophyPath: games.TrophyPathFor(configPath)}
 	st.list, st.err = games.Load(st.path)
 	if st.list == nil {
 		st.list = &games.List{}
@@ -51,7 +57,37 @@ func newGameStore(configPath string) *gameStore {
 	if st.last, _ = games.LoadLastUsed(st.lastPath); st.last == nil {
 		st.last = games.LastUsed{}
 	}
+	if st.trophies, st.trophyErr = games.LoadTrophyChoices(st.trophyPath); st.trophies == nil {
+		st.trophies = games.TrophyChoices{}
+	}
 	return st
+}
+
+// chooseTrophy records id as the trophy list of the game name, or clears it when id is "", after an add, edit or remove
+// of the game list; from is the name an edit replaced or the game removed. The file is written only when a choice
+// changes, so it never appears for someone who never chose a list. An unreadable file is left alone: then only a new
+// choice is refused.
+func (st *gameStore) chooseTrophy(from, name, id string) error {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	if st.err != nil {
+		return nil
+	}
+	if st.trophyErr != nil {
+		if id != "" {
+			return errors.New("The game was saved, but its trophy list choice was not: " + games.TrophyFileName + " could not be read, so it was left unchanged")
+		}
+		return nil
+	}
+	next := st.trophies.Choose(st.list, from, name, id)
+	if reflect.DeepEqual(next, st.trophies) {
+		return nil
+	}
+	if err := games.SaveTrophyChoices(st.trophyPath, next); err != nil {
+		return errors.New("The game was saved, but its trophy list choice could not be written")
+	}
+	st.trophies = next
+	return nil
 }
 
 // remember records name as the game last started for title. It is called only after Play started that game, and a
@@ -89,6 +125,7 @@ func (st *gameStore) view(saved *serverStore) GameList {
 		if e.Program != "" {
 			row.LaunchKey = games.LaunchKey(e)
 		}
+		row.TrophyID = st.trophies[e.Name]
 		if s, ok := saved.find(games.ServerKey(e)); ok {
 			row.ServerName = s.Name
 		}
@@ -189,6 +226,7 @@ type gameForm struct {
 	StatusURL   string   `json:"status_url"`
 	PlayerName  string   `json:"player_name"`
 	TitleID     string   `json:"title_id"`
+	TrophyID    string   `json:"trophy_id"`
 	Program     string   `json:"program"`
 	Args        []string `json:"args"`
 	AllowShared bool     `json:"allow_shared"`
@@ -209,6 +247,9 @@ func (s *Server) gameAction(w http.ResponseWriter, r *http.Request) error {
 			return err
 		}
 		e := games.Normalize(games.Entry{Name: q.Name, Server: q.Server, StatusURL: q.StatusURL, PlayerName: q.PlayerName, TitleID: q.TitleID, Program: q.Program, Args: q.Args, AllowShared: q.AllowShared})
+		if q.TrophyID != "" && !games.ValidTrophyID(q.TrophyID) {
+			return errors.New("The trophy list ID may hold only 1 to 64 letters, digits, dots, - and _")
+		}
 		if _, ok := s.servers.find(games.ServerKey(e)); !ok {
 			return errors.New("Choose one of your saved servers for this game")
 		}
@@ -225,21 +266,31 @@ func (s *Server) gameAction(w http.ResponseWriter, r *http.Request) error {
 		} else if e.AllowShared {
 			return errors.New("\"" + games.AllowSharedOption + "\" needs a program; set the program or turn the option off")
 		}
+		from := ""
 		if q.Replace != "" {
-			return s.games.edit(func(l *games.List) error { return l.Replace(q.Replace, e) })
+			from = games.Normalize(games.Entry{Name: q.Replace}).Name
+			if err := s.games.edit(func(l *games.List) error { return l.Replace(q.Replace, e) }); err != nil {
+				return err
+			}
+		} else if err := s.games.edit(func(l *games.List) error { return l.Add(e) }); err != nil {
+			return err
 		}
-		return s.games.edit(func(l *games.List) error { return l.Add(e) })
+		return s.games.chooseTrophy(from, e.Name, q.TrophyID)
 	case "/api/games/remove":
 		var q gameRef
 		if err := decode(r, &q); err != nil {
 			return err
 		}
-		return s.games.edit(func(l *games.List) error {
+		if err := s.games.edit(func(l *games.List) error {
 			if !l.Remove(q.Name) {
 				return errors.New("That game is not in the list")
 			}
 			return nil
-		})
+		}); err != nil {
+			return err
+		}
+		name := games.Normalize(games.Entry{Name: q.Name}).Name
+		return s.games.chooseTrophy(name, name, "")
 	case "/api/games/use":
 		var q gameRef
 		if err := decode(r, &q); err != nil {

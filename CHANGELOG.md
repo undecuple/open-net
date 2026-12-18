@@ -58,6 +58,18 @@ All notable changes to this project are documented here. The format follows
 
 - Server: a carrier for a title's invite message, announced by GET_CAPS bit 11. SEND_INVITE (0x1D) names a player by online ID, a room the sender is in (or 0) and three blobs, a subject of at most 54 bytes, a body of at most 512 and an attachment of at most 1024 (the PS3 titles read so far use 24), and the server pushes them unchanged as INVITE (0xAB) to a player of the same title who set GET_CAPS `want` bit 1. The reply is OK either way, so it shows nothing about who is connected; 10 a minute per connection. An invite that names an invite-only room lets the player JOIN_ROOM it once, within 10 minutes, without the code (at most 32 open per room); every other join check still applies. Nothing is stored and no friends list or presence goes with it. Docs: protocol.md (section 7.7), api.md and code-map.md. Draft client side: the C client has `PSNR_SEND_INVITE`, `PSNR_INVITE`, `PSNR_CAP_INVITES`, `PSNR_WANT_INVITE`, `psnr_send_invite` and `psnr_invite_parse`, and the desktop app's Go client has `Conn.SendInvite`, the `*Invite` push, `CapInvites` and `WantInvite`.
 - Docs: [a design note](docs/app-layout-design.md) for a library-style desktop client layout; a design, nothing is built.
+- Desktop app: the [setup wizard](docs/client-ui.md#first-run-setup-wizard) guides new players and hosts.
+  Open a [server page](docs/client-ui.md#server-page) to check one server, watch rooms or find its games.
+  **Servers** manages the list. **+ Add server** can try an address without saving it. Join and add links
+  open the matching game or the filled-in form. Home remains the start page after setup.
+
+- Desktop app: open a [game page](docs/client-ui.md#game-page) from the sidebar or Games table to play, choose
+  and check a server, see matching rooms and trophies, or run the connection doctor on that game’s saved server.
+  Add game can save a new server first. A trophy list chosen for a game is kept in `games-trophies.json`, so
+  `games.json` keeps its format and older builds still read it.
+- Desktop app: the [sidebar](docs/client-ui.md#sidebar) lists saved games and servers. Search by name without contacting
+  a server, open a saved server or open either Add form. The Play, Host and Both buttons moved to Settings. Home
+  stays the start page. This is the first step in the [layout design](docs/app-layout-design.md).
 - **Renamed: re-psn is now open-net.** The repository is `undecuple/open-net`, the server binary `open-net`, the app
   `open-net-app`, settings `OPEN_NET_*`, metrics `open_net_*` and the image `ghcr.io/undecuple/open-net`. Old names keep
   working: `RE_PSN_*` and `PSNR_*` settings and `re-psn://` links until 1.0, `re_psn_*` metrics and the `re-psn` image tags

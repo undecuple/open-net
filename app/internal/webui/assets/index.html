@@ -9,25 +9,15 @@
   <script defer src="/app.js"></script>
 </head>
 <body>
-<a class="skip" href="#content">Skip to workspace</a>
+<a id="skip" class="skip" href="#content">Skip to workspace</a>
 <div class="app-shell">
-  <header class="app-header">
+  <header class="app-header" id="app-header">
     <a class="brand" href="/" aria-label="open-net home"><span class="brand-mark" aria-hidden="true">&gt;_</span><strong>open-net</strong><span class="brand-caption">your network</span></a>
     <span class="version" id="version">optional desktop client</span>
-    <div class="role-switch" role="group" aria-label="Workspace">
-      <button type="button" data-role="play" data-mutates>Play <span>connect</span></button>
-      <button type="button" data-role="host" data-mutates>Host</button>
-      <button type="button" data-role="both" data-mutates>Both</button>
-    </div>
-    <button type="button" class="quiet" id="refresh-state">Refresh local view</button>
   </header>
 
   <div id="error" class="notice error" role="alert" hidden></div>
   <div id="notice" class="notice" role="status" hidden></div>
-  <div class="activity" aria-label="Service activity">
-    <span id="activity-play">Play · not checked</span><span id="activity-host">Host · stopped</span><span id="activity-grant">Trophies · local service off</span>
-    <button type="button" class="text-button" id="shutdown" data-mutates>Stop app</button>
-  </div>
 
   <main id="content" tabindex="-1">
     <section id="welcome" class="welcome" aria-labelledby="welcome-title" hidden>
@@ -52,21 +42,35 @@
     </section>
 
     <div id="workspace" class="workspace" hidden>
-      <nav class="navigation" aria-label="Workspace sections">
-        <span class="nav-label">WORKSPACE</span>
-        <button type="button" data-page="home">Home</button>
-        <button type="button" data-page="play" data-personal>Play / connect</button>
-        <button type="button" data-page="host" data-host>Host server</button>
-        <span class="nav-label" data-personal>YOUR EXTRAS</span>
-        <button type="button" data-page="trophies" data-personal>Trophies <span id="nav-trophies" class="nav-count">0</span></button>
-        <button type="button" data-page="friends" data-personal>Friends <span id="nav-friends" class="nav-count">0</span></button>
-        <button type="button" data-page="profile" data-personal>Profile &amp; backup</button>
-        <span class="nav-label">PREFERENCES</span>
-        <button type="button" data-page="settings">Settings</button>
-        <div class="nav-note">Local app.<br>Your games connect directly.</div>
-      </nav>
+      <button type="button" id="sidebar-toggle" aria-controls="sidebar" aria-expanded="false" hidden>≡ Menu</button>
+      <div id="sidebar" class="sidebar">
+        <label class="nav-search">Search games and servers
+          <input id="nav-search" type="search" autocomplete="off" placeholder="Search by name  /" aria-describedby="nav-matches">
+        </label>
+        <p id="nav-matches" class="muted" role="status"></p>
+        <nav id="navigation" class="navigation" aria-label="Workspace sections">
+          <h2 class="nav-label">Workspace</h2>
+          <div id="nav-home"><button type="button" data-page="home">Home</button></div>
+          <button type="button" data-page="play" data-personal>Play / connect</button>
+          <div data-personal>
+            <h2 class="nav-label" id="nav-games-title">Games</h2>
+            <ul id="nav-games" aria-labelledby="nav-games-title"></ul>
+            <button type="button" id="add-game">+ Add game</button>
+            <h2 class="nav-label" id="nav-servers-title"><button type="button" data-page="servers" data-group="Servers">Servers</button></h2>
+            <ul id="nav-servers" aria-labelledby="nav-servers-title"></ul>
+            <button type="button" id="add-server">+ Add server</button>
+          </div>
+          <button type="button" data-page="host" data-host>Your server <span id="nav-host"></span></button>
+          <h2 class="nav-label nav-rule">More</h2>
+          <button type="button" data-page="trophies" data-personal>Trophies <span id="nav-trophies" class="nav-count">0</span></button>
+          <p id="nav-reporting" class="muted" data-personal></p>
+          <button type="button" data-page="friends" data-personal>Friends <span id="nav-friends" class="nav-count">0</span></button>
+          <button type="button" data-page="profile" data-personal>Profile &amp; backup</button>
+          <button type="button" data-page="settings">Settings</button>
+        </nav>
+      </div>
 
-      <div class="pages">
+      <div class="pages" id="pages" tabindex="-1">
         <section id="page-home" class="page" aria-labelledby="home-title">
           <div class="page-heading"><div><p class="eyebrow" id="workspace-label">Your workspace</p><h1 id="home-title">Your workspace.</h1></div><span class="badge" id="workspace-badge">Local</span></div>
           <p class="lede">Your game connection, local host and personal extras each have their own controls.</p>
@@ -83,11 +87,13 @@
           <div class="page-heading"><div><p class="eyebrow">Player workspace</p><h1 id="play-title">Choose your connection.</h1></div><span class="badge" id="play-badge">Not checked</span></div>
           <p class="lede">Check a remote server and browse its public snapshot. Your game uses its own connection settings.</p>
           <p class="callout server-notice" id="play-server-notice" role="status" hidden></p>
-          <div class="panel" id="play-join" aria-labelledby="play-join-title" hidden><h2 id="play-join-title" tabindex="-1">Join a room from a link</h2>
+          <div id="play-link-slot"><div class="panel" id="play-join" aria-labelledby="play-join-title" hidden><h2 id="play-join-title" tabindex="-1">Join a room from a link</h2>
             <p class="callout" id="play-join-note" role="status" aria-live="polite"></p>
             <p class="muted" id="play-join-launch"></p>
+            <p class="muted">Save &amp; check server is on Play / connect. Dismiss to return to ordinary Play.</p>
             <div class="actions"><label>Room ID<input id="play-join-room" readonly maxlength="20" autocomplete="off"></label><button type="button" id="play-join-copy">Copy room ID</button><button type="button" id="play-join-add" hidden>Fill in Add server</button><button type="button" id="play-join-dismiss">Dismiss</button><span class="muted" id="play-join-copy-note" role="status"></span></div>
             <div id="play-join-start" hidden><div class="actions"><label>Game to start<select id="play-join-game"></select></label><button class="primary" type="button" id="play-join-play">Play</button></div><p class="muted" id="play-join-starts" role="status"></p></div>
+          </div>
           </div>
           <form id="play-form" class="panel"><h2>Game server</h2>
             <div class="saved-pick" id="play-saved">
@@ -102,20 +108,24 @@
           </form>
           <div id="play-copy" class="actions" hidden><label>Game server address<input id="play-copy-text" readonly maxlength="255" autocomplete="off"></label><button type="button" id="play-copy-btn">Copy address</button><span class="muted" id="play-copy-note" role="status"></span></div>
           <div id="play-hints" class="muted" hidden><p>This check failed. These are things to look at, not a diagnosis. It may be that:</p><ul id="play-hints-list"></ul></div>
-          <div class="panel" id="doctor-panel" aria-labelledby="doctor-title"><h2 id="doctor-title">Connection doctor</h2>
-            <p class="muted">If your game cannot connect, this checks the saved game server step by step and says what to try. It contacts only that server: one name lookup, one game connection and a few small UDP messages. Many servers run with their relay off, so players must reach each other directly; the doctor shows what may stop that. It checks for the title communication ID under Protocol filters, or for your saved game on this server; without one it checks the server's default rules, and a game may have its own.</p>
+          <div id="play-doctor"><div class="panel" id="doctor-panel" aria-labelledby="doctor-title"><h2 id="doctor-title">Connection doctor</h2>
+            <p class="muted" id="doctor-play-help">If your game cannot connect, this checks the saved game server step by step and says what to try. It contacts only that server: one name lookup, one game connection and a few small UDP messages. Many servers run with their relay off, so players must reach each other directly; the doctor shows what may stop that. It checks for the title communication ID under Protocol filters, or for your saved game on this server; without one it checks the server's default rules, and a game may have its own.</p>
+            <p class="muted" id="doctor-server-help" hidden>Checks this saved server with a name lookup, one game connection and a few small UDP messages. It uses the title in Protocol filters, a title your games on this server agree on, or the server’s default rules.</p>
+            <p class="muted" id="doctor-game-help" hidden>This checks the saved server for this game with one name lookup, one game connection and a few small UDP messages. When no game ID is set, it uses the one other games on this server agree on, or the server’s default rules.</p>
             <div class="actions"><button type="button" id="doctor-run" data-mutates>Run connection doctor</button></div>
             <p class="muted" id="doctor-dirty" hidden></p>
             <p class="muted" id="doctor-status" role="status" aria-live="polite"></p>
             <ol class="doctor-list" id="doctor-list" aria-label="Connection doctor results"></ol>
             <div id="doctor-report-box" hidden><label>Report to copy when asking for help<textarea id="doctor-report" readonly rows="10" spellcheck="false"></textarea></label><div class="actions"><button type="button" id="doctor-copy">Copy report</button><span class="muted" id="doctor-copy-note" role="status"></span></div><p class="muted">The report holds no passwords, tokens or keys and no other player's name. This computer's public address is shortened in it, and so is the game server's when it is this computer's own. It keeps the game server's address and this computer's local network and VPN addresses in full: check it before you post it publicly.</p></div>
           </div>
-          <div class="panel" id="lan-panel" aria-labelledby="lan-title"><h2 id="lan-title">Find on your network</h2>
+          </div>
+          <div id="play-lan"><div class="panel" id="lan-panel" aria-labelledby="lan-title"><h2 id="lan-title">Find on your network</h2>
             <p class="muted">Looks for servers on the same local network that have discovery turned on. It sends one small broadcast message and listens for about two seconds. Nothing is saved or checked, and it does not cross a router.</p>
             <div class="actions"><button type="button" id="lan-find" data-mutates>Find on my network (broadcasts to this subnet)</button></div>
             <div class="callout" id="lan-confirm" hidden><p>This sends one broadcast message to every computer on this network, and only servers that have discovery turned on answer.</p><div class="actions"><button class="primary" type="button" id="lan-go" data-mutates>Send the broadcast</button><button type="button" id="lan-cancel">Cancel</button></div></div>
             <p class="muted" id="lan-status" role="status" aria-live="polite"></p>
             <ul class="invite-list" id="lan-list"></ul>
+          </div>
           </div>
           <section class="panel" id="watched-servers" aria-labelledby="watched-servers-title" hidden>
             <h2 id="watched-servers-title">Other servers you saved</h2>
@@ -126,20 +136,23 @@
             <div class="panel-pad"><p class="section-note">A list you keep yourself, on this computer only. A server here is contacted only when you press Check, except one you chose to show rooms for, which the app asks about every 30 seconds or so while this window is open. The app never fetches a list from anywhere.</p>
             <p class="callout" id="servers-error" role="alert" hidden></p>
             <p class="muted" id="servers-copy-note" role="status" aria-live="polite" hidden></p>
-            <p class="callout" id="servers-link-note" role="status" aria-live="polite" hidden></p>
             <p class="muted" id="servers-history-note" hidden></p>
-            <form id="servers-form"><div class="form-grid"><label>Name<input id="server-name" maxlength="64" autocomplete="off" placeholder="Friends' server"></label><label>Game server<input id="server-address" maxlength="255" autocomplete="off" placeholder="play.example.org:36100"></label><label>Optional status URL<input id="server-status-url" maxlength="2048" autocomplete="off" placeholder="https://play.example.org/status"></label></div>
+            <div id="play-server-editor"><div id="server-editor">
+            <p class="callout" id="servers-link-note" role="status" aria-live="polite" hidden></p>
+            <form id="servers-form"><div class="form-grid"><label>Name<input id="server-name" maxlength="64" autocomplete="off" placeholder="Friends' server"></label><label>Game server<input id="server-address" maxlength="255" autocomplete="off" placeholder="play.example.org:36100"></label><label>Status page (optional)<input id="server-status-url" maxlength="2048" autocomplete="off" placeholder="https://play.example.org/status"></label></div>
             <label class="checkbox"><input id="server-watch-rooms" type="checkbox" autocomplete="off">Show this server's rooms</label>
-            <div class="actions"><button class="primary" type="submit" id="server-save" data-mutates>Add server</button><button type="button" id="server-edit-cancel" data-mutates hidden>Cancel</button></div></form></div>
+            <div class="actions"><button class="primary" type="submit" id="server-save" data-mutates>Add server</button><button type="button" id="server-edit-cancel" data-mutates hidden>Cancel</button><button type="button" id="server-preview" data-mutates hidden>Check without saving</button></div></form>
+            <div id="preview-result" role="status" hidden><p id="preview-status"></p><ul id="preview-rooms" class="watched-rooms"></ul><ul id="preview-boards-list"></ul></div>
+            </div></div></div>
             <div class="table-scroll"><table><thead><tr><th scope="col">Name</th><th scope="col">Game server</th><th scope="col">Status</th><th scope="col">Last check</th><th scope="col">Ping</th><th scope="col">Rooms</th><th scope="col">Recent checks</th><th scope="col">Actions</th></tr></thead><tbody id="servers-body"></tbody></table></div>
-            <div class="panel-pad"><div class="actions"><button type="button" id="servers-check-all" data-mutates>Check all</button><button type="button" id="servers-export" data-mutates>Export list</button><button type="button" id="servers-history-clear" data-mutates>Clear history</button></div>
+            <div id="play-list-slot"><div class="panel-pad" id="servers-actions"><div class="actions"><button type="button" id="servers-check-all" data-mutates>Check all</button><button type="button" id="servers-export" data-mutates>Export list</button><button type="button" id="servers-history-clear" data-mutates>Clear history</button></div>
             <div class="callout" id="servers-history-confirm" hidden><p id="servers-history-confirm-text"></p><div class="actions"><button class="primary" type="button" id="servers-history-go" data-mutates>Clear all history</button><button type="button" id="servers-history-cancel">Cancel</button></div></div>
-            <label>Import a list<input type="file" id="servers-import-file" accept=".json,application/json" data-mutates></label></div>
+            <label>Import a list<input type="file" id="servers-import-file" accept=".json,application/json" data-mutates></label></div></div>
           </div>
           <div class="panel table-panel" id="games-panel"><div class="panel-heading"><h2 id="games-title">Games</h2><span class="muted" id="games-count">0 of 64</span></div>
             <div class="panel-pad"><p class="section-note">Remember which saved server each of your games uses, and the online ID to use there. The list stays on this computer. Use fills the Play server and your online ID and contacts nothing, and shows the line to give the game. To have Play start a game, set its program: the full path of the game or of a launcher you trust, checked on this computer when you save. Play shows the program and its arguments and asks before it first starts them, and again if either changes or the file is replaced or written to. A link can never set a program or start anything.</p>
             <p class="callout" id="games-error" role="alert" hidden></p>
-            <form id="games-form"><div class="form-grid"><label>Game<input id="game-name" maxlength="64" autocomplete="off" placeholder="My game"></label><label>Saved server<select id="game-server"><option value="">Choose a saved server</option></select></label><label>Optional online ID for this game<input id="game-player" maxlength="16" autocomplete="off" placeholder="3 to 16 letters, digits, - or _"></label><label>Optional title communication ID<input id="game-title-id" maxlength="12" autocomplete="off" placeholder="Such as NPWR00860_00"></label><label>Optional program Play starts (full path)<input id="game-program" maxlength="4096" autocomplete="off" spellcheck="false" placeholder="Such as /home/me/games/game or C:\Games\game.exe"></label></div>
+            <form id="games-form"><div class="form-grid"><label>Game<input id="game-name" maxlength="64" autocomplete="off" placeholder="My game"></label><label>Saved server<select id="game-server"><option value="">Choose a saved server</option></select></label><label id="game-new-box" hidden>New server address (host and port)<input id="game-new-address" maxlength="255" autocomplete="off" placeholder="play.example.org:36100"></label><label>Optional online ID for this game<input id="game-player" maxlength="16" autocomplete="off" placeholder="3 to 16 letters, digits, - or _"></label><label>Optional title communication ID<input id="game-title-id" maxlength="12" autocomplete="off" placeholder="Such as NPWR00860_00"></label><label>Optional program Play starts (full path)<input id="game-program" maxlength="4096" autocomplete="off" spellcheck="false" placeholder="Such as /home/me/games/game or C:\Games\game.exe"></label></div>
             <fieldset id="game-args-box"><legend>Optional arguments for the program, one per box, passed exactly as typed</legend><div id="game-args" class="actions"></div><p class="muted" id="game-args-none">No arguments.</p><div class="actions"><button type="button" id="game-args-add">Add an argument</button></div></fieldset>
             <label class="checkbox"><input id="game-allow-shared" type="checkbox" aria-describedby="game-allow-shared-note">Allow this program even though other users can change it or its folders</label><p class="muted" id="game-allow-shared-note">Only for a program the app refuses because others can change it, such as on a shared NTFS or exFAT drive, in a group-writable home folder or in /Applications on a Mac. Anyone who can change the program or its folders can then decide what Play runs. Windows has no such check, so there it lifts nothing; it is still saved, and turning it on or off asks you to confirm the program again.</p>
             <div class="actions"><button class="primary" type="submit" id="game-save" data-mutates>Add game</button><button type="button" id="game-edit-cancel" hidden>Cancel edit</button></div></form>
@@ -151,11 +164,142 @@
           <div class="panel table-panel"><div class="panel-heading"><h2>Leaderboards</h2><span class="muted">Reported scores</span></div><div class="table-scroll"><table><thead><tr><th scope="col">Title / board</th><th scope="col">Entries</th><th scope="col">Leader</th><th scope="col">Best</th></tr></thead><tbody id="boards-body"></tbody></table></div></div>
         </section>
 
+        <section id="page-servers" class="page" aria-labelledby="servers-heading" hidden>
+          <div class="page-heading"><h1 id="servers-heading">Servers</h1><span id="servers-total" class="badge"></span></div>
+          <div class="actions"><button type="button" class="primary" id="servers-add">+ Add server</button></div>
+          <p id="servers-problem" role="alert"></p>
+          <div id="servers-empty" hidden>
+            <p>No saved servers yet.</p>
+            <button type="button" id="servers-find">Find on my network</button>
+            <p>See <a href="#server-guide">Servers you can try</a> for help finding an address.</p>
+            <p class="muted" id="server-guide" tabindex="-1">Open Servers you can try in the project documentation (docs/servers.md), or ask a friend for the server address and port. The app never downloads a list.</p>
+          </div>
+          <ul id="servers-list" class="watched-rooms"></ul>
+          <div class="panel" id="servers-list-slot"><h2>Manage list</h2></div>
+        </section>
+
+        <section id="page-addserver" class="page" aria-labelledby="addserver-heading" hidden>
+          <div class="page-heading"><h1 id="addserver-heading">Add server</h1></div>
+          <div class="panel" id="addserver-editor">
+            <p>Enter the address and port. Check without saving tries them once and leaves your settings alone.</p>
+            <p class="muted">Watching rooms asks the status page about every 30 seconds while this window is open.</p>
+          </div>
+          <div id="addserver-lan"></div>
+        </section>
+
+        <section id="page-server" class="page" aria-labelledby="server-heading" hidden>
+          <div class="page-heading"><h1 id="server-heading" tabindex="-1"></h1></div>
+          <div class="panel">
+            <button type="button" id="server-check" class="primary" data-mutates>Check server</button>
+            <div class="actions"><span id="server-result" role="status" aria-live="polite"></span><span id="server-age" class="muted"></span></div>
+            <p id="server-hints" class="muted"></p>
+            <p id="server-notice" class="callout server-notice" role="status" hidden></p>
+            <div class="actions"><label>Address<input id="server-endpoint" readonly></label><button type="button" id="server-copy" aria-label="Copy address">Copy</button><span class="tag" id="server-local" hidden></span></div>
+            <div class="actions" id="server-status-box"><label>Status page<input id="server-url" readonly></label><button type="button" id="server-url-copy" aria-label="Copy status page address">Copy</button></div>
+            <p id="server-copied" class="muted" role="status"></p>
+            <dl class="facts"><div><dt>Ping</dt><dd id="server-ping"></dd></div><div><dt>Rooms</dt><dd id="server-room-count"></dd></div></dl>
+            <div class="actions"><h3>Recent checks</h3><span id="server-history"></span><button type="button" id="server-clear" data-mutates>Clear</button></div>
+            <p id="server-history-error" role="status"></p>
+          </div>
+          <div class="panel">
+            <h2>Public rooms</h2>
+            <label class="checkbox"><input id="server-watch" type="checkbox" data-mutates>Show this server's rooms</label>
+            <p class="muted">This choice saves immediately. Watching asks the status page about every 30 seconds while this window is open.</p>
+            <div class="form-grid" id="server-room-filter">
+              <label>Filter by game or room<input type="search" id="server-room-text" maxlength="64" autocomplete="off"></label>
+              <label class="checkbox"><input type="checkbox" id="server-room-free">Has free slots</label>
+            </div>
+            <div class="actions" id="server-linked" hidden><span class="tag" id="server-linked-note" role="status"></span><button type="button" id="server-linked-clear">Show all rooms</button></div>
+            <p id="server-rooms-note" class="muted" role="status"></p>
+            <ul id="server-rooms" class="watched-rooms"></ul>
+            <h3>Leaderboards</h3><ul id="server-boards-list"></ul>
+          </div>
+          <div class="panel"><h2>Games that use this server</h2><div id="server-games" class="actions"></div></div>
+          <details id="server-details"><summary>Details</summary>
+            <p class="muted">A check is not a game session. Your game connects directly.</p>
+            <div class="actions"><button type="button" id="server-edit" data-mutates>Edit</button><button type="button" id="server-remove" data-mutates>Remove</button></div>
+            <div id="server-page-editor"></div>
+            <form class="panel" id="server-filters"><h2>Protocol filters</h2>
+              <p class="muted">The next check uses this game ID. The game connection needs it to request rooms or scores.</p>
+              <div class="form-grid">
+                <label>Title communication ID<input id="server-title-id" maxlength="12" autocomplete="off"></label>
+                <label>Board ID<input id="server-board-id" type="number" min="0" max="4294967295" step="1" value="0"></label>
+                <label class="checkbox"><input type="checkbox" id="server-boards">Include leaderboard request</label>
+              </div>
+              <button type="submit" data-mutates>Check server with filters</button>
+            </form>
+            <div id="server-doctor"></div>
+          </details>
+        </section>
+
+        <section id="page-game" class="page" aria-labelledby="game-heading" hidden>
+          <div class="page-heading"><h1 id="game-heading" tabindex="-1"><span id="game-letter" class="nav-letter" aria-hidden="true"></span><span id="game-heading-name"></span></h1></div>
+          <div id="game-link-slot"></div>
+          <div class="panel">
+            <button type="button" class="primary" id="game-play" data-mutates>Play</button>
+            <label>Server<select id="game-pick" aria-describedby="game-pick-note" data-mutates></select></label>
+            <p class="muted" id="game-pick-note">Choosing a server saves it for this game.</p>
+            <div class="actions game-status-row">
+              <span id="game-status" role="status" aria-live="polite"></span>
+              <span class="muted" id="game-age"></span>
+              <button type="button" id="game-check" data-mutates>Check server</button>
+            </div>
+            <p id="game-notice" class="callout server-notice" role="status" hidden></p>
+            <p>Your name in this game · <strong id="game-online-name"></strong></p>
+            <button type="button" id="game-details-toggle" aria-controls="game-details" aria-expanded="false">Details</button>
+            <span class="muted">Program, game ID, connection doctor, edit or remove</span>
+            <div id="game-details" hidden>
+              <p id="game-check-detail"></p>
+              <p class="muted">A check is not a game session. Your online ID is not checked or protected by a password.</p>
+              <div id="game-saved-details">
+                <dl class="game-values">
+                  <dt>Program path</dt><dd id="game-path"></dd>
+                  <dt>Arguments</dt><dd id="game-arguments"></dd>
+                  <dt>Allow this program even though other users can change it or its folders</dt><dd id="game-shared"></dd>
+                  <dt>Title communication ID</dt><dd id="game-id"></dd>
+                </dl>
+                <div class="actions"><button type="button" id="game-edit" data-mutates>Edit</button><button type="button" id="game-remove" data-mutates>Remove</button></div>
+              </div>
+              <div id="game-editor"></div>
+              <div id="game-line-box" hidden>
+                <label>Give your game this line<input id="game-line" readonly></label>
+                <button type="button" id="game-copy">Copy line</button> <span class="muted" id="game-copy-note" role="status"></span>
+              </div>
+              <form id="game-filters">
+                <h2>Protocol filters</h2>
+                <div class="form-grid"><label>Board ID<input id="game-board-id" type="number" min="0" max="4294967295" step="1" value="0"></label>
+                <label class="checkbox"><input id="game-boards" type="checkbox">Include leaderboard request</label></div>
+                <p class="muted">Fill in this server, the saved title communication ID and these filters on Play. Press Save &amp; check server there to request rooms and scores.</p>
+                <button type="submit" id="game-fill-play">Fill in Play</button>
+              </form>
+              <div id="game-doctor"></div>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="panel-heading"><h2>Rooms for this game</h2><button type="button" id="game-there" hidden data-mutates>Play there</button></div>
+            <div class="form-grid" id="game-room-filter" hidden>
+              <label>Filter by room<input type="search" id="game-room-text" maxlength="64" autocomplete="off"></label>
+              <label class="checkbox"><input type="checkbox" id="game-room-free">Has free slots</label>
+            </div>
+            <p id="game-rooms-note" class="muted" role="status"></p>
+            <ul id="game-rooms" class="watched-rooms"></ul>
+            <div id="game-scores" hidden><h3>Leaderboards</h3><ul id="game-boards-list"></ul></div>
+          </div>
+          <div class="panel">
+            <div class="panel-heading"><h2>Trophies for this game</h2><button type="button" data-page="trophies">Trophies →</button></div>
+            <label id="game-list-label" hidden>Choose a trophy list for this game<select id="game-list" data-mutates></select></label>
+            <p id="game-trophies-note" role="status"></p>
+            <div class="table-scroll" id="game-trophy-table" hidden><table><thead><tr><th scope="col">Trophy</th><th scope="col">Grade</th><th scope="col">Status</th></tr></thead><tbody id="game-trophies"></tbody></table></div>
+          </div>
+          <button type="button" data-page="friends">Friends →</button>
+        </section>
+
         <section id="page-host" class="page" aria-labelledby="host-title" hidden>
           <div class="page-heading"><div><p class="eyebrow">Operator workspace</p><h1 id="host-title">Your local game server.</h1></div><span class="badge" id="host-badge">Stopped</span></div>
           <p class="lede">Manage the local game server started by this app. Your remote Play target stays separate.</p>
           <div class="panel"><div class="panel-heading"><h2>Owned local server</h2><span class="tag" id="host-ownership">App-managed</span></div><p id="host-message">No host is running.</p><dl class="facts"><div><dt>Listening address</dt><dd id="host-address">Not configured</dd></div><div><dt>Started</dt><dd id="host-started">—</dd></div></dl></div>
-          <div class="panel" id="host-invite" hidden aria-labelledby="host-invite-title"><h2 id="host-invite-title">What to give friends</h2><p id="host-invite-bind"></p><p class="callout invite-warning" id="host-invite-warning" role="status"></p><ul class="invite-list" id="host-invite-list"></ul><p class="muted" id="host-invite-list-note"></p><p class="muted" id="host-invite-copy-note" role="status"></p><p class="muted">Computers on your own network can use a private-network address. People outside it need your router to forward this port to this computer; the app changes no router or firewall settings. The project documentation on connecting says what to forward.</p><div class="actions"><button type="button" id="host-invite-refresh">Refresh addresses</button></div></div>
+          <div id="host-invite-slot"><div class="panel" id="host-invite" hidden aria-labelledby="host-invite-title"><h2 id="host-invite-title">What to give friends</h2><p id="host-invite-bind"></p><p class="callout invite-warning" id="host-invite-warning" role="status"></p><ul class="invite-list" id="host-invite-list"></ul><p class="muted" id="host-invite-list-note"></p><p class="muted" id="host-invite-copy-note" role="status"></p><p class="muted">Computers on your own network can use a private-network address. People outside it need your router to forward this port to this computer; the app changes no router or firewall settings. The project documentation on connecting says what to forward.</p><div class="actions"><button type="button" id="host-invite-refresh">Refresh addresses</button></div></div>
+          </div>
           <div class="panel" id="host-status" hidden aria-labelledby="host-status-title"><h2 id="host-status-title">Host status</h2><p class="muted" id="host-status-note" role="status"></p><p id="host-status-summary" hidden></p><dl class="status-list" id="host-status-list"></dl><p class="muted">The app asks only your own host, on this computer, and only when you press the button. Everything here is what the host says about itself and the app has not checked it, except the running time, which this app timed itself. Numbers the host does not send are shown as not reported.</p><div class="actions"><button type="button" id="host-status-refresh">Refresh status</button></div></div>
           <form id="host-form" class="panel"><h2>Host configuration</h2><div class="form-grid"><label>Listen on<input id="host-bind" placeholder="127.0.0.1:36100" maxlength="255" autocomplete="off"></label><label class="checkbox"><input id="host-relay" type="checkbox">Enable game traffic relay</label></div><p class="muted">Loopback is local to this computer. A LAN/public bind is an explicit choice; no firewall or router settings are changed.</p><div class="actions"><button class="primary" type="submit" id="host-start" data-mutates>Save &amp; start host</button><button type="button" id="host-stop" data-mutates>Stop owned host</button><button type="button" id="use-host" data-mutates>Use this host as Play target</button></div></form>
           <aside class="callout"><strong>Ownership stays clear.</strong> Closing this tab leaves the app and its host running. Use Stop owned host or Stop app. A remote status-reader credential does not grant server control.</aside>
@@ -192,9 +336,22 @@
 
         <section id="page-settings" class="page" aria-labelledby="settings-title" hidden>
           <div class="page-heading"><div><p class="eyebrow">Preferences</p><h1 id="settings-title">Set it up your way.</h1></div><span class="badge" id="settings-dirty">Saved</span></div>
+          <div class="panel"><h2>Workspace</h2>
+            <div class="role-switch" role="group" aria-label="Workspace">
+              <button type="button" data-role="play" data-mutates>Play <span>connect</span></button>
+              <button type="button" data-role="host" data-mutates>Host</button>
+              <button type="button" data-role="both" data-mutates>Both</button>
+            </div>
+            <p class="muted">Choose a workspace to switch now. Choosing starts nothing.</p>
+            <button type="button" id="settings-wizard" data-mutates>Run the setup wizard again</button>
+          </div>
           <form id="settings-form">
-            <div class="panel"><h2>Workspace &amp; appearance</h2><div class="form-grid"><label>Workspace<select id="setting-mode"><option value="play">Play / connect</option><option value="host">Host</option><option value="both">Both</option></select></label><label>Appearance<select id="setting-theme"><option value="dark">Dark / project palette</option><option value="light">Light</option><option value="system">Follow system</option></select></label><label>Player display name<input id="setting-name" maxlength="16" autocomplete="off"></label></div><p class="muted">Host-only operation needs no player name or profile.</p></div>
-            <div class="panel"><h2>Play target</h2><div class="form-grid"><label>Game server<input id="setting-server" maxlength="255" autocomplete="off" placeholder="play.example.org:36100"></label><label>Optional status URL<input id="setting-status-url" type="url" maxlength="2048" autocomplete="off" placeholder="https://relay.example.org/status"></label></div></div>
+            <div class="panel"><h2>Appearance &amp; player</h2><div class="form-grid"><label>Appearance<select id="setting-theme"><option value="dark">Dark / project palette</option><option value="light">Light</option><option value="system">Follow system</option></select></label><label>Player display name<input id="setting-name" maxlength="16" autocomplete="off"></label></div><p class="muted">Host-only operation needs no player name or profile.</p></div>
+            <details class="panel"><summary>Details · Advanced Play target</summary><div class="form-grid"><label>Game server<input id="setting-server" maxlength="255" autocomplete="off" placeholder="play.example.org:36100"></label><label>Optional status URL<input id="setting-status-url" type="url" maxlength="2048" autocomplete="off" placeholder="https://relay.example.org/status"></label></div>
+              <div class="actions" data-personal><label>Saved server<select id="target-choice"></select></label>
+                <button type="button" id="target-use" data-mutates>Use as Play target</button></div>
+              <p class="muted">This saves the target for Play, the terminal interface and check.</p>
+            </details>
             <div class="panel"><h2>Friend relay</h2><div class="form-grid"><label>HTTPS origin<input id="setting-social-origin" type="url" maxlength="2048" autocomplete="off" placeholder="https://relay.example.org:36443"></label><label>Optional private CA file on this computer<input id="setting-social-ca" maxlength="4096" autocomplete="off" spellcheck="false" placeholder="Leave empty for system trust"></label></div><p class="muted">Saving a relay does not register or contact it. Trust settings are not imported from a portable backup.</p></div>
             <div class="panel"><h2>Local host</h2><div class="form-grid"><label>Listen on<input id="setting-host-address" maxlength="255" autocomplete="off" placeholder="127.0.0.1:36100"></label><label class="checkbox"><input id="setting-host-relay" type="checkbox">Enable game traffic relay</label></div><p class="muted">Saved separately from your Play target. Start hosting explicitly from Host.</p></div>
             <div class="actions"><button class="primary" type="submit" data-mutates>Save settings</button><button type="button" id="settings-reset">Discard edits</button></div>
@@ -219,24 +376,82 @@
         </section>
       </div>
     </div>
-  <details id="glossary" class="words">
-    <summary>What do these words mean?</summary>
-    <dl>
-      <dt>Play target</dt><dd>The remote game server you connect to: its address and, optionally, its status URL. Saving it contacts nothing; you check it yourself.</dd>
-      <dt>Game server</dt><dd>The address (host:port) your game connects to. The game connects on its own; this app does not carry game traffic.</dd>
-      <dt>Status URL</dt><dd>The web address of a server's status page, the same page you can open in a browser. When it is set, the app reads rooms, leaderboards and counters from it, read-only, instead of asking over the game connection.</dd>
-      <dt>Reachable</dt><dd>Your last check completed and the app got the server's snapshot. It does not mean a game is running, or that the server is still up now. Unavailable means the check failed or timed out; Not checked means you have not asked.</dd>
-      <dt>Protocol filters, title communication ID</dt><dd>Optional. A title communication ID names one game (for example NPWR00001_00); with it set, the rooms and leaderboards shown are that game's only.</dd>
-      <dt>Saved servers</dt><dd>A list you keep on this computer. A server in it is contacted only when you press Check, except one you chose to show rooms for, which the app asks about every 30 seconds or so while this window is open. "Local network address" means the entry is on your own network, so checking it reaches inside it.</dd>
-      <dt>Owned host</dt><dd>A game server this app started on your computer (the Host page). Stop owned host or Stop app ends it; a server you started yourself is never touched.</dd>
-      <dt>Both</dt><dd>Keeps your Play target and your owned host separate. Use this host as Play target copies the host's address into the Play target when you press it.</dd>
-      <dt>Relay (on a host)</dt><dd>An optional mode where a game server passes game traffic between players who cannot reach each other directly. It is off unless you enable it.</dd>
-      <dt>Friend relay</dt><dd>A different thing: an HTTPS service that keeps friend lists for people who register with it. Optional; saving one contacts nothing, and each one has its own registrations.</dd>
-    </dl>
-  </details>
+    <div id="nav-tools" class="nav-rule">
+      <details id="glossary" class="words">
+        <summary id="nav-words">What do these words mean?</summary>
+        <dl>
+          <dt>Game ID</dt><dd>The title communication ID used to match rooms, scores and trophy lists. A trophy list you choose does not change it.</dd>
+          <dt>Your name in this game</dt><dd>The online ID for this game, or your default name from Settings. It is not checked or protected by a password.</dd>
+          <dt>Ready</dt><dd>The game has a program and a saved server. Play still checks the program before starting it.</dd>
+          <dt>Server answers / No answer at the last check / Not checked yet</dt><dd>Reachable, Unavailable or Not checked. A check is a snapshot, not a game session.</dd>
+          <dt>Status page</dt><dd>The optional status URL for public rooms and scores.</dd>
+          <dt>Who can join</dt><dd>The listen address controls where the server accepts connections. This computer means loopback. Other computers cannot use that address.</dd>
+          <dt>Answers / no answer</dt><dd>Reachable / Unavailable at the last saved-server check. The rooms mark means you chose to watch this server.</dd>
+          <dt>Your server</dt><dd>The owned host. Running means this app has started it.</dd>
+          <dt>Play target</dt><dd>The remote game server you connect to: its address and, optionally, its status URL. Saving it contacts nothing; you check it yourself.</dd>
+          <dt>Game server</dt><dd>The address (host:port) your game connects to. The game connects on its own; this app does not carry game traffic.</dd>
+          <dt>Status URL</dt><dd>The web address of a server's status page, the same page you can open in a browser. When it is set, the app reads rooms, leaderboards and counters from it, read-only, instead of asking over the game connection.</dd>
+          <dt>Reachable</dt><dd>Your last check completed and the app got the server's snapshot. It does not mean a game is running, or that the server is still up now. Unavailable means the check failed or timed out; Not checked means you have not asked.</dd>
+          <dt>Protocol filters, title communication ID</dt><dd>Optional. A title communication ID names one game (for example NPWR00001_00); with it set, the rooms and leaderboards shown are that game's only.</dd>
+          <dt>Saved servers</dt><dd>A list you keep on this computer. A server in it is contacted only when you press Check, except one you chose to show rooms for, which the app asks about every 30 seconds or so while this window is open. "Local network address" means the entry is on your own network, so checking it reaches inside it.</dd>
+          <dt>Owned host</dt><dd>A game server this app started on your computer (the Host page). Stop owned host or Stop app ends it; a server you started yourself is never touched.</dd>
+          <dt>Both</dt><dd>Keeps your Play target and your owned host separate. Use this host as Play target copies the host's address into the Play target when you press it.</dd>
+          <dt>Relay (on a host)</dt><dd>An optional mode where a game server passes game traffic between players who cannot reach each other directly. It is off unless you enable it.</dd>
+          <dt>Friend relay</dt><dd>A different thing: an HTTPS service that keeps friend lists for people who register with it. Optional; saving one contacts nothing, and each one has its own registrations.</dd>
+        </dl>
+      </details>
+      <button type="button" id="words-wizard" data-mutates>Run the setup wizard again</button>
+      <button type="button" id="shutdown" data-mutates>Stop app</button>
+    </div>
   </main>
-  <footer class="app-footer"><span>open-net <span id="footer-version"></span> · local client</span><span><span id="bridge-state" role="status">Opening private app session…</span> <span id="bridge-time" aria-hidden="true"></span></span></footer>
+  <footer class="app-footer"><span>open-net <span id="footer-version"></span> · local client</span><span><span id="bridge-state" role="status">Opening private app session…</span> <span id="bridge-time" aria-hidden="true"></span></span><button type="button" class="quiet" id="refresh-state" aria-label="Refresh local view">Refresh</button></footer>
 </div>
+<dialog id="wizard" aria-labelledby="wizard-title">
+  <p class="eyebrow">Set up open-net</p>
+  <h2 id="wizard-title" tabindex="-1" autofocus></h2>
+  <div id="wizard-choice">
+    <label>Workspace<select id="wizard-mode">
+      <option value="play">Play games online</option><option value="host">Run a server for friends</option><option value="both">Both</option>
+    </select></label>
+    <p>Next saves your choice. You can change it in Settings. Choosing starts nothing. Skip keeps your current workspace or uses Play on first run.</p>
+  </div>
+  <div id="wizard-server" hidden>
+    <p>Next saves this server on this computer. It does not check the address.</p>
+    <p class="muted" id="wizard-saved-note" hidden>Leave these empty to choose one of your saved servers on the next screen.</p>
+    <label>Name<input id="wizard-server-name" maxlength="64" autocomplete="off"></label>
+    <label>Address (host and port)<input id="wizard-address" maxlength="255" autocomplete="off" placeholder="play.example.org:36100"></label>
+    <label>Status page (optional)<input id="wizard-url" maxlength="2048" autocomplete="off"></label>
+    <p class="muted">A friend or community gives you this address. For public servers, see Servers you can try in the project documentation (docs/servers.md). The app never downloads a list.</p>
+    <div class="actions"><button type="button" id="wizard-check" data-mutates>Check it</button><span id="wizard-check-result" role="status" aria-live="polite"></span></div>
+    <div id="wizard-lan"></div>
+  </div>
+  <div id="wizard-game" hidden>
+    <label>Server<select id="wizard-game-server"></select></label>
+    <label>Game name<input id="wizard-game-name" maxlength="64" autocomplete="off"></label>
+    <label>Program (full path)<input id="wizard-program" maxlength="4096" autocomplete="off" spellcheck="false"></label>
+    <p>Choose a program you trust. Next checks the file and saves your game. Play asks before the first start.</p>
+  </div>
+  <div id="wizard-ready" hidden><p id="wizard-summary"></p><p>Your games and servers are listed in the sidebar. Next opens your game. Press Play there when you’re ready.</p></div>
+  <div id="wizard-host" hidden>
+    <label>Who can join<select id="wizard-scope"><option value="local">This computer only</option><option value="network">Friends on your network or the internet</option></select></label>
+    <label id="wizard-bind-label">Listen address (literal IP and port)<input id="wizard-bind" maxlength="255" autocomplete="off"></label>
+    <label class="checkbox"><input id="wizard-relay" type="checkbox">Enable game traffic relay</label>
+    <p class="muted">The relay passes game traffic between players who cannot reach each other directly. It is saved with your host settings and starts only with the server.</p>
+    <p>Use your network interface address for friends. People outside your network may need port forwarding. The app changes no firewall or router settings.</p>
+  </div>
+  <div id="wizard-start" hidden>
+    <p id="wizard-host-note"></p>
+    <button type="button" id="wizard-host-start" data-mutates>Start server</button>
+    <p>Next continues without starting anything.</p>
+  </div>
+  <div id="wizard-share" hidden><p id="wizard-share-note"></p><div id="wizard-invite"></div></div>
+  <p role="alert" id="wizard-error"></p>
+  <div class="actions">
+    <button type="button" class="primary" id="wizard-next" data-mutates>Next</button>
+    <button type="button" id="wizard-back" data-mutates>Back</button>
+    <button type="button" id="wizard-skip" data-mutates>Skip</button>
+  </div>
+</dialog>
 <dialog id="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-description"><form method="dialog"><p class="eyebrow">Confirm action</p><h2 id="confirm-title"></h2><p id="confirm-description"></p><div class="actions"><button value="cancel" autofocus>Cancel</button><button id="confirm-accept" class="primary" value="accept">Continue</button></div></form></dialog>
 <noscript><div class="notice error">This local interface needs JavaScript. The terminal app, CLI and standalone game server remain available.</div></noscript>
 </body>

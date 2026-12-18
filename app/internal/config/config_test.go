@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -275,5 +276,47 @@ func TestMigrateFromRePSN(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(both, "re-psn")); err != nil {
 		t.Fatalf("the old folder must be left when the new one exists: %v", err)
+	}
+}
+
+func TestWizardSeenOlderReader(t *testing.T) {
+	path := filepath.Join(t.TempDir(), FileName)
+	const older = "[app]\nmode = play\nsetup_done = false\n\n[player]\nname = Test\n"
+	if err := os.WriteFile(path, []byte(older), 0600); err != nil {
+		t.Fatal(err)
+	}
+	f, err := Load(path)
+	if err != nil || f.WizardSeen != "" || f.SetupDone != "false" {
+		t.Fatalf("loading earlier settings: %v", err)
+	}
+	f.WizardSeen = "true"
+	if err := Save(path, f); err != nil {
+		t.Fatal(err)
+	}
+	// The earlier INI reader uses this same parser with no wizard key.
+	current := keys
+	defer func() { keys = current }()
+	keys = slices.DeleteFunc(slices.Clone(current), func(k key) bool { return k.name == "wizard_seen" })
+	old, err := Load(path)
+	if err != nil || old.Mode != ModePlay || old.SetupDone != "false" || old.Name != "Test" || old.WizardSeen != "" {
+		t.Fatalf("earlier reader: %v", err)
+	}
+	old.Name = "Changed"
+	if err := Save(path, old); err != nil {
+		t.Fatal(err)
+	}
+	keys = current
+	again, err := Load(path)
+	if err != nil || again.WizardSeen != "true" || again.Name != "Changed" {
+		t.Fatalf("earlier writer lost the flag: %v", err)
+	}
+	raw, err := os.ReadFile(path)
+	want := strings.Replace(older, "Test", "Changed", 1)
+	if err != nil || strings.Replace(string(raw), "wizard_seen = true\n", "", 1) != want {
+		t.Fatal("older settings format changed")
+	}
+	again.WizardSeen = "yes"
+	if err := again.Validate(); err == nil {
+		t.Fatal("invalid wizard flag accepted")
 	}
 }

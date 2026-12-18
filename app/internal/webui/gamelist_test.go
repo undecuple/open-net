@@ -2,13 +2,16 @@ package webui
 
 import (
 	"encoding/json"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
 
+	"github.com/undecuple/open-net/app/internal/config"
 	"github.com/undecuple/open-net/app/internal/games"
+	"github.com/undecuple/open-net/app/internal/servers"
 )
 
 func gameState(t *testing.T, f fixture) GameList {
@@ -193,5 +196,79 @@ func TestServerEditMovesItsGames(t *testing.T) {
 	callUI(t, f, f.token, "/api/games/use", map[string]string{"name": "Uses A"}, 200)
 	if v := f.server.file.Settings; v.Server != "play.example.org:36100" || v.StatusURL != "https://play.example.org/new-status" {
 		t.Errorf("Use after the edit: %+v", v)
+	}
+}
+
+// A trophy list choice lives in its own file beside games.json, so games.json keeps the format older app builds read. It
+// follows the game through a rename, goes with a removal, and an invalid ID or an unreadable choice file is refused
+// without being overwritten.
+func TestGameTrophyEdit(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "app.ini")
+	s := &Server{
+		file:    &config.File{Settings: config.Settings{Mode: config.ModePlay}},
+		servers: &serverStore{list: &servers.List{Entries: []servers.Entry{{Name: "Sample", Server: "play.example.org:1"}}}},
+		games:   newGameStore(path),
+	}
+	post := func(route, body string) error {
+		return s.gameAction(httptest.NewRecorder(), httptest.NewRequest("POST", route, strings.NewReader(body)))
+	}
+	choice := func(name string) (string, bool) {
+		for _, row := range newGameStore(path).view(s.servers).Entries {
+			if row.Name == name {
+				return row.TrophyID, true
+			}
+		}
+		return "", false
+	}
+	trophyFile := filepath.Join(dir, games.TrophyFileName)
+	if err := post("/api/games/add", `{"name":"Sample","server":"play.example.org:1","title_id":"TEST"}`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(trophyFile); !os.IsNotExist(err) {
+		t.Fatalf("a choice file was written without a choice: %v", err)
+	}
+	if err := post("/api/games/add", `{"replace":"Sample","name":"Sample","server":"play.example.org:1","title_id":"TEST","trophy_id":"other.List"}`); err != nil {
+		t.Fatal(err)
+	}
+	if id, ok := choice("Sample"); !ok || id != "other.List" {
+		t.Fatalf("choice after reopening: %q, %v", id, ok)
+	}
+	if row, ok := newGameStore(path).find("Sample"); !ok || row.TitleID != "TEST" {
+		t.Fatalf("the choice changed the game: %+v", row)
+	}
+	// games.json stays in the oldest format that holds the list, with no trophy field an older build would refuse.
+	b, err := os.ReadFile(filepath.Join(dir, games.FileName))
+	if err != nil || !strings.Contains(string(b), `"version": 2`) || strings.Contains(string(b), "trophy") {
+		t.Fatalf("games.json changed format: %s, %v", b, err)
+	}
+	if err := post("/api/games/add", `{"replace":"Sample","name":"Renamed","server":"play.example.org:1","title_id":"TEST","trophy_id":"other.List"}`); err != nil {
+		t.Fatal(err)
+	}
+	if id, _ := choice("Renamed"); id != "other.List" {
+		t.Fatalf("the choice did not follow the rename: %q", id)
+	}
+	if err := post("/api/games/add", `{"replace":"Renamed","name":"Renamed","server":"play.example.org:1","title_id":"TEST","trophy_id":"bad id"}`); err == nil {
+		t.Fatal("an invalid trophy list ID was accepted")
+	}
+	if err := post("/api/games/remove", `{"name":"Renamed"}`); err != nil {
+		t.Fatal(err)
+	}
+	if c, err := games.LoadTrophyChoices(trophyFile); err != nil || len(c) != 0 {
+		t.Fatalf("the choice outlived its game: %v, %v", c, err)
+	}
+	// An unreadable choice file (a newer format, say) is never overwritten: a game still saves, a new choice is refused.
+	if err := os.WriteFile(trophyFile, []byte(`{"version":2}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s.games = newGameStore(path)
+	if err := post("/api/games/add", `{"name":"Sample","server":"play.example.org:1"}`); err != nil {
+		t.Fatal(err)
+	}
+	if err := post("/api/games/add", `{"replace":"Sample","name":"Sample","server":"play.example.org:1","trophy_id":"other.List"}`); err == nil || !strings.Contains(err.Error(), "could not be read") {
+		t.Fatalf("a choice was saved over an unreadable file: %v", err)
+	}
+	if b, _ := os.ReadFile(trophyFile); string(b) != `{"version":2}` {
+		t.Fatalf("the unreadable file was overwritten: %s", b)
 	}
 }

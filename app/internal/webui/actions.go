@@ -13,6 +13,7 @@ import (
 
 	"github.com/undecuple/open-net/app/framework"
 	"github.com/undecuple/open-net/app/internal/config"
+	"github.com/undecuple/open-net/app/internal/servers"
 	"github.com/undecuple/open-net/app/internal/tui"
 )
 
@@ -39,7 +40,11 @@ func (s *Server) actionRequest(w http.ResponseWriter, r *http.Request) error {
 		next := *s.file
 		old := s.file.Settings
 		s.mu.Unlock()
-		next.Settings = config.Settings{Mode: config.Mode(q.Mode), Theme: config.Theme(q.Theme), Name: q.Name, Server: q.Server, StatusURL: q.StatusURL, StatusTokenFile: old.StatusTokenFile, HostAddress: q.HostAddress, HostRelay: strconv.FormatBool(q.HostRelay), SocialOrigin: q.SocialOrigin, SocialCAFile: q.SocialCAFile, SetupDone: strconv.FormatBool(q.SetupDone), Colours: old.Colours}
+		next.Settings = config.Settings{Mode: config.Mode(q.Mode), Theme: config.Theme(q.Theme), Name: q.Name, Server: q.Server, StatusURL: q.StatusURL, StatusTokenFile: old.StatusTokenFile, HostAddress: q.HostAddress, HostRelay: strconv.FormatBool(q.HostRelay), SocialOrigin: q.SocialOrigin, SocialCAFile: q.SocialCAFile, SetupDone: strconv.FormatBool(q.SetupDone), Colours: old.Colours, WizardSeen: old.WizardSeen}
+		// Older pages and stale tabs may omit the flag or still send false.
+		if q.WizardSeen {
+			next.WizardSeen = "true"
+		}
 		// Reader trust must not silently follow a newly selected endpoint.
 		if old.StatusURL != next.StatusURL {
 			next.StatusTokenFile = ""
@@ -83,15 +88,27 @@ func (s *Server) actionRequest(w http.ResponseWriter, r *http.Request) error {
 		if err := s.saveColours(r); err != nil {
 			return err
 		}
+	case "/api/play/preview":
+		// Try the typed pair without touching the Play target, its reader
+		// credential, the saved lists, check history or the Play snapshot.
+		if err := s.role(false); err != nil {
+			return err
+		}
+		var q serverRef
+		if err := decode(r, &q); err != nil {
+			return err
+		}
+		e := servers.Normalize(servers.Entry{Name: "Preview", Server: q.Server, StatusURL: q.StatusURL})
+		if err := servers.Validate(e); err != nil {
+			return err
+		}
+		writeJSON(w, s.playSnapshot(r.Context(), tui.Query{Server: e.Server, StatusURL: e.StatusURL}))
+		return nil
 	case "/api/play":
 		if err := s.role(false); err != nil {
 			return err
 		}
-		var q struct {
-			Title  string `json:"title"`
-			Board  uint32 `json:"board"`
-			Boards bool   `json:"boards"`
-		}
+		var q checkFilters
 		if err := decode(r, &q); err != nil {
 			return err
 		}
@@ -101,47 +118,7 @@ func (s *Server) actionRequest(w http.ResponseWriter, r *http.Request) error {
 		if v.Server == "" && v.StatusURL == "" {
 			return errors.New("Set the remote player server first")
 		}
-		ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
-		defer cancel()
-		snapshot, err := s.fetch.Fetch(ctx, tui.Query{Server: v.Server, StatusURL: v.StatusURL, StatusTokenFile: v.StatusTokenFile, Title: q.Title, Board: q.Board, Boards: q.Boards})
-		play := Play{Status: "reachable", CheckedAt: time.Now().UnixMilli(), Message: "Reachable at last check; the game connects independently", RoundTripMS: float64(snapshot.RTT) / float64(time.Millisecond), Rooms: []Room{}, Boards: []Board{}, Address: v.Server, Titled: q.Title != "", UsedStatusURL: v.StatusURL != "", Source: "game_connection"}
-		if err != nil {
-			play.Status = "unavailable"
-			play.Message = "Remote server unavailable; check its address and whether it is running"
-			play.Kind = failureKind(err, v.Server)
-		} else if snapshot.HTTP != nil {
-			play.Source = "status_page"
-			play.Unlisted = snapshot.HTTP.Unlisted
-			for _, room := range snapshot.HTTP.Rooms {
-				if q.Title != "" && room.Title != q.Title {
-					continue
-				}
-				tags, signed := room.MemberTags()
-				play.Rooms = append(play.Rooms, Room{ID: strconv.FormatUint(room.ID, 10), Title: room.Title, Current: len(room.Members), Max: room.Max,
-					Members: room.Members, Compat: tui.CompatShort(room.Compat), Tags: tags, SignedIn: signed})
-				if len(play.Rooms) >= 200 {
-					break
-				}
-			}
-			for _, board := range snapshot.HTTP.Boards {
-				if q.Title != "" && board.Title != q.Title {
-					continue
-				}
-				play.Boards = append(play.Boards, Board{board.Board, board.Title, board.Leader, strconv.FormatInt(board.Best, 10), board.Entries})
-				if len(play.Boards) >= 200 {
-					break
-				}
-			}
-		} else {
-			play.StatusFallback = snapshot.HTTPUnavailable
-			play.Notice = noticeOf(snapshot.Notice)
-			for _, room := range snapshot.Rooms.Rooms {
-				play.Rooms = append(play.Rooms, Room{ID: strconv.FormatUint(room.ID, 10), Title: q.Title, Current: int(room.Cur), Max: int(room.Max), Members: []string{room.Owner}})
-			}
-			for _, row := range snapshot.Ranking.Rows {
-				play.Boards = append(play.Boards, Board{q.Board, q.Title, row.OnlineID, strconv.FormatInt(row.Score, 10), int(snapshot.Ranking.Total)})
-			}
-		}
+		play := s.playSnapshot(r.Context(), tui.Query{Server: v.Server, StatusURL: v.StatusURL, StatusTokenFile: v.StatusTokenFile, Title: q.Title, Board: q.Board, Boards: q.Boards})
 		s.mu.Lock()
 		s.play = play
 		s.mu.Unlock()
@@ -230,24 +207,20 @@ func (s *Server) actionRequest(w http.ResponseWriter, r *http.Request) error {
 			return err
 		}
 	case "/api/doctor":
-		// One explicit run of the connection doctor against the saved game server, only when the person presses its button.
-		// The answer goes to the page and is not kept. The title is the Play page's title ID; without one, the saved games'
-		// title ID for this server is used when they agree on one, else the server's default rules.
 		if err := s.role(false); err != nil {
 			return err
 		}
-		var q struct {
-			Title string `json:"title"`
-		}
+		var q doctorRequest
 		if err := decode(r, &q); err != nil {
 			return err
 		}
 		if q.Title != "" && !validDoctorTitle(q.Title) {
 			return errors.New("The title communication ID must be 1 to 12 letters, digits, - or _")
 		}
-		s.mu.Lock()
-		server, statusURL := s.file.Settings.Server, s.file.Settings.StatusURL
-		s.mu.Unlock()
+		server, statusURL, err := s.doctorTarget(q)
+		if err != nil {
+			return err
+		}
 		if server == "" {
 			return errors.New("Save a game server address first; the doctor checks the game server, not a status URL")
 		}
@@ -386,4 +359,57 @@ func (s *Server) personalAction(w http.ResponseWriter, r *http.Request) error {
 	default:
 		return errors.New("Unknown app action")
 	}
+}
+
+type checkFilters struct {
+	Title  string `json:"title"`
+	Board  uint32 `json:"board"`
+	Boards bool   `json:"boards"`
+}
+
+func (s *Server) playSnapshot(parent context.Context, q tui.Query) Play {
+	ctx, cancel := context.WithTimeout(parent, 5*time.Second)
+	defer cancel()
+	snapshot, err := s.fetch.Fetch(ctx, q)
+	return playView(q, snapshot, err)
+}
+
+func playView(q tui.Query, snapshot tui.Snapshot, err error) Play {
+	play := Play{Status: "reachable", CheckedAt: time.Now().UnixMilli(), Message: "Reachable at last check; the game connects independently", RoundTripMS: float64(snapshot.RTT) / float64(time.Millisecond), Rooms: []Room{}, Boards: []Board{}, Address: q.Server, Titled: q.Title != "", UsedStatusURL: q.StatusURL != "", Source: "game_connection"}
+	if err != nil {
+		play.Status = "unavailable"
+		play.Message = "Remote server unavailable; check its address and whether it is running"
+		play.Kind = failureKind(err, q.Server)
+	} else if snapshot.HTTP != nil {
+		play.Source = "status_page"
+		play.Unlisted = snapshot.HTTP.Unlisted
+		for _, room := range snapshot.HTTP.Rooms {
+			if q.Title != "" && room.Title != q.Title {
+				continue
+			}
+			play.Rooms = append(play.Rooms, publicRoom(room))
+			if len(play.Rooms) >= 200 {
+				break
+			}
+		}
+		for _, board := range snapshot.HTTP.Boards {
+			if q.Title != "" && board.Title != q.Title {
+				continue
+			}
+			play.Boards = append(play.Boards, publicBoard(board))
+			if len(play.Boards) >= 200 {
+				break
+			}
+		}
+	} else {
+		play.StatusFallback = snapshot.HTTPUnavailable
+		play.Notice = noticeOf(snapshot.Notice)
+		for _, room := range snapshot.Rooms.Rooms {
+			play.Rooms = append(play.Rooms, Room{ID: strconv.FormatUint(room.ID, 10), Title: q.Title, Current: int(room.Cur), Max: int(room.Max), Members: []string{room.Owner}})
+		}
+		for _, row := range snapshot.Ranking.Rows {
+			play.Boards = append(play.Boards, Board{q.Board, q.Title, row.OnlineID, strconv.FormatInt(row.Score, 10), int(snapshot.Ranking.Total)})
+		}
+	}
+	return play
 }

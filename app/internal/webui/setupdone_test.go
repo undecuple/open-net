@@ -2,6 +2,7 @@ package webui
 
 import (
 	"encoding/json"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -16,7 +17,7 @@ func TestSetupDone(t *testing.T) {
 		set  config.Settings
 		want bool
 	}{
-		{"nothing saved", config.Settings{}, true},
+		{"nothing saved", config.Settings{}, false},
 		{"settings file from before the checklist", config.Settings{Mode: config.ModePlay, Name: "alice"}, true},
 		{"role and default address, no key", config.Settings{Mode: config.ModeHost, HostAddress: "127.0.0.1:36100"}, true},
 		{"stored true wins", config.Settings{SetupDone: "true"}, true},
@@ -41,8 +42,8 @@ func TestUISetupDoneRoundTrip(t *testing.T) {
 		}
 		return st
 	}
-	if !read().Settings.SetupDone {
-		t.Fatal("a settings file with no setup_done key must count as done")
+	if read().Settings.SetupDone {
+		t.Fatal("a fresh launch with no workspace must offer setup")
 	}
 	saveRole(t, f, "host", map[string]any{"setup_done": false})
 	if read().Settings.SetupDone {
@@ -78,5 +79,60 @@ func TestSetupDoneDefaultForExistingUser(t *testing.T) {
 	}
 	if !s.settings().SetupDone {
 		t.Fatal("an existing user is shown the checklist")
+	}
+}
+
+func newSetupServer(t *testing.T) *Server {
+	t.Helper()
+	dir := t.TempDir()
+	s, err := New(Options{ConfigPath: filepath.Join(dir, config.FileName), ProfileDir: filepath.Join(dir, "profile"), ServerBinary: filepath.Join(dir, "missing")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(s.cancel)
+	return s
+}
+
+// Exercise decoding and the state returned by real actions without a listener.
+func localPost(t *testing.T, s *Server, route, body string, result any) error {
+	t.Helper()
+	w := httptest.NewRecorder()
+	if err := s.actionRequest(w, httptest.NewRequest("POST", route, strings.NewReader(body))); err != nil {
+		return err
+	}
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), result) != nil {
+		t.Fatalf("invalid response from %s, status %d", route, w.Code)
+	}
+	return nil
+}
+
+func TestWizardSettingsRoundTrip(t *testing.T) {
+	s := newSetupServer(t)
+	var next State
+	if s.settings().SetupDone || s.settings().WizardSeen {
+		t.Fatal("missing settings must offer setup")
+	}
+	for _, done := range []string{"false", "true"} {
+		legacy := newSetupServer(t)
+		legacy.file.SetupDone = done
+		if !legacy.settings().WizardSeen || legacy.settings().SetupDone != (done == "true") {
+			t.Fatalf("legacy checklist with setup_done=%s must bypass wizard and keep checklist state", done)
+		}
+	}
+	for _, body := range []string{
+		"{\"mode\":\"play\",\"wizard_seen\":true,\"setup_done\":false}",
+		"{\"mode\":\"both\",\"setup_done\":true}",
+		"{\"mode\":\"play\",\"wizard_seen\":false,\"setup_done\":true}",
+	} {
+		if err := localPost(t, s, "/api/settings", body, &next); err != nil {
+			t.Fatal(err)
+		}
+		saved, err := config.Load(s.opts.ConfigPath)
+		if err != nil || saved.WizardSeen != "true" || !next.Settings.WizardSeen || next.Settings.SetupDone != strings.Contains(body, "\"setup_done\":true") {
+			t.Fatalf("wizard flag lost or coupled to checklist: %v", err)
+		}
+	}
+	if newSetupServer(t).settings().WizardSeen {
+		t.Fatal("the wizard flag leaked to a separate file")
 	}
 }

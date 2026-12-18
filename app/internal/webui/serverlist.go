@@ -2,8 +2,10 @@ package webui
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -25,11 +27,15 @@ const (
 // Check is the last result of asking one saved server. It lives in memory only; the check history package keeps a short
 // list of finished results on this computer, and nothing else is written to disk.
 type Check struct {
-	Status      string  `json:"status"` // unchecked, reachable or unavailable
-	CheckedAt   int64   `json:"checked_at"`
-	RoundTripMS float64 `json:"round_trip_ms"`
-	Rooms       int     `json:"rooms"`
-	NoRoomList  bool    `json:"no_room_list"` // reachable, but the check read no room list (a game-connection check without a title)
+	Boards      []Board       `json:"boards,omitempty"`
+	RoomList    []Room        `json:"room_list,omitempty"`
+	Notice      *ServerNotice `json:"notice,omitempty"`
+	Kind        string        `json:"kind,omitempty"`
+	Status      string        `json:"status"` // unchecked, reachable or unavailable
+	CheckedAt   int64         `json:"checked_at"`
+	RoundTripMS float64       `json:"round_trip_ms"`
+	Rooms       int           `json:"rooms"`
+	NoRoomList  bool          `json:"no_room_list"` // reachable, but the check read no room list (a game-connection check without a title)
 }
 
 // ServerRow is one saved server as the page sees it.
@@ -331,10 +337,42 @@ func (st *serverStore) addHistory(key string, c Check) {
 	}
 }
 
+func publicBoard(b tui.HTTPBoard) Board {
+	return Board{b.Board, b.Title, b.Leader, strconv.FormatInt(b.Best, 10), b.Entries}
+}
+
+func publicRoom(room tui.HTTPRoom) Room {
+	tags, signed := room.MemberTags()
+	return Room{ID: strconv.FormatUint(room.ID, 10), Title: room.Title, Current: len(room.Members), Max: room.Max,
+		Members: room.Members, Compat: tui.CompatShort(room.Compat), Tags: tags, SignedIn: signed}
+}
+
+// Saved checks previously kept only the count. Keep complete public rows in
+// memory for game pages, bounding all 64 lists together to 2 MiB of JSON.
+func checkedRooms(rooms []tui.HTTPRoom) []Room {
+	return checkedRows(rooms, publicRoom)
+}
+
+// Bound leaderboard rows separately so they cannot displace room members.
+func checkedRows[T, U any](rowsIn []T, convert func(T) U) []U {
+	var rows []U
+	remaining := (32 << 10) - 2
+	for _, r := range rowsIn {
+		row := convert(r)
+		b, err := json.Marshal(row)
+		remaining -= len(b) + 1
+		if err != nil || remaining < 0 || len(rows) >= 200 {
+			break
+		}
+		rows = append(rows, row)
+	}
+	return rows
+}
+
 // probe asks one saved server. It never sends the Play status token: that file belongs to the Play target only. record is
 // false when the caller went away first, so a cancelled probe never overwrites an earlier result. A panic in a fetcher is
 // an unavailable server, not a crashed app: probes run in goroutines that net/http does not guard.
-func (s *Server) probe(parent context.Context, e servers.Entry) (c Check, record bool) {
+func (s *Server) probe(parent context.Context, e servers.Entry, filters checkFilters) (c Check, record bool) {
 	ctx, cancel := context.WithTimeout(parent, checkTimeout)
 	defer cancel()
 	defer func() {
@@ -342,18 +380,28 @@ func (s *Server) probe(parent context.Context, e servers.Entry) (c Check, record
 			c, record = Check{Status: "unavailable", CheckedAt: time.Now().UnixMilli()}, parent.Err() == nil
 		}
 	}()
-	snap, err := s.fetch.Fetch(ctx, tui.Query{Server: e.Server, StatusURL: e.StatusURL})
+	q := tui.Query{Server: e.Server, StatusURL: e.StatusURL, Title: filters.Title, Board: filters.Board, Boards: filters.Boards}
+	snap, err := s.fetch.Fetch(ctx, q)
 	if parent.Err() != nil {
 		return Check{}, false
 	}
 	c = Check{Status: "reachable", CheckedAt: time.Now().UnixMilli(), RoundTripMS: float64(snap.RTT) / float64(time.Millisecond)}
 	if err != nil {
-		return Check{Status: "unavailable", CheckedAt: c.CheckedAt}, true
+		return Check{Status: "unavailable", CheckedAt: c.CheckedAt, Kind: failureKind(err, e.Server)}, true
 	}
-	if snap.HTTP != nil {
+	if q.Title != "" {
+		view := playView(q, snap, nil)
+		c.Notice = view.Notice
+		c.Rooms = len(view.Rooms)
+		c.RoomList = checkedRows(view.Rooms, func(r Room) Room { return r })
+		c.Boards = checkedRows(view.Boards, func(b Board) Board { return b })
+	} else if snap.HTTP != nil {
 		c.Rooms = len(snap.HTTP.Rooms)
+		c.RoomList = checkedRooms(snap.HTTP.Rooms)
+		c.Boards = checkedRows(snap.HTTP.Boards, publicBoard)
 	} else {
 		c.Rooms = len(snap.Rooms.Rooms)
+		c.Notice = noticeOf(snap.Notice)
 		// The probe sets no title, so the game connection says HELLO only and never asks for rooms.
 		c.NoRoomList = len(snap.Rooms.Rooms) == 0
 	}
@@ -362,14 +410,14 @@ func (s *Server) probe(parent context.Context, e servers.Entry) (c Check, record
 
 // recordProbe asks one server and keeps the result in memory. The history is saved by the caller with flush, so a batch
 // writes it once.
-func (s *Server) recordProbe(ctx context.Context, e servers.Entry) {
-	if c, ok := s.probe(ctx, e); ok {
+func (s *Server) recordProbe(ctx context.Context, e servers.Entry, filters checkFilters) {
+	if c, ok := s.probe(ctx, e, filters); ok {
 		s.servers.record(servers.Key(e), c)
 	}
 }
 
-func (s *Server) probeAndRecord(ctx context.Context, e servers.Entry) {
-	s.recordProbe(ctx, e)
+func (s *Server) probeAndRecord(ctx context.Context, e servers.Entry, filters checkFilters) {
+	s.recordProbe(ctx, e, filters)
 	_ = s.servers.flush()
 }
 
@@ -385,7 +433,7 @@ func (s *Server) checkAll(ctx context.Context, entries []servers.Entry) {
 		wg.Add(1)
 		go func(e servers.Entry) {
 			defer func() { <-slots; wg.Done() }()
-			s.recordProbe(ctx, e)
+			s.recordProbe(ctx, e, checkFilters{})
 		}(e)
 	}
 	wg.Wait()
@@ -468,7 +516,10 @@ func (s *Server) serverAction(w http.ResponseWriter, r *http.Request) error {
 			return nil
 		})
 	case "/api/servers/check":
-		var q serverRef
+		var q struct {
+			serverRef
+			checkFilters
+		}
 		if err := decode(r, &q); err != nil {
 			return err
 		}
@@ -477,7 +528,10 @@ func (s *Server) serverAction(w http.ResponseWriter, r *http.Request) error {
 		if !ok {
 			return errors.New("That server is not in the list")
 		}
-		s.probeAndRecord(r.Context(), e)
+		if q.Title != "" && !validDoctorTitle(q.Title) {
+			return errors.New("The title communication ID must be 1 to 12 letters, digits, - or _")
+		}
+		s.probeAndRecord(r.Context(), e, q.checkFilters)
 		return nil
 	case "/api/servers/check-all":
 		if err := decode(r, &struct{}{}); err != nil {

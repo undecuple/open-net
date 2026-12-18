@@ -6,7 +6,7 @@
   // Check all runs 4 servers at a time with 5 s each; 64 unreachable ones take 80 s.
   const CHECK_ALL_MS = 100000;
   const SESSION_KEY = 'open-net-ui-token-v1';
-  const ROUTES = new Set(['/api/settings', '/api/play', '/api/host/start', '/api/host/stop', '/api/host/invite', '/api/host/status', '/api/lan/find', '/api/doctor', '/api/profile/create', '/api/catalog', '/api/grant', '/api/revoke', '/api/friends', '/api/profile/export', '/api/profile/restore', '/api/shutdown', '/api/servers/add', '/api/servers/remove', '/api/servers/check', '/api/servers/check-all', '/api/servers/use', '/api/servers/export', '/api/servers/preview', '/api/servers/import', '/api/servers/clear-history', '/api/games/add', '/api/games/remove', '/api/games/use', '/api/colours', '/api/games/play']);
+  const ROUTES = new Set(['/api/settings', '/api/play', '/api/play/preview', '/api/host/start', '/api/host/stop', '/api/host/invite', '/api/host/status', '/api/lan/find', '/api/doctor', '/api/profile/create', '/api/catalog', '/api/grant', '/api/revoke', '/api/friends', '/api/profile/export', '/api/profile/restore', '/api/shutdown', '/api/servers/add', '/api/servers/remove', '/api/servers/check', '/api/servers/check-all', '/api/servers/use', '/api/servers/export', '/api/servers/preview', '/api/servers/import', '/api/servers/clear-history', '/api/games/add', '/api/games/remove', '/api/games/use', '/api/colours', '/api/games/play']);
   const personal = mode => mode === 'play' || mode === 'both';
   const hosting = mode => mode === 'host' || mode === 'both';
   function readGuard() { let generation = 0; return {capture: () => generation, invalidate: () => {generation++;}, current: value => value === generation}; }
@@ -62,7 +62,7 @@
   }
   function addOfferNote(fields) { return 'A link filled in ' + fields.server + ' below. Nothing was saved, and the link\'s server was not contacted. Check the address, then press Add server to save it, or Cancel.'; }
   const LINK_REFUSED = 'An open-net link was refused: it was not a valid open-net:// link, so the app opened without it. Nothing was saved, and no server named in the link was contacted.';
-  function addOfferElsewhere(fields) { return 'A link asked to add ' + fields.server + ' to Saved servers, which are on the Play page. Choose the Play or Both workspace, then open the link again. Nothing was saved, and the link\'s server was not contacted.'; }
+  function addOfferElsewhere(fields) { return 'A link asked to add ' + fields.server + ' to Saved servers, which are on the Play page. Choose Play or Both (on the first-run cards, or later at the top of Settings), then open the link again. Nothing was saved, and the link\'s server was not contacted.'; }
   // A join link (open-net://join?server=...&title=...&room=...) reaches the page the same way, already checked by the app. It is
   // checked again here and only preselects Play: the person still presses Save & check server, and the app starts no game.
   // The server is checked like the app's Go check for host names and IPv4: a host name whose labels are 1 to 63 letters,
@@ -175,7 +175,7 @@
     if (replace) body.replace = replace;
     return body;
   }
-  function joinOfferElsewhere(fields) { return 'A link asked to join room ' + fields.room + ' on ' + fields.server + ', which is done from the Play page. Choose the Play or Both workspace, then open the link again. No server or setting was saved, and nothing contacted the link\'s server.'; }
+  function joinOfferElsewhere(fields) { return 'A link asked to join room ' + fields.room + ' on ' + fields.server + ', which is done from the Play page. Choose Play or Both (on the first-run cards, or later at the top of Settings), then open the link again. No server or setting was saved, and nothing contacted the link\'s server.'; }
   async function openSession(capture, storage, fetcher, onAdd, onJoin) {
     if (!capture.bootstrap) return capture.token;
     const controller = new AbortController(), deadline = setTimeout(() => controller.abort(), 10000);
@@ -349,10 +349,11 @@
     return rows;
   }
   // What to say under the button. `asked` is true once a search finished since the last settings change.
-  function lanNote(asked, count) {
+  function lanNote(asked, count, play = true) {
     if (!asked) return '';
     if (count === 0) return 'No server answered. Only servers on this network that have discovery turned on reply, and a broadcast does not cross a router. You can still type an address yourself.';
-    return count + (count === 1 ? ' server answered' : ' servers answered') + '. Use fills the Game server box; nothing is saved until you press Save & check server. Names and counts are what each server says about itself and are not verified.';
+    const use = play ? 'Use fills the Game server box; nothing is saved until you press Save & check server.' : 'Use fills the address box. Nothing is saved.';
+    return count + (count === 1 ? ' server answered. ' : ' servers answered. ') + use + ' Names and counts are what each server says about itself and are not verified.';
   }
   // The connection doctor's answer, as the page shows it. Every word comes from the app's own Go side, but it is still
   // cleaned and bounded here, and a result the page does not know is shown as "could not tell", never as OK.
@@ -534,6 +535,7 @@
   function message(value, error = false) { const id = error ? 'error' : 'notice'; text(id, value); show(id, !!value); if (!error) show('error', false); }
   function fail(error) {
     if (error.status === 401) { authenticated = false; try { sessionStorage.removeItem(SESSION_KEY); } catch {} }
+    if ($('wizard').open) text('wizard-error', error.message || 'The action could not finish.');
     message(error.message || 'The action could not finish. Refresh to check its outcome.', true);
     if (error.status === 401) text('bridge-state', 'Private session unavailable');
   }
@@ -558,8 +560,18 @@
     $('host-stop').disabled = blocked || !state.host.running;
     $('overview-host-stop').hidden = !state.host.running; $('overview-host-stop').disabled = blocked || !state.host.running;
     $('overview-check').disabled = blocked;
-    $('doctor-run').disabled = blocked || !state.settings.server || playDirty;
-    text('doctor-dirty', doctorGate(playDirty)); show('doctor-dirty', playDirty);
+    if (currentPage === 'game') {
+      const game = activeGame(), missing = !gameServer(game);
+      $('game-play').disabled = blocked || (missing && !!game?.program);
+      $('doctor-run').disabled = $('game-check').disabled = $('game-fill-play').disabled = blocked || missing;
+      $('game-pick').disabled = blocked || editingHere();
+      $('game-list').disabled = blocked || missing || editingHere();
+    } else if (currentPage === 'server') {
+      $('doctor-run').disabled = blocked || !activeServer();
+    } else {
+      $('doctor-run').disabled = blocked || !state.settings.server || playDirty;
+    }
+    text('doctor-dirty', doctorGate(playDirty)); show('doctor-dirty', currentPage === 'play' && playDirty);
     $('use-host').disabled = blocked || state.settings.mode !== 'both' || !state.host.running;
   }
   async function action(fn, success) {
@@ -581,26 +593,260 @@
       dialog.showModal();
     });
   }
-  function navigate(page, focus = true) {
-    if (!state) return;
-    if (['play', 'trophies', 'friends', 'profile'].includes(page) && !personal(state.settings.mode)) page = 'home';
-    if (page === 'host' && !hosting(state.settings.mode)) page = 'home';
-    currentPage = page;
-    for (const section of document.querySelectorAll('.page')) section.hidden = section.id !== 'page-' + page;
-    for (const button of document.querySelectorAll('.navigation [data-page]')) { if (button.dataset.page === page) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current'); }
-    renderInvite(); renderHostStatus();
-    if (focus) { const title = $('page-' + page).querySelector('h1'); title.tabIndex = -1; title.focus(); }
+  // Search has its own Tab stop. All the buttons and the glossary summary share one more.
+  const nav = $('navigation'), search = $('nav-search'), home = $('nav-home');
+  const narrow = matchMedia('(max-width: 719px)');
+  let selected = null, tabStop = null, sidebarGames = '', sidebarServers = '';
+  function navItems() {
+    return [...nav.querySelectorAll('button, summary')].filter(b => !b.disabled && !nav.contains(b.closest('[hidden]')));
   }
-  const settingFields = {mode: 'setting-mode', theme: 'setting-theme', name: 'setting-name', server: 'setting-server', status_url: 'setting-status-url', social_origin: 'setting-social-origin', social_ca_file: 'setting-social-ca', host_address: 'setting-host-address', host_relay: 'setting-host-relay'};
+  function setTabStop(button) {
+    if (tabStop) tabStop.tabIndex = -1;
+    tabStop = button;
+    button.tabIndex = 0;
+  }
+  function moveTo(button) {
+    setTabStop(button);
+    button.focus();
+  }
+  function syncNavigation() {
+    const items = navItems(), page = items.find(b => b.dataset.page === currentPage);
+    const current = (items.includes(selected) || currentPage === 'game' || currentPage === 'server') ? selected : page;
+    const homeButton = home.querySelector('button');
+    if (!nav.contains(homeButton)) {
+      if (currentPage === 'home') homeButton.setAttribute('aria-current', 'page');
+      else homeButton.removeAttribute('aria-current');
+    }
+    if (!items.includes(tabStop)) tabStop = items.includes(current) ? current : items[0];
+    for (const b of nav.querySelectorAll('button, summary')) {
+      const index = b === tabStop ? 0 : -1;
+      if (b.tabIndex !== index) b.tabIndex = index;
+      const marked = b.getAttribute('aria-current') === 'page';
+      if (b === current && !marked) b.setAttribute('aria-current', 'page');
+      if (b !== current && marked) b.removeAttribute('aria-current');
+    }
+    const group = current && current.dataset.group;
+    text('sidebar-toggle', $('pages').hidden ? '‹ Back to page' : group ? '‹ ' + group : '≡ Menu');
+  }
+  function sidebarScreen(open) {
+    const list = narrow.matches && open;
+    show('sidebar-toggle', narrow.matches);
+    $('sidebar-toggle').setAttribute('aria-expanded', String(list));
+    show('sidebar', !narrow.matches || list);
+    show('pages', !list);
+    syncNavigation();
+  }
+  function focusPage() {
+    const title = $('page-' + currentPage).querySelector('h1');
+    title.tabIndex = -1;
+    title.focus();
+  }
+  function showPage(page) {
+    if (!state) return;
+    if (['play', 'game', 'server', 'servers', 'addserver', 'trophies', 'friends', 'profile'].includes(page) && !personal(state.settings.mode)) page = 'home';
+    if (page === 'host' && !hosting(state.settings.mode)) page = 'home';
+    if (page === 'game' && !activeGame()) page = 'play';
+    if (page === 'server' && !activeServer()) page = 'servers';
+    if (currentPage === 'game' && page !== 'game') leaveGame();
+    if (currentPage === 'server' && page !== 'server') serverKey = '';
+    currentPage = page;
+    placePanels();
+    if (page === 'game') renderGamePage();
+    if (page === 'server') renderServerPage();
+    for (const section of document.querySelectorAll('.page')) section.hidden = section.id !== 'page-' + page;
+    renderDoctor(); renderInvite(); renderHostStatus();
+  }
+  function navigate(page, focus = true, item = null) {
+    showPage(page);
+    selected = tabStop = item;
+    sidebarScreen(false);
+    controls();
+    if (focus) focusPage();
+  }
+  // Reuse the original controls and listeners. Never detach a focused
+  // control during a refresh when its destination has not changed.
+  function place(id, slot) {
+    if ($(id).parentNode !== $(slot)) $(slot).append($(id));
+  }
+  function placePanels() {
+    const page = currentPage, add = page === 'addserver';
+    const doctorPage = page === 'server' || page === 'game' ? page : 'play';
+    place('doctor-panel', doctorPage + '-doctor');
+    for (const name of ['game', 'server', 'play']) show('doctor-' + name + '-help', name === doctorPage);
+    place('servers-actions', page === 'servers' ? 'servers-list-slot' : 'play-list-slot');
+    const edit = page === 'server' && editingServer && JSON.stringify(editingServer) === serverKey;
+    place('server-editor', add ? 'addserver-editor' : edit ? 'server-page-editor' : 'play-server-editor');
+    show('server-preview', add);
+    if (!add) show('preview-result', false);
+    show('server-edit-cancel', add || !!editingServer || !$('servers-link-note').hidden);
+    const joinGame = page === 'game' && joinOffer && activeGame().title_id === joinOffer.title;
+    // The link's Play is the only start button until Dismiss. It has its
+    // own delay, destination, room number and server validation.
+    show('game-play', !joinGame);
+    place('play-join', joinGame ? 'game-link-slot' : 'play-link-slot');
+    placeLan();
+  }
+  function placeLan() {
+    const slot = wizardScreen === 'server' ? 'wizard-lan' : currentPage === 'addserver' ? 'addserver-lan' : 'play-lan';
+    if ($('lan-panel').parentNode !== $(slot)) {
+      lanConfirming = false;
+      lanMessage = '';
+      lanShown = '';
+      place('lan-panel', slot);
+      renderLan();
+    }
+  }
+  // The next visible name (or Add at the end of a list) takes focus after a confirmed removal.
+  function afterRemove(next, list, key, add) {
+    const rows = [...list.children], index = rows.findIndex(li => li.firstChild.dataset.item === key);
+    render(next);
+    if (!['play', 'servers'].includes(currentPage) || index < 0) return;
+    const following = [...list.children].slice(index).find(li => !li.hidden);
+    sidebarScreen(true);
+    moveTo(following ? following.firstChild : add);
+  }
+  function filterSidebar() {
+    const query = search.value.trim().toLowerCase();
+    let matches = 0;
+    for (const button of nav.querySelectorAll('[data-name]')) {
+      const hide = !button.dataset.name.toLowerCase().includes(query);
+      if (button.parentNode.hidden !== hide) button.parentNode.hidden = hide;
+      if (!hide) matches++;
+    }
+    text('nav-matches', query ? matches + (matches === 1 ? ' match' : ' matches') : '');
+    syncNavigation();
+  }
+  function gameMark(game) {
+    if (!game.server_name) return ['✕ server removed', 'server removed', 'tone-alert'];
+    return game.program ? ['▶ ready', 'ready to play', 'tone-good'] : ['! no program', 'no program', 'tone-warn'];
+  }
+  function serverMark(server) {
+    const check = server.check, status = check.status;
+    const [mark, words] = status === 'reachable' ? ['✓ answers', 'server answers'] :
+      status === 'unavailable' ? ['✕ no answer', 'no answer'] : ['– not checked', 'not checked'];
+    const when = check.checked_at ? ', checked ' + stamp(check.checked_at) : '';
+    return [mark + (server.partner ? ' · rooms' : ''), words + when + (server.partner ? ', watching rooms' : ''), statusTone(status)];
+  }
+  // Keep the same buttons across polls. A row is identified by game name or server address pair.
+  function sidebarRows(list, group, entries, mark) {
+    const old = new Map([...list.children].map(li => [li.firstChild.dataset.item, li]));
+    entries.forEach((entry, index) => {
+      const key = group === 'Games' ? entry.name : JSON.stringify(ref(entry));
+      const li = old.get(key) || node('li'), button = li.firstChild || node('button');
+      old.delete(key);
+      const name = clean(entry.name), [symbol, words, tone] = mark(entry);
+      const label = name + ', ' + words;
+      if (!li.firstChild) {
+        button.type = 'button';
+        button.dataset.group = group;
+        button.dataset.item = key;
+        button.addEventListener('click', () => group === 'Games' ? openGame(key) : openServer(key));
+        li.append(button);
+      }
+      if (button.getAttribute('aria-label') !== label) {
+        button.dataset.name = name;
+        button.setAttribute('aria-label', label);
+        const title = node('span', name, 'nav-name');
+        if (group === 'Games') {
+          const letter = node('span', (Array.from(name)[0] || '?').toUpperCase(), 'nav-letter');
+          letter.setAttribute('aria-hidden', 'true');
+          title.prepend(letter);
+        }
+        button.replaceChildren(title, node('span', symbol, 'nav-mark ' + tone));
+      }
+      if (list.children[index] !== li) list.insertBefore(li, list.children[index] || null);
+    });
+    for (const li of old.values()) li.remove();
+  }
+  function renderSidebar() {
+    // Keep the glossary and Stop app available on first run and during setup, too.
+    const tools = $('nav-tools'), parent = $('workspace').hidden ? $('content') : nav;
+    if (tools.parentNode !== parent) parent.append(tools);
+    const player = personal(state.settings.mode), running = state.host.running;
+    // Host has just Your server and Settings. Home stays reachable beside the brand.
+    if ((player || $('workspace').hidden) && home.parentNode !== nav) nav.insertBefore(home, nav.querySelector('[data-page="play"]'));
+    if ($('workspace').hidden) {
+      $('nav-words').tabIndex = $('words-wizard').tabIndex = $('shutdown').tabIndex = 0;
+      return;
+    }
+    if (!player && home.parentNode !== $('app-header')) {
+      $('app-header').append(home);
+      home.querySelector('button').tabIndex = 0;
+      search.value = '';
+    }
+    text('nav-host', running ? '● running' : '○ stopped');
+    $('nav-host').className = running ? 'nav-mark tone-good' : 'nav-mark';
+    $('nav-host').parentNode.setAttribute('aria-label', running ? 'Your server, running' : 'Your server, stopped');
+    text('nav-reporting', state.grant.active ? 'Reporting for ' + state.grant.title_id : '');
+    // The Play tables already compare these lists on each poll.
+    const games = player ? gamesKey : '', servers = player ? serversKey : '';
+    if (games !== sidebarGames) sidebarRows($('nav-games'), 'Games', player ? savedGames().entries : [], gameMark);
+    if (servers !== sidebarServers) sidebarRows($('nav-servers'), 'Servers', player ? savedServers().entries : [], serverMark);
+    sidebarGames = games; sidebarServers = servers;
+    if (!player || !nav.contains(selected)) selected = null;
+    filterSidebar();
+  }
+  nav.addEventListener('focusin', event => {
+    if (event.target !== tabStop && navItems().includes(event.target)) setTabStop(event.target);
+  });
+  nav.addEventListener('keydown', event => {
+    const items = navItems(), i = items.indexOf(event.target);
+    if (i < 0) return;
+    const positions = {ArrowUp: Math.max(0, i - 1), ArrowDown: Math.min(items.length - 1, i + 1), Home: 0, End: items.length - 1};
+    if (!Object.hasOwn(positions, event.key)) return;
+    event.preventDefault();
+    moveTo(items[positions[event.key]]);
+  });
+  search.addEventListener('input', filterSidebar);
+  document.addEventListener('keydown', event => {
+    if ($('workspace').hidden || event.ctrlKey || event.metaKey || event.altKey || $('confirm-dialog').open || $('wizard').open) return;
+    if (event.key === '/' && !event.target.matches('input, textarea, select, [contenteditable]')) {
+      event.preventDefault();
+      sidebarScreen(true);
+      search.focus();
+    } else if (event.key === 'Escape' && (event.target === search || nav.contains(event.target))) {
+      event.preventDefault();
+      search.value = '';
+      filterSidebar();
+    }
+  });
+  $('sidebar-toggle').addEventListener('click', () => {
+    const open = $('sidebar').hidden;
+    sidebarScreen(open);
+    if (open) moveTo(tabStop);
+    else focusPage();
+  });
+  narrow.addEventListener('change', () => sidebarScreen($('sidebar').contains(document.activeElement)));
+  sidebarScreen(false);
+  $('skip').addEventListener('click', event => {
+    if ($('workspace').hidden) return;
+    event.preventDefault();
+    sidebarScreen(false);
+    focusPage();
+  });
+  function bindAdd(button, group, name, editing, reset) {
+    button.dataset.group = group;
+    button.addEventListener('click', async () => {
+      if (editing()) {
+        if (!await confirm('Discard this edit?', 'Opening the add form clears the changes you are editing.', 'Discard edit')) return;
+        reset();
+      }
+      navigate(group === 'Servers' ? 'addserver' : 'play', false, button);
+      name.focus();
+    });
+  }
+  bindAdd($('add-game'), 'Games', $('game-name'), () => editingGame, resetGameForm);
+  bindAdd($('add-server'), 'Servers', $('server-name'), () => editingServer, resetServerForm);
+  const settingFields = {theme: 'setting-theme', name: 'setting-name', server: 'setting-server', status_url: 'setting-status-url', social_origin: 'setting-social-origin', social_ca_file: 'setting-social-ca', host_address: 'setting-host-address', host_relay: 'setting-host-relay'};
   function fillSettings(force = false) {
-    if (!settingsDirty || force) { for (const [key, id] of Object.entries(settingFields)) { if (key === 'host_relay') $(id).checked = !!state.settings[key]; else $(id).value = state.settings[key] || (key === 'mode' ? 'play' : key === 'theme' ? 'dark' : ''); } }
+    if (!settingsDirty || force) { for (const [key, id] of Object.entries(settingFields)) { if (key === 'host_relay') $(id).checked = !!state.settings[key]; else $(id).value = state.settings[key] || (key === 'theme' ? 'dark' : ''); } }
     if (!playDirty || force) { $('play-server').value = state.settings.server || ''; $('play-status-url').value = state.settings.status_url || ''; }
     if (!hostDirty || force) { $('host-bind').value = state.settings.host_address || '127.0.0.1:36100'; $('host-relay').checked = !!state.settings.host_relay; }
     text('settings-dirty', settingsDirty ? 'Unsaved edits' : 'Saved');
     syncPicked();
   }
-  // setup_done has no form control, so it is carried over here; otherwise saving Settings would reset it.
-  function draftSettings() { const out = {}; for (const [key, id] of Object.entries(settingFields)) out[key] = key === 'host_relay' ? $(id).checked : $(id).value.trim(); out.setup_done = !!state.settings.setup_done; return out; }
+  // Neither first-run flag has a form control. Preserve both across ordinary saves.
+  function draftSettings() { const out = {mode: state.settings.mode}; for (const [key, id] of Object.entries(settingFields)) out[key] = key === 'host_relay' ? $(id).checked : $(id).value.trim(); out.setup_done = !!state.settings.setup_done; out.wizard_seen = !!state.settings.wizard_seen; return out; }
   async function saveSettings(next, discard = false) {
     let stop = false;
     if (next.mode === 'play' && state.host.running) { if (!await confirm('Stop your owned host?', 'Switching to Play will stop the server this app is hosting. Your separate Play target and local profile are kept.', 'Stop host & switch')) return null; stop = true; }
@@ -676,6 +922,9 @@
     target.replaceChildren(fragment);
   }
   // Status words are a glyph and a word, so they never rely on colour alone.
+  function checkWords(status) {
+    return status === 'reachable' ? '✓ Server answers' : status === 'unavailable' ? '✕ No answer at the last check' : '– Not checked yet';
+  }
   function statusWord(status) { return status === 'reachable' ? '● Reachable' : status === 'unavailable' ? '✕ Unavailable' : '○ Not checked'; }
   function hostWord(running) { return running ? '● Running' : '○ Not running'; }
   // Colour is a second signal on top of the words: good, warning or alert tone for a status or a latency.
@@ -811,7 +1060,7 @@
     const running = !!state.host.running && hosting(state.settings.mode);
     show('host-invite', running);
     if (!running) { invite = null; inviteKey = ''; inviteShown = ''; return; }
-    const key = inviteWanted(state, currentPage);
+    const key = inviteWanted(state, wizardScreen === 'share' ? 'host' : currentPage);
     if (key && key !== inviteKey && !inviteBusy && authenticated && !stopped) { invite = null; loadInvite(key); }
     const shown = JSON.stringify([state.host.address, invite, inviteBusy]);
     if (shown === inviteShown) return; inviteShown = shown;
@@ -865,14 +1114,17 @@
   // app's memory (state.lan) and is dropped by any settings change, which also resets lanAsked here.
   async function findOnLan() {
     lanConfirming = false; lanSearching = true; lanMessage = ''; renderLan();
-    const port = lanPortFrom($('play-server').value);
+    const port = lanPortFrom($(lanAddress()).value);
     try { const next = await api.post('/api/lan/find', port ? {port} : {}); lanAsked = true; return next; }
     catch (error) { if (error.status === 401) throw error; lanAsked = false; lanMessage = clean(error.message) || 'The search failed. Try again.'; return null; }
     finally { lanSearching = false; renderLan(); }
   }
+  function lanAddress() {
+    return wizardScreen === 'server' ? 'wizard-address' : currentPage === 'addserver' ? 'server-address' : 'play-server';
+  }
   function renderLan() {
     if (!state) return;
-    const rows = lanRows(state.lan), note = lanSearching ? 'Searching this network. This takes about two seconds.' : lanMessage || lanNote(lanAsked, rows.length);
+    const rows = lanRows(state.lan), note = lanSearching ? 'Searching this network. This takes about two seconds.' : lanMessage || lanNote(lanAsked, rows.length, lanAddress() === 'play-server');
     const key = JSON.stringify([rows, note, lanConfirming, lanSearching]); if (key === lanShown) return; lanShown = key;
     show('lan-confirm', lanConfirming); text('lan-status', note);
     $('lan-list').replaceChildren(...rows.map(r => {
@@ -885,19 +1137,30 @@
   // lives in the page's memory and is dropped when the saved game server changes.
   let doctor = null, doctorServer = '', doctorRunning = false, doctorShown = '';
   async function runDoctor() {
-    const server = state.settings.server;
-    doctorRunning = true; doctor = null; doctorServer = server; text('doctor-copy-note', ''); renderDoctor();
-    try { const result = await api.post('/api/doctor', {title: $('play-title-id').value.trim()}); if (doctorServer === server && !stopped) doctor = result; }
+    const game = currentPage === 'game' && activeGame(), server = game && gameServer(game);
+    if (game && !server) return null;
+    const body = currentPage === 'server' ? {...ref(activeServer()), title: $('server-title-id').value.trim()} :
+      game ? {...ref(server), title: game.title_id || ''} : {title: $('play-title-id').value.trim()};
+    const target = doctorTarget();
+    doctorRunning = true; doctor = null; doctorServer = target; text('doctor-copy-note', ''); renderDoctor();
+    try { const result = await api.post('/api/doctor', body); if (doctorTarget() === target && !stopped) doctor = result; }
     catch (error) { if (error.status === 401) throw error; doctor = {error: clean(error.message) || 'The doctor could not run. Try again.'}; }
     finally { doctorRunning = false; renderDoctor(); }
     return null;
   }
+  function doctorTarget() {
+    if (currentPage === 'server') return JSON.stringify([serverKey, $('server-title-id').value.trim()]);
+    const game = currentPage === 'game' && activeGame();
+    return game ? JSON.stringify([game.name, ref(game), game.title_id, !!gameServer(game)]) : state.settings.server || '';
+  }
   function renderDoctor() {
     if (!state) return;
-    const server = state.settings.server || '';
-    if (!doctorRunning && doctor && doctorServer !== server) doctor = null;
-    const key = JSON.stringify([server, doctor, doctorRunning]); if (key === doctorShown) return; doctorShown = key;
-    text('doctor-status', doctorNote(doctor, doctorRunning, server));
+    const target = doctorTarget(), game = currentPage === 'game' && activeGame();
+    const server = currentPage === 'server' ? activeServer()?.server : game ? gameServer(game)?.server : state.settings.server;
+    if (doctorServer !== target) doctor = null;
+    const running = doctorRunning && doctorServer === target;
+    const key = JSON.stringify([target, doctor, running]); if (key === doctorShown) return; doctorShown = key;
+    text('doctor-status', doctorNote(doctor, running, server));
     const steps = doctor && !doctor.error ? doctorSteps(doctor) : [];
     $('doctor-list').replaceChildren(...steps.map(s => {
       const [word, tone] = doctorWord(s.result), li = node('li', undefined, 'doctor-step'), head = node('div', undefined, 'doctor-head');
@@ -983,18 +1246,227 @@
     applyColours();
   }
   function coloursEdited() { coloursDirty = true; fillColours(); }
+  // One native modal keeps the drafts while its labelled screen changes.
+  // Only the current step may submit. Back never submits anything.
+  let wizardScreen = '', wizardServer, wizardGame;
+  const wizardTitles = {
+    choice: 'What do you want to do?', server: 'Add the server you play on', game: 'Add your game', ready: 'Ready',
+    host: 'Choose who can join', start: 'Start your server?', share: 'Address to give friends'
+  };
+  const wizardSteps = () => $('wizard-mode').value === 'host' ? ['choice', 'host', 'start', 'share'] : ['choice', 'server', 'game', 'ready'];
+  function wizardScope() {
+    show('wizard-bind-label', $('wizard-scope').value === 'network');
+  }
+  function wizardStep(index) {
+    wizardScreen = wizardSteps()[index];
+    for (const name of Object.keys(wizardTitles)) show('wizard-' + name, name === wizardScreen);
+    text('wizard-title', (index + 1) + ' of 4 · ' + wizardTitles[wizardScreen]);
+    text('wizard-error', '');
+    show('wizard-back', index > 0);
+    placeLan();
+    place('host-invite', wizardScreen === 'share' ? 'wizard-invite' : 'host-invite-slot');
+    if (wizardScreen === 'server') show('wizard-saved-note', savedServers().entries.length > 0);
+    if (wizardScreen === 'game') wizardGameServers();
+    if (wizardScreen === 'ready') text('wizard-summary', wizardGame.name + ' · ' + wizardGame.server);
+    if (wizardScreen === 'start') {
+      show('wizard-host-start', !state.host.running && state.host.available);
+      text('wizard-host-note', state.host.running ? 'Your server is already running.' : state.host.available ?
+        'Start on ' + state.settings.host_address + (localBind(state.settings.host_address) ? ' (this computer only)' : '') + '?' : 'The host component is unavailable. You can start later from Your server.');
+    }
+    if (wizardScreen === 'share') {
+      text('wizard-share-note', state.host.running ? '' : 'Your server is stopped. Start it from Your server to see the addresses to give friends.');
+      renderInvite();
+    }
+    if (!$('wizard').open) $('wizard').showModal();
+    $('wizard-title').focus();
+  }
+  function openWizard() {
+    if (!state || busy || $('wizard').open) return;
+    wizardServer = wizardGame = null;
+    $('wizard-mode').value = state.settings.mode || 'play';
+    for (const id of ['wizard-server-name', 'wizard-address', 'wizard-url', 'wizard-game-name', 'wizard-program']) $(id).value = '';
+    $('wizard-game-server').value = ''; text('wizard-check-result', '');
+    const bind = state.settings.host_address || '';
+    $('wizard-scope').value = bind && !localBind(bind) ? 'network' : 'local';
+    $('wizard-bind').value = localBind(bind) ? '' : bind;
+    $('wizard-relay').checked = !!state.settings.host_relay;
+    wizardScope();
+    wizardStep(0);
+  }
+  function firstRun() {
+    const s = state?.settings;
+    if (s && !s.mode && !s.setup_done && !s.wizard_seen) openWizard();
+  }
+  async function wizardSettings(changes) {
+    const next = await saveSettings({...state.settings, ...changes, wizard_seen: true});
+    if (!next) return false;
+    render(next);
+    return true;
+  }
+  // Screen 3 offers the server saved on screen 2 first, then every other saved server.
+  function wizardGameServers() {
+    const select = $('wizard-game-server'), entries = savedServers().entries;
+    const choices = entries.map(s => [JSON.stringify(ref(s)), serverChoiceLabel(s)]);
+    const ids = choices.map(([id]) => id), fresh = wizardServer && JSON.stringify(wizardServer.saved);
+    // A server just saved on screen 2 is chosen; otherwise Back and Next keep the choice made here.
+    const pick = wizardServer?.fresh && ids.includes(fresh) ? fresh : ids.includes(select.value) ? select.value : ids.includes(fresh) ? fresh : ids[0] || '';
+    fillChoices(select, choices, 'Choose a saved server', pick);
+    if (wizardServer) wizardServer.fresh = false;
+  }
+  async function wizardSaveServer() {
+    const address = $('wizard-address').value.trim();
+    const fields = {name: $('wizard-server-name').value, server: address, statusURL: $('wizard-url').value, watching: false};
+    // A player who already saved servers may leave the boxes empty and choose one on the next screen. Nothing is sent.
+    if (!fields.name.trim() && !address && !fields.statusURL.trim() && savedServers().entries.length) return;
+    if (!fields.name.trim()) throw new Error('The server name must be 1 to 64 characters.');
+    if (!lanPortFrom(address)) throw new Error('Enter a host:port with a port from 1 to 65535.');
+    const draft = JSON.stringify(serverFormBody(fields));
+    if (wizardServer?.draft === draft) return;
+    const index = wizardServer ? savedServers().entries.findIndex(e => sameTarget(e, wizardServer.saved.server, wizardServer.saved.status_url)) : -1;
+    const next = await api.post('/api/servers/add', serverFormBody(fields, wizardServer?.saved));
+    render(next);
+    // Adds append. Use the server's normalized address pair, including on a retry.
+    const entry = savedServers().entries.at(index);
+    if (!entry || entry.name !== fields.name.trim()) throw new Error('The saved server list changed. Check the list before continuing.');
+    wizardServer = {draft, saved: ref(entry), fresh: true};
+  }
+  async function wizardSaveGame() {
+    const server = savedServers().entries.find(s => JSON.stringify(ref(s)) === $('wizard-game-server').value);
+    if (!server) throw new Error('Choose the saved server this game uses.');
+    const fields = {name: $('wizard-game-name').value, server: server.server, statusURL: server.status_url || '',
+      player: '', title: '', program: $('wizard-program').value};
+    if (!fields.name.trim()) throw new Error('The game name must be 1 to 64 characters.');
+    if (!/^(?:\/|[A-Za-z]:[\\/])/.test(fields.program.trim())) throw new Error('Enter the full path of the program Play starts.');
+    const draft = JSON.stringify(gameFormBody(fields));
+    if (wizardGame?.draft === draft) return;
+    const body = gameFormBody(fields, wizardGame?.name);
+    render(await api.post('/api/games/add', body));
+    wizardGame = {draft, name: body.name, server: server.name + ' (' + server.server + ')'};
+  }
+  function finishWizard(skip) {
+    const host = wizardScreen === 'share';
+    wizardScreen = '';
+    $('wizard').close();
+    place('host-invite', 'host-invite-slot');
+    setupLeft = !skip;
+    render(state);
+    if (skip) {
+      $('setup-title').tabIndex = -1;
+      $('setup-title').focus();
+    } else if (host) navigate('host');
+    else openGame(wizardGame.name);
+  }
+  async function wizardNext() {
+    switch (wizardScreen) {
+    case 'choice': {
+      const mode = $('wizard-mode').value;
+      if (settingsDirty && !await confirm('Discard unsaved settings?', 'Setup uses the saved settings.', 'Discard edits')) return;
+      if (!await wizardSettings({mode, setup_done: !!state.settings.mode && state.settings.setup_done})) return;
+      settingsDirty = false;
+      fillSettings();
+      break;
+    }
+    case 'server': await wizardSaveServer(); break;
+    case 'game': await wizardSaveGame(); break;
+    case 'host': {
+      const network = $('wizard-scope').value === 'network';
+      const address = network ? $('wizard-bind').value.trim() : (localBind(state.settings.host_address) ? state.settings.host_address : '');
+      if (network && (!lanPortFrom(address) || localBind(address))) throw new Error('Enter a network IP address and port that friends can reach.');
+      if (!await wizardSettings({host_address: address, host_relay: $('wizard-relay').checked})) return;
+      break;
+    }
+    case 'start': break; // Moving on is never consent to start a server.
+    case 'ready':
+    case 'share':
+      if (await wizardSettings({setup_done: true})) finishWizard(false);
+      return;
+    default: return;
+    }
+    wizardStep(wizardSteps().indexOf(wizardScreen) + 1);
+  }
+  function skipWizard(ask) {
+    action(async () => {
+      if (ask && !await confirm('Skip setup?', 'Already saved changes stay. Continue to Getting started?', 'Skip')) return;
+      if (await wizardSettings({mode: state.settings.mode || 'play', setup_done: false})) finishWizard(true);
+    });
+  }
+  $('wizard-scope').addEventListener('change', wizardScope);
+  // Check it tries the typed pair once through the same isolated request as Check without saving. It saves nothing and
+  // is the only thing on this screen that contacts the server.
+  $('wizard-check').addEventListener('click', () => action(async () => {
+    const pair = () => ({server: $('wizard-address').value.trim(), status_url: $('wizard-url').value.trim()}), target = pair();
+    if (wizardScreen !== 'server') return null;
+    if (!lanPortFrom(target.server)) throw new Error('Enter a host:port with a port from 1 to 65535.');
+    text('wizard-check-result', 'Checking ' + target.server + '…');
+    let p;
+    try { p = await api.post('/api/play/preview', target); } catch (error) { text('wizard-check-result', ''); throw error; }
+    const same = wizardScreen === 'server' && sameTarget(pair(), target.server, target.status_url);
+    text('wizard-check-result', same ? [target.server, checkWords(p.status), pingWord(p.round_trip_ms), ...failureHints(p)].filter(Boolean).join(' · ') : '');
+    return null;
+  }));
+  for (const id of ['wizard-address', 'wizard-url']) $(id).addEventListener('input', () => text('wizard-check-result', ''));
+  $('wizard-host-start').addEventListener('click', () => action(async () => {
+    if (wizardScreen !== 'start' || state.host.running || !state.host.available) return;
+    const address = state.settings.host_address, publicBind = !localBind(address);
+    if (publicBind && !await confirmPublicBind(address)) return;
+    render(await api.post('/api/host/start', {confirm_public: publicBind}));
+    wizardStep(3);
+  }));
+  $('wizard-next').addEventListener('click', () => {
+    if (busy) return;
+    const ready = wizardScreen === 'ready';
+    text('wizard-error', '');
+    action(wizardNext).then(() => {
+      if (ready && !wizardScreen && currentPage === 'game') $('game-play').focus();
+    });
+  });
+  $('wizard-back').addEventListener('click', () => wizardStep(wizardSteps().indexOf(wizardScreen) - 1));
+  $('wizard-skip').addEventListener('click', () => skipWizard(false));
+  $('wizard').addEventListener('cancel', event => { event.preventDefault(); skipWizard(true); });
+  $('wizard').addEventListener('keydown', event => {
+    if (event.defaultPrevented) return;
+    if (event.repeat && (event.key === 'Escape' || event.key === 'Enter')) { event.preventDefault(); return; }
+    if (event.key === 'Escape') { event.preventDefault(); skipWizard(true); }
+    else if (event.key === 'Enter' && !event.target.closest('button, summary')) {
+      event.preventDefault();
+      $('wizard-next').click();
+    }
+  });
+  for (const id of ['settings-wizard', 'words-wizard']) $(id).addEventListener('click', openWizard);
+
+  function emptyGameSteps() {
+    return [
+      {title: 'Add a server', detail: 'Save the address your game uses.', done: !!savedServers().entries.length, button: '+ Add server', add: 'add-server'},
+      {title: 'Add a game', detail: 'Choose its server and type the full program path.', button: '+ Add game', add: 'add-game'},
+      {title: 'Press Play', detail: 'Open the game and press Play when you are ready.'}
+    ];
+  }
   function renderSetup() {
     const showing = !!state.settings.mode && !state.settings.setup_done && !setupLeft;
     show('setup', showing); show('workspace', !!state.settings.mode && !showing);
     if (!showing) return;
-    const steps = setupSteps(state), key = JSON.stringify(steps); if (key === setupKey) return; setupKey = key;
+    const empty = personal(state.settings.mode) && !savedGames().entries.length && !savedGames().error;
+    // In Both the list also holds the host rows, so it keeps the general title.
+    text('setup-title', empty && state.settings.mode === 'play' ? 'Games · No games yet' : 'Set up your network.');
+    const steps = setupSteps(state);
+    if (empty) steps.splice(0, 3, ...emptyGameSteps());
+    const key = JSON.stringify(steps); if (key === setupKey) return; setupKey = key;
     const done = steps.filter(s => s.done).length, rows = document.createDocumentFragment();
     text('setup-count', done + ' of ' + steps.length + ' done'); text('setup-skip', done === steps.length ? 'Finish setup' : 'Skip setup');
     for (const [i, step] of steps.entries()) {
       const row = node('li', undefined, 'setup-step'), body = node('div'), go = node('button', step.button);
       body.append(node('strong', (step.done ? 'Done: ' : 'To do: ') + (i + 1) + '. ' + step.title), node('span', step.detail, 'muted'));
-      go.type = 'button'; go.dataset.setupPage = step.page; go.addEventListener('click', () => { setupLeft = true; render(state); navigate(step.page); });
-      row.append(body, go); rows.append(row);
+      row.append(body);
+      if (step.button) {
+        go.type = 'button';
+        go.addEventListener('click', () => {
+          setupLeft = true; render(state);
+          if (step.add) $(step.add).click();
+          else navigate(step.page);
+        });
+        row.append(go);
+      }
+      rows.append(row);
     }
     $('setup-list').replaceChildren(rows);
   }
@@ -1028,7 +1500,7 @@
     if (!state) return;
     if (fields.refused) { message(LINK_REFUSED); return; }
     if (!personal(state.settings.mode)) { message(addOfferElsewhere(fields)); return; }
-    setupLeft = true; render(state); navigate('play', false);
+    setupLeft = true; render(state); navigate('addserver', false, $('add-server'));
     resetServerForm();
     $('server-name').value = fields.name;
     $('server-address').value = fields.server;
@@ -1057,6 +1529,10 @@
     renderRooms(); renderPartners(); controls();
     $('play-join-room').value = fields.room; text('play-join-copy-note', '');
     renderJoin();
+    const matches = (state.games?.entries || []).filter(g => g.title_id === fields.title);
+    const game = matches.find(g => g.name === $('play-join-game').value && g.program) ||
+      matches.find(g => g.server === fields.server) || matches[0];
+    if (game) openGame(game.name);
     $('play-join-title').focus();
   }
   // Rewritten from the current state on every refresh, so the panel follows a Save & check or an Add server.
@@ -1072,10 +1548,10 @@
   // Dismiss puts the Play boxes back to the saved server and status URL, and the title box back to what it held before the
   // link, so no press of Enter afterwards saves or contacts the link's server once its panel is gone.
   function dismissJoin() {
-    joinOffer = null; linkedRoom = ''; renderJoinPlay();
+    joinOffer = null; linkedRoom = ''; renderJoinPlay(); show('game-play', true);
     $('play-server').value = state.settings.server || ''; $('play-status-url').value = state.settings.status_url || ''; $('play-title-id').value = joinTitleBefore;
     playDirty = false; syncPicked(); renderRooms(); renderPartners(); renderJoin(); controls();
-    const title = $('play-title'); title.tabIndex = -1; title.focus();
+    focusPage();
   }
   function serverStatus(c) { return node('span', statusWord(c.status), statusTone(c.status)); }
   function serverPing(c) { const word = c.status === 'reachable' ? pingWord(c.round_trip_ms) : ''; return word ? node('span', word, pingTone(c.round_trip_ms)) : '—'; }
@@ -1110,11 +1586,23 @@
   function renderHistoryConfirm() { show('servers-history-confirm', historyConfirming); }
   function renderServers() {
     const list = savedServers(), key = JSON.stringify(list); if (key === serversKey) return; serversKey = key; copyNote('');
+    const picker = $('target-choice'), choices = list.entries.map(s => [JSON.stringify(ref(s)), serverChoiceLabel(s)]);
+    fillChoices(picker, choices, 'Choose a saved server', choices.some(([id]) => id === picker.value) ? picker.value : '');
+    text('servers-total', list.entries.length + ' of ' + list.max);
+    show('servers-empty', !list.error && !list.entries.length);
+    text('servers-problem', list.error || list.history_error || '');
+    $('servers-list').replaceChildren(...list.entries.map(e => {
+      const li = node('li'), button = node('button', serverChoiceLabel(e));
+      button.type = 'button';
+      button.addEventListener('click', () => openServer(JSON.stringify(ref(e))));
+      li.append(button, node('span', ' ' + checkWords(e.check.status), statusTone(e.check.status)));
+      return li;
+    }));
     text('servers-count', list.entries.length + ' of ' + list.max); text('servers-error', list.error); show('servers-error', !!list.error);
     text('servers-history-note', list.history_error || ''); show('servers-history-note', !!list.history_error);
     tableRows('servers-body', list.entries, 8, 'No saved servers yet. Add one above.', e => {
       const name = node('span', e.name), address = node('span'), addressText = node('span', e.server); address.append(addressText); if (e.status_url) { address.append(node('br'), node('span', e.status_url, 'muted')); }
-      if (e.local) { name.append(' ', node('span', 'local network address', 'tag')); }
+      if (addressTag(e)) name.append(' ', node('span', addressTag(e), 'tag'));
       if (e.partner) { name.append(node('br'), node('span', 'Watching rooms')); }
       const buttons = node('span', undefined, 'actions');
       const edit = serverButton('Edit', e, editServer); edit.setAttribute('aria-label', 'Edit ' + clean(e.name));
@@ -1127,6 +1615,10 @@
   // The Play page's saved-server picker. Options are rebuilt only when the entries' names or addresses change (a check result does not),
   // so a poll never closes an open list or moves focus. Choosing an entry only fills the two fields; nothing is contacted.
   let pickerKey = '', pickerEntries = [];
+  function addressTag(e) {
+    if (localBind(e.server)) return 'this computer';
+    return e.local ? 'local network address' : '';
+  }
   const sameTarget = (e, server, statusURL) => e.server === server && (e.status_url || '') === statusURL;
   // Show the entry whose address and status URL are in the fields, or the prompt when none matches (typed, edited or removed since).
   function syncPicked() {
@@ -1143,16 +1635,132 @@
     const select = $('play-saved-select'), chosen = select.value === '' ? null : pickerEntries[Number(select.value)];
     pickerEntries = entries;
     const fragment = document.createDocumentFragment(), prompt = node('option', 'Choose a saved server'); prompt.value = ''; fragment.append(prompt);
-    for (const [i, e] of entries.entries()) { const option = node('option', e.name + ' · ' + e.server + (e.local ? ' · local network address' : '')); option.value = String(i); fragment.append(option); }
+    for (const [i, e] of entries.entries()) { const option = node('option', e.name + ' · ' + e.server + (addressTag(e) ? ' · ' + addressTag(e) : '')); option.value = String(i); fragment.append(option); }
     select.replaceChildren(fragment);
     const kept = chosen ? entries.findIndex(e => sameTarget(e, chosen.server, chosen.status_url || '')) : -1;
     select.value = kept >= 0 ? String(kept) : '';
     syncPicked();
   }
+  let serverKey = '';
+  const activeServer = () => savedServers().entries.find(e => JSON.stringify(ref(e)) === serverKey);
+  function openServer(key) {
+    const button = [...$('nav-servers').children].find(li => li.firstChild.dataset.item === key)?.firstChild;
+    if (!button) return;
+    if (button.parentNode.hidden) { search.value = ''; filterSidebar(); }
+    serverKey = key;
+    $('server-details').open = false;
+    $('server-room-text').value = '';
+    $('server-title-id').value = linkedRoom && joinOffer?.server === activeServer().server ? joinOffer.title : '';
+    $('server-room-free').checked = $('server-boards').checked = false;
+    $('server-board-id').value = '0';
+    text('server-copied', '');
+    navigate('server', true, button);
+  }
+  function renderServerPage() {
+    const server = activeServer(), c = server.check, answered = c.status === 'reachable';
+    text('server-heading', server.name);
+    text('server-result', checkWords(c.status));
+    $('server-result').className = statusTone(c.status);
+    text('server-age', c.checked_at ? 'Checked ' + stamp(c.checked_at) + ' · ' + ageWords(c.checked_at, Date.now()) : '');
+    text('server-hints', failureHints({...c, used_status_url: !!server.status_url}).join(' '));
+    text('server-ping', answered && pingWord(c.round_trip_ms) || '—');
+    $('server-ping').className = answered ? pingTone(c.round_trip_ms) : '';
+    text('server-room-count', answered && !c.no_room_list ? c.rooms : '—');
+    text('server-local', addressTag(server)); show('server-local', !!addressTag(server));
+    show('server-status-box', !!server.status_url);
+    const fields = {'server-endpoint': server.server, 'server-url': server.status_url || ''};
+    for (const [id, value] of Object.entries(fields)) if ($(id).value !== value) $(id).value = value;
+    $('server-watch').checked = !!server.partner;
+    show('server-clear', historyCount(server.history) > 0);
+    text('server-history-error', savedServers().history_error || '');
+    const history = $('server-history'), key = JSON.stringify([server.history, historyAge(server.history, Date.now())]);
+    if (history.dataset.key !== key) {
+      history.dataset.key = key;
+      history.replaceChildren(serverHistory(server.history));
+    }
+    const names = savedGames().entries.filter(g => sameTarget(g, server.server, server.status_url || '')).map(g => g.name);
+    const links = $('server-games'), games = JSON.stringify(names);
+    if (links.dataset.key !== games) {
+      links.dataset.key = games;
+      links.replaceChildren(...names.map(name => {
+        const button = node('button', name);
+        button.type = 'button';
+        button.addEventListener('click', () => openGame(name));
+        return button;
+      }));
+      if (!names.length) links.append(node('span', 'No games use this server yet.', 'muted'));
+    }
+    renderRoomView('server', server);
+  }
+  for (const [button, id] of [['server-copy', 'server-endpoint'], ['server-url-copy', 'server-url']]) {
+    $(button).addEventListener('click', async () => {
+      const field = $(id), value = field.value, result = await copyText(value, navigator.clipboard);
+      if (value !== field.value || currentPage !== 'server') return;
+      if (result !== 'copied') { field.focus(); field.select(); }
+      text('server-copied', copyAddressNote(result, value));
+    });
+  }
+  $('server-linked-clear').addEventListener('click', () => {
+    clearLinkedRoom();
+    renderRoomView('server', activeServer());
+    $('server-room-text').focus();
+  });
+  $('server-room-filter').addEventListener('input', () => renderRoomView('server', activeServer()));
+  $('server-title-id').addEventListener('input', renderDoctor);
+  $('server-clear').addEventListener('click', () => action(() => clearServerHistory(activeServer())));
+  $('server-remove').addEventListener('click', () => action(() => removeServer(activeServer())));
+  $('server-edit').addEventListener('click', () => action(async () => {
+    const server = activeServer();
+    if ($('server-page-editor').contains($('server-editor'))) { $('server-name').focus(); return; }
+    if ((editingServer || $('server-name').value || $('server-address').value || $('server-status-url').value || $('server-watch-rooms').checked) &&
+        !await confirm('Discard this edit?', 'Editing this server replaces your unfinished server form.', 'Discard edit')) return;
+    resetServerForm();
+    place('server-editor', 'server-page-editor');
+    editServer(server);
+  }));
+  $('server-watch').addEventListener('change', () => {
+    const e = activeServer(), watching = $('server-watch').checked;
+    const body = serverFormBody({name: e.name, server: e.server, statusURL: e.status_url || '', watching}, ref(e));
+    action(() => api.post('/api/servers/add', body)).then(() => {
+      if (currentPage === 'server') renderServerPage();
+      if (editingServer && sameTarget(e, editingServer.server, editingServer.status_url)) $('server-watch-rooms').checked = !!gameServer(e)?.partner;
+    });
+  });
+  function checkCurrentServer() {
+    const title = $('server-title-id').value.trim(), board = Number($('server-board-id').value || 0), boards = $('server-boards').checked;
+    return checkServer(activeServer(), title || board || boards ? {title, board, boards} : {});
+  }
+  submit('server-filters', checkCurrentServer);
+  $('server-check').addEventListener('click', () => {
+    if ($('server-filters').checkValidity()) action(checkCurrentServer);
+    else { $('server-details').open = true; $('server-filters').reportValidity(); }
+  });
+  $('target-use').addEventListener('click', () => action(() => {
+    const entry = savedServers().entries.find(s => JSON.stringify(ref(s)) === $('target-choice').value);
+    if (!entry) throw new Error('Choose a saved server.');
+    return useServer(entry);
+  }));
+  $('servers-add').addEventListener('click', () => $('add-server').click());
+  $('servers-find').addEventListener('click', () => {
+    $('add-server').click();
+    if (currentPage === 'addserver') $('lan-find').click();
+  });
+  $('servers-form').addEventListener('input', () => show('preview-result', false));
+  $('server-preview').addEventListener('click', () => action(async () => {
+    const pair = () => ({server: $('server-address').value.trim(), status_url: $('server-status-url').value.trim()});
+    const target = pair();
+    show('preview-result', false);
+    const p = await api.post('/api/play/preview', target);
+    if (currentPage !== 'addserver' || !sameTarget(pair(), target.server, target.status_url)) return;
+    text('preview-status', [target.server, checkWords(p.status), pingWord(p.round_trip_ms), roomsNote(p), ...failureHints(p)].filter(Boolean).join(' · '));
+    renderPublicRows('preview', target, p.rooms || [], p.boards || []);
+    show('preview-result', true);
+  }));
+
   // Games: a name, a saved server, an optional online ID and an optional program. Use fills the Play target and the online
   // ID; nothing is contacted. Play asks the app to start the saved program; the page itself never starts anything.
   const savedGames = () => state.games || {entries: [], error: '', max: 64};
-  let editingGame = null;
+  let editingGame = null, gameServerEntries = [];
   const MAX_GAME_ARGS = 32;
   function argBox(value) {
     const input = node('input'); input.className = 'game-arg'; input.maxLength = 1024; input.autocomplete = 'off'; input.value = value; input.setAttribute('aria-label', 'Argument');
@@ -1162,17 +1770,20 @@
   const argValues = () => [...$('game-args').querySelectorAll('input.game-arg')].map(input => input.value);
   function resetGameForm() {
     editingGame = null; $('games-form').reset(); setArgBoxes([]);
+    show('game-new-box', false);
+    restoreGameForm();
     text('game-save', 'Add game'); show('game-edit-cancel', false);
   }
-  function editGame(e) {
+  function editGame(e, program = false) {
     editingGame = e.name;
+    show('game-new-box', false);
     const entries = savedServers().entries || [], index = entries.findIndex(s => s.server === e.server && (s.status_url || '') === (e.status_url || ''));
     $('game-name').value = e.name; $('game-server').value = index >= 0 ? String(index) : ''; $('game-player').value = e.player_name || ''; $('game-title-id').value = e.title_id || '';
     $('game-program').value = e.program || ''; setArgBoxes(Array.isArray(e.args) ? e.args : []); $('game-allow-shared').checked = e.allow_shared === true;
-    text('game-save', 'Save changes'); show('game-edit-cancel', true); $('game-name').focus();
+    text('game-save', 'Save changes'); show('game-edit-cancel', true); $(program ? 'game-program' : 'game-name').focus();
     return null;
   }
-  // Play from the Games table: the game's own saved server and title ID, no room. The app shows the full program path and
+  // Play from the game page or the Games table: the game's own saved server and title ID, no room. The app shows the full program path and
   // asks once before it first starts a program, and again after the path or the file changes.
   async function playGame(e, values = {server: e.server, title: e.title_id || '', room: ''}, link = false) {
     const body = playBody(e, values, link);
@@ -1190,7 +1801,10 @@
     const list = savedGames(), key = JSON.stringify(list); if (key === gamesKey) return; gamesKey = key;
     text('games-count', list.entries.length + ' of ' + list.max); text('games-error', list.error); show('games-error', !!list.error);
     tableRows('games-body', list.entries, 4, 'No games yet. Add one above.', e => {
-      const name = node('span', e.name), server = node('span', e.server_name || 'Server removed from your saved servers');
+      const open = node('button', e.name, 'game-open'); open.type = 'button';
+      open.addEventListener('click', () => openGame(e.name));
+      const name = node('span'), server = node('span', e.server_name || 'Server removed from your saved servers');
+      name.append(open);
       if (e.title_id) name.append(node('br'), node('small', e.title_id, 'muted'));
       if (e.program) name.append(node('br'), node('small', 'Starts ' + e.program + (e.allow_shared ? ' (other users may be able to change it)' : ''), 'muted'));
       if (e.server_name) { server.append(node('br'), node('span', e.server, 'muted')); }
@@ -1200,16 +1814,250 @@
       buttons.append(gameButton('Use', e, useGame), edit, gameButton('Remove', e, removeGame));
       return [name, server, e.player_name || 'App setting', buttons];
     });
+    for (const [index, row] of [...$('games-body').rows].entries()) {
+      const game = list.entries[index];
+      if (game) row.addEventListener('click', event => {
+        if (!event.target.closest('button')) openGame(game.name);
+      });
+    }
     controls();
   }
   // The server drop-down of the add form: rebuilt only when the saved servers' names or addresses change.
   function renderGameServers() {
     const list = savedServers(), entries = (list.entries || []).slice(0, list.max || 64), key = JSON.stringify(entries.map(e => [e.name, e.server, e.status_url || '']));
     if (key === gameServerKey) return; gameServerKey = key;
-    const select = $('game-server'), chosen = select.value, fragment = document.createDocumentFragment(), prompt = node('option', 'Choose a saved server'); prompt.value = ''; fragment.append(prompt);
-    for (const [i, e] of entries.entries()) { const option = node('option', e.name + ' \u00b7 ' + e.server); option.value = String(i); fragment.append(option); }
-    select.replaceChildren(fragment); select.value = chosen !== '' && Number(chosen) < entries.length ? chosen : '';
+    const select = $('game-server'), chosen = select.value;
+    const previous = chosen !== '' && gameServerEntries[Number(chosen)];
+    const kept = previous ? entries.findIndex(e => sameTarget(e, previous.server, previous.status_url || '')) : -1;
+    gameServerEntries = entries;
+    const choices = entries.map((s, i) => [String(i), serverChoiceLabel(s)]);
+    choices.push(['new', '+ Add a new server']);
+    fillChoices(select, choices, 'Choose a saved server', chosen === 'new' ? chosen : kept >= 0 ? String(kept) : '');
   }
+  function serverChoiceLabel(s) {
+    return s.name + ' · ' + s.server + (s.status_url ? ' · ' + s.status_url : '') + (addressTag(s) ? ' · ' + addressTag(s) : '');
+  }
+  // Resolve the page by saved name on each refresh. A server is identified by
+  // both addresses, even when two rows have the same name or game address.
+  let gameName = '', gameTrophiesKey = '';
+  const activeGame = () => savedGames().entries.find(g => g.name === gameName);
+  const gameServer = game => game && savedServers().entries.find(s => sameTarget(s, game.server, game.status_url || ''));
+  const editingHere = () => $('game-editor').contains($('games-form'));
+  function gameDetails(open) {
+    show('game-details', open);
+    $('game-details-toggle').setAttribute('aria-expanded', String(open));
+  }
+  function restoreGameForm() {
+    if (editingHere()) {
+      const line = $('games-line-box');
+      line.parentNode.insertBefore($('games-form'), line);
+      show('game-saved-details', true);
+    }
+  }
+  function leaveGame() {
+    restoreGameForm();
+    gameName = '';
+  }
+  function openGame(name) {
+    const button = [...$('nav-games').children].find(li => li.firstChild.dataset.item === name)?.firstChild;
+    if (!button) return;
+    if (button.parentNode.hidden) { search.value = ''; filterSidebar(); }
+    restoreGameForm();
+    gameName = name;
+    gameDetails(false);
+    $('game-room-text').value = ''; $('game-room-free').checked = false;
+    $('game-board-id').value = '0'; $('game-boards').checked = false;
+    text('game-copy-note', '');
+    navigate('game', true, button);
+  }
+  // Edit the same form on either page. Leaving the game returns any draft to Play.
+  async function editHere(program) {
+    const game = activeGame();
+    if (editingGame !== game.name && (editingGame || $('game-name').value || $('game-program').value || $('game-server').value ||
+        $('game-player').value || $('game-title-id').value || argValues().length || $('game-allow-shared').checked)) {
+      if (!await confirm('Discard this edit?', 'Editing this game replaces the unfinished Games form on Play.', 'Discard edit')) return;
+    }
+    gameDetails(true);
+    show('game-saved-details', false);
+    $('game-editor').append($('games-form'));
+    if (editingGame !== game.name) editGame(game, program);
+    else $(program ? 'game-program' : 'game-name').focus();
+  }
+  function fillChoices(select, choices, prompt, value) {
+    const key = JSON.stringify([choices, prompt]);
+    if (select.dataset.key !== key) {
+      select.dataset.key = key;
+      select.replaceChildren(...[['', prompt], ...choices].map(([id, label]) => {
+        const option = node('option', label); option.value = id; return option;
+      }));
+    }
+    if (select.value !== value) select.value = value;
+  }
+  function renderGameTrophies(game) {
+    const titles = state.profile?.titles || [];
+    const key = JSON.stringify([game.title_id, game.trophy_id, titles]);
+    if (key === gameTrophiesKey) return;
+    gameTrophiesKey = key;
+    // Catalog IDs can be mixed case and longer than a communication ID.
+    // Prefer an exact match, folding case only for an unambiguous match.
+    const matches = titles.filter(t => game.title_id && titleKey(t.catalog.title_id) === titleKey(game.title_id));
+    const matched = matches.find(t => t.catalog.title_id === game.title_id) || (matches.length === 1 && matches[0]);
+    const chosen = titles.find(t => t.catalog.title_id === game.trophy_id), title = matched || chosen;
+    show('game-list-label', !matched && titles.length > 0);
+    fillChoices($('game-list'), titles.map(({catalog: c}) => [c.title_id, c.name + ' · ' + c.title_id]), 'Choose a trophy list', chosen?.catalog.title_id || '');
+    show('game-trophy-table', !!title);
+    const count = (title?.unlocks || []).filter(u => u.unlocked).length;
+    text('game-trophies-note', title ? title.catalog.name + ' · ' + count + ' of ' + title.catalog.trophies.length + ' reported' :
+      titles.length ? 'No matching list. Your choice is saved with this game.' : 'Add a trophy list in Trophies.');
+    trophyRows('game-trophies', title);
+  }
+  const roomViews = new Map();
+  function renderGameRooms(game, server) {
+    renderRoomView('game', server, game);
+  }
+  function renderRoomView(page, server, game) {
+    const id = titleKey(game?.title_id), check = server?.check;
+    const here = e => server && sameTarget(e, server.server, server.status_url || '');
+    const target = here(state.settings);
+    const play = target && state.play.address === server.server && state.play.checked_at ? state.play : null;
+    const feed = (state.partners || []).find(here);
+    // Pick the newest list, never combining duplicates from a check and a feed.
+    const sources = [];
+    if (check?.status === 'reachable' && !check.no_room_list) {
+      const rows = check.room_list || [];
+      sources.push({rooms: rows, checked_at: check.checked_at, more: check.rooms > rows.length});
+    }
+    if (play?.status === 'reachable' && (play.titled || play.source === 'status_page') &&
+        (!game || !play.titled || !play.rooms?.length || play.rooms.some(r => titleKey(r.title) === id))) sources.push(play);
+    if (feed && ['reachable', 'out_of_date'].includes(feed.status)) sources.push(feed);
+    const list = sources.sort((a, b) => (b.checked_at || 0) - (a.checked_at || 0))[0];
+    const matching = (list?.rooms || []).filter(r => !game || (id && titleKey(r.title) === id));
+    const linked = !game && linkedRoom && joinOffer?.server === server.server ? linkedRoom : '';
+    const pending = linked && (!list || !(list.checked_at >= joinAt));
+    if (!game) {
+      show('server-linked', !!linked);
+      text('server-linked-note', !linked ? '' : pending ? 'Check server to look for room ' + linked + ' from the link.' : linkedRoomWords(linked));
+    }
+    const rows = pending ? [] : linked ? matching.filter(r => titleKey(r.title) === joinOffer.title) : matching;
+    const rooms = filterRooms(rows, $(page + '-room-text').value, $(page + '-room-free').checked, linked);
+    const stale = list?.status === 'out_of_date';
+    const recent = play && play.checked_at > (check?.checked_at || 0) ? play : check;
+    const boards = (recent?.boards || []).filter(b => !game || (id && titleKey(b.title) === id));
+    const notice = noticeLine(recent?.notice, Date.now());
+    text(page + '-notice', notice); show(page + '-notice', !!notice);
+    const hint = !server ? 'Choose a saved server to see rooms.' : game && !id ? 'Set the game ID in Details to match rooms.' :
+      !list ? (feed?.status === 'unavailable' ? 'Watched rooms unavailable. ' : '') + 'No room list yet. Use Protocol filters in Details to check for a game.' :
+      (stale ? 'Out of date · ' : '') + 'Checked ' + stamp(list.checked_at) + (matching.length ? '' : ' · No matching rooms listed.') + (list.more ? ' Only part of the list is shown.' : '');
+    text(page + '-rooms-note', pending ? '' : hint + (rooms.length < matching.length ? ' Showing ' + rooms.length + ' of ' + matching.length + '.' : ''));
+    if (game) {
+      show('game-room-filter', !!matching.length);
+      show('game-there', !target && rooms.some(r => (r.current ?? r.members?.length) > 0));
+      show('game-scores', boards.length > 0);
+    }
+    renderPublicRows(page, game || server, rooms, boards, stale);
+  }
+  function renderPublicRows(page, entry, rooms, boards, stale = false) {
+    const previous = roomViews.get(page), identity = [entry.name, ref(entry), entry.title_id];
+    const key = JSON.stringify([identity, rooms, stale, boards]);
+    if (key === previous?.key) return;
+    const list = $(page + '-rooms');
+    list.className = stale ? 'watched-rooms watched-rooms-stale' : 'watched-rooms';
+    const nextMembers = new Map();
+    let focus;
+    list.replaceChildren(...rooms.map(r => {
+      const title = page === 'game' ? '' : (r.title || 'Unknown game') + ' · ';
+      const row = node('li', 'Room ' + r.id + ' · ' + title + (r.current ?? r.members?.length ?? 0) + ' of ' + r.max + ' players' + buildWords(r.compat_key));
+      if (r.age) row.append(node('span', ' · ' + r.age, 'muted'));
+      if (r.members?.length) {
+        const key = JSON.stringify([identity, r.title, r.id]);
+        const old = previous?.members.get(key), details = node('details'), summary = node('summary', 'Members');
+        details.open = old?.open === true;
+        if (old && old.firstChild === document.activeElement) focus = summary;
+        details.append(summary, memberList('p', r, 'muted'));
+        nextMembers.set(key, details);
+        row.append(details);
+      }
+      return row;
+    }));
+    roomViews.set(page, {key, members: nextMembers});
+    if (focus) focus.focus();
+    const scores = $(page + '-boards-list');
+    scores.replaceChildren(...boards.map(b => node('li', (page === 'game' ? '' : b.title + ' · ') +
+      'Board ' + b.id + ' · ' + b.entries + ' entries · ' + (b.leader ? displayName(b.leader) : '—') + ' · ' + b.best)));
+    if (!boards.length && page === 'server') scores.append(node('li', 'No leaderboard results yet.', 'muted'));
+  }
+  function renderGamePage() {
+    const game = activeGame(), server = gameServer(game), check = server?.check;
+    text('game-heading-name', game.name);
+    text('game-letter', (Array.from(clean(game.name))[0] || '?').toUpperCase());
+    text('game-play', game.program ? 'Play' : 'Set the program');
+    const label = (game.program ? 'Play ' : 'Set the program for ') + clean(game.name);
+    if ($('game-play').getAttribute('aria-label') !== label) $('game-play').setAttribute('aria-label', label);
+    const choices = savedServers().entries.map((s, i) => [String(i), serverChoiceLabel(s)]);
+    fillChoices($('game-pick'), choices, 'Choose a saved server', server ? String(savedServers().entries.indexOf(server)) : '');
+    const status = check?.status, answers = status === 'reachable';
+    text('game-status', !server ? '✕ Server removed. Choose a saved server.' : checkWords(status));
+    $('game-status').className = server ? statusTone(status) : 'tone-alert';
+    const ping = answers && pingWord(check.round_trip_ms);
+    text('game-age', check?.checked_at ? 'Checked ' + ageWords(check.checked_at, Date.now()) + (ping ? ' · ' + ping : '') : '');
+    text('game-check-detail', server ? [checkWords(status), ...failureHints(check)].join(' ') : 'Server removed from your saved servers.');
+    text('game-online-name', game.player_name || 'Your default name' + (state.settings.name ? ' (' + state.settings.name + ')' : ''));
+    text('game-path', game.program || 'No program set');
+    const args = game.args?.length ? game.args.map(clean).join('\n') : 'None';
+    if ($('game-arguments').textContent !== args) $('game-arguments').textContent = args;
+    text('game-shared', game.allow_shared ? 'Yes. Other users may be able to change what Play runs.' : 'No');
+    text('game-id', game.title_id || 'Not set');
+    const line = server && gameLine(server.server, game.player_name || state.settings.name) || '';
+    if ($('game-line').value !== line) { $('game-line').value = line; text('game-copy-note', ''); }
+    show('game-line-box', !!line);
+    renderGameRooms(game, server); renderGameTrophies(game);
+  }
+  // A quick change is an Edit of the saved values, never of a draft or a
+  // confirmation. Restore the saved selection on a refused request.
+  function changeGameChoice(server, trophyID) {
+    const game = activeGame();
+    if (!game) return;
+    if (!server || editingHere()) { renderGamePage(); return; }
+    const body = gameFormBody({name: game.name, server: server.server, statusURL: server.status_url, player: game.player_name || '',
+      title: game.title_id || '', program: game.program || '', args: game.args, allowShared: game.allow_shared}, game.name);
+    if (trophyID) body.trophy_id = trophyID;
+    action(() => api.post('/api/games/add', body), 'Saved ' + game.name + '.').then(() => {
+      if (currentPage === 'game') {
+        gameTrophiesKey = '';
+        renderGamePage();
+      }
+    });
+  }
+  $('game-room-filter').addEventListener('input', () => {
+    const game = activeGame();
+    renderGameRooms(game, gameServer(game));
+  });
+  $('game-pick').addEventListener('change', () => {
+    const value = $('game-pick').value;
+    changeGameChoice(value !== '' && savedServers().entries[Number(value)], activeGame().trophy_id);
+  });
+  $('game-list').addEventListener('change', () => changeGameChoice(gameServer(activeGame()), $('game-list').value));
+  $('game-details-toggle').addEventListener('click', () => gameDetails($('game-details').hidden));
+  $('game-play').addEventListener('click', () => action(() => activeGame().program ? playGame(activeGame()) : editHere(true)));
+  $('game-edit').addEventListener('click', () => action(() => editHere(false)));
+  $('game-remove').addEventListener('click', () => action(() => removeGame(activeGame())));
+  $('game-check').addEventListener('click', () => action(() => checkServer(gameServer(activeGame()))));
+  $('game-there').addEventListener('click', () => action(() => useServer(gameServer(activeGame()))));
+  $('game-copy').addEventListener('click', async () => {
+    const field = $('game-line'), result = await copyText(field.value, navigator.clipboard);
+    if (result === 'copied') { text('game-copy-note', 'Line copied.'); return; }
+    field.focus(); field.select(); text('game-copy-note', 'Copying was blocked here. Press Ctrl+C (Cmd+C on a Mac) to copy the selected line.');
+  });
+  submit('game-filters', async () => {
+    const game = activeGame(), server = gameServer(game);
+    if (!server || (playDirty && !await confirm('Replace your unsaved edits?', 'This fills the server and filters on Play.', 'Fill in Play'))) return;
+    $('play-server').value = server.server; $('play-status-url').value = server.status_url || '';
+    $('play-title-id').value = game.title_id || ''; $('play-filters').open = true;
+    $('play-board-id').value = $('game-board-id').value; $('play-boards').checked = $('game-boards').checked;
+    playDirty = true; syncPicked(); renderPartners(); renderJoin(); navigate('play', false);
+    $('play-board-id').focus();
+  });
+
   async function useGame(e) {
     if ((playDirty || settingsDirty) && !await confirm('Replace your unsaved edits?', 'Using ' + e.name + ' replaces the Play server, the status URL and possibly your online ID you are editing.', 'Use this game')) return null;
     const next = await api.post('/api/games/use', {name: e.name}); settingsDirty = playDirty = false; lanAsked = false; lanMessage = '';
@@ -1239,11 +2087,11 @@
   }
   async function removeGame(e) {
     if (!await confirm('Remove this game?', e.name + ' is removed from your list. Your saved servers and settings are not changed.', 'Remove')) return null;
-    return api.post('/api/games/remove', {name: e.name});
+    afterRemove(await api.post('/api/games/remove', {name: e.name}), $('nav-games'), e.name, $('add-game'));
   }
   async function clearServerHistory(e) { const next = await api.post('/api/servers/clear-history', ref(e)); message('Cleared the check history of ' + e.name + '. The server stays in your list.'); return next; }
   async function clearAllHistory() { const next = await api.post('/api/servers/clear-history', {all: true}); message('Check history cleared. Your saved servers stay.'); return next; }
-  async function checkServer(e) { const next = await api.post('/api/servers/check', ref(e)); message('Checked ' + e.name + '.'); return next; }
+  async function checkServer(e, filters = {}) { const next = await api.post('/api/servers/check', {...ref(e), ...filters}); message('Checked ' + e.name + '.'); return next; }
   async function useServer(e) {
     if ((playDirty || settingsDirty) && !await confirm('Replace your unsaved edits?', 'Using ' + e.name + ' replaces the Play server and status URL you are editing.', 'Use this server')) return null;
     const next = await api.post('/api/servers/use', ref(e)); settingsDirty = playDirty = false; lanAsked = false; lanMessage = '';
@@ -1252,12 +2100,12 @@
   async function removeServer(e) {
     if (!await confirm('Remove this server?', e.name + ' (' + e.server + ') is removed from your list. Nothing else changes.', 'Remove')) return null;
     copyNote('');
-    return api.post('/api/servers/remove', ref(e));
+    afterRemove(await api.post('/api/servers/remove', ref(e)), $('nav-servers'), JSON.stringify(ref(e)), $('add-server'));
   }
   async function checkAllServers() {
     const entries = savedServers().entries; if (!entries.length) { message('Add a server first.'); return null; }
-    const local = entries.filter(e => e.local).length, seconds = Math.ceil(entries.length / 4) * 5;
-    const detail = 'This contacts all ' + entries.length + ' saved servers, 4 at a time, waiting up to 5 seconds for each; it can take up to ' + seconds + ' seconds.' + (local ? ' ' + local + ' of them ' + (local === 1 ? 'is' : 'are') + ' on a local network address.' : '');
+    const local = entries.filter(e => addressTag(e)).length, seconds = Math.ceil(entries.length / 4) * 5;
+    const detail = 'This contacts all ' + entries.length + ' saved servers, 4 at a time, waiting up to 5 seconds for each; it can take up to ' + seconds + ' seconds.' + (local ? ' ' + local + ' of them ' + (local === 1 ? 'is' : 'are') + ' on this computer or a local network address.' : '');
     if (!await confirm('Check all saved servers?', detail, 'Check all')) return null;
     const next = await api.post('/api/servers/check-all'); message('Checked ' + entries.length + ' saved servers.'); return next;
   }
@@ -1278,16 +2126,24 @@
     link.href = url; link.download = 'open-net-servers.json'; document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
     message('Server list downloaded. It holds names and addresses only.'); return null;
   }
+  function trophyRows(id, title) {
+    const unlocks = new Map((title?.unlocks || []).map(u => [u.trophy_id, u]));
+    tableRows(id, title?.catalog.trophies, 3, 'No catalog yet. Approve a developer catalog below.', t => {
+      const name = node('span', t.name, 'trophy-name');
+      if (t.description) name.append(node('span', t.description, 'trophy-description'));
+      const u = unlocks.get(t.id);
+      return [name, t.grade, u && u.unlocked ? 'Reported ' + stamp(u.unlocked_at) : 'Locked'];
+    });
+  }
   function renderTrophies(force = false) {
     const titles = state.profile && state.profile.titles || [], key = JSON.stringify(titles);
     if (!force && key === trophiesKey) return; trophiesKey = key;
     const selection = $('trophy-title').value, fragment = document.createDocumentFragment();
     for (const t of titles) { const option = node('option', t.catalog.name + ' · ' + t.catalog.title_id); option.value = t.catalog.title_id; fragment.append(option); }
     $('trophy-title').replaceChildren(fragment); if (titles.some(t => t.catalog.title_id === selection)) $('trophy-title').value = selection;
-    const title = titles.find(t => t.catalog.title_id === $('trophy-title').value), unlocks = new Map((title && title.unlocks || []).map(u => [u.trophy_id, u]));
-    tableRows('trophies-body', title && title.catalog.trophies, 3, 'No catalog yet. Approve a developer catalog below.', t => { const name = node('span', t.name, 'trophy-name'); if (t.description) name.append(node('span', t.description, 'trophy-description')); const u = unlocks.get(t.id); return [name, t.grade, u && u.unlocked ? 'Reported ' + stamp(u.unlocked_at) : 'Locked']; });
+    trophyRows('trophies-body', titles.find(t => t.catalog.title_id === $('trophy-title').value));
     const count = titles.reduce((n, t) => n + (t.unlocks || []).length, 0);
-    text('overview-trophies', count + ' reported'); text('trophy-total', count + ' reported across ' + titles.length + ' titles'); text('nav-trophies', titles.length);
+    text('overview-trophies', count + ' reported'); text('trophy-total', count + ' reported across ' + titles.length + ' titles'); text('nav-trophies', count);
   }
   function renderFriends() {
     const relay = selectedRelay(state), key = JSON.stringify([state.settings.social_origin, relay, !!state.profile]); if (key === friendsKey) return; friendsKey = key;
@@ -1324,9 +2180,6 @@
     for (const e of document.querySelectorAll('[data-host]')) e.hidden = !hosting(mode);
     for (const b of document.querySelectorAll('[data-role]')) b.setAttribute('aria-pressed', String(b.dataset.role === mode));
     text('workspace-label', mode === 'both' ? 'Player + operator workspace' : mode === 'host' ? 'Operator workspace' : 'Player workspace'); text('workspace-badge', mode === 'both' ? 'Both' : mode === 'host' ? 'Host' : 'Play / connect');
-    text('activity-play', 'Play · ' + (state.play.status === 'reachable' ? 'checked / reachable' : state.play.status === 'unavailable' ? 'last check unavailable' : 'not checked'));
-    text('activity-host', 'Host · ' + (state.host.running ? 'running on ' + state.host.address : 'stopped'));
-    text('activity-grant', 'Trophies · ' + (state.grant.active ? 'reporting enabled for ' + state.grant.title_id : 'local service off'));
     text('overview-target', state.settings.server || 'No server selected');
     text('overview-host-tag', hostWord(state.host.running)); $('overview-host-tag').className = state.host.running ? 'tag tone-good' : 'tag'; text('overview-host-address', state.host.address || state.settings.host_address || 'Not configured');
     text('overview-host-note', state.host.message || 'No owned server is running.'); text('host-message', state.host.message || 'No host is running.');
@@ -1337,7 +2190,7 @@
     text('profile-label', profile ? profile.label : 'Local profile'); $('profile-id').value = profile ? profile.account_id : '';
     text('profile-error', state.profile_error || ''); text('restore-note', profile ? 'A profile already exists here. Restore into a new private profile location using the CLI; this interface never replaces it.' : 'Restore into this new, empty profile. Remote registration and friendships are fetched from each relay after authentication.');
     text('grant-message', state.grant.message || (state.grant.active ? 'Game reporting is enabled. Keep this app running; revoke it when finished.' : 'Local game reporting is off.')); show('grant-path', state.grant.active && !!state.grant.path); text('grant-path', state.grant.active ? 'Private descriptor: ' + state.grant.path : '');
-    fillSettings(); fillColours(); renderPlay(); renderAge(); renderPartners(); renderServers(); renderPicker(); renderHistoryAges(); renderHistoryConfirm(); renderGames(); renderGameServers(); renderLan(); renderDoctor(); renderJoin(); renderTrophies(); renderFriends(); navigate(currentPage, false); controls();
+    fillSettings(); fillColours(); renderPlay(); renderAge(); renderPartners(); renderServers(); renderPicker(); renderHistoryAges(); renderHistoryConfirm(); renderGames(); renderGameServers(); renderLan(); renderJoin(); renderTrophies(); renderFriends(); showPage(currentPage); controls(); renderSidebar();
     text('bridge-state', 'Private app session · local state updated'); text('bridge-time', new Date().toLocaleTimeString());
   }
   async function readState(initial = false) {
@@ -1385,7 +2238,13 @@
   // Fill in Add server is the existing Add server step: it fills that form and the person presses Add server to save.
   $('play-join-add').addEventListener('click', () => { const fields = joinOffer && addOfferFields({server: joinOffer.server, name: ''}); if (fields) applyAddOffer(fields); });
   $('play-join-dismiss').addEventListener('click', dismissJoin);
-  $('play-join-game').addEventListener('change', renderJoinPlay);
+  $('play-join-game').addEventListener('change', () => {
+    renderJoinPlay();
+    if (currentPage === 'game') {
+      openGame($('play-join-game').value);
+      $('play-join-game').focus();
+    }
+  });
   $('play-join-play').addEventListener('click', () => action(() => {
     if (joinPlayWait(joinAt, Date.now()) > 0) return null;
     const game = joinOffer && joinPlayGames(joinOffer, savedGames().entries).find(g => g.name === $('play-join-game').value);
@@ -1394,7 +2253,13 @@
   }, null));
   $('rooms-linked-clear').addEventListener('click', () => { clearLinkedRoom(); $('rooms-filter-text').focus(); });
   $('play-saved-manage').addEventListener('click', () => { const title = $('servers-title'); title.tabIndex = -1; title.focus(); });
-  $('doctor-run').addEventListener('click', () => { if (doctorRunning || !state || !state.settings.server || playDirty) return; action(runDoctor, null).then(() => $('doctor-run').focus()); });
+  $('doctor-run').addEventListener('click', () => {
+    if (doctorRunning || !state || $('doctor-run').disabled) return;
+    const target = doctorTarget();
+    action(runDoctor, null).then(() => {
+      if (target === doctorTarget() && !$('doctor-run').closest('[hidden]')) $('doctor-run').focus();
+    });
+  });
   $('doctor-copy').addEventListener('click', async () => {
     const field = $('doctor-report'), result = await copyText(field.value, navigator.clipboard);
     if (result === 'copied') { text('doctor-copy-note', 'Report copied.'); return; }
@@ -1402,11 +2267,19 @@
   });
   $('lan-find').addEventListener('click', () => { if (busy || lanSearching || !authenticated || stopped || !state) return; lanConfirming = true; renderLan(); $('lan-go').focus(); });
   $('lan-cancel').addEventListener('click', () => { lanConfirming = false; renderLan(); $('lan-find').focus(); });
-  $('lan-confirm').addEventListener('keydown', e => { if (e.key === 'Escape') { lanConfirming = false; renderLan(); $('lan-find').focus(); } });
-  $('lan-go').addEventListener('click', () => { if (lanSearching) return; if (busy) { lanConfirming = false; renderLan(); $('lan-find').focus(); return; } action(findOnLan, null).then(() => $('lan-find').focus()); });
+  $('lan-confirm').addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); lanConfirming = false; renderLan(); $('lan-find').focus(); } });
+  $('lan-go').addEventListener('click', () => { if (lanSearching || !lanConfirming) return; if (busy) { lanConfirming = false; renderLan(); $('lan-find').focus(); return; } action(findOnLan, null).then(() => $('lan-find').focus()); });
   $('lan-list').addEventListener('click', event => {
     const button = event.target.closest && event.target.closest('button[data-lan-use]'); if (!button) return;
     // Only the server box changes, and the old status URL is cleared with it. Nothing is saved and that server is not contacted.
+    const field = lanAddress();
+    if (field !== 'play-server') {
+      $(field).value = button.dataset.lanUse;
+      $(field === 'wizard-address' ? 'wizard-url' : 'server-status-url').value = '';
+      show('preview-result', false);
+      lanMessage = 'Filled in ' + button.dataset.lanUse + ' and cleared the status page. Nothing was saved.';
+      renderLan(); $(field).focus(); return;
+    }
     $('play-server').value = button.dataset.lanUse; $('play-status-url').value = ''; playDirty = true; syncPicked();
     lanMessage = 'Filled in ' + button.dataset.lanUse + ' and cleared the status URL. Nothing was saved, and that server was not contacted. Press Save & check server when you are ready.'; lanShown = ''; renderLan(); $('play-server').focus();
   });
@@ -1456,7 +2329,8 @@
   // One handler for the Play page's Save & check server and Home's Check, so both do the same thing.
   const playCheck = async () => { const saved = await saveSettings({...state.settings, server: $('play-server').value.trim(), status_url: $('play-status-url').value.trim()}, false); if (!saved) return null; playDirty = false; render(saved); return api.post('/api/play', {title: $('play-title-id').value.trim(), board: Number($('play-board-id').value || 0), boards: $('play-boards').checked}); };
   submit('play-form', playCheck);
-  submit('host-form', async () => { const address = $('host-bind').value.trim(); const publicBind = !localBind(address); if (publicBind && !await confirm('Listen beyond this computer?', 'The game server will listen on ' + address + '. Other computers may reach this bind. No firewall or router settings will be changed.', 'Start on this address')) return null; const saved = await saveSettings({...state.settings, host_address: address, host_relay: $('host-relay').checked}); if (!saved) return null; hostDirty = false; render(saved); return api.post('/api/host/start', {confirm_public: publicBind}); });
+  const confirmPublicBind = address => confirm('Listen beyond this computer?', 'The game server will listen on ' + address + '. Other computers may reach this bind. No firewall or router settings will be changed.', 'Start on this address');
+  submit('host-form', async () => { const address = $('host-bind').value.trim(); const publicBind = !localBind(address); if (publicBind && !await confirmPublicBind(address)) return null; const saved = await saveSettings({...state.settings, host_address: address, host_relay: $('host-relay').checked}); if (!saved) return null; hostDirty = false; render(saved); return api.post('/api/host/start', {confirm_public: publicBind}); });
   // Shared by the Host page's Stop owned host and Home's Stop host, with the same confirmation.
   const stopOwnedHost = async () => await confirm('Stop your hosted server?', 'Players using this owned server will be disconnected. Your remote Play target remains saved.', 'Stop owned host') ? api.post('/api/host/stop') : null;
   $('host-stop').addEventListener('click', () => action(stopOwnedHost));
@@ -1485,22 +2359,61 @@
       statusURL: $('server-status-url').value,
       watching: $('server-watch-rooms').checked
     }, editingServer);
+    const page = currentPage;
+    const index = editingServer ? savedServers().entries.findIndex(e => sameTarget(e, editingServer.server, editingServer.status_url)) : -1;
     const next = await api.post('/api/servers/add', body);
     resetServerForm();
+    if (currentPage === page && (page === 'addserver' || page === 'server')) {
+      render(next);
+      const saved = savedServers().entries.at(index);
+      if (saved && joinOffer?.server === saved.server && $('play-join-game').value) openGame($('play-join-game').value);
+      else if (saved) openServer(JSON.stringify(ref(saved)));
+      return null;
+    }
     return next;
   });
-  $('server-edit-cancel').addEventListener('click', () => { resetServerForm(); $('server-name').focus(); });
+  $('server-edit-cancel').addEventListener('click', () => {
+    resetServerForm(); show('preview-result', false); placePanels();
+    $(currentPage === 'server' ? 'server-edit' : 'server-name').focus();
+  });
   submit('games-form', async () => {
-    const entries = savedServers().entries || [], chosen = $('game-server').value, e = chosen === '' ? null : entries[Number(chosen)];
+    const chosen = $('game-server').value;
+    let e = chosen === '' ? null : savedServers().entries[Number(chosen)];
+    if (chosen === 'new') {
+      const address = $('game-new-address').value.trim();
+      if (!address || !$('game-name').value.trim()) throw new Error('Enter a game name and a new server address.');
+      const server = serverFormBody({name: address.slice(0, 64), server: address, statusURL: '', watching: false});
+      const saved = await api.post('/api/servers/add', server);
+      // Add appends. Select the canonical saved pair even if saving the game
+      // fails, so a corrected program path never tries to add it again.
+      render(saved);
+      const entries = savedServers().entries;
+      e = entries[entries.length - 1];
+      $('game-server').value = String(entries.length - 1);
+      show('game-new-box', false);
+    }
     if (!e) throw new Error('Choose one of your saved servers for this game.');
     const body = gameFormBody({name: $('game-name').value, server: e.server, statusURL: e.status_url || '', player: $('game-player').value, title: $('game-title-id').value, program: $('game-program').value, args: argValues(), allowShared: $('game-allow-shared').checked}, editingGame);
+    const prior = savedGames().entries.find(g => g.name === editingGame);
+    if (prior?.trophy_id) body.trophy_id = prior.trophy_id;
     const next = await api.post('/api/games/add', body);
     const saved = ((next && next.games && next.games.entries) || []).find(g => g.name === body.name);
+    const open = saved && ((!editingGame && currentPage === 'play') || editingHere());
     resetGameForm();
+    if (open) {
+      search.value = '';
+      render(next);
+      openGame(saved.name);
+    }
     message(saved && saved.program ? 'Saved ' + saved.name + '. Play starts ' + saved.program + '.' : 'Saved ' + body.name + '.');
-    return next;
+    return open ? null : next;
   });
-  $('game-edit-cancel').addEventListener('click', () => { resetGameForm(); $('game-name').focus(); });
+  $('game-server').addEventListener('change', () => show('game-new-box', $('game-server').value === 'new'));
+  $('game-edit-cancel').addEventListener('click', () => {
+    const here = editingHere();
+    resetGameForm(); controls();
+    $(here ? 'game-edit' : 'game-name').focus();
+  });
   $('game-args-add').addEventListener('click', () => {
     if (argValues().length >= MAX_GAME_ARGS) { message('A game\'s program takes at most ' + MAX_GAME_ARGS + ' arguments.', true); return; }
     const box = argBox(''); $('game-args').append(box); show('game-args-none', false); box.focus();
@@ -1529,9 +2442,9 @@
   controls();
   (async () => {
     let offer = null, join = null;
-    try { const capture = takeToken(location, history, () => sessionStorage); const token = await openSession(capture, () => sessionStorage, fetch.bind(window), fields => { offer = fields; }, fields => { join = fields; }); const windowKey = windowKeyOf(window); api = makeAPI(token, fetch.bind(window), windowKey); authenticated = true; controls(); await readState(true); const note = windowOnlyNote(state, windowKey); if (note) message(note); if (offer) applyAddOffer(offer); else if (join) applyJoinOffer(join); }
+    try { const capture = takeToken(location, history, () => sessionStorage); const token = await openSession(capture, () => sessionStorage, fetch.bind(window), fields => { offer = fields; }, fields => { join = fields; }); const windowKey = windowKeyOf(window); api = makeAPI(token, fetch.bind(window), windowKey); authenticated = true; controls(); await readState(true); const note = windowOnlyNote(state, windowKey); if (note) message(note); if (offer) applyAddOffer(offer); else if (join) applyJoinOffer(join); else if (!note) firstRun(); }
     catch (error) { fail(error); text('bridge-state', 'Private session unavailable'); controls(); }
   })();
-  const poll = setInterval(() => { if (!document.hidden) readState(); }, 4000);
+  const poll = setInterval(() => { if (!document.hidden && !wizardScreen) readState(); }, 4000);
   addEventListener('pagehide', () => { clearInterval(poll); });
 })();

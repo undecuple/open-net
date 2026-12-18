@@ -9,6 +9,7 @@ import (
 	"crypto/rand"
 	"encoding/binary"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
@@ -19,7 +20,32 @@ import (
 	"time"
 
 	"github.com/undecuple/open-net/app/internal/client"
+	"github.com/undecuple/open-net/app/internal/servers"
 )
+
+// Only an omitted server selects the Play target. An explicit empty or null
+// server must fail lookup, never fall back to contacting a different server.
+type doctorRequest struct {
+	Title     string          `json:"title"`
+	Server    json.RawMessage `json:"server"`
+	StatusURL string          `json:"status_url"`
+}
+
+func (s *Server) doctorTarget(q doctorRequest) (string, string, error) {
+	if q.Server == nil && q.StatusURL == "" {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		return s.file.Settings.Server, s.file.Settings.StatusURL, nil
+	}
+	var address string
+	if json.Unmarshal(q.Server, &address) == nil && address != "" {
+		key := servers.Key(servers.Normalize(servers.Entry{Server: address, StatusURL: q.StatusURL}))
+		if e, ok := s.servers.find(key); ok {
+			return e.Server, e.StatusURL, nil
+		}
+	}
+	return "", "", errors.New("Choose a server from your saved servers for the connection doctor")
+}
 
 // doctorTitle is the communication ID the doctor says HELLO with when no game's is known. No real title has it, so the
 // server applies its default rules; it is the same one the Play check uses without a title ID.
