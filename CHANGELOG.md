@@ -329,6 +329,7 @@ All notable changes to this project are documented here. The format follows
   - `tools/loopback.py` reports its five required tests, not four.
   - The code map names the relay's `watchLeg` and `awaitAcceptOr`, and the lockstep kit's sources and CMake target.
   - The server drops an unused UDP punch constant.
+- Tests: one table of the GET_CAPS bits (`server/caps_registry_test.go`) checked against the server's constants, the Go client's constants, the C header, the Python client and the tables in docs/protocol.md, docs/api.md and docs/sdk-guide.md, with a planted fault per source.
 - Docs: the P2P-port rows in docs/connecting.md and docs/running.md, and the architecture diagram, no longer read as
   PS3-only: the port is 3658 unless the game or its runtime sets another (ps3recomp reads `PS3_NET_P2P_PORT`), and the
   diagram's middle box is the runtime's online layer, ps3recomp's HLE modules for a PS3 title.

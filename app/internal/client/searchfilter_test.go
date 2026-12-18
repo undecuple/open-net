@@ -19,7 +19,7 @@ func TestConformanceSearchRoomsFlags(t *testing.T) {
 	}
 	seeker, _ := hello(t, addr, "seeker", 0)
 	caps, err := seeker.Caps(ctx, 0)
-	if err != nil || caps.Bits&CapSearchFilter == 0 || CapSearchFilter != 0x1000 { // bit 12 on the wire; bit 11 is not assigned here
+	if err != nil || caps.Bits&CapSearchFilter == 0 || CapSearchFilter != 0x1000 { // bit 12 on the wire
 		t.Fatalf("caps %+v, %v", caps, err)
 	}
 
