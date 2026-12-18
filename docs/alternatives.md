@@ -214,4 +214,4 @@ Each page was read on 2026-12-18.
 | Dolphin | <https://dolphin-emu.org/docs/guides/netplay-guide/> |
 | RetroArch | [Getting started](https://docs.libretro.com/guides/netplay-getting-started/), [Netplay internals](https://docs.libretro.com/development/retroarch/netplay/) |
 
-RPCS3's own site refused automated requests on 2026-12-18, so the RPCN facts above come from RPCN's and RPCS3's source.
+The RPCN facts above come from RPCN's and RPCS3's source code.
