@@ -735,6 +735,16 @@ static int stream_transfer(sock_t s, uint8_t* p, size_t n, int sending,
     return 0;
 }
 
+/* READY ends framing. Read just the echoed request id, leaving any raw bytes for the caller. */
+static int stream_ready(sock_t s, uint8_t type, uint32_t req, uint64_t deadline, int timeout_ms)
+{
+    uint8_t hdr[3], id[4];
+    if (stream_transfer(s, hdr, sizeof(hdr), 0, deadline, timeout_ms) != 0) return 0;
+    if (hdr[0] != reply_type[type] || psnr_get16(hdr + 1) != sizeof(id)) return 0;
+    if (stream_transfer(s, id, sizeof(id), 0, deadline, timeout_ms) != 0) return 0;
+    return psnr_get32(id) == req;
+}
+
 /* A relay leg: a fresh connection to the server whose first message is
  * STREAM_CONNECT or STREAM_ACCEPT, returned once the server says READY. */
 static int64_t stream_leg(const psnr_client* c, uint8_t type, const uint8_t* body, uint16_t len,
@@ -742,7 +752,8 @@ static int64_t stream_leg(const psnr_client* c, uint8_t type, const uint8_t* bod
 {
     struct sockaddr_in a;
     struct addrinfo ai;
-    uint8_t f[64], hdr[3];
+    uint8_t f[64];
+    const uint32_t req = 1;
     uint64_t deadline;
     int one = 1;
     sock_t s;
@@ -762,21 +773,11 @@ static int64_t stream_leg(const psnr_client* c, uint8_t type, const uint8_t* bod
 
     f[0] = type;
     psnr_put16(f + 1, (uint16_t)(4 + len));
-    psnr_put32(f + 3, 1);
+    psnr_put32(f + 3, req);
     memcpy(f + 7, body, len);
     if (stream_transfer(s, f, 7u + len, 1, deadline, timeout_ms) != 0) goto fail;
 
-    /* The reply: READY, or an ERROR. The server waits up to 10 s for the
-     * other side to accept. */
-    if (stream_transfer(s, hdr, sizeof(hdr), 0, deadline, timeout_ms) != 0) goto fail;
-    uint16_t plen = psnr_get16(hdr + 1);
-    for (uint16_t got = 0; got < plen; ) {   /* req u32 (+ an error code) */
-        uint8_t skip[16];
-        int want = plen - got > (int)sizeof(skip) ? (int)sizeof(skip) : plen - got;
-        if (stream_transfer(s, skip, (size_t)want, 0, deadline, timeout_ms) != 0) goto fail;
-        got = (uint16_t)(got + want);
-    }
-    if (hdr[0] != reply_type[type]) goto fail;
+    if (!stream_ready(s, type, req, deadline, timeout_ms)) goto fail;
     /* The caller owns a blocking raw stream after setup, as before. */
 #ifdef _WIN32
     { u_long nb = 0; if (ioctlsocket(s, FIONBIO, &nb) != 0) goto fail; }
@@ -1105,7 +1106,7 @@ int psnr_set_member_data(psnr_client* c, uint64_t room_id, const void* data, uin
     uint8_t* body;
     psnr_msg m;
     int r, rc;
-    if (!c || (!data && len) || timeout_ms <= 0) return PSNR_AUTH_E_ARG;
+    if (!c || (!data && len) || len > PSNR_MEMBER_DATA_MAX || timeout_ms <= 0) return PSNR_AUTH_E_ARG;
     if (c->dead) return PSNR_AUTH_E_IO;
     body = (uint8_t*)malloc(10u + len);
     if (!body) return PSNR_AUTH_E_NOMEM;
@@ -1352,6 +1353,16 @@ int psnr_users_room_parse(const psnr_msg* m, psnr_cursor* c)
     c->count = (uint32_t)(m->len / 26);
     c->p = m->data;
     c->left = m->len;
+    return 1;
+}
+
+int psnr_users_parse_count(const psnr_msg* m, uint8_t requested, int with_room, psnr_cursor* c)
+{
+    psnr_cursor rows;
+    if (!c || requested == 0 || requested > 20) return 0;
+    if (!(with_room ? psnr_users_room_parse(m, &rows) : psnr_users_parse(m, &rows))) return 0;
+    if (rows.count != requested) return 0;
+    *c = rows;
     return 1;
 }
 

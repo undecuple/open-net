@@ -205,7 +205,7 @@ static void* run_player(void* arg)
     psnr_pair_config_init(&cfg);
     snprintf(cfg.host, sizeof(cfg.host), "127.0.0.1");
     cfg.port = (uint16_t)pl->port;
-    snprintf(cfg.title, sizeof(cfg.title), "LOCKSTEP-TEST");
+    snprintf(cfg.title, sizeof(cfg.title), "%.*s", PSNR_COMM_ID_MAX, "LOCKSTEP-TEST");
     snprintf(cfg.name, sizeof(cfg.name), "%s", pl->name);
     cfg.role = pl->role;
     cfg.relay = pl->relay;

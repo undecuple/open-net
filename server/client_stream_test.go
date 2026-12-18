@@ -20,7 +20,7 @@ import (
 func TestCClientStreamDeadline(t *testing.T) {
 	cc := cCompiler(t, "client/test_stream.c")
 	exe := filepath.Join(t.TempDir(), "test_stream")
-	args := []string{"-std=gnu11", "-Wall", "-Wextra", "-I../client", "../client/psnr.c", "../client/test_stream.c", "-o", exe}
+	args := []string{"-std=gnu11", "-Wall", "-Wextra", "-Werror", "-I../client", "../client/psnr.c", "../client/test_stream.c", "-o", exe}
 	if runtime.GOOS == "windows" {
 		args = append(args, "-lws2_32")
 	}
@@ -28,7 +28,7 @@ func TestCClientStreamDeadline(t *testing.T) {
 		t.Fatalf("build stream client: %v\n%s", err, out)
 	}
 	for _, operation := range []string{"connect", "accept"} {
-		for _, mode := range []string{"fragmented-header", "stalled-body", "success", "negative-timeout", "refused"} {
+		for _, mode := range []string{"fragmented-header", "stalled-body", "success", "negative-timeout", "refused", "empty-ready", "wrong-id"} {
 			t.Run(operation+"/"+mode, func(t *testing.T) {
 				ln, err := net.Listen("tcp4", "127.0.0.1:0")
 				if err != nil {
@@ -95,6 +95,11 @@ func TestCClientStreamDeadline(t *testing.T) {
 						pause(600 * time.Millisecond)
 					case "refused":
 						_, err = stream.Write([]byte{msgError, 0, 8, 0, 0, 0, 1, 0, 0, 0, 9})
+					case "empty-ready":
+						_, err = stream.Write([]byte{msgStreamReady, 0, 0})
+					case "wrong-id":
+						ready[6] = 2
+						_, err = stream.Write(ready)
 					case "success", "negative-timeout":
 						_, err = stream.Write(ready)
 						if err == nil && pause(30*time.Millisecond) {

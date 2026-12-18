@@ -329,6 +329,12 @@ All notable changes to this project are documented here. The format follows
   - `tools/loopback.py` reports its five required tests, not four.
   - The code map names the relay's `watchLeg` and `awaitAcceptOr`, and the lockstep kit's sources and CMake target.
   - The server drops an unused UDP punch constant.
+- C client relay streams now require STREAM_READY to echo that leg's request id in exactly four bytes.
+  `psnr_relay_available` reports the HELLO hint. Refresh GET_CAPS after AUTH for current relay eligibility.
+- C callers can use `psnr_users_parse_count` to check the requested layout and count before reading USERS.
+  Thirteen plain entries and nine entries with room ids have the same length.
+- `psnr_set_member_data` now returns `PSNR_AUTH_E_ARG` locally above 4096 bytes. The C header exposes the member,
+  score comment and ranking limits. The guide's range helper rejects counts above 100 and a starting rank of zero.
 - App: clearer wording. The welcome heading is "Connect to a server, run one, or both." Every address box is
   "Game server (host and port)" beside "Status page (optional)". The rooms checkbox says it checks every 30 seconds,
   and its note gives the 1, 2 and 5 minute waits after a failed check. "Game ID" is "title communication ID" as in the

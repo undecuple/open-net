@@ -2,7 +2,7 @@
  * test_matching2 - SET_MEMBER_DATA, GET_ROOMS_EXTERNAL and GET_USERS: the decoders on hand-built payloads, then the
  * requests against a live server. The server's Go test (TestCClientMatching2) starts this:
  *
- *   test_matching2 <port>
+ *   test_matching2 <port>   (or --decoders for just the hand-built payloads)
  */
 #include "psnr.h"
 
@@ -115,6 +115,33 @@ static void decoder_tests(void)
     m = make_msg(PSNR_USERS, b, 36);
     assert(psnr_users_parse(&m, &c) && !psnr_user_next(&c, &u)); /* online is 0 or 1 */
 
+    /* Same length, different layouts. Only the requested count distinguishes the two. */
+    {
+        uint8_t rows[13 * 18] = {0};
+        psnr_user_room ur;
+        for (int i = 0; i < 13; i++) rows[i * 18] = (uint8_t)('a' + i);
+        m = make_msg(PSNR_USERS, rows, sizeof rows);
+        assert(!psnr_users_parse_count(&m, 13, 1, &c));
+        assert(psnr_users_parse_count(&m, 13, 0, &c));
+        for (int i = 0; i < 13; i++) assert(psnr_user_next(&c, &u) && u.online_id[0] == 'a' + i);
+        assert(!c.count && !c.left);
+
+        memset(rows, 0, sizeof rows);
+        for (int i = 0; i < 9; i++) {
+            rows[i * 26] = (uint8_t)('a' + i);
+            rows[i * 26 + 16] = rows[i * 26 + 17] = 1;
+            psnr_put64(rows + i * 26 + 18, (uint64_t)i + 1);
+        }
+        assert(!psnr_users_parse_count(&m, 9, 0, &c));
+        assert(psnr_users_parse_count(&m, 9, 1, &c));
+        for (int i = 0; i < 9; i++) assert(psnr_user_room_next(&c, &ur) && ur.room_id == (uint64_t)i + 1);
+        assert(!c.count && !c.left);
+        assert(!psnr_users_parse_count(&m, 0, 1, &c));
+        assert(!psnr_users_parse_count(&m, 9, 1, NULL));
+        m.len--;
+        assert(!psnr_users_parse_count(&m, 9, 1, &c));
+    }
+
     /* arguments */
     assert(psnr_set_member_data(NULL, 1, "x", 1, 1000) == PSNR_AUTH_E_ARG);
 }
@@ -173,6 +200,7 @@ int main(int argc, char** argv)
     uint64_t room;
 
     decoder_tests();
+    if (argc == 2 && strcmp(argv[1], "--decoders") == 0) return 0;
     a = psnr_connect("127.0.0.1", port, COMM, "alice", 0, &id, ip);
     b = psnr_connect("127.0.0.1", port, COMM, "bob", 0, &id, ip);
     x = psnr_connect("127.0.0.1", port, COMM, "xavier", 0, &id, ip);
@@ -225,7 +253,7 @@ int main(int argc, char** argv)
     memcpy(body + 17, "bob", 3);
     memcpy(body + 33, "zed", 3);
     assert(psnr_call(x, PSNR_GET_USERS, body, 1 + 3 * 16, &m, 2000) == 1);
-    assert(psnr_users_parse(&m, &cur) && cur.count == 3);
+    assert(psnr_users_parse_count(&m, 3, 0, &cur) && cur.count == 3);
     assert(psnr_user_next(&cur, &u) && strcmp(u.online_id, "alice") == 0 && u.online == 1 && u.in_room_count == 1);
     assert(psnr_user_next(&cur, &u) && strcmp(u.online_id, "bob") == 0 && u.online == 0 && u.in_room_count == 0);
     assert(psnr_user_next(&cur, &u) && strcmp(u.online_id, "zed") == 0 && u.online == 0);
@@ -236,7 +264,7 @@ int main(int argc, char** argv)
         psnr_user_room ur;
         body[1 + 3 * 16] = 3;
         assert(psnr_call(x, PSNR_GET_USERS, body, 1 + 3 * 16 + 1, &m, 2000) == 1);
-        assert(psnr_users_room_parse(&m, &cur) && cur.count == 3);
+        assert(psnr_users_parse_count(&m, 3, 1, &cur) && cur.count == 3);
         assert(!psnr_users_parse(&m, &cur));      /* 26-byte entries are not 18-byte ones: 78 is 4.33 of them */
         assert(psnr_user_room_next(&cur, &ur) && strcmp(ur.user.online_id, "alice") == 0 && ur.user.online == 1 && ur.room_id == room);
         assert(psnr_user_room_next(&cur, &ur) && strcmp(ur.user.online_id, "bob") == 0 && ur.user.online == 0 && ur.room_id == 0);
