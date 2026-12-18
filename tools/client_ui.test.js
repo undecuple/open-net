@@ -1283,6 +1283,21 @@ test('empty Games setup opens Add game, which saves an inline server first and s
   }
 });
 
+test('empty Games setup in Both keeps the general title and the host rows after the game rows', () => {
+  const {$, app, state, calls} = sidebarHarness('both');
+  state.settings.setup_done = false; state.games.entries = []; state.servers.entries = [];
+  app.render(state);
+  assert.equal($('setup-title').textContent, 'Set up your network.');
+  const rows = [...$('setup-list').children].map(li => li.querySelector('strong').textContent);
+  assert.equal(rows.length, 6);
+  assert.match(rows[0], /Add a server/); assert.match(rows[2], /Press Play/); assert.match(rows[3], /Listen address/);
+  state.games.entries = [{name: 'Amber', server: 'a.example.org:1', status_url: '', server_name: 'A'}];
+  app.render(state);
+  assert.equal($('setup-title').textContent, 'Set up your network.');
+  assert.match([...$('setup-list').children][0].querySelector('strong').textContent, /Server/);
+  assert.deepEqual(calls, []);
+});
+
 test('saved-server status and ping words carry a tone and never rely on colour', () => {
   assert.equal(ui.statusTone('reachable'), 'tone-good');
   assert.equal(ui.statusTone('unavailable'), 'tone-alert');

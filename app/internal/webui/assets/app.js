@@ -1221,7 +1221,8 @@
     show('setup', showing); show('workspace', !!state.settings.mode && !showing);
     if (!showing) return;
     const empty = personal(state.settings.mode) && !savedGames().entries.length && !savedGames().error;
-    text('setup-title', empty ? 'Games · No games yet' : 'Set up your network.');
+    // In Both the list also holds the host rows, so it keeps the general title.
+    text('setup-title', empty && state.settings.mode === 'play' ? 'Games · No games yet' : 'Set up your network.');
     const steps = setupSteps(state);
     if (empty) steps.splice(0, 3, ...emptyGameSteps());
     const key = JSON.stringify(steps); if (key === setupKey) return; setupKey = key;
