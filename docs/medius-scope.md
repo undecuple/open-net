@@ -109,10 +109,15 @@ observed on a live exchange.
 
 ### Gates this proposal would have to pass first
 
-1. **DNAS.** The reported authentication flow includes a DNAS signature step that the port currently stubs. Above, any request
-   that bears DNAS must be rejected in full and there is no DNAS emulation or fake success. If the real client cannot complete
-   its sign-in without answering that step, this family is out of scope, like any other excluded requirement. This is the first
-   thing a controlled run would have to settle.
+1. **DNAS.** The reported authentication flow includes one DNAS item: a signature post that the client sends once, fire and
+   forget, with no callback; the client ignores the result and its ticket login does not depend on it. Everything in this
+   item is a source report, not observed on a live exchange. The handling this proposal would use is to read the post and
+   **drop it silently**: no reply, nothing kept, and the link stays open. The post carries a console identifier, which an
+   endpoint would not read, log or store. That is neither emulation nor a fake success, because nothing is answered. Whether a
+   silent drop meets the rule above (DNAS-bearing requests "rejected in full") and the roadmap's wording on DNAS is **not
+   settled here: it is for the project's coordinator to decide**, and if it does not, this family is out of scope like any
+   other excluded requirement. A controlled run would still have to confirm that the real client behaves as reported (that it
+   sends the post once and carries on without an answer).
 2. **The ticket.** The authentication server receives the game's ticket. Only the locally generated, explicitly unauthenticated
    synthetic envelope for a named profile is permitted above, and what the runtime may hand the game as a ticket is itself an
    open decision. Neither is settled here.
@@ -131,4 +136,5 @@ observed on a live exchange.
 | Fit | the page's existing approach (a named profile, off by default) | outside it |
 
 The reading recommends the first; **that is a recommendation from that lane, not a decision of this project.** ESTIMATE for
-the first, after the gates: not given here, because the DNAS gate decides whether there is any work.
+the first, after the gates: not given here, because the evidence gate comes first and nothing is estimated before a controlled
+run has confirmed the plaintext and DNAS readings.
