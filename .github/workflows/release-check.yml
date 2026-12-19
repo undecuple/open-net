@@ -49,6 +49,11 @@ jobs:
             v0.3.0) INSTALLER_ASSETS=false; want="$(printf '%s' "$want" | sed 's/ open-net-app-[^ ]*//g; s/ install.sh install.ps1//')" ;;
             v0.4.0) want="$(printf '%s' "$want" | sed 's/ open-net-app-[^ ]*//g')" ;;
           esac
+          # Published assets kept their original filenames through v0.17.0.
+          # Apply this after selecting the historical count and installer policy.
+          case "$TAG" in
+            v0.[2-9].0|v0.1[0-7].0) want="$(printf '%s' "$want" | sed 's/open-net-/re-psn-/g')" ;;
+          esac
           echo "INSTALLER_ASSETS=$INSTALLER_ASSETS" >> "$GITHUB_ENV"
           got="$(jq -r '.assets[].name' "$RUNNER_TEMP/release.json" | sort | tr '\n' ' ' | sed 's/ $//')"
           want="$(printf '%s\n' "$want" | tr ' ' '\n' | sort | tr '\n' ' ' | sed 's/ $//')"

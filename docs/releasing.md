@@ -21,6 +21,10 @@ checked on the way. Pre-releases come often and on no schedule, whenever there i
 
 ## Versions and tags
 
+The [rename](renamed.md#what-does-not-change) left published files intact. The release checker uses the
+original archive prefix for v0.2.0 through v0.17.0 and the current prefix for new tags. A rerun of an
+old check still validates the asset count, checksums and, when present, the scripts from that tag.
+
 - [`VERSION`](../VERSION) holds the version, `X.Y.Z`. The default of `var version` in `server/main.go` and in `app/cmd/open-net-app/main.go`, the newest numbered
   heading in [CHANGELOG.md](../CHANGELOG.md) and the `<!-- version -->...<!-- /version -->` span in the
   [README](../README.md) status line state the same number; `TestVersionAgrees` fails when they differ. Release builds
@@ -123,9 +127,9 @@ tagged source.
 
 Run the release workflow by hand (Actions, release, Run workflow). A manual run builds the archives and the AppImage for
 `v0.0.0`, copies the install scripts, checks the ten assets with `scripts/check-release.sh --assets`, and keeps them,
-with `notes.md`, as a run artifact; it creates no release and has no write permission. The tag check is skipped (there
-is no tag), but `scripts/release-build.sh` still runs `scripts/check-release.sh`, and the notes are built the same way as on
-a tag, for the version in `VERSION`: what a tag at that commit would get. Before the first tag, check that artifact by hand: the sizes, the checksums
+with `notes.md`, as a run artifact. Even if the selected ref is a tag, a manual run skips the release tag
+check and cannot create a draft. Only the isolated attestation job can write provenance. The build still runs
+`scripts/check-release.sh` through `scripts/release-build.sh` and uses `VERSION` for the notes. Before the first tag, check that artifact by hand: the sizes, the checksums
 against `SHA256SUMS`, and that the Linux archive unpacks in an empty directory and the server inside starts without Go or
 build tools. The Windows and arm64 archives are cross-built; say in the notes which ones were not run.
 
@@ -224,13 +228,13 @@ How it is built ([`scripts/build-appimage.sh`](../scripts/build-appimage.sh), ru
 
 - The window program (`open-net-window`): the app archives have carried it since v0.8.0 (`THIRD-PARTY-WINDOW.txt`, the licence texts of its Rust crates, came later; the list names every platform's crates, so it is a superset of one binary). It is built per system with a
   Rust toolchain that the runner downloads at the pinned version, and `install.sh --app` /
-  `install.ps1 -App` install it when the release has it. The Windows window has not been run at all. The binaries are
+  `install.ps1 -App` install it when the release has it. See [platform evidence](client-ui.md#platform-evidence) for the distinction between a controller test, a web view and a packaged binary. The binaries are
   unsigned.
 - `THIRD-PARTY-GO.txt` (the licence texts of the Go standard library and of the modules the Go programs link) has shipped in every release archive and the AppImage since v0.10.0. The container image carries no licence texts yet, and the install scripts keep it only in the downloaded archive.
 - That the Windows and arm64 binaries run; they are cross-built. The exe, the AppImage and `SHA256SUMS` are unsigned.
 - The AppImage on other distributions: it was built and run (with FUSE and with `--appimage-extract-and-run`) on one
   x86_64 Linux machine only.
-- The Windows and arm64 app binaries have not been run; they are cross-built. v0.5.0 is the first release whose `release`
+- Cross-builds alone do not establish packaged Windows or ARM64 compatibility. v0.5.0 is the first release whose `release`
   workflow built the three app archives and drafted ten assets, and `release-check.yml` passed on it (the asset names equal
   the expected ten, the scripts equal the tag's). v0.4.0 carries seven assets, v0.3.0 five and v0.2.0 nine. A manual run of
   the release workflow builds and checks the ten files but creates no draft.

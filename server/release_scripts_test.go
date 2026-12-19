@@ -639,23 +639,27 @@ func TestReleaseCheckWorkflow(t *testing.T) {
 		t.Fatal("installer comparison must be conditional on the metadata result")
 	}
 	for _, c := range []struct {
-		name, tag, drop, tamper        string
-		historical, extra, five, seven bool
-		wantMetadata, wantCmp          bool
+		name, tag, drop, tamper                 string
+		historical, extra, five, seven, oldName bool
+		wantMetadata, wantCmp                   bool
 	}{
-		{name: "old v0.2.0", tag: "v0.2.0", historical: true, wantMetadata: true},
-		{name: "old v0.2.0 with the v0.3.0 list", tag: "v0.2.0", historical: true, five: true},
-		{name: "old v0.3.0", tag: "v0.3.0", historical: true, wantMetadata: true},
-		{name: "old unexpected installers", tag: "v0.3.0", wantMetadata: false},
-		{name: "old v0.4.0 seven assets", tag: "v0.4.0", seven: true, wantMetadata: true, wantCmp: true},
-		{name: "v0.4.0 with the app archives", tag: "v0.4.0"},
-		{name: "new ten assets", tag: "v0.3.1", wantMetadata: true, wantCmp: true},
-		{name: "new missing app archive", tag: "v0.3.1", drop: "open-net-app-v0.3.1-windows-amd64.zip"},
-		{name: "new missing sh", tag: "v0.3.1", drop: "install.sh"},
-		{name: "new missing ps1", tag: "v0.3.1", drop: "install.ps1"},
-		{name: "new extra asset", tag: "v0.3.1", extra: true},
-		{name: "sh differs from tag", tag: "v0.3.1", tamper: "install.sh", wantMetadata: true},
-		{name: "ps1 differs from tag", tag: "v0.3.1", tamper: "install.ps1", wantMetadata: true},
+		{name: "old v0.2.0", tag: "v0.2.0", oldName: true, historical: true, wantMetadata: true},
+		{name: "old v0.2.0 with the v0.3.0 list", tag: "v0.2.0", oldName: true, historical: true, five: true},
+		{name: "old v0.3.0", tag: "v0.3.0", oldName: true, historical: true, wantMetadata: true},
+		{name: "old unexpected installers", tag: "v0.3.0", oldName: true, wantMetadata: false},
+		{name: "old v0.4.0 seven assets", tag: "v0.4.0", oldName: true, seven: true, wantMetadata: true, wantCmp: true},
+		{name: "v0.4.0 with the app archives", tag: "v0.4.0", oldName: true},
+		{name: "v0.5.0 ten historical assets", tag: "v0.5.0", oldName: true, wantMetadata: true, wantCmp: true},
+		{name: "last old filenames", tag: "v0.17.0", oldName: true, wantMetadata: true, wantCmp: true},
+		{name: "old release with new names", tag: "v0.17.0"},
+		{name: "new release with old names", tag: "v0.18.0", oldName: true},
+		{name: "new ten assets", tag: "v0.18.0", wantMetadata: true, wantCmp: true},
+		{name: "new missing app archive", tag: "v0.18.0", drop: "open-net-app-v0.18.0-windows-amd64.zip"},
+		{name: "new missing sh", tag: "v0.18.0", drop: "install.sh"},
+		{name: "new missing ps1", tag: "v0.18.0", drop: "install.ps1"},
+		{name: "new extra asset", tag: "v0.18.0", extra: true},
+		{name: "sh differs from tag", tag: "v0.18.0", tamper: "install.sh", wantMetadata: true},
+		{name: "ps1 differs from tag", tag: "v0.18.0", tamper: "install.ps1", wantMetadata: true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			root := t.TempDir()
@@ -681,6 +685,9 @@ func TestReleaseCheckWorkflow(t *testing.T) {
 			for _, name := range names {
 				if name == c.drop || ((c.seven || c.historical) && strings.HasPrefix(name, "open-net-app-")) || (c.historical && (name == "install.sh" || name == "install.ps1")) {
 					continue
+				}
+				if c.oldName {
+					name = strings.Replace(name, "open-net-", "re-psn-", 1)
 				}
 				assets = append(assets, map[string]string{"name": name})
 			}
@@ -932,5 +939,21 @@ func TestReleaseBuildListingChecksReadAllOutput(t *testing.T) {
 		if (strings.Contains(code, "tar -t") || strings.Contains(code, "unzip -Z1")) && regexp.MustCompile(`\|\s*grep\s+-[a-zA-Z]*q`).MatchString(code) {
 			t.Errorf("scripts/release-build.sh line %d pipes an archive listing to grep -q (use grep -x ... >/dev/null): %s", i+1, strings.TrimSpace(line))
 		}
+	}
+}
+
+// A dispatch can select a tag. Only a pushed tag may create a release draft.
+func TestManualReleaseStaysDry(t *testing.T) {
+	raw, err := os.ReadFile("../.github/workflows/release.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	spec := strings.ReplaceAll(string(raw), "\r\n", "\n")
+	const guard = "github.event_name == 'push' && github.ref_type == 'tag'"
+	if !strings.Contains(spec, "  draft:\n    if: "+guard+"\n") {
+		t.Error("release draft must require a tag push")
+	}
+	if strings.Count(spec, "TAG: ${{ "+guard+" && github.ref_name || 'v0.0.0' }}") != 2 {
+		t.Error("build and attest must agree on the dry-run tag for a dispatch")
 	}
 }
