@@ -845,7 +845,7 @@ func TestSubTagIsKeyed(t *testing.T) {
 
 func TestPassNeverInTheLog(t *testing.T) {
 	p := newPassTool(t)
-	var log strings.Builder
+	var log syncBuf
 	_, addr := startPassServer(t, p, true, func(s *Server) { s.log = newLogger(&log, levelFor(true), "text") })
 	a := join(t, addr, "a")
 	good := p.good(time.Now())
