@@ -71,32 +71,65 @@ jobs:
           (f/'data/library.json').write_text(json.dumps({'format':4,'installed':{game['id']:game},'settings':{'check_updates':False,'discord':False}}))
           PY
           cat > "$FIXTURE/check.c" <<'C'
+          #include <inttypes.h>
           #include <stdio.h>
           #include <stdlib.h>
           #include <string.h>
           #include <unistd.h>
           #include "psnr.h"
           static int eq(const char *k,const char *v){const char *s=getenv(k);return s&&!strcmp(s,v);}
-          int main(void){
+          static uint64_t enter(psnr_client *p, uint64_t room){
+            uint8_t body[11]={2}; /* two seats, no flags or blobs */
+            if(room)psnr_put64(body,room);
+            psnr_msg reply;
+            if(psnr_call(p,room?PSNR_JOIN_ROOM:PSNR_CREATE_ROOM,body,room?10:11,&reply,3000)!=1)return 0;
+            psnr_room_joined joined;
+            uint64_t id=psnr_room_joined_parse(&reply,&joined)?joined.room_id:0;
+            psnr_msg_free(&reply);
+            return id;
+          }
+          int main(int argc,char **argv){
             uint32_t uid=0;
             uint8_t ip[4]={0};
+            if(argc==2&&!strcmp(argv[1],"--host")){
+              psnr_client *host=psnr_connect("127.0.0.1",36100,"NPWR00001_00","host",0,&uid,ip);
+              uint64_t id=host?enter(host,0):0;
+              if(!id)return 2;
+              printf("%" PRIu64 "\n",id);
+              fflush(stdout);
+              psnr_msg msg;
+              int n;
+              while((n=psnr_poll(host,&msg))>=0){
+                if(n)psnr_msg_free(&msg);
+                else usleep(50000);
+              }
+              psnr_close(host);
+              return 0;
+            }
             FILE *out=fopen(MARK,"a");
             if(!out)return 2;
             int launcher=eq("RECOMPLAUNCHER","1")&&getenv("RECOMPLAUNCHER_VERSION")!=NULL;
             int server=eq("PSNR_SERVER","127.0.0.1:36100"), title=eq("PSNR_TITLE","NPWR00001_00");
             psnr_client *p=server&&title?psnr_connect("127.0.0.1",36100,getenv("PSNR_TITLE"),"probe",0,&uid,ip):NULL;
             int live=p!=NULL&&uid!=0;
+            char room[24]="none";
+            if(getenv("PSNR_ROOM")){
+              uint64_t id=0;
+              if(live&&psnr_env_room64(&id)==1&&enter(p,id)==id)
+                snprintf(room,sizeof room,"%" PRIu64,id);
+              else strcpy(room,"invalid");
+            }
             if(p)psnr_close(p);
-            fprintf(out,"launcher=%d server=%d title=%d clean=%d live=%d\n",launcher,server,title,getenv("PSNR_ROOM")==NULL,live);
+            fprintf(out,"launcher=%d server=%d title=%d room=%s live=%d\n",launcher,server,title,room,live);
             fclose(out);
             sleep(2);
-            return live?0:1;
+            return launcher&&live&&strcmp(room,"invalid")?0:1;
           }
           C
           gcc -std=gnu11 -Iclient -DMARK="\"$FIXTURE/result\"" "$FIXTURE/check.c" client/psnr.c -o "$FIXTURE/game/check"
           echo "FIXTURE=$FIXTURE" >> "$GITHUB_ENV"
           echo "ART_LAUNCHER=$FIXTURE/recomplauncher" >> "$GITHUB_ENV"
-      - name: Start a saved game with RecompLauncher closed and already running
+      - name: Verify saved Play and room links with RecompLauncher closed and already running
         run: |
           go build -o "$FIXTURE/live" ./server
           go build -C app -mod=readonly -o "$FIXTURE/open-net-app" ./cmd/open-net-app
@@ -115,13 +148,24 @@ jobs:
           rm -f "$FIXTURE/result"
           "$FIXTURE/live" -addr 127.0.0.1:36100 -http 127.0.0.1:36101 >"$RUN/game.log" 2>&1 &
           gp=$!
-          "$FIXTURE/open-net-app" ui --no-open --url-file "$RUN/link" --config "$RUN/state/open-net.ini" --profile-dir "$RUN/state/profile" >"$RUN/app.log" 2>&1 &
+          # A stale inherited room must be removed for ordinary Play and replaced for a link.
+          PSNR_ROOM=99 "$FIXTURE/open-net-app" ui --no-open --url-file "$RUN/link" --config "$RUN/state/open-net.ini" --profile-dir "$RUN/state/profile" >"$RUN/app.log" 2>&1 &
           ap=$!
-          trap 'kill "$CH" "$gp" "$ap" 2>/dev/null || true' EXIT
+          host_pid=
+          trap 'kill "$CH" "$gp" "$ap" ${host_pid:+"$host_pid"} 2>/dev/null || true' EXIT
           curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:36101/healthz >/dev/null
           for i in {1..100}; do test ! -s "$RUN/link" || break; sleep .2; done
           test -s "$RUN/link"
-          if test "$mode" = warm; then
+          room=none
+          if [[ "$mode" == *-room ]]; then
+            "$FIXTURE/game/check" --host >"$RUN/room" &
+            host_pid=$!
+            for i in {1..100}; do test ! -s "$RUN/room" || break; sleep .1; done
+            read -r room <"$RUN/room"
+            [[ "$room" =~ ^[1-9][0-9]*$ && "$room" != 99 ]]
+          fi
+          rp=
+          if [[ "$mode" == warm* ]]; then
             PSNR_SERVER=127.0.0.1:36109 PSNR_TITLE=NPWR00009_00 PSNR_ROOM=99 "$ART_LAUNCHER" >"$RUN/launcher.log" 2>&1 &
             rp=$!
             for i in {1..100}; do if xdotool search --onlyvisible --pid "$rp" >/dev/null; then break; fi; sleep .25; done
@@ -129,11 +173,11 @@ jobs:
             dbus-send --session --print-reply=literal --dest=org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus.GetNameOwner string:com.recomplauncher.app.SingleInstance >/dev/null
             echo 'Existing instance has a different server, title and room'
           fi
-          "$node" tools/launcher_browser_check.mjs "$DEBUG_PORT" "$RUN/link" "$ART_LAUNCHER" "$FIXTURE/result" "$mode"
+          "$node" tools/launcher_browser_check.mjs "$DEBUG_PORT" "$RUN/link" "$ART_LAUNCHER" "$FIXTURE/result" "$mode" "$room" "$rp"
           sleep 4
-          test "$(cat "$FIXTURE/result")" = 'launcher=1 server=1 title=1 clean=1 live=1'
+          test "$(cat "$FIXTURE/result")" = "launcher=1 server=1 title=1 room=$room live=1"
           SH
-          for mode in cold warm; do
+          for mode in cold warm cold-room warm-room; do
             dbus-run-session -- xvfb-run -a bash "$FIXTURE/start.sh" "$mode"
           done
       - name: Test the desktop with a second server, native trophy client, friends and restore
