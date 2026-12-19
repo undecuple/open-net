@@ -319,12 +319,12 @@ with `OPEN_NET_TRUSTED_PROXIES=127.0.0.1` and `OPEN_NET_PROXY_PROTOCOL=true`. Th
 open-net listen behind Traefik on `127.0.0.1:36200` instead, so both fit on one host.
 
 nginx (`proxy_protocol on;` in a `stream` block, which sends PROXY protocol **v1**) and HAProxy
-(`send-proxy-v2` on the server line; a health check to open-net needs `check-send-proxy` as well) work the same way but have not been run here. open-net
+(`send-proxy-v2` on the server line; a health check to open-net needs `check-send-proxy` as well) passed [local TCP checks](../deploy/README.md#behind-a-reverse-proxy) with the frontend restricted to loopback. open-net
 accepts v1 and v2. A v2 header must describe a TCP stream: a datagram or unassigned family or transport is refused and the connection closed.
 
 The [Caddy example](../deploy/caddy/README.md) uses stock Caddy 2 for HTTP only and starts on loopback. It keeps game TCP
 and UDP direct; leave `-proxy-protocol` off for that setup. It removes the client-supplied `CF-Connecting-IP` header
-before forwarding and uses the status page's existing token check. It has not been run or validated with Caddy.
+before forwarding and uses the status page's existing token check. The [Caddy loopback test](../deploy/caddy/README.md#validate-and-run-on-your-host) covered validation and token handling for health and stats.
 
 > [!NOTE]
 > **Cloudflare:** for the status page, enable `-trust-cf-connecting-ip` and put Cloudflare's published IP ranges in

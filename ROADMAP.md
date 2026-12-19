@@ -100,8 +100,8 @@ distinguishes packages from source. For each item, [feature evidence](docs/featu
 - [proxy-support] PROXY protocol v1 and v2 and trusted proxies, so the real client address counts.
 - [ha-restart] A data-free health endpoint and bounded shutdown of client/relay sockets, with restart documentation; in v0.4.0. Rooms remain in memory and are lost on restart; scores too unless `-db file:PATH` is set.
 - [deploy-examples] A settings file, a systemd unit and a Traefik example, shipped in the release archives.
-- [deploy-nginx-haproxy] nginx and HAProxy examples, not yet run against the server.
-- [deploy-caddy] A stock Caddy 2 status-page example, in v0.4.0, not run or validated with Caddy; game TCP and UDP stay direct.
+- [deploy-nginx-haproxy] Local nginx and HAProxy tests verified the client address and room creation with PROXY v1 and v2. Public networks remain untested.
+- [deploy-caddy] The Caddy example passed validation and loopback checks with and without a status token. The HTTPS example still needs deployment evidence.
 - [deploy-fail2ban] Disabled fail2ban example for HTTP status-token failures, with offline filter checks; live journal/firewall enforcement remains unverified.
 - [deploy-container] A Dockerfile and compose file, run under Podman.
 - [settings-env] Every flag as a `OPEN_NET_*` variable, with the old `PSNR_*` names as aliases.

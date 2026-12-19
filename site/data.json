@@ -5,8 +5,8 @@
  "go": "1.22",
  "status_counts": {
   "available": 64,
-  "unverified": 3,
-  "partial": 19,
+  "unverified": 1,
+  "partial": 21,
   "in-progress": 0,
   "planned": 10,
   "later": 11,
@@ -209,25 +209,25 @@
    "id": "deploy-nginx-haproxy",
    "area": "Deployment",
    "feature": "nginx and HAProxy examples",
-   "detail": "An nginx `stream` block with `proxy_protocol on;` (PROXY v1) and an HAProxy config with `send-proxy-v2`.",
-   "status": "unverified",
+   "detail": "TCP proxy examples for nginx stream with PROXY v1 and HAProxy with PROXY v2.",
+   "status": "partial",
    "since": "0.2.0",
-   "evidence": "deploy/nginx/psnr.conf, deploy/haproxy/haproxy.cfg",
-   "note": "Not checked: neither config has been run against the server (docs/running.md says so).",
-   "status_label": "not yet verified",
-   "status_class": "unv"
+   "evidence": "deploy/nginx/psnr.conf, deploy/haproxy/haproxy.cfg, deploy/README.md",
+   "note": "On Linux, nginx 1.26.3 and HAProxy 3.0.11 preserved the source address for a local connection and room creation. The test restricted the frontend binds to loopback. No public network test.",
+   "status_label": "partial",
+   "status_class": "warn"
   },
   {
    "id": "deploy-caddy",
    "area": "Deployment",
    "feature": "Caddy status-page example",
-   "detail": "A stock Caddy 2 HTTP reverse-proxy example in `deploy/caddy/`, copied into future release archives with the other deployment examples. Defaults to loopback and leaves game TCP/UDP direct.",
-   "status": "unverified",
+   "detail": "Proxy the HTTP status listener on the same machine with stock Caddy 2. Game TCP and UDP stay direct.",
+   "status": "partial",
    "since": "0.4.0",
    "evidence": "deploy/caddy/Caddyfile, deploy/caddy/README.md, scripts/check-deploy.sh, docs/running.md",
-   "note": "Written from the official Caddy documentation; not run or validated with Caddy. No layer-4 plugin is included. The existing HTTP token check is preserved and client-supplied CF-Connecting-IP is removed before forwarding.",
-   "status_label": "not yet verified",
-   "status_class": "unv"
+   "note": "Caddy 2.6.2 validated the file. The loopback proxy returned 401 without the token and 200 with it on health and stats. Public HTTPS and the rooms-only example remain unverified.",
+   "status_label": "partial",
+   "status_class": "warn"
   },
   {
    "id": "deploy-fail2ban",

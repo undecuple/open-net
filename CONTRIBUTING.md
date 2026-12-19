@@ -40,6 +40,12 @@ python3 tools/repo_check.py
 
 For changes under `app/`, also run `(cd app && test -z "$(gofmt -l .)" && go vet ./... && go test -mod=readonly -race ./...)`, and `cargo test --locked` in `app/shell/` for the window.
 
+For changes to the native window’s dependencies, install cargo-audit and run
+`cargo fetch --locked --manifest-path app/shell/Cargo.toml` followed by
+`cargo audit --deny yanked --file app/shell/Cargo.lock` from the repository root. This includes registry withdrawals as well as the
+RustSec advisory check. CI fails on either. Check other warnings before updating the lockfile. A version
+can be withdrawn for reasons unrelated to security.
+
 The repository check is offline and uses Python's standard library plus Git. It checks tracked root filenames and
 top-level directories against `tools/repo_layout.json`, local Markdown links and heading/explicit anchors, and static
 repository input paths in workflows and Dependabot. Stage new source files before checking so they appear in the

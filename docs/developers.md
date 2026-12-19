@@ -105,7 +105,9 @@ its inputs and its output together. New images need a generator and a repeatabil
 
 For documentation captures, use Linux x86-64, Nix with flakes, Go, gcc and curl. Close local test servers
 on ports 36100, 36101, 37100, 3658, 3659, 9398 and 9399 first. The script starts isolated profiles, builds this checkout, runs two
-sets of loopback clients and compares every PNG before writing. Browser, renderer, fonts, examples, clock
+sets of loopback clients and compares every PNG before writing. Each view must produce two consecutive
+identical frames within six captures. The two independent sessions must then agree byte for byte.
+Browser, renderer, fonts, examples, clock
 and locale are fixed by `tools/art/browser-env.sh` and `tools/art/pin.mjs`. Run `sh tools/art/screens.sh --check`
 to compare with the checkout without replacing images. Use system-browser captures only for local inspection.
 

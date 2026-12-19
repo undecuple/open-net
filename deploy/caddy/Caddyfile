@@ -1,4 +1,4 @@
-# Caddy 2 HTTP status-page example; not run or validated with Caddy here.
+# Caddy 2 HTTP status-page example. See README.md for the loopback check and its limits.
 # Same host only: OPEN_NET_HTTP=127.0.0.1:36201 and OPEN_NET_TRUSTED_PROXIES=127.0.0.1/32.
 # Game TCP and UDP remain direct on 36100; leave OPEN_NET_PROXY_PROTOCOL off.
 # Set OPEN_NET_HTTP_TOKEN before making the status page reachable beyond localhost.

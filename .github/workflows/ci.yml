@@ -1,5 +1,5 @@
 # Check pull requests to nightly and main, and pushes to main. It checks formatting, vet, the Go tests with the race detector (on Linux this includes the C client
-# against the server), known vulnerabilities in the Go module and its standard library, secrets in the full history,
+# against the server), known vulnerabilities in the Go modules, standard library and Rust lockfile, secrets in the full history,
 # the NAT lab in Docker, that docs/features.md matches docs/features.tsv, that the README art in docs/img/ matches a
 # fresh render, and that site/ matches what tools/site.py builds and its script tests pass. The desktop app module in app/
 # has its own job. It does not check Windows beyond the tests. The C client is run only on Linux; on Windows it is
@@ -256,6 +256,38 @@ jobs:
       - name: window behaviour (run)
         if: runner.os == 'Linux'
         run: xvfb-run -a sh scripts/test-shell-window.sh "$RUNNER_TEMP/shell-test"
+
+  # Check the complete window lockfile against RustSec and reject yanked registry versions.
+  # Keep audit binaries and configuration outside the pull request checkout.
+  cargo-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Audit the native window dependencies
+        working-directory: ${{ runner.temp }}
+        env:
+          VERSION: "0.23.0"
+          SHA256: 4f01c74ed84b2dffd0b1d37012a62cdf2a92c96e25bdf8eec7fcc0d4d3eb7811
+        run: |
+          archive="cargo-audit-x86_64-unknown-linux-musl-v$VERSION"
+          curl -fsSL --retry 3 -o audit.tgz "https://github.com/rustsec/rustsec/releases/download/cargo-audit/v$VERSION/$archive.tgz"
+          echo "$SHA256  audit.tgz" | sha256sum -c -
+          tar -xzf audit.tgz "$archive/cargo-audit"
+          git clone --quiet --depth=1 https://github.com/RustSec/advisory-db.git rustsec-db
+          git -C rustsec-db rev-parse HEAD
+          # cargo-audit reads the local registry index for withdrawals. Without
+          # the index it can skip those checks even with --deny yanked.
+          shell_dir="$GITHUB_WORKSPACE/app/shell"
+          cargo fetch --locked --manifest-path "$shell_dir/Cargo.toml" --target x86_64-unknown-linux-gnu
+          set -o pipefail
+          "./$archive/cargo-audit" audit --db rustsec-db --no-fetch --deny yanked --file "$shell_dir/Cargo.lock" 2>&1 | tee audit.log
+          if grep -q '^error:' audit.log; then
+            echo "::error::cargo-audit reported an incomplete check"
+            exit 1
+          fi
 
   # Known vulnerabilities (Go vulnerability database) in the code that is built and in the standard library it is
   # built with. Runs on a current Go so a fixed standard library is the one that is checked.

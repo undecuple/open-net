@@ -14,7 +14,7 @@ Report security concerns [privately](SECURITY.md#reporting-a-vulnerability).
 
 - **Desktop.** Play launches a configured executable or hands off to RecompLauncher. The game joins the room. Review [switching servers](docs/integrations.md#set-the-game-server) and [platform evidence](docs/client-ui.md#platform-evidence) for the tested launcher and operating systems.
 - **Packages.** Building an ARM64 archive or exercising code on a hosted Windows runner does not verify a physical desktop or a particular game. The AppImage is unsigned and x86-64 only. Installer tests cover PowerShell 7. Windows PowerShell 5.1 remains unverified.
-- **Operations.** The proxy examples and fail2ban checks do not establish live firewall enforcement. Test the actual proxy, source addresses, token protection and recovery procedure before inviting players. The [admin API](docs/admin-api.md) is experimental.
+- **Operations.** The [proxy tests](deploy/README.md#behind-a-reverse-proxy) cover loopback. The offline fail2ban checks do not establish live firewall enforcement. Test the actual proxy, source addresses, token protection and recovery procedure before inviting players. The [admin API](docs/admin-api.md) is experimental.
 
 ## Dependency advisories
 
