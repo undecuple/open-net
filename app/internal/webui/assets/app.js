@@ -1998,9 +1998,13 @@
   // Restore it only if the user has not moved on while waiting for the result.
   async function checkInPlace(id, check) {
     const button = $(id), focused = document.activeElement === button, page = currentPage;
+    const playing = id === 'game-play', name = playing && gameName;
     await action(check);
-    if (focused && page === currentPage && document.activeElement === document.body && !button.disabled) {
-      button.focus({preventScroll: true});
+    if (!focused || page !== currentPage || button.disabled || (playing && gameName !== name)) return;
+    const dialog = $('confirm-dialog');
+    if (document.activeElement === document.body ||
+        (playing && !dialog.open && dialog.contains(document.activeElement))) {
+      button.focus({preventScroll: !playing});
     }
   }
   function checkCurrentServer() {
@@ -2423,7 +2427,10 @@
   $('game-list').addEventListener('change', () => changeGameChoice(gameServer(activeGame()), $('game-list').value));
   $('game-details-toggle').addEventListener('click', () => gameDetails($('game-details').hidden));
   $('game-play').addEventListener('click', () => {
-    if (!$('game-play').hidden) action(() => activeGame().program ? playGame(activeGame()) : editHere('game-program'));
+    if ($('game-play').hidden) return;
+    const game = activeGame();
+    if (!game.program) return action(() => editHere('game-program'));
+    checkInPlace('game-play', () => playGame(game));
   });
   $('game-recover').addEventListener('click', () => {
     const game = activeGame();
