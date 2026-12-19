@@ -30,13 +30,26 @@ const shotOf = async (name, first, last) => {
   await writeFile(resolve(outDir, name + '.png'), Buffer.from(r.data, 'base64'));
   console.log('wrote', name + '.png');
 };
+const resize = (width, height) => c.call('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: 1, mobile: false});
+// Stop at a section boundary so the next card is never cut in half.
+const shotTo = async (name, selector, panel = false) => {
+  await settle();
+  const height = await c.evaluate(`(() => {
+    const el = document.querySelector(${JSON.stringify(selector)});
+    const card = ${panel} ? el.closest('.panel') : el;
+    return Math.ceil(card.getBoundingClientRect().bottom + scrollY) + 12;
+  })()`);
+  await resize(1280, height);
+  await shot(name);
+  await resize(1280, 1100);
+};
 const page = async name => { await click(`.navigation [data-page="${name}"]`); await c.waitFor(`!document.querySelector('#page-${name}').hidden`); await idle(); };
 
 await pinPage(c, 1280, 1100);
 await c.call('Page.enable'); await c.call('Page.navigate', {url: link});
 await c.waitFor(`document.querySelector('#wizard')?.open && !document.querySelector('#wizard-choice').hidden`);
 await idle();
-await shot('app-welcome');
+await shotOf('app-welcome', '#wizard', '#wizard');
 
 await fill('#wizard-mode', 'both');
 await click('#wizard-next');
@@ -54,7 +67,7 @@ await fill('#host-bind', gameAddr);
 await c.evaluate(`document.querySelector('#host-form').requestSubmit()`);
 await c.waitFor(`document.querySelector('#host-badge').textContent === 'Running'`);
 await idle();
-await shot('app-host');
+await shotTo('app-host', '#host-invite');
 
 await page('play');
 await fill('#play-server', playAddr);
@@ -62,7 +75,7 @@ await fill('#play-status-url', statusUrl);
 await c.evaluate(`document.querySelector('#play-form').requestSubmit()`);
 await c.waitFor(`document.querySelector('#play-badge').textContent === 'Reachable'`);
 await idle();
-await shot('app-play');
+await shotTo('app-play', '#play-copy');
 
 // Saved servers: the Play target and a watched server, each checked three times so the table shows its check history.
 const save = async (name, addr, status, watch) => {
@@ -91,26 +104,25 @@ await page('servers');
 await c.evaluate(`[...document.querySelectorAll('#servers-list button')].find(b => b.textContent.includes('Bob test server')).click()`);
 await c.waitFor(`!document.querySelector('#page-server').hidden && document.querySelector('#server-result').textContent.includes('Server answers')`);
 await idle();
-await shot('app-server');
+await shotTo('app-server', '#server-boards-list', true);
 
 await page('profile');
 await fill('#profile-name', 'alice');
 await c.evaluate(`document.querySelector('#profile-create-form').requestSubmit()`);
 await c.waitFor(`!document.querySelector('#profile-details').hidden`);
 await idle();
-await shot('app-profile');
+await shotTo('app-profile', '#page-profile .backup-grid');
 
 await page('home');
-await shot('app-overview');
 await click('#home-projects');
 await c.waitFor(`document.querySelector('#projects-dialog').open`);
-await shot('app-projects');
+await shotOf('app-projects', '#projects-dialog', '#projects-dialog');
 await click('#projects-rl');
 await c.waitFor(`document.querySelector('#rl-dialog').open`);
 await fill('#rl-catalog', 'open-net-demo');
 await fill('#rl-server', playAddr);
 await c.waitFor(`document.querySelector('#rl-launch').getAttribute('href') === 'recomplauncher://launch/open-net-demo'`);
-await shot('app-launcher');
+await shotOf('app-launcher', '#rl-dialog', '#rl-dialog');
 await click('#rl-close');
 if (await c.evaluate(`document.querySelector('#projects-dialog').open`)) await click('#projects-close');
 
@@ -131,13 +143,14 @@ await idle();
 await click('#game-check');
 await idle();
 await c.waitFor(`document.querySelector('#game-status').textContent.includes('Server answers')`);
-await shot('app-game');
-const resize = (width, height) => c.call('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: 1, mobile: false});
+await shotTo('app-game', '#game-scores', true);
 await resize(390, 844);
 await settle();
 if (!await c.evaluate(`document.documentElement.scrollWidth <= innerWidth + 1 && !document.querySelector('#page-game').hidden`)) {
   throw new Error('Game page does not fit the narrow window');
 }
 await shot('app-game-narrow');
-await resize(1280, 1100);
+await resize(1280, 840);
+await page('home');
+await shot('app-overview');
 process.exit(0);

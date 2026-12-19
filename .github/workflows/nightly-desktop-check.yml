@@ -8,7 +8,7 @@ permissions:
   contents: read
 jobs:
   desktop:
-    if: github.event.before == '55ab7e1f0462d4da6363a7d4b14038db2447b44e'
+    if: github.event.before == 'a6d238c9d28820fc8c1e69ba427257e2445de27d'
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     steps:
@@ -103,6 +103,9 @@ jobs:
           const marker = process.env.FIXTURE + '/result';
           const result = () => readFile(marker, 'utf8').catch(() => '');
           try {
+            await click('#nav-games button');
+            await c.waitFor("!document.querySelector('#page-game').hidden");
+            await idle();
             await click('#game-play');
             await c.waitFor("document.querySelector('#confirm-dialog').open");
             await click('#confirm-dialog button[value=cancel]');
@@ -131,13 +134,53 @@ jobs:
           test -n "$FIXTURE"
           if test -e "$FIXTURE/result"; then grep -E '^launcher=[01] server=[01] title=[01] clean=[01] live=[01]$' "$FIXTURE/result"; fi
           test "$(cat "$FIXTURE/result" 2>/dev/null)" = 'launcher=1 server=1 title=1 clean=1 live=1'
+      - name: Check an already-running launcher and explicit per-game options
+        if: (success() || failure()) && env.FIXTURE != ''
+        run: |
+          cat > "$FIXTURE/check-warm.sh" <<'SH'
+          set -eu
+          export HOME="$FIXTURE/fresh" XDG_CONFIG_HOME="$FIXTURE/fresh/.config" XDG_DATA_HOME="$FIXTURE/fresh/.local/share"
+          mkdir -pm700 "$HOME" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME"
+          export GDK_BACKEND=x11 WEBKIT_DISABLE_DMABUF_RENDERER=1
+          unset PSNR_TITLE PSNR_SERVER PSNR_ROOM
+          "$FIXTURE/live" -addr 127.0.0.1:36100 -http 127.0.0.1:36101 >"$FIXTURE/live.log" 2>&1 &
+          gp=$!
+          trap 'kill "$gp" 2>/dev/null || true' EXIT
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:36101/healthz >/dev/null
+          rm -f "$FIXTURE/result"
+          python3 - <<'PY'
+          import json,os,pathlib
+          f=pathlib.Path(os.environ['FIXTURE'])
+          game={'id':'open-net-demo','name':'Network demo','path':str(f/'game'),'exe':'check','tag':'local','mode':'own','local':True,'setup_checked':True,'exe_rules':22,'args':''}
+          other=dict(game,id='explicit-options',name='Explicit options',args='PSNR_SERVER=127.0.0.1:36100 PSNR_TITLE=NPWR00001_00 %command%')
+          (f/'data/library.json').write_text(json.dumps({'format':4,'installed':{g['id']:g for g in [game,other]},'settings':{'check_updates':False,'discord':False}}))
+          PY
+          "$ART_LAUNCHER" >"$FIXTURE/launcher.log" 2>&1 &
+          rp=$!
+          trap 'kill "$rp" "$gp" 2>/dev/null || true' EXIT
+          for i in {1..80}; do if xdotool search --onlyvisible --pid "$rp" >/dev/null; then break;fi; sleep .25; done
+          kill -0 "$rp"
+          xdotool search --onlyvisible --pid "$rp" >/dev/null
+          echo "The launcher window is open"
+          for id in open-net-demo explicit-options; do
+            rm -f "$FIXTURE/result"
+            PSNR_TITLE=NPWR00001_00 PSNR_SERVER=127.0.0.1:36100 "$ART_LAUNCHER" --play "$id" >"$FIXTURE/hand.log" 2>&1 &
+            for i in {1..80}; do test ! -s "$FIXTURE/result" || break; sleep .25; done
+            echo "Observed $id"
+            grep -E '^launcher=[01] server=[01] title=[01] clean=[01] live=[01]$' "$FIXTURE/result"
+            if test "$id" = explicit-options; then grep -qx 'launcher=1 server=1 title=1 clean=1 live=1' "$FIXTURE/result"; fi
+            sleep 4
+          done
+          SH
+          go build -o "$FIXTURE/live" ./server
+          dbus-run-session -- xvfb-run -a bash "$FIXTURE/check-warm.sh"
       - name: Test the desktop with a second server, native trophy client, friends and restore
         if: success() || failure()
         run: |
           RUN=$(mktemp -d)
           DEBUG_PORT=9402
           . tools/art/browser-env.sh
-          mkdir -p "$RUN/state" "$RUN/home"
+          mkdir -pm700 "$RUN/state" "$RUN/home"
           go build -o "$RUN/open-net" ./server
           go build -C app -mod=readonly -o "$RUN/open-net-app" ./cmd/open-net-app
           gcc -std=gnu11 -Iclient client/psnr_app.c client/examples/app_trophy.c -o "$RUN/trophy"
@@ -148,8 +191,11 @@ jobs:
           ap=$!
           trap 'kill "$CH" "$gp" "$ap" 2>/dev/null || true' EXIT
           for i in {1..100}; do test ! -s "$RUN/link" || break; sleep .2; done
-          test -s "$RUN/link"
+          test -s "$RUN/link" || { echo 'No desktop session'; exit 1; }
+          echo 'Desktop session initialized'
           "$node" tools/client_browser_check.mjs "$DEBUG_PORT" "$RUN/link" "$RUN" 127.0.0.1:36201 127.0.0.1:37201 "$RUN/open-net-app" "$RUN/open-net" "$PWD/client/examples/app_trophies.json" "$RUN/trophy" >"$RUN/qa.log" 2>&1 || {
+            ls "$RUN/screenshots" 2>/dev/null | grep -E '^[a-z]+[.]png$' || true
+            grep -oE '(client_browser_check|site_browser_cdp)[.]mjs:[0-9]+|[[:alpha:]]+Error:|ERR_[A-Z_]+|ENOENT|EACCES|ECONNREFUSED' "$RUN/qa.log" | tail -12 || true
             grep -E '^([A-Za-z]*Error.*(Timed out:|missing|host|server|narrow|private|desktop|profile|first run|session|welcome|workspace)| *at .*client_browser_check.mjs:)' "$RUN/qa.log" | head -5 | cut -c1-155 | sed -E 's/[a-f0-9]{20,}/[redacted]/g'
             exit 1
           }
@@ -163,7 +209,7 @@ jobs:
           if-no-files-found: error
           retention-days: 1
   windows:
-    if: github.event.before == '55ab7e1f0462d4da6363a7d4b14038db2447b44e'
+    if: github.event.before == 'a6d238c9d28820fc8c1e69ba427257e2445de27d'
     runs-on: windows-2025
     timeout-minutes: 18
     steps:
@@ -262,7 +308,7 @@ jobs:
             console.log(line);
             if(line!=='launcher=1 server=1 clean=1')throw Error();
             console.log('RecompLauncher started the local test game with the expected environment');
-            await c.close(); process.exit(0);
+            step='close browser tab'; await c.close(); console.log('Closed the browser tab'); process.exit(0);
           } catch (e) {
             const msg=await c.evaluate("['error','wizard-error','wizard-launch-error'].map(k=>document.getElementById(k)?.textContent || '').join(' ').toLowerCase()").catch(()=>'');
             console.log('Failed during',step,['client','invalid','program','name','path','permission','allowed','writable','catalog','confirm','server','change','hidden'].filter(x=>msg.includes(x)));

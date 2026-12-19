@@ -8,6 +8,7 @@
 # values. Two runs on the same machine give byte-identical PNGs; check with:  sh tools/art/capture-status.sh && sha256sum docs/status.png
 # Another machine or CPU may still render a pixel differently, so this image is NOT part of make_art.py --check.
 #
+#   ART_SYSTEM_BROWSER=1 uses a local browser, Node and Pillow instead. System fonts and versions affect the output.
 #   sh tools/art/capture-status.sh   # from the repository root; needs go, gcc, nix and curl, and ports 36100-36101, 3658 and 9398 free
 set -eu
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)

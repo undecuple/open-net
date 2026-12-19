@@ -63,5 +63,20 @@ export async function connect(port) {
   await call('Runtime.enable');
   await call('Network.enable');
   await call('Network.setCacheDisabled', {cacheDisabled:true});
-  return {call, evaluate, waitFor, key, command, screenshot, events, close: async () => { await call('Page.close'); ws.close(); }};
+  // Page.close can destroy its own WebSocket before the reply arrives. Use the
+  // browser's target list to close this tab and verify it actually disappeared.
+  const close = async () => {
+    const endpoint = 'http://127.0.0.1:' + port + '/json/';
+    try {
+      const response = await fetch(endpoint + 'close/' + encodeURIComponent(page.id), {signal: AbortSignal.timeout(5000)});
+      if (!response.ok && response.status !== 404) throw new Error('Could not close browser tab');
+      for (let i = 0; i < 50; i++) {
+        const list = await fetch(endpoint + 'list', {signal: AbortSignal.timeout(3000)});
+        if (list.ok && !(await list.json()).some(target => target.id === page.id)) return;
+        await new Promise(resolve => setTimeout(resolve, 50));
+      }
+      throw new Error('Browser tab stayed open');
+    } finally { ws.close(); }
+  };
+  return {call, evaluate, waitFor, key, command, screenshot, events, close};
 }

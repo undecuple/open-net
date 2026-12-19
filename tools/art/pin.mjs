@@ -17,7 +17,12 @@ const source = `(() => {
     if (Array.isArray(v) && k === 'last') return v.map(r => Array.isArray(r) && r.length === 2 ? [r[0], 18] : fixed(r));
     if (Array.isArray(v) && k === 'rtt_ms') return v.map(x => typeof x === 'number' ? 18 : x);
     if (Array.isArray(v) && k === 'tags') return v.map(x => typeof x === 'string' && x ? 'abcd' : x);
-    if (Array.isArray(v) && k === 'rooms') return v.map(r => r && typeof r === 'object' && typeof r.id === 'number' ? fixed({...r, id: 1234567890123456}) : fixed(r));
+    // The status API returns a number. The desktop represents 64-bit IDs as strings.
+    if (Array.isArray(v) && k === 'rooms') return v.map(r => {
+      if (typeof r?.id === 'number') return fixed({...r, id: 1234567890123456});
+      if (typeof r?.id === 'string') return fixed({...r, id: '1234567890123456'});
+      return fixed(r);
+    });
     if (Array.isArray(v)) return v.map(x => fixed(x));
     if (v && typeof v === 'object') { const o = {}; for (const [key, x] of Object.entries(v)) o[key] = fixed(x, key); return o; }
     if (typeof v === 'number' && k && k.endsWith('_at') && k !== 'expires_at' && v > 0) return v > 1e12 ? NOW - 120000 : Math.floor(NOW / 1000) - 120;

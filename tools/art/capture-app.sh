@@ -6,13 +6,14 @@
 #   127.0.0.2:36100 (status page 127.0.0.2:36101, -public-rooms): a saved server the app watches; bob hosts.
 # Everything is synthetic and runs in a private HOME, so no settings or profile of yours are read or written.
 #
-# Repeatable output: browser-env.sh takes Chromium, Node, Pillow and the fonts from one pinned nixpkgs revision, and
+# Repeatable output: browser-env.sh takes Chromium, Node, Pillow and the fonts from pinned nixpkgs revisions by default.
 # Chromium sees only those fonts, never the fonts installed on this machine. pin.mjs pins the window size, scale, time zone
 # and language, freezes the page clock, and replaces the measured values the app shows (check times, ping and room ages,
 # which differ on every run) and the random account ID with fixed example values. Two
 # runs on the same machine give byte-identical PNGs; check with:  sh tools/art/capture-app.sh && sha256sum docs/img/app-*.png
 # Another machine or CPU may still render a pixel differently, so these images are NOT part of make_art.py --check.
 #
+#   ART_SYSTEM_BROWSER=1 uses a local browser, Node and Pillow instead. System fonts and versions affect the output.
 #   sh tools/art/capture-app.sh   # from the repository root on Linux (it uses 127.0.0.2); needs go, gcc, nix and curl,
 #                                 # and ports 36100 and 36101 on 127.0.0.1 and 127.0.0.2, 37100, 3658, 3659 and 9399 free
 set -eu
