@@ -55,13 +55,16 @@ room at a time. The room allocates once, in `psnr_room_start` (about 200 KB); no
 ## Rooms and codes
 
 By default the host requests invite-only access as in the [pair kit](pair-kit.md#rooms-and-codes).
-An older server can leave the room public. After the host reaches `PSNR_ROOM_IN_ROOM`, check
-`psnr_room_code(r)` for an eight-character code before displaying an invitation. If an invite is required
-and the code is empty, call `psnr_room_close` and tell the player that the server did not provide one.
+The server creates the room before applying the access change, so the room may briefly be listed.
+Close a failed attempt and let the player decide whether to try a different server or host publicly.
+Older kits can reach `PSNR_ROOM_IN_ROOM` without an invite when a server lacks code support.
+For an invite-only host, check `psnr_room_code(r)` for an eight-character code before displaying an
+invitation. If the code is empty after entry, call `psnr_room_close` and tell the player why.
 `psnr_room_text` can return a decimal room ID for a public room. The kit never prints the code.
 
 Use `public_room = 1` to list a room and accept joins by ID. `psnr_room_parse_text` reads a code or
-a room number. Setting `PSNR_ROOM` uses that parser and selects the join role.
+a room number. Setting `PSNR_ROOM` uses that parser and selects the join role. For an invite-only
+field, set `cfg.room = 0` and pass `NULL` for the parser's ID output, including for eight digits.
 `max_members` includes the host and ranges from 2 to 8, with a default of 4. The environment variable
 `PSNR_ROOM_MAX` sets this capacity independently of the C macro of the same name.
 

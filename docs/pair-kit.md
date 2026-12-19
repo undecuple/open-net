@@ -42,9 +42,10 @@ trip. Build it with the line in its header.
 
 ## Rooms and codes
 
-By default the host requests invite-only access with SET_ROOM_ACCESS after CREATE_ROOM. Once the server confirms
-the change, the room disappears from SEARCH_ROOMS and the status page. A numeric ID alone cannot admit a new
-guest. Share the eight-character code privately. It stops working when the room closes or becomes public.
+By default the host requests invite-only access with SET_ROOM_ACCESS after CREATE_ROOM. The room can be
+listed until the server confirms the change. After confirmation it disappears from SEARCH_ROOMS and the
+status page. A numeric ID alone cannot admit a new guest. Share the eight-character code privately.
+It stops working when the room closes or becomes public.
 The code uses `0123456789ABCDEFGHJKMNPQRSTVWXYZ`. See [Rooms](api.md#rooms) for access rules.
 
 - **Showing it.** `psnr_pair_room_text(p, buf, size)` writes what the host shows the other player: the code if there is one,
@@ -56,15 +57,16 @@ The code uses `0123456789ABCDEFGHJKMNPQRSTVWXYZ`. See [Rooms](api.md#rooms) for 
   `0` and `I` or `L` as `1` (the server does the same): the guest joins with JOIN_BY_CODE. Decimal digits are a room ID and
   join with JOIN_ROOM. A wrong or expired code, like an unknown room, ends with `PSNR_PAIR_E_ROOM`. An 8-digit text could be
   either, so the parser returns it as a code and also fills the ID, and the guest tries the ID if the code is not found.
+  For a dedicated invite field, set `cfg.room = 0` and pass `NULL` for the parser's ID output.
 - **`PSNR_ROOM`** goes through the same parser in `psnr_pair_config_from_env`, so it can hold a code or a number. The desktop
-  app's Play sets it to a numeric room ID, which keeps working for a **public** room (below); an invite-only room cannot be
-  joined by ID, so a link from Play does not open one.
+  app's Play sets it to a numeric room ID. A join by ID alone does not establish visibility because a one-use
+  invitation can also grant access by ID.
 - **`public_room`.** `cfg.public_room = 1` keeps the room public: it is listed, joined by its numeric ID, and
   `psnr_pair_code` is `""`. Use it when the game wants the session in the room list or reached from the desktop app's Play.
-- **Older servers.** If the server answers SET_ROOM_ACCESS with “bad request”, the host stays in a public room.
-  Once `psnr_pair_room(p)` returns a nonzero ID, check `psnr_pair_code(p)` before showing an invite.
-  If the game requires an invite and the code is empty, call `psnr_pair_close` and explain that the server
-  did not provide an invite code. A numeric ID alone is a public-room fallback.
+- **Across SDK versions.** If invite setup fails, close the pair and explain the failure. Never retry in
+  public mode without a separate player choice. Older kits can stay public if the server answers
+  SET_ROOM_ACCESS with “bad request”. For those builds, even after `psnr_pair_room(p)` returns an ID,
+  require a nonempty `psnr_pair_code(p)` before offering an invite. If it is empty, call `psnr_pair_close`.
 
 The pair is not thread-safe and starts no threads: one thread drives it. `psnr_pair_recv` is also what reads the socket
 once the pair is READY, so call it every frame even when you expect nothing.
