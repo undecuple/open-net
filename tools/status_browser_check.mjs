@@ -60,7 +60,7 @@ try {
   await contrast();
   await screenshot('desktop-dark.png');
   const readmeFrame = await framing.prepareStatusScreenshot({evaluate, viewport});
-  ok(readmeFrame.width === 1000, 'README capture matches the original width');
+  ok(readmeFrame.width === 1280, 'README capture fits the desktop summary row');
   ok(await evaluate("!document.querySelector('#rooms-panel').hidden && !document.querySelector('#boards-panel').hidden"), 'Overview shows both real status tables');
   ok(await evaluate("document.querySelector('#rooms-body').textContent.includes('alice') && document.querySelector('#boards-body').textContent.includes('alice') && document.querySelector('#boards-body').textContent.includes('100')"), 'README capture includes the room and leading score');
   await screenshot('readme-status.png');

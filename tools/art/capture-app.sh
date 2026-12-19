@@ -1,7 +1,7 @@
 #!/bin/sh
 # Takes the in-app screenshots in docs/img/app-*.png: the real desktop app (open-net-app ui) in headless Chromium, driven
 # through its own screens (first run, Host, Play, saved servers with check history and a watched server's rooms, Profile,
-# Home). Two loopback servers run beside it, each holding a room from lab/natcheck.c:
+# Home, companion projects, RecompLauncher and a saved game). Two loopback servers run beside it, each holding a room from lab/natcheck.c:
 #   127.0.0.1:36100 (status page 127.0.0.1:36101): the Play target; alice hosts, and the C client's own test leaves a score.
 #   127.0.0.2:36100 (status page 127.0.0.2:36101, -public-rooms): a saved server the app watches; bob hosts.
 # Everything is synthetic and runs in a private HOME, so no settings or profile of yours are read or written.
@@ -50,6 +50,6 @@ i=0; while [ ! -s "$RUN/link.txt" ] && [ $i -lt 50 ]; do sleep 0.2; i=$((i + 1))
   127.0.0.2:36100 http://127.0.0.2:36101/
 for f in "$RUN"/shots/app-*.png; do
   name=$(basename "$f")
-  shrink "$f" "$ROOT/docs/img/$name" 64
+  shrink "$f" "$ROOT/docs/img/$name" 128
   echo "capture-app: wrote docs/img/$name"
 done

@@ -8,7 +8,14 @@ NIXPKGS=github:NixOS/nixpkgs/1d060086d60cb76a40cf37109f979d88a5bd6396
 # Python and Pillow (the PNG crop and encode) come from a later revision with Pillow 13.0.0; Chromium, Node and the fonts
 # stay on NIXPKGS above, so the browser's rendering does not move with the Pillow bump.
 PYPKGS=github:NixOS/nixpkgs/0067d0dd3efca4bf277a49ca91bafccd7c6a4127
-if [ -n "${ART_PREBUILT_PINS:-}" ]; then
+# Opt in to the local browser for smoke tests on hosts without Nix. System fonts
+# and browser versions can change the rendering, so these captures may differ.
+if [ "${ART_SYSTEM_BROWSER:-}" = 1 ]; then
+  chromium=$(command -v google-chrome || command -v chromium)
+  node=$(command -v node)
+  python=$(command -v python3)
+  "$python" -c 'import PIL'
+elif [ -n "${ART_PREBUILT_PINS:-}" ]; then
   # A capture host with no nix or network at run time (a build container) builds the same packages from the same two
   # revisions ahead of time and names them: ART_CHROMIUM, ART_NODE, ART_PYTHON (bin paths), ART_PCFONTS, ART_DEJAVU (font
   # dirs). It must say which revisions they came from; anything else than the two above is refused.
@@ -25,7 +32,9 @@ else
   pcfonts=$(nix build --no-link --print-out-paths "$NIXPKGS#ultimate-oldschool-pc-font-pack")/share/fonts
   dejavu=$(nix build --no-link --print-out-paths "$NIXPKGS#dejavu_fonts")/share/fonts
 fi
-cat >"$RUN/fonts.conf" <<EOF
+if [ "${ART_SYSTEM_BROWSER:-}" != 1 ]; then
+  capture_fonts="$RUN/fonts.conf"
+  cat >"$RUN/fonts.conf" <<EOF
 <?xml version="1.0"?>
 <!DOCTYPE fontconfig SYSTEM "fonts.dtd">
 <fontconfig>
@@ -35,9 +44,10 @@ cat >"$RUN/fonts.conf" <<EOF
   <config><rescan><int>0</int></rescan></config>
 </fontconfig>
 EOF
-FONTCONFIG_FILE="$RUN/fonts.conf" TZ=UTC LANG=en_US.UTF-8 "$chromium" --headless=new --no-sandbox --disable-gpu \
+fi
+FONTCONFIG_FILE="${capture_fonts:-${FONTCONFIG_FILE:-/etc/fonts/fonts.conf}}" TZ=UTC LANG=en_US.UTF-8 "$chromium" --headless=new --no-sandbox --disable-gpu \
   --hide-scrollbars --font-render-hinting=none --disable-font-subpixel-positioning --force-color-profile=srgb \
-  --remote-debugging-port="$DEBUG_PORT" --user-data-dir="$RUN/chrome" about:blank >"$RUN/chrome.log" 2>&1 &
+  --disable-background-networking --remote-debugging-address=127.0.0.1 --remote-debugging-port="$DEBUG_PORT" --user-data-dir="$RUN/chrome" about:blank >"$RUN/chrome.log" 2>&1 &
 CH=$!
 i=0; while ! curl -sf "http://127.0.0.1:$DEBUG_PORT/json/version" >/dev/null 2>&1 && [ $i -lt 300 ]; do sleep 0.2; i=$((i + 1)); done
 curl -sf "http://127.0.0.1:$DEBUG_PORT/json/version" >/dev/null 2>&1 || { echo "capture: Chromium did not start" >&2; exit 1; }

@@ -9,7 +9,7 @@ import {pinPage} from './pin.mjs';
 const [port, url, out] = process.argv.slice(2);
 const {prepareStatusScreenshot} = createRequire(import.meta.url)('./status-frame.js');
 const c = await connect(Number(port));
-await pinPage(c, 1000, 420);
+await pinPage(c, 1280, 420);
 await c.call('Page.navigate', {url});
 await c.waitFor(`document.readyState === 'complete' && !!document.querySelector('#toolbar') && !document.querySelector('#toolbar').hidden`);
 // The first values on the page come from the server's own HTML; one refresh replaces them with the pinned /api/stats answer.

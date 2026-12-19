@@ -3,7 +3,7 @@
 # The state on the page is real too: the C client's own test (client/test_psnr.c) leaves a leaderboard, and
 # natcheck (lab/natcheck.c) as alice hosts a room and waits, as in the README Example. The page is the server's own HTML.
 #
-# Repeatable output: browser-env.sh takes Chromium, Node, Pillow and the fonts from one pinned nixpkgs revision, and
+# Repeatable output: browser-env.sh takes Chromium, Node, Pillow and the fonts from pinned nixpkgs revisions by default, and
 # pin.mjs freezes the page clock and replaces the measured values (round trips, room ages, uptime) with fixed example
 # values. Two runs on the same machine give byte-identical PNGs; check with:  sh tools/art/capture-status.sh && sha256sum docs/status.png
 # Another machine or CPU may still render a pixel differently, so this image is NOT part of make_art.py --check.
@@ -23,7 +23,7 @@ DEBUG_PORT=9398
 cd "$RUN"
 gcc -std=gnu11 -o natcheck client/psnr.c lab/natcheck.c
 gcc -std=gnu11 -o test_psnr client/psnr.c client/test_psnr.c
-./open-net -http 127.0.0.1:36101 >/dev/null 2>&1 &
+./open-net -addr 127.0.0.1:36100 -http 127.0.0.1:36101 >/dev/null 2>&1 &
 SP=$!
 sleep 1
 ./test_psnr 127.0.0.1 36100 >/dev/null
@@ -32,5 +32,5 @@ AP=$!
 sleep 1
 curl -s http://127.0.0.1:36101/api/stats >/dev/null
 "$node" "$ROOT/tools/art/capture-status.mjs" "$DEBUG_PORT" http://127.0.0.1:36101/ "$RUN/raw.png"
-shrink "$RUN/raw.png" "$ROOT/docs/status.png" 32
+shrink "$RUN/raw.png" "$ROOT/docs/status.png" 128
 echo "capture-status: wrote docs/status.png"

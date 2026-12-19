@@ -34,12 +34,17 @@ const page = async name => { await click(`.navigation [data-page="${name}"]`); a
 
 await pinPage(c, 1280, 1100);
 await c.call('Page.enable'); await c.call('Page.navigate', {url: link});
-await c.waitFor(`!!document.querySelector('#welcome') && !document.querySelector('#welcome').hidden`);
+await c.waitFor(`document.querySelector('#wizard')?.open && !document.querySelector('#wizard-choice').hidden`);
 await idle();
 await shot('app-welcome');
 
-await click('[data-role="both"]');
-await c.waitFor(`!document.querySelector('#setup').hidden`);
+await fill('#wizard-mode', 'both');
+await click('#wizard-next');
+await c.waitFor(`!document.querySelector('#wizard-server').hidden`);
+await idle();
+await click('#wizard-skip');
+await c.waitFor(`!document.querySelector('#wizard').open && !document.querySelector('#setup').hidden`);
+await idle();
 await click('#setup-skip');
 await c.waitFor(`!document.querySelector('#workspace').hidden`);
 await idle();
@@ -91,4 +96,34 @@ await shot('app-profile');
 
 await page('home');
 await shot('app-overview');
+await click('#home-projects');
+await c.waitFor(`document.querySelector('#projects-dialog').open`);
+await shot('app-projects');
+await click('#projects-rl');
+await c.waitFor(`document.querySelector('#rl-dialog').open`);
+await fill('#rl-catalog', 'open-net-demo');
+await fill('#rl-server', playAddr);
+await c.waitFor(`document.querySelector('#rl-launch').getAttribute('href') === 'recomplauncher://launch/open-net-demo'`);
+await shot('app-launcher');
+await click('#rl-close');
+if (await c.evaluate(`document.querySelector('#projects-dialog').open`)) await click('#projects-close');
+
+// Save a game and check its server. Capturing this view never starts the program.
+await page('play');
+await fill('#game-name', 'Network demo');
+await c.evaluate(`{const select = document.querySelector('#game-server');
+  select.value = [...select.options].find(o => o.textContent.includes('Alice test server')).value;
+  select.dispatchEvent(new Event('change', {bubbles: true}));}`);
+await fill('#game-title-id', 'NPWR00001_00');
+await fill('#game-launch', 'recomp');
+await c.evaluate(`document.querySelector('#game-launch').dispatchEvent(new Event('change', {bubbles: true}))`);
+await fill('#game-launcher', process.env.ART_LAUNCHER || '/opt/recomplauncher/recomplauncher');
+await fill('#game-catalog', 'open-net-demo');
+await c.evaluate(`document.querySelector('#games-form').requestSubmit()`);
+await c.waitFor(`!document.querySelector('#page-game').hidden && document.querySelector('#game-play').textContent === 'Play via RecompLauncher'`);
+await idle();
+await click('#game-check');
+await idle();
+await c.waitFor(`document.querySelector('#game-status').textContent.includes('Reachable')`);
+await shot('app-game');
 process.exit(0);

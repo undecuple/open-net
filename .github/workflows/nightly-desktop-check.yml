@@ -7,8 +7,8 @@ on:
 permissions:
   contents: read
 jobs:
-  loopback:
-    if: github.event.before == '1ae1abc549a35724b03b731870c794b1bf871292'
+  desktop:
+    if: github.event.before == '63d91a7a312fa43ebab8bd2d592a965973a398c3'
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     steps:
@@ -19,53 +19,123 @@ jobs:
         with:
           go-version: '1.26'
           cache: false
-      - name: Build the app and connect the SDK to a local server
+      - name: Prepare a disposable desktop
         run: |
-          set -eu
-          dir=$(mktemp -d)
-          go build -o "$dir/open-net" ./server
-          go build -C app -mod=readonly -o "$dir/open-net-app" ./cmd/open-net-app
-          gcc -std=gnu11 -o "$dir/check" client/psnr.c client/test_psnr.c
-          "$dir/open-net" -addr 127.0.0.1:36100 -http 127.0.0.1:36101 >"$dir/server.log" 2>&1 &
-          server=$!
-          trap 'kill "$server" 2>/dev/null || true' EXIT
-          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:36101/healthz >/dev/null
-          "$dir/check" 127.0.0.1 36100
-          curl -fsS http://127.0.0.1:36101/api/stats | python3 -c 'import json,sys; data=json.load(sys.stdin); assert any(b["leader"]=="alice" and b["best"]==100 for b in data["boards"])'
-          python3 -m unittest -v tools.test_client_cmake
-      - name: Check the server
-        if: success() || failure()
-        run: |
-          test -z "$(gofmt -l server)"
-          go vet ./...
-          go test -race -count=1 ./...
-      - name: Check desktop launch, host and client
-        if: success() || failure()
-        working-directory: app
-        run: |
-          test -z "$(gofmt -l .)"
-          go mod verify
-          go vet -mod=readonly ./...
-          go test -mod=readonly -race -count=1 ./...
-  window:
-    if: github.event.before == '1ae1abc549a35724b03b731870c794b1bf871292'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
-        with:
-          go-version: '1.26'
-          cache: false
-      - name: Build production desktop components and test the native window
-        run: |
+          mkdir captures
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libgtk-3-dev xvfb xauth xdotool wmctrl openbox
-          rustup toolchain install 1.99.1 --profile minimal
-          dir=$(mktemp -d)
-          CGO_ENABLED=0 go build -C app -mod=readonly -o "$dir/open-net-app" ./cmd/open-net-app
-          (cd app/shell && cargo +1.99.1 test --locked && cargo +1.99.1 build --locked)
-          cp app/shell/target/debug/open-net-shell "$dir/"
-          xvfb-run -a sh scripts/test-shell-window.sh "$dir"
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-0 libayatana-appindicator3-1 xvfb xauth xdotool dbus-x11
+          python3 -m pip install 'pillow==12.2.0'
+          google-chrome --version
+          node --version
+          echo "ART_SYSTEM_BROWSER=1" >> "$GITHUB_ENV"
+      - name: Capture the live status page with a room and score
+        run: |
+          sh tools/art/capture-status.sh
+          cp docs/status.png captures/
+      - name: Test server themes, keyboard navigation and layout
+        if: success() || failure()
+        run: |
+          RUN=$(mktemp -d)
+          DEBUG_PORT=9401
+          . tools/art/browser-env.sh
+          OPEN_NET_STATUS_BROWSER_READY="$RUN/ready" go test -count=1 -run '^TestStatusBrowserFixture$' ./server >"$RUN/test.log" 2>&1 &
+          gp=$!
+          trap 'kill "$CH" "$gp" 2>/dev/null || true' EXIT
+          for i in {1..240}; do test ! -s "$RUN/ready" || break; sleep .25; done
+          test -s "$RUN/ready"
+          "$node" tools/status_browser_check.mjs "$DEBUG_PORT" "$(cat "$RUN/ready")/?token=synthetic-status-token" "$RUN/test-out"
+          rm "$RUN/ready"
+          wait "$gp"
+      - name: Prepare the pinned Linux launcher and a local SDK test game
+        if: success() || failure()
+        run: |
+          FIXTURE=$(mktemp -d "$HOME/fixture-XXXXXX")
+          export FIXTURE
+          curl -fsSL --retry 3 -o "$FIXTURE/recomp.deb" https://github.com/elripalda/RecompLauncher/releases/download/v0.95.0-beta.2/RecompLauncher_0.95.0-beta.2_amd64.deb
+          echo "c4820fe7f49ab39c790928e0471a4ef90053155a0820bbe84ab8a9f7ded88705  $FIXTURE/recomp.deb" | sha256sum -c --status
+          dpkg-deb -x "$FIXTURE/recomp.deb" "$FIXTURE/pkg"
+          launcher=$(find "$FIXTURE/pkg/usr/bin" -type f -iname '*recomp*' -executable -print -quit)
+          test -x "$launcher"
+          mkdir "$FIXTURE/game" "$FIXTURE/data"
+          cp "$launcher" "$FIXTURE/recomplauncher"
+          touch "$FIXTURE/portable"
+          if ldd "$FIXTURE/recomplauncher" | grep 'not found'; then exit 1; fi
+          python3 - <<'PY'
+          import json,os,pathlib
+          f=pathlib.Path(os.environ['FIXTURE'])
+          game={'id':'open-net-demo','name':'Network demo','path':str(f/'game'),'exe':'check','tag':'local','mode':'own','local':True,'setup_checked':True,'exe_rules':22,'args':''}
+          (f/'data/library.json').write_text(json.dumps({'format':4,'installed':{game['id']:game},'settings':{'check_updates':False,'discord':False}}))
+          PY
+          cat > "$FIXTURE/check.c" <<'C'
+          #include <stdio.h>
+          #include <stdlib.h>
+          #include <string.h>
+          #include <unistd.h>
+          #include "psnr.h"
+          static int eq(const char *k,const char *v){const char *s=getenv(k);return s&&!strcmp(s,v);}
+          int main(void){
+            uint32_t uid=0;
+            uint8_t ip[4]={0};
+            FILE *out=fopen(MARK,"a");
+            if(!out)return 2;
+            int launcher=eq("RECOMPLAUNCHER","1")&&getenv("RECOMPLAUNCHER_VERSION")!=NULL;
+            int server=eq("PSNR_SERVER","127.0.0.1:36100"), title=eq("PSNR_TITLE","NPWR00001_00");
+            psnr_client *p=server&&title?psnr_connect("127.0.0.1",36100,getenv("PSNR_TITLE"),"probe",0,&uid,ip):NULL;
+            int live=p!=NULL&&uid!=0;
+            if(p)psnr_close(p);
+            fprintf(out,"launcher=%d server=%d title=%d clean=%d live=%d\n",launcher,server,title,getenv("PSNR_ROOM")==NULL,live);
+            fclose(out);
+            sleep(2);
+            return live?0:1;
+          }
+          C
+          gcc -std=gnu11 -Iclient -DMARK="\"$FIXTURE/result\"" "$FIXTURE/check.c" client/psnr.c -o "$FIXTURE/game/check"
+          echo "FIXTURE=$FIXTURE" >> "$GITHUB_ENV"
+          echo "ART_LAUNCHER=$FIXTURE/recomplauncher" >> "$GITHUB_ENV"
+      - name: Drive the desktop, verify Cancel, then launch the test game
+        if: success() || failure()
+        run: |
+          rm -f docs/img/app-*.png
+          if test -n "$FIXTURE"; then
+            # Extend the capture driver on this disposable runner only. No user programs or profiles.
+            sed -i '/^process.exit(0);$/d' tools/art/capture-app.mjs
+            cat >> tools/art/capture-app.mjs <<'JS'
+          const marker = process.env.FIXTURE + '/result';
+          const result = () => readFile(marker, 'utf8').catch(() => '');
+          try {
+            await click('#game-play');
+            await c.waitFor("document.querySelector('#confirm-dialog').open");
+            await click('#confirm-dialog button[value=cancel]');
+            await idle();
+            await new Promise(r => setTimeout(r, 1200));
+            if (await result()) throw Error('Cancel launched a game');
+            console.log('Cancel kept the test game closed');
+            await click('#game-play');
+            await c.waitFor("document.querySelector('#confirm-dialog').open");
+            await click('#confirm-accept');
+            await idle();
+            for (let i=0; i<100 && !(await result()); i++) await new Promise(r => setTimeout(r, 300));
+            const line = await result();
+            if (line.trim() !== 'launcher=1 server=1 title=1 clean=1 live=1') throw Error('Game handoff incomplete');
+            console.log('Confirmed the launcher identity, title and server, absent room, and SDK HELLO');
+          } catch (err) {
+            console.log('Handoff problem:', err.message.startsWith('Timed out:') ? err.message : 'Missing or incorrect launch result');
+            const msg = await c.evaluate("document.querySelector('#error')?.textContent || ''");
+            console.log('Checks:', ['permission','exist','password','writable','path','title','changed','directory'].filter(k=>msg.toLowerCase().includes(k)));
+          }
+          process.exit(0);
+          JS
+          fi
+          GDK_BACKEND=x11 WEBKIT_DISABLE_DMABUF_RENDERER=1 dbus-run-session -- xvfb-run -a sh tools/art/capture-app.sh
+          cp docs/img/app-*.png captures/
+          test -n "$FIXTURE"
+          if test -e "$FIXTURE/result"; then grep -E '^launcher=[01] server=[01] title=[01] clean=[01] live=[01]$' "$FIXTURE/result"; fi
+          test "$(cat "$FIXTURE/result" 2>/dev/null)" = 'launcher=1 server=1 title=1 clean=1 live=1'
+      - name: Save only the synthetic illustrations
+        if: success() || failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: nightly-screens
+          path: captures/*.png
+          if-no-files-found: error
+          retention-days: 1
