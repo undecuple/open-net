@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "host.hpp"
+#include "../pair/room_snapshot.hpp"
 #include <cmath>
 #include <cstdio>
 #include <vector>
@@ -288,11 +289,13 @@ void enter_invite(Pad& pad, const std::string& code)
     pad.tap(a);
 }
 
-void live(Host& host, Pad& pad)
+void live(Host& host, Pad& pad, bool relay)
 {
     // Separate simulated games. Each menu drives its game's sole room handle.
-    Game owner("OverlayHost", PSNR_ROOM_RELAY_ONLY);
-    Game guest("OverlayGuest", PSNR_ROOM_RELAY_ONLY, 2);
+    const int mode = relay ? PSNR_ROOM_RELAY_ONLY : PSNR_ROOM_DIRECT_ONLY;
+    const std::uint64_t session = relay ? 5 : 0;
+    Game owner(relay ? "RelayHost" : "DirectHost", mode, session);
+    Game guest(relay ? "RelayGuest" : "DirectGuest", mode, session + 2);
     auto& menu = host.overlay;
     auto wait = [&](Game& game, auto ready) {
         const auto end = SDL_GetTicks64() + 9000;
@@ -324,10 +327,16 @@ void live(Host& host, Pad& pad)
     enter_invite(pad, owner.state().invite);
     apply(guest, Action::join_code);
     wait(guest, [&] { return owner.linked && guest.linked; });
-    check(menu.visible() && contains(host, "Relay") && contains(host, "Host"), "live roster");
-    check(owner.send_ping(), "send game packet");
-    wait(guest, [&] { return guest.received; });
-    check(menu.visible(), "overlay dismissed during game traffic");
+    check(menu.visible() && contains(host, relay ? "Relay" : "Direct") && contains(host, "Host"), "live roster");
+    capture_frame(host); // Check actual roster pixels without exporting a live frame.
+    for (bool visible : {true, false}) {
+        if (!visible) pad.tap(b);
+        guest.received = false;
+        check(owner.send_ping(), "send game packet");
+        wait(guest, [&] { return guest.received; });
+        check(menu.visible() == visible, "game traffic changed overlay visibility");
+    }
+    pad.tap(start);
     pad.tap(down);
     pad.tap(a);
     pad.tap(down);
@@ -335,8 +344,9 @@ void live(Host& host, Pad& pad)
     apply(guest, Action::leave);
     wait(guest, [&] { return owner.state().room.count == 0; });
     check(focused(host) == "Host a room", "live leave");
-    std::puts("PASS loopback host, controller invite join, relay roster, game packet, confirmed leave");
-
+    pad.tap(b);
+    std::printf("PASS %s loopback host, controller invite join, roster, visible and hidden game packets, confirmed leave\n",
+        relay ? "relay" : "direct");
 }
 
 } // namespace
@@ -351,7 +361,8 @@ void test(Host& host)
     RoomOverlay fresh(host.context, "room.rml");
     Host playing{host.window, host.renderer, host.backend, host.context, fresh};
     Pad live_pad(playing);
-    live(playing, live_pad);
+    live(playing, live_pad, false);
+    live(playing, live_pad, true);
     live_pad.detach();
     std::printf("SDL consumed %d presses, %d releases, %d stick movements\n",
         host.presses + playing.presses, host.releases + playing.releases, host.axes + playing.axes);

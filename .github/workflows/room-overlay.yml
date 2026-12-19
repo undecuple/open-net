@@ -7,6 +7,7 @@ on:
       - 'client/overlay/**'
       - 'client/examples/room-overlay/**'
       - 'client/room_snapshot.hpp'
+      - 'client/examples/pair/room_snapshot.hpp'
       - 'client/psnr*'
       - 'client/CMakeLists.txt'
   workflow_dispatch:
@@ -42,7 +43,7 @@ jobs:
             -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS_RELEASE="-O1 -DNDEBUG"
           cmake --build "$RUNNER_TEMP/overlay" --target room-overlay --parallel 4
           go build -o "$RUNNER_TEMP/open-net" ./server
-      - name: Exercise SDL controller events, rendered pixels and a relayed game packet
+      - name: Exercise SDL controller events, rendered pixels and direct and relay game packets
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
           SDL_RENDER_DRIVER: opengl

@@ -93,6 +93,6 @@ With the dev server running and no physical controller attached, run
 [Linux check](../../.github/workflows/room-overlay.yml) uses Xvfb and software OpenGL.
 It drives an SDL virtual game controller through the event queue, reads back pixels before
 presentation and checks selection, focus restoration, resize, invite editing, stale state,
-disconnect and confirmed leave. The live pass connects two local players and delivers a
-game packet through the relay with the overlay visible. Only synthetic frames are saved.
+disconnect and confirmed leave. The live passes connect two local players on direct and
+forced relay paths. Each delivers a game packet with the menu open and again after closing it. Only synthetic frames are saved.
 Physical controllers and the target game's own renderer still require a port-specific smoke test.

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
-#include "room_snapshot.hpp"
+#include "../room_snapshot.hpp"
 
 #include <array>
 #include <optional>

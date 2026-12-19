@@ -60,3 +60,10 @@ inline Snapshot capture(const psnr_room_kit* room, std::uint64_t session)
 }
 
 } // namespace open_net::rooms
+
+// A consumer of the original example may put client/ first on its include path.
+namespace open_net_demo {
+using open_net::rooms::Peer;
+using open_net::rooms::Snapshot;
+using open_net::rooms::capture;
+}
