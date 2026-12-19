@@ -282,3 +282,29 @@ func TestPublicRoomsRequiresStatusListener(t *testing.T) {
 		})
 	}
 }
+
+func TestStatusRequiresTokenBeforeStartup(t *testing.T) {
+	for _, c := range []struct {
+		name, args string
+		env        []string
+	}{
+		{"flag", "-http=:0", nil},
+		{"environment", "", []string{"OPEN_NET_HTTP=[::]:0"}},
+		{"public feed", "-public-rooms", []string{"OPEN_NET_HTTP=0.0.0.0:0"}},
+		{"empty override", "-http-token=", []string{"OPEN_NET_HTTP=:0", "OPEN_NET_HTTP_TOKEN=hidden-test-value"}},
+		{"blank", "-http=:0", []string{"OPEN_NET_HTTP_TOKEN=  "}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestMainProcess$")
+			cmd.Env = append(cleanEnv(), "OPEN_NET_TEST_MAIN=1", "OPEN_NET_TEST_ARGS="+c.args, "OPEN_NET_ADDR=127.0.0.1:0")
+			cmd.Env = append(cmd.Env, c.env...)
+			out, err := cmd.CombinedOutput()
+			exit, ok := err.(*exec.ExitError)
+			if !ok || exit.ExitCode() != 1 || !strings.Contains(string(out), "-http-token") || strings.Contains(string(out), "msg=started") || strings.Contains(string(out), "hidden-test-value") {
+				t.Errorf("expected a redacted startup refusal, got %v", err)
+			}
+		})
+	}
+}

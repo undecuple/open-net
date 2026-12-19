@@ -394,7 +394,7 @@ def build_data(root):
     if game:
         points.append(f"Game connection and address probes: `{game}`, TCP and UDP, open to every player.")
     if web:
-        points.append(f"Status page: `{web}`, for the host only; it lists every online ID.")
+        points.append(f"Status page: `{web}`, for the host only; it shows public-room members and leaderboard leaders.")
     points.append("Each player's P2P port (UDP and TCP) must be reachable by the other players; the game opens it.")
     return {
         "version": version,

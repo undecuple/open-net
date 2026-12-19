@@ -62,7 +62,7 @@ Each row pairs a command-line flag with its environment variable. See
 | `-udp-addr` | `OPEN_NET_UDP_ADDR` | `-addr` | UDP address for game clients, if different |
 | `-xlive` | `OPEN_NET_XLIVE` | none (off) | TCP address of the optional xlive session listener for Xbox 360 recomps, for example `:36000`; sessions count as rooms, no game traffic is carried ([docs/xlive.md](xlive.md)) |
 | `-http` | `OPEN_NET_HTTP` | none (off) | Status page, `/api/stats`, `/api/rooms` (with `-public-rooms`), `/metrics` (with `-metrics`) and `/healthz` on this address, for example `127.0.0.1:36101` |
-| `-http-token` | `OPEN_NET_HTTP_TOKEN` | none | Token the status page requires (`Authorization: Bearer`, or `?token=`) |
+| `-http-token` | `OPEN_NET_HTTP_TOKEN` | none | Required outside loopback. Send `Authorization: Bearer` or `?token=` |
 | `-public-rooms` | `OPEN_NET_PUBLIC_ROOMS` | off | Serve `/api/rooms` without a token, including public-room members' online IDs. Requires `-http`. |
 | `-metrics` | `OPEN_NET_METRICS` | off | Serve `/metrics` in the Prometheus text format, behind `-http-token` like `/api/stats`: aggregate counts only, no names, addresses, rooms or tokens. Requires `-http` |
 | `-admin` | `OPEN_NET_ADMIN` | none (off) | **Experimental.** An admin API on its own address; needs `-admin-read-token-file`, and an address that is not loopback also needs `-admin-tls-cert` and `-admin-tls-key` ([admin-api.md](admin-api.md)) |
@@ -118,7 +118,7 @@ Each row pairs a command-line flag with its environment variable. See
 - `-tcp-addr`, `-udp-addr` — Give TCP or UDP its own address (a different port, or one interface). Unset, each takes `-addr`.
 - `-xlive` — A TCP address for the optional xlive session listener, for Xbox 360 recomps built for the xlive protocol (`OPEN_NET_XLIVE`, for example `:36000`, the protocol's port). Its sessions count as rooms and its connections in the connection limits; it carries no game traffic and has no sign-in. See [xlive](xlive.md).
 - `-http` — Status page, `/api/stats`, `/api/rooms` (with `-public-rooms`), `/metrics` (with `-metrics`) and `/healthz` on this address, for example `127.0.0.1:36101`. Unset or empty, none of them is served.
-- `-http-token` — Require this token on the status page, as `Authorization: Bearer <token>` or `?token=<token>`. Set it whenever `-http` is not on localhost; the server logs a warning if it is not.
+- `-http-token` — Require this token on the status page, as `Authorization: Bearer <token>` or `?token=<token>`. Current source refuses to start without a token if the bind may be reachable beyond loopback. This includes wildcard addresses, LAN addresses and hostnames other than `localhost`. Without a token, `localhost` binds to `127.0.0.1`. For IPv6 use `[::1]:36101`. A whitespace-only token is invalid. Older builds may only warn. Prefer the header for scripts because URLs can appear in logs and browser history.
 - `-public-rooms` — Serve `/api/rooms` without a token (`OPEN_NET_PUBLIC_ROOMS=true`). Requires `-http`. Anyone who can reach it sees the online IDs of public-room members.
 - `-metrics` — Serve `/metrics` in the Prometheus text format (`OPEN_NET_METRICS=true`) on the `-http` listener, behind `-http-token` exactly like `/api/stats`. Requires `-http`. Aggregate counts only; see [Metrics](#metrics).
 
@@ -486,7 +486,7 @@ relay streams and their existing idle/write limits.
 | Port | Proto | Open to |
 |---|---|---|
 | 36100 | TCP and UDP | every player (the only port the server needs reachable). UDP carries the players' address probes. |
-| 36101 | TCP | you, and only when `-http` is set. It lists every player's online ID and has no auth unless `-http-token` is set. Keep it on localhost or a LAN, not the internet. |
+| 36101 | TCP | you, and only when `-http` is set. The page shows public-room members and leaderboard leaders. Keep it private. Set `-http-token` even on loopback on shared hosts. |
 | each player's P2P port (3658 unless `PS3_NET_P2P_PORT` says otherwise) | UDP and TCP | the other players. The game opens this port itself; titles use both (Simpsons Arcade sends its game setup over TCP). |
 
 Players on the same LAN or tailnet need nothing forwarded. Across the internet,

@@ -364,7 +364,29 @@ func gameBefore(nameA, labelA, nameB, labelB string) bool {
 	return labelA < labelB
 }
 
-// reachable reports whether an -http address listens beyond this machine.
+// checkedStatusAddr runs before opening the store or starting any listener.
+// Pin the tokenless localhost shortcut to loopback so the eventual bind cannot
+// resolve a host name differently. -public-rooms only relaxes one route.
+func checkedStatusAddr(addr, token string) (string, error) {
+	if addr == "" {
+		return addr, nil
+	}
+	if token != "" {
+		if strings.TrimSpace(token) == "" {
+			return "", fmt.Errorf("-http-token must not be blank")
+		}
+		return addr, nil
+	}
+	if reachable(addr) {
+		return "", fmt.Errorf("-http outside loopback requires -http-token or OPEN_NET_HTTP_TOKEN")
+	}
+	if host, port, err := net.SplitHostPort(addr); err == nil && host == "localhost" {
+		return net.JoinHostPort("127.0.0.1", port), nil
+	}
+	return addr, nil
+}
+
+// reachable reports whether a configured address may listen beyond this machine.
 func reachable(addr string) bool {
 	host, _, err := net.SplitHostPort(addr)
 	if err != nil {

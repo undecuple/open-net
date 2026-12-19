@@ -26,8 +26,8 @@ ID, title communication ID, label, size, age and the online IDs of its members. 
 leaderboards and none of the limits or counters that `/api/stats` carries. Invite-only rooms are left out.
 [Public rooms feed](api.md#public-rooms)
 
-Leaving `-http-token` unset also lets players watch, and app builds that only read `/api/stats` need it. Do not do this on
-a public server. Without a token, anyone who can reach the status listener reads the whole status page and `/api/stats`:
+Keep the token even if an older app can only read `/api/stats`. Update that app to use the public feed.
+Current source requires a token outside loopback. On loopback without a token, every local user can read
 each member's reported ping (`rtt_ms`), the leaderboard leaders and best scores, the server's uptime, limits, title rules
 and refusal and drop counters, and `/healthz`. The [fail2ban status-token jail](fail2ban.md) then has nothing to catch.
 

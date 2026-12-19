@@ -13,7 +13,11 @@ and on Compose v1.
 ```sh
 # 1. The status-page token goes in a file next to the compose file, not in the compose file. Keep it out of git.
 # openssl is assumed; any 64 random hex characters will do.
-( umask 077; printf 'OPEN_NET_HTTP_TOKEN=%s\n' "$(openssl rand -hex 32)" > docker/open-net.public.env )
+( umask 077
+  set -C
+  token=$(openssl rand -hex 32) && test -n "$token" &&
+    printf 'OPEN_NET_HTTP_TOKEN=%s\n' "$token" > docker/open-net.public.env
+)
 
 # 2. Build and start (from the repository root).
 docker compose -f docker/docker-compose.public.yml up -d --build
@@ -47,8 +51,8 @@ Every setting has a short comment in the file. This is the reason for each.
 | `OPEN_NET_LOG_FORMAT` | `json` | One line per event for tools. |
 | `OPEN_NET_LOG_LEVEL` | `info` | Connects, hellos and disconnects. `warn` would hide them. |
 | `OPEN_NET_ADDR` | `:36100` | The only port players need, for TCP and UDP. |
-| `OPEN_NET_HTTP` | `0.0.0.0:36101` inside the container | The status page lists every online ID. It must listen on all interfaces inside the container to be published, and the `ports` line puts it on the host's `127.0.0.1` only. |
-| `OPEN_NET_HTTP_TOKEN` | from `open-net.public.env` | It keeps other local users and other containers on the network out. The server has no `-http-token-file`, so the token is an environment variable, kept out of the compose file and out of git. |
+| `OPEN_NET_HTTP` | `0.0.0.0:36101` inside the container | The page names public-room members and leaderboard leaders. It must listen on all interfaces inside the container to be published, and the `ports` line puts it on the host's `127.0.0.1` only. |
+| `OPEN_NET_HTTP_TOKEN` | from `open-net.public.env` | Required at startup for the container’s wildcard bind, even with the host port on loopback. Check for an empty file or token if startup fails. The server has no `-http-token-file`, so the token is an environment variable, kept out of the compose file and out of git. |
 | `ports` | `36100` tcp and udp; `127.0.0.1:36101` | Nothing else is published: no admin API, no Medius port. |
 | `OPEN_NET_RELAY` | `false` | The relay uses your host's bandwidth. To turn it on, set `OPEN_NET_RELAY_RATE_TOTAL` below your uplink or what your transfer allowance can carry, and keep `OPEN_NET_RELAY_RATE` (1 MiB/s per stream direction and per player's datagrams by default); the commented lines in the file show both. |
 | `OPEN_NET_DISCOVER` | `false` | LAN discovery has no use on the internet. |
