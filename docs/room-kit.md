@@ -81,6 +81,28 @@ The links are independent: with four members one pair may be DIRECT while anothe
 side has seen the other's hello, as in the pair kit. A link that cannot come up (direct only, with a failed punch) stays
 CONNECTING and keeps trying; the room itself does not fail for it.
 
+**Displaying the roster in a game menu.** The optional
+[C++17 snapshot example](../client/examples/pair/room_snapshot.hpp) reads the room your game already owns.
+A second connection with the same player name and address can replace the first one. Keep the game's
+network loop running while the menu is open or hidden.
+
+```cpp
+#include "room_snapshot.hpp"
+
+// Run on the thread that owns the room, after handling game packets and events.
+const auto roster = open_net_demo::capture(room, session);
+```
+
+Add `client/` and `client/examples/pair/` to the include path. Link the usual room kit. The example has no
+renderer dependency. For a menu on another thread, pass the copy through a synchronised queue. Keep the
+room handle on the network thread. Increment the game's session number when leaving or reconnecting and
+ignore copies from older sessions. Pass `nullptr` with the new number to publish an idle, empty roster.
+
+`roster.count` counts other players. Key each row by `roster.peers[i].id` within the session since a departure can
+change the array order. Show the path per player and leave latency blank while `rtt_ms` is negative. The
+snapshot omits player names, addresses and invite codes. Run `go test -v ./server -run '^TestCClientRoomSnapshot$'`
+on Linux with C and C++17 compilers to check direct and relayed play on loopback.
+
 ## Events
 
 Events are polled with `psnr_room_next_event`, in the order they happened, and stay readable after the room has FAILED. At most 128

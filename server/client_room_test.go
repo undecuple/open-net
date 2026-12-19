@@ -100,3 +100,41 @@ func TestCClientRoom(t *testing.T) {
 		time.Sleep(time.Millisecond)
 	}
 }
+
+// TestCClientRoomSnapshot keeps the optional C++ menu example on the same C ABI
+// as games. Only this example needs a C++ compiler.
+func TestCClientRoomSnapshot(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the example test uses POSIX compiler flags")
+	}
+	cc := nativeCC(t, "client/test_room_snapshot.cpp")
+	cxx, err := exec.LookPath("c++")
+	if err != nil {
+		t.Skip("no C++ compiler for the optional room snapshot example")
+	}
+	dir := t.TempDir()
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	exe := filepath.Join(dir, "test_room_snapshot")
+	args := []string{"-std=c++17", "-Wall", "-Wextra", "-pthread", "-I../client", "../client/test_room_snapshot.cpp"}
+	for _, src := range []string{"psnr", "psnr_peer", "psnr_room"} {
+		obj := filepath.Join(dir, src+".o")
+		cmd := exec.CommandContext(ctx, cc, "-std=gnu11", "-c", "../client/"+src+".c", "-o", obj)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("compile %s: %v\n%s", src, err, out)
+		}
+		args = append(args, obj)
+	}
+	if out, err := exec.CommandContext(ctx, cxx, append(args, "-o", exe)...).CombinedOutput(); err != nil {
+		t.Fatalf("build room snapshot test: %v\n%s", err, out)
+	}
+	_, addr := startTCPUDPWith(t, func(s *Server) { s.relay = true })
+	_, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := exec.CommandContext(ctx, exe, port).CombinedOutput()
+	if err != nil || !strings.Contains(string(out), "direct snapshot passed") || !strings.Contains(string(out), "relay snapshot passed") {
+		t.Fatalf("room snapshot: %v (context %v)\n%s", err, ctx.Err(), out)
+	}
+}
