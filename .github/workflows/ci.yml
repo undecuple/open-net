@@ -50,6 +50,7 @@ jobs:
           --require github.com/sp00nznet/psnr/server:TestReleaseAssetListsAgree
           --require github.com/sp00nznet/psnr/server:TestReleaseCheckWorkflow
           --require github.com/sp00nznet/psnr/server:TestCClientAuth
+          --require github.com/sp00nznet/psnr/server:TestPythonClientAuthRelay
           --require github.com/sp00nznet/psnr/server:TestCClientCall
           --require github.com/sp00nznet/psnr/server:TestCClientEnv
           --require github.com/sp00nznet/psnr/server:TestCClientHardening
