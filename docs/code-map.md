@@ -156,7 +156,7 @@ sits behind one mutex (`Server.mu`, `server/server.go:90`); the score store has 
   one stb-style header, not checked in) and takes `--check FILE`; tested by `tools/test_single_header.py`.
 - `tools/art/`: `capture.sh` records the transcripts in `docs/art/transcripts/` from a loopback run; `capture-app.sh`,
   `capture-status.sh` (with `capture-app.mjs`, `capture-status.mjs`, `pin.mjs`, `status-frame.js`, `browser-env.sh`)
-  take the app and status page screenshots. `screens.sh` compares two fresh runs of the views in `screens.txt` using the pinned renderer.
+  take the app and status page screenshots. `tools/capture.test.js` checks when frames are stable. `screens.sh` compares two fresh runs of the views in `screens.txt` using the pinned renderer.
 - `tools/art/ui.py` embeds `controls.css`, the palette and symbols in both interfaces. It draws the Linux,
   AppImage and window icons and the README divider. `tools/art/test_ui.py` checks the generated resources.
 - `site/` holds the hand-written front end (`terminal.js`, `action.js`, `discuss.js`, `nav.js`, `style.css`).

@@ -9,7 +9,7 @@
 import {mkdir, readFile, writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {connect} from '../site_browser_cdp.mjs';
-import {pinPage} from './pin.mjs';
+import {pinPage, stablePNG} from './pin.mjs';
 
 const [port, linkFile, outDir, gameAddr, playAddr, statusUrl, watchAddr, watchStatusUrl] = process.argv.slice(2);
 await mkdir(outDir, {recursive: true});
@@ -37,7 +37,7 @@ const shot = async name => {
   // Reset both before waiting for the final layout and paint.
   await c.evaluate(`window.scrollTo(0, 0); document.querySelector('.sidebar').scrollTop = 0`);
   await settle();
-  await c.screenshot(resolve(outDir, name + '.png'));
+  await writeFile(resolve(outDir, name + '.png'), await stablePNG(c, name));
   console.log('wrote', name + '.png');
 };
 // One area of the page, from the top of the first element to the bottom of the last, full width of the content column.
@@ -46,8 +46,7 @@ const shotOf = async (name, first, last = first) => {
   const box = await c.evaluate(`(() => { const a = document.querySelector(${JSON.stringify(first)}).getBoundingClientRect(),
     b = document.querySelector(${JSON.stringify(last)}).getBoundingClientRect(), y = window.scrollY, pad = ${first === last ? 3 : 16};
     return {x: Math.floor(Math.min(a.left, b.left)) - pad, y: Math.floor(a.top + y) - pad, width: Math.ceil(Math.max(a.right, b.right) - Math.min(a.left, b.left)) + 2 * pad, height: Math.ceil(b.bottom - a.top) + 2 * pad}; })()`);
-  const r = await c.call('Page.captureScreenshot', {format: 'png', captureBeyondViewport: true, clip: {...box, scale: 1}});
-  await writeFile(resolve(outDir, name + '.png'), Buffer.from(r.data, 'base64'));
+  await writeFile(resolve(outDir, name + '.png'), await stablePNG(c, name, {...box, scale: 1}));
   console.log('wrote', name + '.png');
 };
 const resize = (width, height) => c.call('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: 1, mobile: false});

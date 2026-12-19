@@ -1146,7 +1146,9 @@ th{
 #wizard .actions:last-child{margin-top:1rem}
 #wizard .panel{margin:1rem 0}
 #nav-servers-title{padding:0}
-.navigation .nav-label button{font-weight:600;color:var(--text);font-size:inherit}
+/* Give the label and its larger chevron the same line box so changing
+   the active page cannot shift the text a pixel in the 44px control. */
+.navigation .nav-label button{font-weight:600;color:var(--text);font-size:inherit;line-height:1.25rem}
 .navigation .nav-label button::after{content:"›";margin-left:auto;font-size:1.15rem}
 .navigation .nav-label{color:var(--text)}
 .navigation .nav-label button[aria-current="page"]{color:var(--accent)}
