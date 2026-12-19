@@ -1,0 +1,370 @@
+// SPDX-License-Identifier: MIT
+#include "host.hpp"
+#include "../pair/room_snapshot.hpp"
+#include <cmath>
+#include <cstdio>
+#include <vector>
+
+namespace sample {
+namespace {
+
+void check(bool ok, const char* message)
+{
+    if (!ok) throw std::runtime_error(message);
+}
+
+struct Pad {
+    Host& host;
+    int index;
+    SDL_Joystick* stick;
+
+    explicit Pad(Host& h) : host(h)
+    {
+        index = SDL_JoystickAttachVirtual(SDL_JOYSTICK_TYPE_GAMECONTROLLER,
+            SDL_CONTROLLER_AXIS_MAX, SDL_CONTROLLER_BUTTON_MAX, 0);
+        check(index >= 0, "SDL attach virtual controller");
+        host.poll();
+        check(host.pad && SDL_GameControllerGetJoystick(host.pad) == SDL_JoystickFromInstanceID(
+            SDL_JoystickGetDeviceInstanceID(index)), "SDL controller device added");
+        stick = SDL_GameControllerGetJoystick(host.pad);
+    }
+
+    void edge(int id, bool down)
+    {
+        check(!SDL_JoystickSetVirtualButton(stick, id, down), "SDL virtual button");
+        SDL_JoystickUpdate();
+        host.poll();
+    }
+
+    void tap(int id)
+    {
+        int before = host.presses;
+        int up = host.releases;
+        edge(id, true);
+        edge(id, false);
+        check(host.presses == before + 1 && host.releases == up + 1, "controller press/release routing");
+    }
+
+    void axis(int value)
+    {
+        check(!SDL_JoystickSetVirtualAxis(stick, SDL_CONTROLLER_AXIS_LEFTY, value), "SDL virtual axis");
+        SDL_JoystickUpdate();
+        host.poll();
+    }
+
+    void detach()
+    {
+        check(!SDL_JoystickDetachVirtual(index), "SDL controller detach");
+        host.poll();
+        check(!host.pad && !host.overlay.visible(), "disconnect closes menu");
+    }
+};
+
+constexpr int start = SDL_CONTROLLER_BUTTON_START, a = SDL_CONTROLLER_BUTTON_A;
+constexpr int b = SDL_CONTROLLER_BUTTON_B, x = SDL_CONTROLLER_BUTTON_X;
+constexpr int down = SDL_CONTROLLER_BUTTON_DPAD_DOWN, right = SDL_CONTROLLER_BUTTON_DPAD_RIGHT;
+
+std::string focused(Host& host)
+{
+    auto* node = host.context.GetFocusElement();
+    check(node && node->GetId() == "picked", "RmlUi selected element lacks focus");
+    return node->GetInnerRML();
+}
+
+bool contains(Host& host, const std::string& label)
+{
+    auto* focus = host.context.GetFocusElement();
+    auto* doc = focus ? focus->GetOwnerDocument() : nullptr;
+    auto* panel = doc ? doc->GetElementById("panel") : nullptr;
+    return panel && panel->GetInnerRML().find(label) != std::string::npos;
+}
+
+// A rendered highlight alone cannot catch an inline roster or a shifted grid.
+// Check the positions calculated by RmlUi after layout, at each tested scale.
+void check_layout(Rml::Element& card)
+{
+    auto* content = card.QuerySelector(".content");
+    auto* footer = card.QuerySelector(".footer");
+    check(content && footer, "skin content and footer");
+    Rml::ElementList keys;
+    content->GetElementsByClassName(keys, "key");
+    check(keys.empty() || keys.size() == 32, "invite grid size");
+    float bottom = content->GetAbsoluteTop();
+    for (int i = 0; i < content->GetNumChildren(); ++i) {
+        auto* row = content->GetChild(i);
+        if (row->IsClassSet("key")) continue;
+        check(row->GetOffsetWidth() > 0.9f * content->GetOffsetWidth() &&
+            row->GetAbsoluteTop() >= bottom - 1, "menu rows overlap or wrap");
+        bottom = row->GetAbsoluteTop() + row->GetOffsetHeight();
+        if (auto* status = row->QuerySelector("span")) {
+            check(status->GetAbsoluteTop() >= row->GetAbsoluteTop() - 1 &&
+                status->GetAbsoluteTop() + status->GetOffsetHeight() <= bottom + 1,
+                "member status outside its row");
+        }
+    }
+    for (size_t i = 0; i < keys.size(); ++i) {
+        auto* key = keys[i];
+        check(key->GetAbsoluteTop() >= bottom - 1 &&
+            std::abs(key->GetAbsoluteTop() - keys[i / 8 * 8]->GetAbsoluteTop()) < 1 &&
+            std::abs(key->GetAbsoluteLeft() - keys[i % 8]->GetAbsoluteLeft()) < 1, "invite grid alignment");
+        if (i % 8) check(key->GetAbsoluteLeft() >= keys[i - 1]->GetAbsoluteLeft() +
+            keys[i - 1]->GetOffsetWidth(), "overlapping keys");
+        if (i >= 8) check(key->GetAbsoluteTop() >= keys[i - 8]->GetAbsoluteTop() +
+            keys[i - 8]->GetOffsetHeight(), "overlapping grid rows");
+    }
+    if (!keys.empty()) bottom = keys.back()->GetAbsoluteTop() + keys.back()->GetOffsetHeight();
+    check(bottom < footer->GetAbsoluteTop(), "controls overlap hints");
+}
+
+using Pixels = std::vector<unsigned char>;
+Pixels capture_frame(Host& host, const char* file = nullptr)
+{
+    int w{}, h{};
+    SDL_GetRendererOutputSize(host.renderer, &w, &h);
+    Pixels pixels(w * h * 4);
+    std::unique_ptr<SDL_Surface, decltype(&SDL_FreeSurface)> surface(
+        SDL_CreateRGBSurfaceWithFormatFrom(pixels.data(), w, h, 32, w * 4, SDL_PIXELFORMAT_RGBA32),
+        SDL_FreeSurface);
+    check(bool(surface), "SDL capture surface");
+    host.frame(surface.get());
+    if (file) check(IMG_SavePNG(surface.get(), file) == 0, "PNG export");
+
+    if (host.overlay.visible()) {
+        auto* focus = host.context.GetFocusElement();
+        check(focus && focus->GetId() == "picked", "visible page must have a focused control");
+        auto* card = focus->GetOwnerDocument()->GetElementById("card");
+        check(card && card->GetAbsoluteLeft() >= 0 && card->GetAbsoluteTop() >= 0 &&
+            card->GetAbsoluteLeft() + card->GetOffsetWidth() <= w &&
+            card->GetAbsoluteTop() + card->GetOffsetHeight() <= h, "overlay outside viewport");
+        check_layout(*card);
+        int glyphs = 0, highlight = 0;
+        for (int y = 0; y < h; ++y) for (int col = 0; col < w; ++col) {
+            const auto* p = &pixels[(w * y + col) * 4];
+            if (p[0] > 200 && p[1] > 230 && p[2] > 205) ++glyphs;
+            if (p[0] == 167 && p[1] == 216 && p[2] == 176 &&
+                col >= focus->GetAbsoluteLeft() && col < focus->GetAbsoluteLeft() + focus->GetOffsetWidth() &&
+                y >= focus->GetAbsoluteTop() && y < focus->GetAbsoluteTop() + focus->GetOffsetHeight()) ++highlight;
+        }
+        check(glyphs > 75 && highlight > 300, "missing rendered text or selection pixels");
+        if (file) std::printf("%s %dx%d text=%d selection=%d\n", file, w, h, glyphs, highlight);
+    }
+    return pixels;
+}
+
+// Exercise the same adapter as interactive mode. No fabricated SDL events or
+// direct menu input calls. Export only deterministic, synthetic room states.
+void fixtures(Host& host, Pad& pad)
+{
+    auto& menu = host.overlay;
+    auto background = capture_frame(host);
+    auto* previous = host.context.GetFocusElement();
+    check(previous && !menu.visible(), "initial game focus");
+    pad.edge(a, true);
+    pad.edge(a, false);
+    check(host.presses == 0 && host.releases == 0, "hidden menu stole input");
+    State state{};
+    state.public_rooms = std::vector<PublicRoom>{{35, 1, 4}, {36, 4, 4}, {37, 2, 8}};
+    menu.publish(state);
+    pad.tap(start);
+    auto open = capture_frame(host, "open-net-overlay-home.png");
+    check(open != background && open == capture_frame(host) && focused(host) == "Host a room",
+        "deterministic open frame");
+    pad.axis(6000);
+    pad.axis(23000);
+    pad.axis(12000);
+    pad.axis(24000);
+    pad.axis(0);
+    check(host.axes == 1 && focused(host) == "Enter invite" && open != capture_frame(host), "stick hysteresis");
+    pad.tap(a);
+    pad.tap(right);
+    pad.tap(a);
+    pad.tap(x);
+    pad.tap(down);
+    pad.tap(a);
+    pad.tap(right);
+    pad.tap(a);
+    pad.tap(right);
+    pad.tap(a);
+    check(contains(host, "9AB_"), "entered symbols");
+    capture_frame(host, "open-net-overlay-invite.png");
+    for (int i = 0; i < 5; ++i) pad.tap(a);
+    check(focused(host) == "Join room" && !menu.take_command(), "invite requires review");
+    capture_frame(host);
+    pad.tap(b);
+    pad.tap(a);
+    pad.tap(a);
+    auto join = menu.take_command();
+    check(join && join->action == Action::join_code && join->code == "9ABBBBB0", "invite edit");
+    pad.tap(a);
+    check(!menu.take_command(), "duplicate submission");
+    state.room.session++;
+    state.room.phase = Phase::failed;
+    state.room.error = PSNR_ROOM_E_FULL;
+    menu.publish(state);
+    check(contains(host, "room is full"), "error state");
+    capture_frame(host);
+    pad.tap(down);
+    pad.tap(down);
+    pad.tap(a);
+    pad.tap(down);
+    check(focused(host).find("37") != std::string::npos, "skip full public rooms");
+    capture_frame(host);
+    pad.tap(a);
+    state.public_rooms->pop_back();
+    menu.publish(state);
+    check(focused(host) == "Host a room" && !menu.take_command(), "expired public room");
+    pad.tap(down);
+    pad.tap(down);
+    pad.tap(a);
+    pad.tap(a);
+    pad.tap(a);
+    auto pub = menu.take_command();
+    check(pub && pub->action == Action::join_public && pub->room_id == 35, "public room ID");
+
+    state.room.session++;
+    state.room.phase = Phase::active;
+    state.room.owner = true;
+    state.room.count = 3;
+    state.room.peers[0] = {2, PSNR_ROOM_LINK_DIRECT, 18, false};
+    state.room.peers[1] = {3, PSNR_ROOM_LINK_RELAY, 56, false};
+    state.room.peers[2] = {4, PSNR_ROOM_LINK_CONNECTING, -1, false};
+    state.invite = "ABCD1234";
+    menu.publish(state);
+    menu.publish({});
+    check(contains(host, "Direct") && contains(host, "Relay") && !contains(host, "ABCD"), "stale state or invite leak");
+    capture_frame(host, "open-net-overlay-roster.png");
+    SDL_SetWindowSize(host.window, 640, 480);
+    SDL_PumpEvents();
+    capture_frame(host, "open-net-overlay-compact.png");
+    check(host.context.GetDimensions() == Rml::Vector2i(640, 480), "resize did not reach RmlUi");
+    SDL_SetWindowSize(host.window, 1280, 720);
+    SDL_PumpEvents();
+    state.room.count = 7;
+    state.room.peers[6] = {8, PSNR_ROOM_LINK_INCOMPATIBLE, -1, false};
+    menu.publish(state);
+    pad.tap(right);
+    check(contains(host, "Player 8") && contains(host, "Wrong build"), "second roster page");
+    pad.tap(down);
+    pad.tap(a);
+    check(contains(host, "ABCD"), "reveal");
+    pad.tap(b);
+    check(!contains(host, "ABCD"), "conceal");
+    pad.tap(SDL_CONTROLLER_BUTTON_DPAD_UP);
+    pad.tap(a);
+    check(focused(host) == "Stay in room", "safe leave default");
+    capture_frame(host);
+    pad.tap(a);
+    check(!menu.take_command(), "cancel leave");
+    pad.tap(b);
+    check(capture_frame(host) == background && host.context.GetFocusElement() == previous, "game focus or pixels not restored");
+    // A late state from an earlier attempt cannot revive its pending join.
+    State reconnect{};
+    reconnect.room.session = 3;
+    menu.publish(reconnect);
+    pad.tap(start);
+    pad.tap(a);
+    reconnect.room.session = 4;
+    reconnect.room.phase = Phase::connecting;
+    menu.publish(reconnect);
+    menu.publish(state);
+    check(!menu.take_command() && contains(host, "Connecting"), "reconnect invalidates pending action");
+    pad.detach();
+    std::puts("PASS render, keyboard grid, public results, focus, resize, controller disconnect");
+}
+
+void enter_invite(Pad& pad, const std::string& code)
+{
+    pad.tap(down);
+    pad.tap(a);
+    const std::string alphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+    int cursor = 0;
+    for (char letter : code) {
+        const auto next = alphabet.find(letter);
+        check(next != std::string::npos, "unexpected invite symbol");
+        for (int i = 0; i < (int(next) / 8 - cursor / 8 + 4) % 4; ++i) pad.tap(down);
+        for (int i = 0; i < (int(next) % 8 - cursor % 8 + 8) % 8; ++i) pad.tap(right);
+        pad.tap(a);
+        cursor = int(next);
+    }
+    pad.tap(a);
+}
+
+void live(Host& host, Pad& pad, bool relay)
+{
+    // Separate simulated games. Each menu drives its game's sole room handle.
+    const int mode = relay ? PSNR_ROOM_RELAY_ONLY : PSNR_ROOM_DIRECT_ONLY;
+    const std::uint64_t session = relay ? 5 : 0;
+    Game owner(relay ? "RelayHost" : "DirectHost", mode, session);
+    Game guest(relay ? "RelayGuest" : "DirectGuest", mode, session + 2);
+    auto& menu = host.overlay;
+    auto wait = [&](Game& game, auto ready) {
+        const auto end = SDL_GetTicks64() + 9000;
+        do {
+            host.poll();
+            owner.tick();
+            guest.tick();
+            menu.publish(game.state());
+            host.frame();
+            check(game.state().room.phase != Phase::failed, "loopback admission failed");
+            if (ready()) return;
+            SDL_Delay(4);
+        } while (SDL_GetTicks64() < end);
+        throw std::runtime_error("live room timeout");
+    };
+    auto apply = [&](Game& game, Action expected) {
+        auto cmd = menu.take_command();
+        check(cmd && cmd->action == expected && game.apply(*cmd), "live command rejected");
+        check(!game.apply(*cmd), "stale command accepted");
+    };
+    menu.publish(owner.state());
+    pad.tap(start);
+    pad.tap(a);
+    apply(owner, Action::host);
+    wait(owner, [&] { return !owner.state().invite.empty(); });
+    check(contains(host, "Your room"), "live host view");
+    // Transfer this test window to a second game with a higher session number.
+    menu.publish(guest.state());
+    enter_invite(pad, owner.state().invite);
+    apply(guest, Action::join_code);
+    wait(guest, [&] { return owner.linked && guest.linked; });
+    check(menu.visible() && contains(host, relay ? "Relay" : "Direct") && contains(host, "Host"), "live roster");
+    capture_frame(host); // Check actual roster pixels without exporting a live frame.
+    for (bool visible : {true, false}) {
+        if (!visible) pad.tap(b);
+        guest.received = false;
+        check(owner.send_ping(), "send game packet");
+        wait(guest, [&] { return guest.received; });
+        check(menu.visible() == visible, "game traffic changed overlay visibility");
+    }
+    pad.tap(start);
+    pad.tap(down);
+    pad.tap(a);
+    pad.tap(down);
+    pad.tap(a);
+    apply(guest, Action::leave);
+    wait(guest, [&] { return owner.state().room.count == 0; });
+    check(focused(host) == "Host a room", "live leave");
+    pad.tap(b);
+    std::printf("PASS %s loopback host, controller invite join, roster, visible and hidden game packets, confirmed leave\n",
+        relay ? "relay" : "direct");
+}
+
+} // namespace
+
+void test(Host& host)
+{
+    SDL_RendererInfo info{};
+    SDL_GetRendererInfo(host.renderer, &info);
+    std::printf("SDL renderer %s, virtual game controller\n", info.name);
+    Pad pad(host);
+    fixtures(host, pad);
+    RoomOverlay fresh(host.context, "room.rml");
+    Host playing{host.window, host.renderer, host.backend, host.context, fresh};
+    Pad live_pad(playing);
+    live(playing, live_pad, false);
+    live(playing, live_pad, true);
+    live_pad.detach();
+    std::printf("SDL consumed %d presses, %d releases, %d stick movements\n",
+        host.presses + playing.presses, host.releases + playing.releases, host.axes + playing.axes);
+}
+} // namespace sample

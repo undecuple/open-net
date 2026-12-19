@@ -1,0 +1,68 @@
+name: Room overlay
+on:
+  pull_request:
+    branches: [nightly, main]
+    paths:
+      - '.github/workflows/room-overlay.yml'
+      - 'client/overlay/**'
+      - 'client/examples/room-overlay/**'
+      - 'client/room_snapshot.hpp'
+      - 'client/examples/pair/room_snapshot.hpp'
+      - 'client/psnr*'
+      - 'client/CMakeLists.txt'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: room-overlay-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: mikke89/RmlUi
+          ref: ba95ffe8bfb6370efb2cdcca927eaad4710c5413 # 6.3
+          path: rmlui-upstream
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version: '1.26'
+          cache: false
+      - name: Build reference host and loopback server
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libsdl2-dev libsdl2-image-dev libfreetype-dev fonts-dejavu-core xvfb xauth libgl1-mesa-dri ninja-build
+          cmake -S client/examples/room-overlay -B "$RUNNER_TEMP/overlay" -G Ninja \
+            -DRMLUI_SOURCE_DIR="$GITHUB_WORKSPACE/rmlui-upstream" -DBUILD_SHARED_LIBS=OFF \
+            -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS_RELEASE="-O1 -DNDEBUG"
+          cmake --build "$RUNNER_TEMP/overlay" --target room-overlay --parallel 4
+          go build -o "$RUNNER_TEMP/open-net" ./server
+      - name: Exercise SDL controller events, rendered pixels and direct and relay game packets
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          SDL_RENDER_DRIVER: opengl
+        run: |
+          cd "$RUNNER_TEMP/overlay"
+          "$RUNNER_TEMP/open-net" dev >dev.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for _ in {1..100}; do
+            if grep -q 'PSNR_SERVER=127.0.0.1:36100' dev.log; then break; fi
+            sleep 0.1
+          done
+          grep -q 'PSNR_SERVER=127.0.0.1:36100' dev.log
+          xvfb-run -a -s '-screen 0 1600x1000x24' ./room-overlay --test
+      - name: Keep synthetic frames only
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: room-overlay-frames
+          path: ${{ runner.temp }}/overlay/open-net-overlay-*.png
+          if-no-files-found: warn
+          retention-days: 7

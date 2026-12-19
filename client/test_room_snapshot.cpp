@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Run with TestCClientRoomSnapshot against its disposable loopback server.
-#include "examples/pair/room_snapshot.hpp"
+#include "room_snapshot.hpp"
 
 #include <chrono>
 #include <cstdio>
@@ -17,6 +17,7 @@ using Clock = std::chrono::steady_clock;
 using Room = std::unique_ptr<psnr_room_kit, decltype(&psnr_room_close)>;
 using Phase = Snapshot::Phase;
 static_assert(std::is_trivially_copyable_v<Snapshot>);
+static_assert(std::is_same_v<Snapshot, open_net::rooms::Snapshot>);
 
 static void check(bool ok, const char* label)
 {

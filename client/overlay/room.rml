@@ -1,0 +1,13 @@
+<rml>
+<head>
+    <title>open-net rooms</title>
+    <link type="text/rcss" href="room.rcss" />
+</head>
+<body>
+    <div id="card">
+        <div class="brand"><div class="pulse"></div>open-net</div>
+        <div class="section">MULTIPLAYER</div>
+        <div id="panel"></div>
+    </div>
+</body>
+</rml>
