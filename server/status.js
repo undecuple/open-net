@@ -178,7 +178,7 @@
   });
 
   const tabs = [...byID('status-tabs').querySelectorAll('[role="tab"]')];
-  const sections = [byID('rooms-panel'), byID('boards-panel')];
+  const sections = [[byID('rooms-panel'), 'rooms-tab'], [byID('boards-panel'), 'boards-tab']];
   function selectTab(tab) {
     for (const item of tabs) {
       const selected = item === tab;
@@ -188,8 +188,8 @@
       panel.hidden = !selected;
     }
     const overview = tab.id === 'overview-tab';
-    for (const section of sections) {
-      const selected = overview || section.id === (tab.id === 'rooms-tab' ? 'rooms-panel' : 'boards-panel');
+    for (const [section, owner] of sections) {
+      const selected = overview || tab.id === owner;
       section.hidden = !selected;
       byID(selected ? tab.getAttribute('aria-controls') : 'overview-view').append(section);
     }

@@ -51,6 +51,9 @@ try {
   await click('#details-tab');
   await c.waitFor("document.querySelector('#host-metrics').textContent.includes('Connection limit')");
   ok(await evaluate("!document.querySelector('#details-view').hidden && document.querySelector('#overview-view').hidden"), 'Server details shows the live counters');
+  ok(await evaluate("document.querySelector('#rooms-panel').hidden && document.querySelector('#boards-panel').hidden"), 'Server details keeps both public tables out of view');
+  await click('#overview-tab');
+  ok(await evaluate("document.querySelectorAll('#overview-view .table-scroll').length === 2"), 'returning to Overview restores both tables');
   await evaluate("localStorage.setItem('open-net-status-role-v1','host')");
   await navigate();
   ok(await evaluate("document.querySelector('#overview-tab').getAttribute('aria-selected')==='true'"), 'a stale preference cannot hide the tables');

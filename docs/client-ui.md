@@ -41,7 +41,7 @@ On a fresh launch, focus moves to the first of four numbered headings. **Next** 
 screen. **Back** keeps what you typed. Going forward again updates a row you already saved in this run.
 Enter advances when the fields are valid. A refused save leaves the screen open with the reason.
 
-1. Choose **Play games online**, **Run a server for friends** or **Both**. Choosing starts nothing.
+1. Choose **Play games online**, **Run a server for friends** or **Play and host on this computer**. Choosing starts nothing.
 2. For Play or Both, name the server you play on and type its address and port. Add its status page if you
    know it. A friend or community gives you the address; the screen points to Servers you can try in the
    project documentation. **Check it** asks that address once without saving anything, the same check as
