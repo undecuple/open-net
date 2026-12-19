@@ -87,6 +87,8 @@ OLD_NAME_ALLOWED = [
     (None, re.escape("RE_PSN_<FLAG>") + "|" + re.escape("RE_PSN_&lt;FLAG&gt;"),
      "the documented old setting-name pattern, which the server still reads (also as the site's HTML writes it)"),
     # named lines
+    (".github/workflows/release-check.yml", re.escape("s/open-net-/re-psn-/g"), "checks the original archive names on already-published tags"),
+    ("server/release_scripts_test.go", re.escape('strings.Replace(name, "open-net-", "re-psn-", 1)'), "recreates the archived asset names in the release metadata fixture"),
     (".github/workflows/container.yml", r"ghcr\.io/\S*re-psn", "keeps tagging the old container image name while people move"),
     ("scripts/install.sh", r"x-scheme-handler/re-psn", "registers the old re-psn:// link scheme beside open-net://"),
     ("scripts/install.sh", r"old re-psn file names", "tells people on pre-0.18 releases which installer to use"),
