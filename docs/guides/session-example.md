@@ -56,16 +56,16 @@ $ curl -s http://127.0.0.1:36101/api/stats
 
 ## Status page
 
-With `-http 127.0.0.1:36101`, http://127.0.0.1:36101/ shows a read-only status page. **Overview** shows both tables.
-Rooms and Leaderboards open either table separately. The screenshot below shows an earlier layout. The player `alice` hosts a room and leads with 100 points.
-The screenshot comes from a loopback server and protocol clients ([tools/art/capture-status.sh](../../tools/art/capture-status.sh) can capture another; it shows fixed example
-times, so two runs give the same image).
-System/Light/Dark, text size, spacing and custom colours are [browser-local appearance settings](../running.md#status-page-appearance).
-Routers and the relay are tested in Docker by the
-[NAT lab](../../lab/README.md).
+Start the server with `-http 127.0.0.1:36101` and open [the status page](http://127.0.0.1:36101/)
+on that computer. Select **Play → Overview** to see the room and leaderboard together. Choose **Rooms**
+or **Leaderboards** to see just one table. This view is read-only. Join from the game using port `36100`.
 
-![Terminal-style server status in dark mode: alice's room and her leaderboard score of 100, shown together in Overview](../status.png)
+![Overview showing alice in a two-seat room with one free slot and a leading score of 100](../status.png)
 
-"connections total" counts every connection since the server started, including the ones the C client's test suite makes
-on purpose to be refused, so it is higher than the one player shown. The room ID, alice's tag, the uptime, the round trips
-and the times are fixed example values (tools/art/pin.mjs), so the screenshot comes out the same on every capture.
+[The capture script](../../tools/art/capture-status.sh) runs the C client test and opens a new room as `alice`.
+You can change [appearance settings](../running.md#status-page-appearance) in your browser.
+See the [NAT lab](../../lab/README.md) for router and relay tests.
+
+**Connections total** includes closed connections and deliberate refusals in the C client tests. **Connected**
+counts only current connections. The screenshot uses [fixed example values](../../tools/art/pin.mjs) for room
+IDs, player tags and timing to keep repeat captures comparable.

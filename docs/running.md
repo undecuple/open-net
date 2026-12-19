@@ -635,5 +635,7 @@ the second cannot bind; `./open-net-vX.Y.Z-x86_64.AppImage -replace` stops the f
 The server's opt-in status page offers Play, Host and Both views. Play focuses on published rooms, Host on server
 counters and limits, and Both shows both groups. These are local viewing preferences, not authentication roles or
 server permissions. The page stays read-only: choosing Host does not start a listener or grant administration.
-Its appearance follows the compact dark framing and muted section colors of [undecuple/me](https://undecuple.github.io/me/),
-with readable focus states, narrow layouts and reduced-motion support.
+In **Play**, select **Overview** to see rooms and leaderboards together. A narrow browser moves the tabs
+above the tables. You can [change text size, spacing and colours](#status-page-appearance) in this browser.
+
+![The read-only Overview shows room occupancy and leaderboard scores below the server counters](status.png)

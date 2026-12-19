@@ -2,8 +2,10 @@
 import io
 import json
 import re
+import subprocess
 import unittest
 
+from tools import badges
 from tools.art import ui
 
 try:
@@ -15,6 +17,25 @@ ROOT = ui.ROOT
 
 
 class UIChecks(unittest.TestCase):
+    def test_every_image_has_a_generator(self):
+        # A new illustration needs a source, a generator and a check in the same change.
+        tracked = subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT).decode().split("\0")
+        images = {name for name in tracked if re.search(r"\.(svg|png|ico|icns|jpe?g|webp|gif|avif|bmp|tiff?)$", name, re.I)}
+        expected = {ui.LINUX, ui.APPIMAGE, ui.DIVIDER, ui.SHELL + "icon.ico", ui.SHELL + "icon.png",
+                    "site/favicon.svg", "site/discord-badge.svg", "docs/project-facts.svg"}
+        expected.update(json.loads((ROOT / "tools/art/art.json").read_text())["outputs"])
+        expected.update(f"{badges.OUT_DIR}/{name}" for name in badges.build(ROOT))
+        screens = (ROOT / "tools/art/screens.txt").read_text().splitlines()
+        self.assertEqual(len(screens), len(set(screens)))
+        for path in screens:
+            self.assertRegex(path, r"^docs/(status|img/app-[a-z-]+)\.png$")
+        self.assertEqual(images, expected.union(screens))
+        remote = re.compile(r"""!\[[^\]]*\]\(\s*<?(?:https?:)?//|<img\b[^>]*?\bsrc\s*=\s*["']?(?:https?:)?//""", re.I)
+        for name in tracked:
+            if name.endswith((".md", ".html")):
+                with self.subTest(path=name):
+                    self.assertNotRegex((ROOT / name).read_text(encoding="utf-8"), remote)
+
     def test_sources_are_in_sync(self):
         for path, data in ui.render(with_raster=False).items():
             with self.subTest(path=path):

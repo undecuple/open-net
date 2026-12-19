@@ -12,11 +12,12 @@ This guide describes the current source. Published app archives can predate this
 component. Games still connect directly to the standalone server without this app, a profile or a friend account.
 The sidebar, [game page](#game-page) and [server page](#server-page) follow the [layout design](app-layout-design.md). Home is still the start page.
 
-**Screenshots are out of date.** The pictures below predate the setup wizard, sidebar, game page and server pages.
+These screenshots show `nightly` with two local test servers. The names, public ID, room numbers and
+timings are examples. To play with friends, use the game address their host gives you.
 
 ## Choose a workspace
 
-![First run: three cards to choose Play, Host or Both; choosing one starts no server and creates no identity](img/app-welcome.png)
+![The first setup step offers a workspace choice, companion projects and a way to skip setup](img/app-welcome.png)
 
 | Workspace | What it does |
 |---|---|
@@ -79,6 +80,8 @@ In Play or Both, open **Home** for the overview or **Play / connect** for the wh
 a [game page](#game-page), choose the game’s name in the sidebar. Choosing a server opens its [server page](#server-page). The **Servers** heading opens the whole list.
 **+ Add game** and **+ Add server** take you to the first box of the matching form. These shortcuts start nothing.
 
+![Home with separate Play and Your server panels, saved servers and the Network demo game in the sidebar](img/app-overview.png)
+
 - **Games** shows a letter from the name and **▶ ready** (a program and saved server are set), **! no program**
   or **✕ server removed**. Ready says nothing about whether the server answers.
 - **Servers** shows the last check in this session, **✓ answers**, **✕ no answer** or **– not checked**.
@@ -104,7 +107,7 @@ for a multiworld. Neither requires a saved open-net server. **Project page** ope
 repository. **Copy link** is available if the native window blocks external pages. The LibreRemotePlay
 entry links to the external streaming tool. Its WebRTC traffic is separate from open-net's relay.
 
-![Play: a checked game server at 127.0.0.1:36100 with its status URL, the address to copy into the game, and Find on your network below](img/app-play.png)
+![Play shows the reachable game server, its separate status page and the game address to copy](img/app-play.png)
 
 Enter a game `HOST:PORT` and optionally the server's HTTP status URL. Choose **Save & check server** explicitly.
 Protocol filters let you select a title/leaderboard; an HTTP source supplies its public room and board summaries.
@@ -214,6 +217,8 @@ Choose a saved server to focus its heading. Tab reaches **Check server**, which 
 The glossary explains Reachable and Unavailable. Check the time, Ping, Rooms and any failure hints.
 Use **Copy** beside the game address or status page. **Clear** beside **Recent checks** clears just this history.
 
+![The Bob test server shows its address, four successful checks and a public room](img/app-server.png)
+
 **Show this server's rooms** saves the watching choice immediately. The page shows the newest room list
 from a saved check, matching Play check or watched feed. Filter by game ID or room number, select **Has free
 slots** or expand **Members**. Scores come from the last matching check. A watched room feed carries no scores.
@@ -256,7 +261,7 @@ add link, never the link's text. Details: [Join links](../app/README.md#join-lin
 
 ### Saved servers on Play
 
-![Saved servers: two loopback test servers, each checked three times (ping 18 ms, Fast; Reachable 3 of last 3), with Edit on each row; above, the watched Bob test server shows its one room, 1 of 2 players](img/app-servers.png)
+![Two saved test servers with three successful checks each and a watched room on Bob’s server](img/app-servers.png)
 
 On Play below the Play target, **Saved servers** is a list you keep yourself. Add a name, a game `HOST:PORT` and optionally a status
 URL; the list holds at most 64 entries. **Check** asks one server, **Check all** asks every entry (a few at a time, up to
@@ -355,11 +360,24 @@ Press **Tab** for **Play**. If you see **Set the program**, press it to open **D
 program you trust and press **Save changes**. To use RecompLauncher, choose it under **Launch through**
 and enter the launcher executable and catalog ID. **Play via RecompLauncher** uses the same program
 checks as **Play**. The first launch asks for confirmation of the executable and its arguments.
+If the game opens on a previous server, quit RecompLauncher completely or check the game's
+[Launch Options](integrations.md#set-the-game-server).
 
-- **Saved server** saves your choice for this game immediately. Narrow windows repeat the address below the menu. **Check server** runs the same check as the saved server’s
+![A saved game showing Play via RecompLauncher, the selected server, open room and leaderboard](img/app-game.png)
+
+<details>
+<summary>See the same game in a narrow window</summary>
+
+Use **Games** at the top to return to the list. The full game address appears under the server selector.
+
+![Narrow game view with the launcher button, game address, last check and Details](img/app-game-narrow.png)
+
+</details>
+
+- **Saved server** saves your choice for this game immediately. The full game address stays below the menu at every width. If two saved servers share a name, the menu includes their addresses to distinguish them. **Check server** runs the same check as the saved server’s
   **Check** button. **Server answers**, **No answer at the last check** and **Not checked yet** appear both here and in Details.
   Changing the selection and checking the server both leave the separate Play target alone.
-- **Your name in this game** shows the game’s online ID or your default name from Settings.
+- **Player name** shows the game’s online ID or your default name from Settings.
 - **Rooms for this game** shows rooms with the same game ID from the newest available list for this server, including
   watched rooms and the matching Play check. Filter by room number or free slots and expand **Members** to see names.
   A saved-server check can list rooms from a status page. With just a game
@@ -444,7 +462,7 @@ If that file cannot be read, the panel says so and leaves the file as it is. Nam
 
 ## Own a local host
 
-![Host: the app's own server running on 127.0.0.1:37100, with its listen address, what to give friends and a warning that a loopback address lets only this computer in](img/app-host.png)
+![Your server is running on 127.0.0.1:37100 with a warning that only this computer can connect](img/app-host.png)
 
 Keep the app's matching `open-net-host` component beside it (`open-net-host.exe` on Windows). Open **Your server** and choose a literal
 IP and port, such as `127.0.0.1:36100`, optionally enable relay traffic and choose **Save & start host**. A LAN/public
@@ -522,7 +540,7 @@ the Host game-server button does not automatically start it.
 
 ## Backup and restore
 
-![Profile and backup: a local profile with its public account ID, encrypted backup and restore](img/app-profile.png)
+![Profile and backup with a sample public ID, encrypted export and restore controls](img/app-profile.png)
 
 Profile & backup downloads an encrypted recovery bundle using a long, unique passphrase. Keep the passphrase
 separately; no server can reset it. The fields clear after the action. The bundle carries your identity/local trophies,
@@ -561,8 +579,8 @@ colour. Each slot drives these page colours:
 | background | page, selected row background and text on primary buttons | none |
 | surface | panels, sidebar, dialogs and hover shading | none |
 | text | body text and headings | hover borders and some focus outlines |
-| muted | secondary labels, summaries and hints | callouts, invite rows and doctor steps |
-| accent | links, Play, selected workspace and game initials | selected sidebar edge, primary buttons and focus rings |
+| muted | secondary labels and hints | callouts |
+| accent | links, summaries, Play, selected workspace and game initials | selected sidebar edge, primary buttons and focus rings |
 | good | successful status checks | none |
 | warn | warnings | server notices |
 | bad | errors | invalid input and error notices |
@@ -685,6 +703,18 @@ Metadata and optional PATH changes are separate, so the entire installer is not 
 stops or kills a process for you. A separately installed `open-net` is preserved.
 
 ## Platform evidence
+
+The [nightly integration run](https://github.com/undecuple/open-net/actions/runs/50433730236) used a
+local test game and RecompLauncher `0.95.0-beta.2`. On Linux and Windows, **Cancel** kept the game closed
+and confirming **Play** started it with the selected server. The Linux client also verified the title ID and
+completed a game connection to a running server. With the Linux launcher already running, the new server and
+title were absent until [per-game Launch Options](integrations.md#set-the-game-server) supplied them.
+These checks used the native executables from the packages and a disposable library. Flatpak permissions,
+system link registration and individual game ports need their own checks.
+
+The [public server check](https://github.com/undecuple/open-net/actions/runs/50427080067) received an answer
+from `play.undecuple.com:36100` through the setup wizard. It stopped before saving the address or joining a room.
+The [screenshots](developers.md#interface-review) use local fixtures so public activity never appears in the guides.
 
 Windows-amd64 and Linux-amd64/arm64 binaries are built. The Windows app uses a GUI subsystem for normal browser
 launch; terminal development can use a console build. Linux synthetic browser, owned-host and SDK workflows are

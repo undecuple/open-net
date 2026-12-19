@@ -450,9 +450,11 @@ contacts nothing"; "the narrow layout shows the list or the page, with a back bu
 page stays reachable until the old tabs are retired"; and, if the doctor change is taken, a Go test that `/api/doctor`
 checks only a server that is in the saved list.
 
-**Screenshots to retake** with `tools/art/capture-app.mjs` (its `.navigation [data-page=...]` selectors change):
-`docs/img/app-welcome.png`, `app-play.png`, `app-servers.png`, `app-host.png`, `app-profile.png`, `app-overview.png`;
-new ones for the game page, the empty Games page and a narrow window. `README.md` shows `app-overview.png`.
+**Current screenshots.** The [desktop guide](client-ui.md) shows the setup wizard, Home, Play, saved servers,
+a server page, a game at desktop and narrow widths, hosting and profile backup.
+The [companion guide](integrations.md) shows the project picker and launcher options.
+The [code map](code-map.md) lists the capture commands. The proposed standalone empty Games page is still
+a design item. On this branch the Games section lives on Play.
 
 **Docs to rewrite.** In [client-ui.md](client-ui.md): the intro, Choose a workspace, Play and read-only snapshots, the
 Connection doctor's place, What the words mean, Saved servers (its "below the Play target", "On Play" and picker

@@ -8,7 +8,7 @@
 Players can keep the same group and server when they switch games. Developers can reuse matchmaking,
 rooms and leaderboards across ports through a game or runtime adapter.
 
-[![CI](https://img.shields.io/github/actions/workflow/status/undecuple/open-net/ci.yml?branch=main&label=CI&labelColor=2b2733&style=flat-square)](https://github.com/undecuple/open-net/actions/workflows/ci.yml) <!-- version -->![version v0.17.0](https://img.shields.io/badge/pre--release-v0.17.0-997e95?labelColor=2b2733&style=flat-square)<!-- /version --> [![licence: AGPL-3.0-or-later, C client MIT](https://img.shields.io/badge/licence-AGPL--3.0--or--later%20%C2%B7%20client%20MIT-a7d8b0?labelColor=2b2733&style=flat-square)](#licence) [![Discord: join](https://img.shields.io/badge/Discord-join-8288a0?logo=discord&logoColor=e1ffe5&labelColor=2b2733&style=flat-square)](https://discord.gg/W8fMT78Q7k) [![Ask DeepWiki](https://img.shields.io/badge/Ask-DeepWiki-787487?labelColor=2b2733&style=flat-square)](https://deepwiki.com/undecuple/open-net)
+<!-- version -->[Pre-release v0.17.0](https://github.com/undecuple/open-net/releases/tag/v0.17.0)<!-- /version --> · [CI results](https://github.com/undecuple/open-net/actions/workflows/ci.yml) · [AGPL-3.0-or-later · MIT client](#licence) · [Discord](https://discord.gg/W8fMT78Q7k) · [DeepWiki](https://deepwiki.com/undecuple/open-net)
 
 **[Download](https://github.com/undecuple/open-net/releases)** · [Quick start](#quick-start-host-a-server) · [Features](docs/features.md) · [Install](#install) · [Configuration](#configuration) · [Documentation](#more) · [Website](https://undecuple.github.io/open-net/) · [Report an issue](https://github.com/undecuple/open-net/issues/new/choose)
 
@@ -45,7 +45,7 @@ Upgrading an earlier install? Check [the migration guide](docs/renamed.md) for f
 - [Play: for players](#play-for-players): [desktop app](#desktop-app), [companion projects](#companion-projects), [install the app](#install-the-app), [join a server](#join-a-server)
 - [Host: run a server](#host-run-a-server): [quick start](#quick-start-host-a-server), [install](#install), [configuration](#configuration), [security and privacy](#security-and-privacy)
 - [Build: for recomp and game developers](#build-for-recomp-and-game-developers): [start here](#start-here), [overview](#overview), [example](#example), [client libraries](#client-libraries)
-- [The project](#the-project): [why use open-net](#why-use-open-net), [what makes it different](#what-makes-it-different), [features](#features), [direction](#project-direction), [about](#about-this-project), [more](#more), [website](#website), [credits](#credits), [licence](#licence), [how AI was used](#how-ai-was-used)
+- [The project](#the-project): [why use open-net](#why-use-open-net), [what makes it different](#what-makes-it-different), [features](#features), [direction](#project-direction), [about](#about-this-project), [more](#more), [website](#website), [credits](#credits), [licence](#licence), [testing](#testing)
 
 <p align="center"><img src="docs/img/divider.svg" alt="" width="660"></p>
 
@@ -62,13 +62,11 @@ and custom colours. Run `open-net-app tui` for the terminal interface.
 App archives from v0.8.0 include `open-net-window`. Keep it beside `open-net-app` to open the interface in
 [its own window](docs/client-ui.md#the-native-window).
 
-*The screenshot shows an older layout. For a source build, see the [setup wizard](docs/client-ui.md#first-run-setup-wizard) and [sidebar](docs/client-ui.md#sidebar).*
+![Home in the nightly desktop client with a checked game server and a separate server running on this computer](docs/img/app-overview.png)
 
-![The app's Home page in Both mode: a checked Play target at 127.0.0.1:36100 and the app's own running host at 127.0.0.1:37100, with local trophies and friends below](docs/img/app-overview.png)
-
-On first launch, choose **Play games online**, **Run a server for friends** or **Both**. You can skip setup
+In the [setup wizard](docs/client-ui.md#first-run-setup-wizard), choose **Play games online**, **Run a server for friends** or **Both**. You can skip setup
 or change your workspace later in Settings. To join friends, save their game address and choose a compatible
-game. To host, open **Your server** and choose **Start server**. Selecting a workspace starts nothing.
+game in the [sidebar](docs/client-ui.md#sidebar). To host, open **Your server** and choose **Start server**. Selecting a workspace starts nothing.
 
 Closing the browser tab leaves the app and any server it started running. Choose **Stop app** to stop both.
 A server started separately keeps running.
@@ -93,6 +91,17 @@ Each tool is optional and installed separately.
 | [Archipelago](https://github.com/ArchipelagoMW/Archipelago) | Join a multiworld with a compatible game or client. | [Open a room or client](docs/integrations.md#archipelago) |
 | [LibreRemotePlay](https://github.com/PiterWeb/LibreRemotePlay) | Stream a game with local co-op from one host. The stream has separate IP privacy settings. | [Review remote play](docs/alternatives.md#libreremoteplay-for-local-co-op) |
 
+<details>
+<summary>See a saved game with RecompLauncher</summary>
+
+Choose **RecompLauncher** under **Launch through** when adding a game. Save the launcher executable path and the game’s catalog ID.
+On the game page, **Check server** tests the saved address. **Play via RecompLauncher** asks the launcher to start the game
+after you confirm the first launch. [Set up the launcher](docs/integrations.md#save-a-game-for-repeated-play).
+
+![Network demo in open-net with Play via RecompLauncher and the last server check](docs/img/app-game.png)
+
+</details>
+
 ### Install the app
 
 1. Open the [releases page](https://github.com/undecuple/open-net/releases). Download the **app** archive
@@ -110,10 +119,9 @@ Ask the host for the game address and port. The default port is 36100. In the ap
 sidebar. You can [check the address before saving](docs/servers.md#add-a-server-in-the-app). In a game, use
 the [settings for your port](#using-it-from-a-game). If you cannot connect, see [Connecting players](docs/connecting.md).
 
-The project lists [open-net official](https://open-net.undecuple.com/) as its public test server.
-Read its joining instructions, rules and logging policy. Rooms and scores may reset.
-[play.undecuple.com](https://play.undecuple.com/) is the proposed starting point for the project hub.
-A web address alone does not tell a game which host and port to use. You can always choose a community server.
+For the public test server, enter `play.undecuple.com:36100` under **Game server**. Check the
+[server guide](https://open-net.undecuple.com/) for rules and logging details. Rooms and scores may reset.
+Only add a status URL if the host provides one. You can also choose a community server.
 
 <p align="center"><img src="docs/img/divider.svg" alt="" width="660"></p>
 
@@ -143,6 +151,12 @@ The commands below use the current source names. For a release through v0.17.0, 
 *Caveat: the release's Windows binary is cross-built and has not been run by us; the server's tests do run on Windows in CI.*
 
 More ways to install (container, install script, from source) are under [Install](#install).
+
+To see rooms and scores on the server computer, add `-http 127.0.0.1:36101` at startup and open
+[the local status page](http://127.0.0.1:36101/). Players connect to the game port, normally `36100`.
+The [read-only dashboard](docs/guides/session-example.md#status-page) below shows a test session on `nightly`.
+
+![Server status in Overview with one public room and a leaderboard led by alice with 100 points](docs/status.png)
 
 ### Install
 
@@ -428,7 +442,7 @@ to find the implementation and tests. For project status, see the [roadmap](ROAD
 
 [Build from source](BUILDING.md) · [Contribute](CONTRIBUTING.md) · [Report a bug](https://github.com/undecuple/open-net/issues) · [Third-party notices](NOTICE.md)
 
-[![Discord](https://img.shields.io/badge/Discord-join-8288a0?logo=discord&logoColor=e1ffe5&labelColor=2b2733&style=flat-square)](https://discord.gg/W8fMT78Q7k)
+[![Join Discord](site/discord-badge.svg)](https://discord.gg/W8fMT78Q7k)
 
 The [community forum on Discord](https://discord.gg/W8fMT78Q7k) is for players and hosts.
 It is an unofficial fan community with no affiliation to Sony.
@@ -456,8 +470,12 @@ Command output has a file header, line-number gutter and syntax-style colours. S
 AGPL-3.0-or-later, see [LICENSE](LICENSE), except the C client in [`client/`](client), which stays MIT ([client/LICENSE](client/LICENSE)) so any game or recompiler can build it in. Code from upstream psnr stays under its MIT licence and copyright line too, kept in [LICENSE-MIT](LICENSE-MIT); [NOTICE.md](NOTICE.md) says which is which. PlayStation, PS3 and PSN are trademarks of Sony Interactive
 Entertainment, Xbox and Xbox 360 of Microsoft, and Nintendo of Nintendo, used only to say which games the server is for.
 
-### How AI was used
+### Testing
 
-Developed with AI agent assistance. Every change is reviewed and tested before it is merged. CI runs gofmt, go vet, the Go tests with
-the race detector on Linux (including the C client against the server) and on Windows, the features list check, a vulnerability
-scan, a secret scan over the full history and the NAT lab. Code scanning runs on its own workflow.
+[CI](.github/workflows/ci.yml) checks formatting, runs Go tests on Linux and Windows, and runs the Linux
+race detector and C client tests. It also checks generated files, scans for vulnerabilities and secrets,
+and runs the NAT lab. Code scanning runs separately.
+
+The [nightly UI check](.github/workflows/nightly-ui.yml) verifies the artwork and captures each documented
+view twice. Both captures must match the committed PNG byte for byte.
+See [Interface review](docs/developers.md#interface-review) for the controls, inputs and local commands.

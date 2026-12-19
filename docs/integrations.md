@@ -11,6 +11,8 @@ Each **Project page** opens the project's GitHub repository. Use **Copy link** i
 | Share local multiplayer remotely | [LibreRemotePlay](#libreremoteplay) | A local co-op game, a trusted host and a separate stream |
 | Report a trophy from a port | [Achievements](#achievements-and-local-trophies) | A game integration and one reporter per session |
 
+![Companion projects in the desktop app with actions for RecompLauncher, Archipelago and LibreRemotePlay](img/app-projects.png)
+
 ## RecompLauncher
 
 Install [RecompLauncher](https://github.com/elripalda/RecompLauncher) and set up your game there first.
@@ -39,6 +41,8 @@ Older clients, renamed executables and custom wrappers may show **Play** with or
 Changing the server preserves the command. To switch back, edit the game, choose **Game or other program**,
 enter the game executable and save. Keep any custom arguments you need before replacing a launch setup.
 
+![Saved game showing Play via RecompLauncher and a successful server check](img/app-game.png)
+
 ### Launch once without a saved server
 
 Choose **Companion projects → Launch or set options** or **RecompLauncher** on Play. Enter the catalog
@@ -47,12 +51,18 @@ Only the ID is in the `recomplauncher://launch/…` link. **Copy launch link** i
 cannot open it here. If no handler is registered, use the saved executable method or start the game in
 RecompLauncher. This screen cannot install or uninstall games.
 
+![RecompLauncher options with an example catalog ID and a separate field for the game server](img/app-launcher.png)
+
 ### Set the game server
 
 With a saved game, open-net gives the launcher process `PSNR_SERVER` and any applicable `PSNR_TITLE`
 and `PSNR_ROOM` values. A launcher already running in the background can reuse its own environment.
 A sandbox, wrapper or a game's saved Launch Options can also change which settings reach the port.
-A successful start means the launcher process started. Check the actual server and room inside the game.
+Check the server and room inside the game after it starts.
+
+**The game opens on the wrong server.** Exit RecompLauncher completely, including the tray icon, then
+press **Play via RecompLauncher** again. If you want to keep the launcher open, use the per-game
+**Launch Options** below. Check for a saved server there after switching hosts.
 
 1. Choose **RecompLauncher** on Play or in **Details** on the game page. Check the server field.
    Editing this copy leaves your saved server unchanged.
@@ -61,7 +71,10 @@ A successful start means the launcher process started. Check the actual server a
 3. Copy the launch options and paste them into the game's **Manage → Launch Options** in RecompLauncher.
    Merge existing variables before one `%command%` and preserve game arguments after it. For example,
    `PSNR_SERVER=play.example.org:36100 %command% --fullscreen` uses a placeholder server.
-4. Replace the address there if you change hosts. Restore the original options to undo the change.
+4. If the port reads `PSNR_TITLE`, insert its online title ID before `%command%`. For example, the local
+   test game used `PSNR_SERVER=127.0.0.1:36100 PSNR_TITLE=NPWR00001_00 %command%`. The copy button
+   leaves the title out. The catalog ID identifies an installed game and belongs in the launcher field.
+5. Replace the address there if you change hosts. Restore the original options to undo the change.
 
 The clipboard and launcher can retain the server address. Copied options exclude names, grants,
 tokens and room IDs. Keep one-time invitations out of persistent settings. If a room invite does

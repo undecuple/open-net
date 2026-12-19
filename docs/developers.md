@@ -89,7 +89,7 @@ stay (the aliases, the rename page, the release history) are listed with a reaso
 
 Use the existing sidebar names for page headings. Give the main action visual priority. Keep its result beside
 the control that triggered it. For a saved game, the player must be able to read the full destination before
-pressing Play. Keep the server page read-only. A successful check confirms an answer, not a joined session.
+pressing Play. Keep the server page read-only. A successful check means the server answered. The player still joins from the game.
 
 Review the first run, a named game and its server at desktop and narrow widths. Try a long address, two identical
 server names and an unreachable host. Tab through the controls, check that focus stays visible after a refresh
@@ -103,10 +103,15 @@ Pillow 13.0.0 for package icons. Run both generators in the table, then repeat w
 its inputs and its output together. New images need a generator and a repeatability check.
 
 For documentation captures, use Linux x86-64, Nix with flakes, Go, gcc and curl. Close local test servers
-on ports 36100, 36101 and 37100 first. The script starts isolated profiles, builds this checkout, runs two
+on ports 36100, 36101, 37100, 3658, 3659, 9398 and 9399 first. The script starts isolated profiles, builds this checkout, runs two
 sets of loopback clients and compares every PNG before writing. Browser, renderer, fonts, examples, clock
 and locale are fixed by `tools/art/browser-env.sh` and `tools/art/pin.mjs`. Run `sh tools/art/screens.sh --check`
 to compare with the checkout without replacing images. Use system-browser captures only for local inspection.
+
+The [nightly UI check](../.github/workflows/nightly-ui.yml) checks the image inventory, regenerates the artwork
+and compares both screenshot runs with the committed files. If the comparison fails, review the `verified-screens`
+artifact against the change. Check the selected theme and view in light and dark modes. On the game and server
+pages, press Enter on **Check server**. Focus should stay there unless you move it during the request.
 
 ## Tests to run
 

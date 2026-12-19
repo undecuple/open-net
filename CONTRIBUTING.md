@@ -16,6 +16,8 @@ reporting there too.
 ## Making a change
 
 - One focused change per pull request, with tests in the same commit. Say what you ran and what you did not.
+- For UI changes, follow the [interface review](docs/developers.md#interface-review). Reuse the shared controls and
+  palette. Include the source and generator for new images, and check that repeated builds produce identical bytes.
 - Licence: a change to `client/` is contributed under MIT ([client/LICENSE](client/LICENSE)); any other change under
   AGPL-3.0-or-later ([LICENSE](LICENSE)). [NOTICE.md](NOTICE.md) has the details.
 - A change to the wire format updates [docs/api.md](docs/api.md) and [docs/protocol.md](docs/protocol.md) in the same commit, keeps old clients working where it can ([docs/protocol.md](docs/protocol.md) section 13), and says so in `CHANGELOG.md`.

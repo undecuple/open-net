@@ -17,6 +17,8 @@ On `nightly`, choose [Companion projects](../docs/integrations.md) on Home, Play
 saves the launcher path and catalog ID. Archipelago can open a multiworld without saving a game.
 LibreRemotePlay is linked for remote couch co-op and runs separately.
 
+![A saved game with Play via RecompLauncher, its server and the latest connection check](../docs/img/app-game.png)
+
 ## Contents
 
 - [What is here](#what-is-here)
