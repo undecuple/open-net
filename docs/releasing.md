@@ -130,13 +130,45 @@ check and cannot create a draft. Only the isolated attestation job can write pro
 Unpack the Linux archive in an empty directory and start the server without Go or build tools. Record
 which cross-built packages were run and on which platforms.
 
-`scripts/release-build.sh v0.0.0` builds the same archives and copies the install scripts locally into `dist/` (ignored by
-git); without the AppImage that is nine files, so the ten-asset check runs only with it. To build the AppImage too:
+### Local archive check
 
-```sh
-scripts/build-appimage.sh fetch /tmp/appimage-tools      # the only download; checked against the pins
-scripts/release-build.sh v0.0.0 --appimage-tools /tmp/appimage-tools
+Use Bash on Linux from a clean repository root. The build replaces `dist/`. Move any files you need
+out of that directory first. The following example stops if the directory already exists. It requires
+Go 1.26, Python 3, GNU tar, zip, unzip and the app modules. Like the workflow, generate the
+**required Go licence file** from the dependency lists for all six builds using the same toolchain.
+
+```bash
+(
+  set -euo pipefail
+  if [ -e dist ]; then echo "Use a clean checkout without dist/" >&2; exit 1; fi
+  work=$(mktemp -d)
+  trap 'rm -rf "$work"' EXIT
+  export GOTOOLCHAIN=local
+  (cd app && go mod download && go mod verify)
+  lists=()
+  for target in windows/amd64 linux/amd64 linux/arm64; do
+    os=${target%/*}
+    arch=${target#*/}
+    (cd app && CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go list -mod=readonly -deps -json ./cmd/open-net-app) > "$work/app-$os-$arch.json"
+    CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go list -mod=readonly -deps -json ./server > "$work/server-$os-$arch.json"
+    lists+=(--list "app-$os-$arch=$work/app-$os-$arch.json" --list "server-$os-$arch=$work/server-$os-$arch.json")
+  done
+  python3 tools/third_party_go.py "${lists[@]}" --go-mod app/go.mod --go-sum app/go.sum \
+    --goroot-licence "$(go env GOROOT)/LICENSE" --go-version "$(go version)" --out "$work/THIRD-PARTY-GO.txt"
+  extra=()
+  if [ "${WITH_APPIMAGE:-0}" = 1 ]; then
+    scripts/build-appimage.sh fetch "$work/appimage-tools"
+    extra+=(--appimage-tools "$work/appimage-tools")
+  fi
+  scripts/release-build.sh v0.0.0 --go-licence-file "$work/THIRD-PARTY-GO.txt" "${extra[@]}"
+  (cd dist && sha256sum -c SHA256SUMS)
+)
 ```
+
+The default run produces six archives, two installers and `SHA256SUMS`. On x86_64 Linux,
+run `export WITH_APPIMAGE=1` before the block to fetch the pinned tools and include the tenth file.
+That also runs the AppImage smoke test and the ten-asset check. These local app archives omit the
+native window. For the complete window builds, licence files and attestations use the manual workflow.
 
 ## The AppImage
 
