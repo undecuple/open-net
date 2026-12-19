@@ -17,19 +17,19 @@ if [ "${ART_SYSTEM_BROWSER:-}" = 1 ]; then
   "$python" -c 'import PIL'
 elif [ -n "${ART_PREBUILT_PINS:-}" ]; then
   # A capture host with no nix or network at run time (a build container) builds the same packages from the same two
-  # revisions ahead of time and names them: ART_CHROMIUM, ART_NODE, ART_PYTHON (bin paths), ART_PCFONTS, ART_DEJAVU (font
+  # revisions ahead of time and names them: ART_CHROMIUM, ART_NODE, ART_PYTHON (bin paths), ART_SANS, ART_DEJAVU (font
   # dirs). It must say which revisions they came from; anything else than the two above is refused.
   [ "$ART_PREBUILT_PINS" = "$NIXPKGS $PYPKGS" ] || {
     echo "capture: the prebuilt tools are from '$ART_PREBUILT_PINS', not '$NIXPKGS $PYPKGS'" >&2; exit 1; }
-  chromium=$ART_CHROMIUM node=$ART_NODE python=$ART_PYTHON pcfonts=$ART_PCFONTS dejavu=$ART_DEJAVU
+  chromium=$ART_CHROMIUM node=$ART_NODE python=$ART_PYTHON sans=${ART_SANS:-$ART_PCFONTS} dejavu=$ART_DEJAVU
 else
-  nix build --no-link "$NIXPKGS#chromium" "$NIXPKGS#nodejs_24" "$NIXPKGS#ultimate-oldschool-pc-font-pack" "$NIXPKGS#dejavu_fonts"
+  nix build --no-link "$NIXPKGS#chromium" "$NIXPKGS#nodejs_24" "$NIXPKGS#liberation_ttf" "$NIXPKGS#dejavu_fonts"
   chromium=$(nix build --no-link --print-out-paths "$NIXPKGS#chromium")/bin/chromium
   node=$(nix build --no-link --print-out-paths "$NIXPKGS#nodejs_24")/bin/node
   python=$(nix build --no-link --print-out-paths --impure --expr \
     "(builtins.getFlake \"$PYPKGS\").legacyPackages.\${builtins.currentSystem}.python3.withPackages (p: [p.pillow])")/bin/python3
-  # The pixel font the app and the status page ask for (Px437 IBM VGA 8x16), and a fallback for the few symbols it lacks.
-  pcfonts=$(nix build --no-link --print-out-paths "$NIXPKGS#ultimate-oldschool-pc-font-pack")/share/fonts
+  # A stable Arial substitute plus DejaVu for monospace text and symbols.
+  sans=$(nix build --no-link --print-out-paths "$NIXPKGS#liberation_ttf")/share/fonts
   dejavu=$(nix build --no-link --print-out-paths "$NIXPKGS#dejavu_fonts")/share/fonts
 fi
 if [ "${ART_SYSTEM_BROWSER:-}" != 1 ]; then
@@ -38,15 +38,18 @@ if [ "${ART_SYSTEM_BROWSER:-}" != 1 ]; then
 <?xml version="1.0"?>
 <!DOCTYPE fontconfig SYSTEM "fonts.dtd">
 <fontconfig>
-  <dir>$pcfonts</dir>
+  <dir>$sans</dir>
   <dir>$dejavu</dir>
+  <alias><family>Arial</family><prefer><family>Liberation Sans</family></prefer></alias>
+  <alias><family>sans-serif</family><prefer><family>Liberation Sans</family></prefer></alias>
+  <alias><family>monospace</family><prefer><family>DejaVu Sans Mono</family></prefer></alias>
   <cachedir>$RUN/fontcache</cachedir>
   <config><rescan><int>0</int></rescan></config>
 </fontconfig>
 EOF
 fi
 FONTCONFIG_FILE="${capture_fonts:-${FONTCONFIG_FILE:-/etc/fonts/fonts.conf}}" TZ=UTC LANG=en_US.UTF-8 "$chromium" --headless=new --no-sandbox --disable-gpu \
-  --hide-scrollbars --font-render-hinting=none --disable-font-subpixel-positioning --force-color-profile=srgb \
+  --disable-skia-runtime-opts --disable-lcd-text --hide-scrollbars --font-render-hinting=none --disable-font-subpixel-positioning --force-color-profile=srgb \
   --disable-background-networking --remote-debugging-address=127.0.0.1 --remote-debugging-port="$DEBUG_PORT" --user-data-dir="$RUN/chrome" about:blank >"$RUN/chrome.log" 2>&1 &
 CH=$!
 i=0; while ! curl -sf "http://127.0.0.1:$DEBUG_PORT/json/version" >/dev/null 2>&1 && [ $i -lt 300 ]; do sleep 0.2; i=$((i + 1)); done

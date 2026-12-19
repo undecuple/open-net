@@ -12,6 +12,8 @@
 #   sh tools/art/capture-status.sh   # from the repository root; needs go, gcc, nix and curl, and ports 36100-36101, 3658 and 9398 free
 set -eu
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+OUT=${ART_SCREEN_DIR:-"$ROOT/docs"}
+mkdir -p "$OUT"
 RUN=$(mktemp -d)
 SP= AP= CH=
 trap 'kill "$CH" "$AP" "$SP" 2>/dev/null || true; sleep 1; rm -rf "$RUN" 2>/dev/null || true' EXIT
@@ -33,5 +35,5 @@ AP=$!
 sleep 1
 curl -s http://127.0.0.1:36101/api/stats >/dev/null
 "$node" "$ROOT/tools/art/capture-status.mjs" "$DEBUG_PORT" http://127.0.0.1:36101/ "$RUN/raw.png"
-shrink "$RUN/raw.png" "$ROOT/docs/status.png" 128
-echo "capture-status: wrote docs/status.png"
+shrink "$RUN/raw.png" "$OUT/status.png" 128
+echo "capture-status: wrote status.png"

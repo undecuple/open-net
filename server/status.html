@@ -12,7 +12,7 @@
 <a class="skip" href="#main">Skip to status</a>
 <div class="status-shell">
   <header class="titlebar">
-    <h1><svg class="brand-mark" aria-hidden="true" width="36" height="36" viewBox="0 0 36 36" fill="none"><rect width="36" height="36" rx="11" fill="currentColor"></rect><g fill="none" stroke="var(--page)" stroke-width="2.4" stroke-linejoin="round"><path d="M11 21 16.5 11M19.5 11 25 21M13 24H23"></path><circle cx="18" cy="9" r="3"></circle><circle cx="10" cy="24" r="3"></circle><circle cx="26" cy="24" r="3"></circle></g></svg> open-net <span class="muted">Server status</span></h1>
+    <h1><svg class="brand-mark" aria-hidden="true" width="36" height="36" viewBox="0 0 36 36"><rect width="36" height="36" rx="10" fill="currentColor"></rect><g stroke="var(--page)" stroke-width="2.4" fill="currentColor"><path d="M18 9 10 24 26 24Z"></path><circle cx="18" cy="9" r="3"></circle><circle cx="10" cy="24" r="3"></circle><circle cx="26" cy="24" r="3"></circle></g></svg> open-net <span class="muted">Server status</span></h1>
     <span class="version">v{{version}} · read-only</span>
     <div id="theme-controls" class="theme-controls" role="group" aria-label="Colour mode" hidden>
       <button type="button" data-theme="system" aria-pressed="true">System</button>
@@ -31,12 +31,12 @@
       </div>
     </div>
     <div id="status-tabs" role="tablist" aria-label="Status view">
-      <button id="overview-tab" role="tab" aria-selected="false" aria-controls="overview-view" tabindex="-1"><svg class="icon" aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9"><path d="M3 3H10V10H3ZM14 3H21V10H14ZM3 14H10V21H3ZM14 14H21V21H14Z"></path></svg>Overview</button>
-      <button id="rooms-tab" role="tab" aria-selected="true" aria-controls="rooms-view" tabindex="0"><svg class="icon" aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9"><path d="M5 20V4H19V20M2 20H22M14 12H15"></path></svg>Rooms <span id="rooms-count">{{len .Rooms}}</span></button>
-      <button id="boards-tab" role="tab" aria-selected="false" aria-controls="boards-view" tabindex="-1"><svg class="icon" aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9"><path d="M3 12H9V21H3ZM9 4H15V21H9ZM15 9H21V21H15Z"></path></svg>Leaderboards <span id="boards-count">{{len .Boards}}</span></button>
+      <button id="overview-tab" role="tab" aria-selected="false" aria-controls="overview-view" tabindex="-1"><svg class="icon" data-icon="overview" aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9"><path d="M3 3H10V10H3ZM14 3H21V10H14ZM3 14H10V21H3ZM14 14H21V21H14Z"></path></svg>Overview</button>
+      <button id="rooms-tab" role="tab" aria-selected="true" aria-controls="rooms-view" tabindex="0"><svg class="icon" data-icon="rooms" aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9"><path d="M5 20V4H19V20M2 20H22M14 12H15"></path></svg>Rooms <span id="rooms-count">{{len .Rooms}}</span></button>
+      <button id="boards-tab" role="tab" aria-selected="false" aria-controls="boards-view" tabindex="-1"><svg class="icon" data-icon="boards" aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9"><path d="M3 12H9V21H3ZM9 4H15V21H9ZM15 9H21V21H15Z"></path></svg>Leaderboards <span id="boards-count">{{len .Boards}}</span></button>
     </div>
     <div class="refresh-controls">
-      <button id="refresh" type="button"><svg class="icon" aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9"><path d="M20 10a8 8 0 1 0-1 7M20 4V10H14"></path></svg>Refresh now</button>
+      <button id="refresh" type="button"><svg class="icon" data-icon="refresh" aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9"><path d="M20 10a8 8 0 1 0-1 7M20 4V10H14"></path></svg>Refresh now</button>
       <button id="pause" type="button" aria-pressed="false">Pause refresh</button>
     </div>
     <span id="refresh-state" role="status">Snapshot · refreshes every 5 seconds</span>

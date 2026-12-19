@@ -72,6 +72,8 @@ difference; CI runs it.
 | `docs/features.tsv` | `python3 tools/badges.py` | `docs/img/badges/*.svg`, status badges |
 | features, `VERSION`, the server settings table in `docs/running.md`, `CHANGELOG.md`, `go.mod` | `python3 tools/site.py` | `site/index.html`, `site/action.html`, `site/discuss.html`, `site/data.json`, `site/discord-badge.svg` |
 | the public C headers, headings of the tracked guides in `docs/`, features, `VERSION` | `python3 tools/site.py` | `site/docs/index.html`, `site/docs/catalog.json`, `site/docs/search.js` (the [docs search](docs-index.md#on-the-website)) |
+| `docs/art/palette.json`, `tools/art/controls.css`, `tools/art/ui.py` | `python3 tools/art/ui.py` then `python3 tools/site.py` | Common styles and inline SVGs in the desktop and status pages, package icons, divider and site favicon |
+| Desktop and status pages, local test servers | `sh tools/art/screens.sh --write` | `docs/img/app-*.png` and `docs/status.png` |
 | `docs/art/palette.json`, `VERSION` | `python3 tools/project_facts.py` | `docs/project-facts.svg`, the README's Project Facts label |
 | `docs/art/palette.json`, `docs/art/transcripts/` | `python3 tools/art/make_art.py` | `docs/img/banner.svg`, `banner.png`, `social.png`, `term-*.png`, `tools/art/art.json` |
 
@@ -82,6 +84,29 @@ in `docs/` must be linked from [docs/README.md](README.md). It also fails on the
 `OLD_NAME`, see [the rename page](renamed.md)) in any tracked text file, and reports each as `file:line`. The places where the old name has to
 stay (the aliases, the rename page, the release history) are listed with a reason each in `OLD_NAME_ALLOWED` in
 `tools/repo_check.py`; add an entry there only when the old name must stay, and say why.
+
+### Interface review
+
+Use the existing sidebar names for page headings. Give the main action visual priority. Keep its result beside
+the control that triggered it. For a saved game, the player must be able to read the full destination before
+pressing Play. Keep the server page read-only. A successful check confirms an answer, not a joined session.
+
+Review the first run, a named game and its server at desktop and narrow widths. Try a long address, two identical
+server names and an unreachable host. Tab through the controls, check that focus stays visible after a refresh
+and read every state without relying on colour. Use the shared control height (44 pixels at default size).
+These checks apply [Hick’s law](https://lawsofux.com/hicks-law/), [Fitts’s law](https://lawsofux.com/fittss-law/),
+[proximity](https://lawsofux.com/law-of-proximity/) and [similarity](https://lawsofux.com/law-of-similarity/).
+
+Edit the shared CSS in `tools/art/controls.css`. Page-specific rules follow the shared block in each stylesheet.
+Edit symbol geometry in `tools/art/ui.py` and use `data-icon` for navigation symbols. Use Python 3.12 with
+Pillow 13.0.0 for package icons. Run both generators in the table, then repeat with `--check`. Keep the code,
+its inputs and its output together. New images need a generator and a repeatability check.
+
+For documentation captures, use Linux x86-64, Nix with flakes, Go, gcc and curl. Close local test servers
+on ports 36100, 36101 and 37100 first. The script starts isolated profiles, builds this checkout, runs two
+sets of loopback clients and compares every PNG before writing. Browser, renderer, fonts, examples, clock
+and locale are fixed by `tools/art/browser-env.sh` and `tools/art/pin.mjs`. Run `sh tools/art/screens.sh --check`
+to compare with the checkout without replacing images. Use system-browser captures only for local inspection.
 
 ## Tests to run
 

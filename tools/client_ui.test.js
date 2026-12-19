@@ -2875,3 +2875,29 @@ test('Archipelago copy without a game is bound to the reviewed address even when
   await click('ap-copy');
   assert.deepEqual(copies, ['second.example.org:2']);
 });
+
+test('a saved game distinguishes duplicate server names and always shows the selected address', () => {
+  const {$, state, server, app, calls} = gameHarness();
+  const labels = () => [...$('game-pick').children].map(option => option.textContent);
+  const other = state.servers.entries[2];
+  assert.equal(other.name, server.name);
+  assert.ok(labels().some(label => label.includes(server.server) && label.includes(server.status_url)));
+  assert.ok(labels().some(label => label.includes(other.server)));
+  other.name = 'North';
+  app.render(state);
+  assert.ok(!labels().some(label => label.includes(server.status_url)));
+  assert.equal($('game-endpoint').textContent, server.server);
+  assert.deepEqual(calls, []);
+});
+
+test('server check updates the game in place and keeps keyboard focus on the action', async () => {
+  const {$, server, document} = gameHarness();
+  server.check = {status: 'unavailable', checked_at: Date.now()};
+  $('game-check').focus();
+  $('game-check').click();
+  await settled();
+  assert.equal(document.activeElement, $('game-check'));
+  assert.match($('game-status').textContent, /No answer/);
+  assert.equal($('game-status').getAttribute('role'), 'status');
+  assert.equal($('notice').hidden, true);
+});

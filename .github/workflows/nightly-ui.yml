@@ -1,0 +1,57 @@
+name: Nightly UI
+on:
+  push:
+    branches: [nightly]
+    paths:
+      - '.github/workflows/nightly-ui.yml'
+      - 'tools/art/**'
+      - 'tools/site.py'
+      - 'tools/site_browser_cdp.mjs'
+      - 'app/internal/webui/**'
+      - 'app/internal/config/colours.go'
+      - 'app/share/icons/**'
+      - 'app/shell/icons/**'
+      - 'scripts/appimage/open-net.svg'
+      - 'server/status*'
+      - 'site/**'
+      - 'docs/art/**'
+      - 'docs/img/**'
+      - 'docs/status.png'
+      - 'docs/project-facts.svg'
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version: '1.26'
+          cache: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Verify UI assets and interaction tests
+        run: |
+          python3 -m pip install --only-binary=:all: pillow==13.0.0
+          python3 tools/art/ui.py --check
+          python3 tools/site.py --check
+          python3 tools/badges.py --check
+          python3 -m unittest tools.art.test_ui tools.test_status tools.test_project_facts
+          node --test tools/*.test.js
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
+      - name: Capture two independent sets with the pinned renderer
+        run: sh tools/art/screens.sh --write
+      - name: Save verified synthetic screenshots for review
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: verified-screens
+          path: |
+            docs/img/app-*.png
+            docs/status.png
+          if-no-files-found: error
+          retention-days: 3

@@ -1092,10 +1092,11 @@
   function renderPlay() {
     const p = state.play, key = JSON.stringify(p); if (key === playKey) return; playKey = key;
     const label = p.status === 'reachable' ? 'Reachable' : p.status === 'unavailable' ? 'Unavailable' : 'Not checked';
-    text('play-badge', label); text('overview-play-tag', statusWord(p.status)); $('overview-play-tag').className = ('tag ' + statusTone(p.status)).trim();
+    text('play-badge', label); $('play-badge').className = ('badge ' + statusTone(p.status)).trim();
+    text('overview-play-tag', statusWord(p.status)); $('overview-play-tag').className = ('tag ' + statusTone(p.status)).trim();
     const ping = p.status === 'reachable' ? pingWord(p.round_trip_ms) : '';
-    text('overview-play-note', p.checked_at ? 'Checked ' + stamp(p.checked_at) + (ping ? ' · Ping ' + ping : '') : 'Check explicitly when you are ready.');
-    text('play-check-time', p.checked_at ? 'Checked ' + stamp(p.checked_at) + (ping ? ' · Ping ' + ping : '') : 'Nothing contacted yet.');
+    text('overview-play-note', p.checked_at ? 'Checked ' + stamp(p.checked_at) + (ping ? ' · Ping ' + ping : '') : 'Check the address before starting a game.');
+    text('play-check-time', p.checked_at ? '· ' + stamp(p.checked_at) + (ping ? ' · Ping ' + ping : '') : '');
     text('play-message', p.message || 'This is a snapshot check. Your game connects directly.');
     const notice = noticeLine(p.notice, Date.now()); text('play-server-notice', notice); show('play-server-notice', !!notice);
     text('overview-now-playing', nowPlayingLine(p));
@@ -1234,9 +1235,9 @@
     if (!report) text('doctor-copy-note', '');
   }
   const NEXT_STEP = {
-    unchecked: 'Next: save a server and press Save & check server. It is not checked until you do.',
-    reachable: 'Next: put this address in your game\'s own network setting. This app does not do that. A check is not a game session.',
-    unavailable: 'Next: check the address and that the server is running, then check again.'
+    unchecked: 'Enter the game address and choose Save & check server.',
+    reachable: 'Copy the address below into your game’s network settings to connect.',
+    unavailable: 'Check the address and ask the host if the server is running. Then try again.'
   };
   // Runs on every render, outside renderPlay's early return, so the age moves with each poll. There is no timer.
   function renderAge() {
@@ -2238,7 +2239,7 @@
     if (focus) focus.focus();
     const scores = $(page + '-boards-list');
     scores.replaceChildren(...boards.map(b => node('li', (page === 'game' ? '' : b.title + ' · ') +
-      'Board ' + b.id + ' · ' + b.entries + ' entries · ' + (b.leader ? displayName(b.leader) : '—') + ' · ' + b.best)));
+      'Board ' + b.id + ' · ' + b.entries + (b.entries === 1 ? ' entry · ' : ' entries · ') + (b.leader ? displayName(b.leader) : '—') + ' · ' + b.best)));
     if (!boards.length && page === 'server') scores.append(node('li', 'No leaderboard results yet.', 'muted'));
   }
   function renderGamePage() {
@@ -2247,12 +2248,20 @@
     text('game-letter', (Array.from(clean(game.name))[0] || '?').toUpperCase());
     const launcher = savedLauncher(game);
     text('game-play', launcher ? 'Play via RecompLauncher' : game.program ? 'Play' : 'Set the program');
-    text('game-launch-note', launcher ? 'Catalog ID ' + launcher.id + '. Check the server in the game. If it’s wrong, quit RecompLauncher completely and try again. Check saved Launch Options too.' : '');
+    text('game-launch-note', launcher ? 'Catalog ID ' + launcher.id + '. Wrong server? Check Launch Options, then quit RecompLauncher completely and try again.' : '');
     show('game-launch-note', !!launcher);
     const label = (game.program ? 'Play ' : 'Set the program for ') + clean(game.name) + (launcher ? ' via RecompLauncher' : '');
     if ($('game-play').getAttribute('aria-label') !== label) $('game-play').setAttribute('aria-label', label);
-    const choices = savedServers().entries.map((s, i) => [String(i), serverChoiceLabel(s)]);
-    fillChoices($('game-pick'), choices, 'Choose a saved server', server ? String(savedServers().entries.indexOf(server)) : '');
+    // The full address stays below the picker. Distinguish duplicate labels before selection.
+    const servers = savedServers().entries;
+    const names = new Set(), duplicates = new Set();
+    for (const s of servers) {
+      if (names.has(s.name)) duplicates.add(s.name);
+      names.add(s.name);
+    }
+    const choices = servers.map((s, i) => [String(i), duplicates.has(s.name) ? serverChoiceLabel(s) :
+      s.name + (addressTag(s) ? ' · ' + addressTag(s) : '')]);
+    fillChoices($('game-pick'), choices, 'Choose a saved server', server ? String(servers.indexOf(server)) : '');
     text('game-endpoint', server?.server || '');
     const status = check?.status, answers = status === 'reachable';
     text('game-status', !server ? '✕ Server removed. Choose a saved server.' : checkWords(status));
@@ -2350,7 +2359,12 @@
   }
   async function clearServerHistory(e) { const next = await api.post('/api/servers/clear-history', ref(e)); message('Cleared the check history of ' + e.name + '. The server stays in your list.'); return next; }
   async function clearAllHistory() { const next = await api.post('/api/servers/clear-history', {all: true}); message('Check history cleared. Your saved servers stay.'); return next; }
-  async function checkServer(e, filters = {}) { const next = await api.post('/api/servers/check', {...ref(e), ...filters}); message('Checked ' + e.name + '.'); return next; }
+  async function checkServer(e, filters = {}) {
+    const next = await api.post('/api/servers/check', {...ref(e), ...filters});
+    // A detail page already announces its result next to the button. Avoid shifting the whole window.
+    if (currentPage !== 'game' && currentPage !== 'server') message('Checked ' + e.name + '.');
+    return next;
+  }
   async function useServer(e) {
     if ((playDirty || settingsDirty) && !await confirm('Replace your unsaved edits?', 'Using ' + e.name + ' replaces the Play server and status URL you are editing.', 'Use this server')) return null;
     const next = await api.post('/api/servers/use', ref(e)); settingsDirty = playDirty = false; lanAsked = false; lanMessage = '';
@@ -2402,14 +2416,15 @@
     $('trophy-title').replaceChildren(fragment); if (titles.some(t => t.catalog.title_id === selection)) $('trophy-title').value = selection;
     trophyRows('trophies-body', titles.find(t => t.catalog.title_id === $('trophy-title').value));
     const count = titles.reduce((n, t) => n + (t.unlocks || []).length, 0);
-    text('overview-trophies', count + ' reported'); text('trophy-total', count + ' reported across ' + titles.length + ' titles'); text('nav-trophies', count);
+    text('overview-trophies', count ? count + ' reported on this computer' : 'No trophies reported yet');
+    text('trophy-total', count + ' reported across ' + titles.length + (titles.length === 1 ? ' title' : ' titles')); text('nav-trophies', count);
   }
   function renderFriends() {
     const relay = selectedRelay(state), key = JSON.stringify([state.settings.social_origin, relay, !!state.profile]); if (key === friendsKey) return; friendsKey = key;
     text('friend-origin', state.settings.social_origin || relay && relay.origin || 'No friend relay selected');
     text('friend-freshness', relay ? 'Cached authenticated snapshot · ' + stamp(relay.fetched_at) + '. Refresh to check changes; online presence is not provided.' : 'No authenticated snapshot yet. Register or refresh explicitly.');
     const s = relay && relay.state || {}, count = (s.friends || []).length;
-    text('overview-friends', relay ? count + ' accepted friends' : 'No snapshot yet'); text('nav-friends', count);
+    text('overview-friends', relay ? count + (count === 1 ? ' friend on this relay' : ' friends on this relay') : 'No relay data yet'); text('nav-friends', count);
     const focused = document.activeElement, peer = focused && focused.dataset.peer, oldAction = focused && focused.dataset.friendAction;
     const fragment = document.createDocumentFragment();
     for (const [kind, heading, entries, buttons] of [
@@ -2441,7 +2456,8 @@
     text('workspace-badge', mode === 'both' ? 'Both' : mode === 'host' ? 'Host' : 'Play / connect');
     text('overview-target', state.settings.server || 'No server selected');
     text('overview-host-tag', hostWord(state.host.running)); $('overview-host-tag').className = state.host.running ? 'tag tone-good' : 'tag'; text('overview-host-address', state.host.address || state.settings.host_address || 'Not configured');
-    text('overview-host-note', state.host.message || 'No owned server is running.'); text('host-message', state.host.message || 'No host is running.');
+    text('overview-host-note', state.host.message || 'Start a server here to host a game for friends.'); text('host-message', state.host.message || 'No host is running.');
+    $('host-badge').className = state.host.running ? 'badge tone-good' : state.host.available ? 'badge' : 'badge tone-alert';
     text('host-badge', state.host.running ? 'Running' : state.host.available ? 'Not running' : 'Unavailable'); text('host-address', state.host.address || state.settings.host_address || 'Not configured'); text('host-started', state.host.started_at ? stamp(state.host.started_at) : '—');
     const profile = state.profile;
     for (const e of document.querySelectorAll('[data-needs-profile]')) e.hidden = !!profile;

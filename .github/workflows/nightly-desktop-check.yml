@@ -8,7 +8,7 @@ permissions:
   contents: read
 jobs:
   desktop:
-    if: github.event.before == 'fd9d454f398a0dbdcad3e0fc0f0a113eb1b59358'
+    if: github.event.before == '090f1da86ccbe89998f0fa91396958bbff7ff0c2'
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     steps:
@@ -217,7 +217,7 @@ jobs:
           if-no-files-found: error
           retention-days: 1
   windows:
-    if: github.event.before == 'fd9d454f398a0dbdcad3e0fc0f0a113eb1b59358'
+    if: github.event.before == '090f1da86ccbe89998f0fa91396958bbff7ff0c2'
     runs-on: windows-2025
     timeout-minutes: 18
     steps:

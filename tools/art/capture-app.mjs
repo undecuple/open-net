@@ -18,7 +18,13 @@ const link = (await readFile(linkFile, 'utf8')).trim();
 const click = selector => c.evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
 const fill = (selector, value) => c.evaluate(`{const x=document.querySelector(${JSON.stringify(selector)});x.value=${JSON.stringify(value)};x.dispatchEvent(new Event('input',{bubbles:true}));}`);
 const idle = () => c.waitFor(`!document.querySelector('#refresh-state').disabled && document.querySelector('#error').hidden`);
-const settle = async () => { await c.evaluate(`document.activeElement && document.activeElement.blur()`); await new Promise(r => setTimeout(r, 400)); };
+const settle = async () => {
+  await c.evaluate(`document.activeElement?.blur(); document.fonts.ready.then(() =>
+    new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(true)))))`);
+  if (!await c.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')) {
+    throw new Error('Unexpected horizontal page overflow');
+  }
+};
 const shot = async name => { await settle(); await c.evaluate(`window.scrollTo(0, 0)`); await c.screenshot(resolve(outDir, name + '.png')); console.log('wrote', name + '.png'); };
 // One area of the page, from the top of the first element to the bottom of the last, full width of the content column.
 const shotOf = async (name, first, last = first) => {
@@ -152,8 +158,22 @@ if (!await c.evaluate(`document.documentElement.scrollWidth <= innerWidth + 1 &&
   throw new Error('Game page does not fit the narrow window');
 }
 await shot('app-game-narrow');
-// Reopen Home without the transient confirmation from Check server.
-await resize(1280, 1000);
+for (const width of [320, 719, 720, 1024, 1280]) {
+  await resize(width, 900);
+  await settle();
+  const fits = await c.evaluate(`(() => {
+    const endpoint = document.querySelector('#game-endpoint');
+    const controls = ['#game-play', '#game-pick', '#game-check', '#game-details-toggle'];
+    return endpoint.textContent === ${JSON.stringify(playAddr)} && endpoint.clientWidth > 0 &&
+      endpoint.scrollWidth <= endpoint.clientWidth + 1 && controls.every(selector => {
+        const el = document.querySelector(selector), rect = el.getBoundingClientRect();
+        return rect.height >= 44 && rect.left >= 0 && rect.right <= innerWidth + 1;
+      });
+  })()`);
+  if (!fits) throw new Error('Game controls or address clipped at ' + width);
+}
+// Start Home from a fresh navigation so sidebar scroll and focus are repeatable.
+await resize(1280, 1100);
 await c.call('Page.reload');
 await c.waitFor(`document.querySelector('#nav-games button') && document.querySelector('#host-badge').textContent === 'Running'`);
 await idle();

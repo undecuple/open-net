@@ -28,6 +28,7 @@ import re
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from art.ui import mark  # noqa: E402
 import docs_index  # noqa: E402
 import features  # noqa: E402
 import site_action  # noqa: E402
@@ -141,24 +142,12 @@ def render_badge(root):
         raise SourceError(f"{PALETTE}: the dark mode needs {', '.join(BADGE_TOKENS)} for the Discord badge ({e})") from e
 
 
-# The favicon, site/favicon.svg: "ON" (open-net) in the badge's pixel font, 3 px cells on a 32 px tile, O in fg1 and N
-# in green on bg0, the dark tokens of docs/art/palette.json.
-FAVICON_TOKENS = ("bg0", "fg1", "green")
+# The desktop packages and the site use the same mark, at different sizes.
+FAVICON_TOKENS = ("bg0", "green")
 
 
 def favicon_svg(colours):
-    """colours maps the FAVICON_TOKENS to '#rrggbb'."""
-    cell, x, y, parts = 3, 4, 8, []
-    for ch, token in (("O", "fg1"), ("N", "green")):
-        d = []
-        for r, row in enumerate(BADGE_GLYPHS[ch]):
-            for c, bit in enumerate(row):
-                if bit == "1":
-                    d.append(f"M{x + c * cell} {y + r * cell}h{cell}v{cell}h-{cell}z")
-        parts.append(f'<path fill="{colours[token]}" d="{"".join(d)}"/>')
-        x += (len(BADGE_GLYPHS[ch][0]) + 1) * cell
-    return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" shape-rendering="crispEdges">'
-            f'<title>open-net</title><rect width="32" height="32" rx="5" fill="{colours["bg0"]}"/>' + "".join(parts) + "</svg>\n")
+    return mark(colours, 32) + "\n"
 
 
 def render_favicon(root):

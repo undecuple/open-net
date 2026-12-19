@@ -1,0 +1,80 @@
+/* Shared by the standalone desktop and server. Each embeds its own stylesheet. */
+:root {
+  --page: var(--bg0);
+  --surface: var(--bg1);
+  --panel: var(--surface);
+  --text: var(--fg0);
+  --strong: var(--fg1);
+  --muted: var(--grey2);
+  --frame: var(--grey1);
+  --hover: var(--bg3);
+  --accent: var(--green);
+  --good: var(--green);
+  --warn: #d9c27e;
+  --bad: var(--red);
+  --alert: #d19a94;
+  --detail: var(--purple);
+  --line: rgba(132,132,142,.26);
+  --radius: .5rem;
+  --panel-radius: .75rem;
+  --gap: 1rem;
+  --bar-height: 4.5rem;
+  --control-height: 2.75rem;
+  --mono: ui-monospace,Consolas,"DejaVu Sans Mono",monospace;
+  background: var(--page);
+  color: var(--text);
+  font: 100%/1.5 "Adwaita Sans",Cantarell,Inter,"Segoe UI","Noto Sans",Arial,sans-serif;
+  font-variant-numeric: tabular-nums;
+  -webkit-text-size-adjust: 100%;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; overflow-wrap: anywhere; }
+button, input, select, textarea {
+  font: inherit;
+  color: var(--strong);
+  background: var(--page);
+  border: 1px solid var(--frame);
+  border-radius: var(--radius);
+  min-height: var(--control-height);
+  min-width: 0;
+  max-width: 100%;
+  padding: .5rem .75rem;
+}
+button {
+  background: var(--panel);
+  cursor: pointer;
+  font-size: .9rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  padding-inline: .875rem;
+  text-align: center;
+}
+button:hover:not(:disabled), select:hover:not(:disabled) { border-color: var(--accent); }
+button:hover:not(:disabled) { background: var(--hover); }
+button:disabled { opacity: .55; cursor: not-allowed; }
+button.primary, button[aria-pressed="true"], button[aria-pressed="true"]:hover:not(:disabled) {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--page);
+  font-weight: 700;
+}
+button.primary:hover:not(:disabled) { background: var(--strong); border-color: var(--strong); }
+:focus { outline: 3px solid var(--accent); outline-offset: 2px; }
+:focus:not(:focus-visible) { outline: none; }
+a, .brand-mark { color: var(--accent); }
+.icon, .brand-mark { flex: none; vertical-align: middle; margin-right: .625rem; }
+::selection { background: var(--accent); color: var(--page); }
+html { scrollbar-color: var(--frame) var(--page); }
+::-webkit-scrollbar { width: .8rem; height: .8rem; }
+::-webkit-scrollbar-track { background: var(--page); }
+::-webkit-scrollbar-thumb { background: var(--frame); border: 3px solid var(--page); border-radius: 1rem; }
+@media (forced-colors: active) {
+  html { scrollbar-color: auto; }
+  ::-webkit-scrollbar-thumb { background: CanvasText; border-color: Canvas; }
+  button[aria-pressed="true"], button[aria-selected="true"], button[aria-current="page"] {
+    border: 2px solid Highlight;
+    text-decoration: underline;
+  }
+  :focus { outline-color: Highlight; }
+}

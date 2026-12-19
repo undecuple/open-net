@@ -18,6 +18,8 @@
 #                                 # and ports 36100 and 36101 on 127.0.0.1 and 127.0.0.2, 37100, 3658, 3659 and 9399 free
 set -eu
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+OUT=${ART_SCREEN_DIR:-"$ROOT/docs/img"}
+mkdir -p "$OUT"
 RUN=$(mktemp -d)
 APP='' CH='' SP='' AP='' WP='' BP=''
 trap 'kill "$CH" "$APP" "$AP" "$BP" "$SP" "$WP" 2>/dev/null || true; sleep 1; rm -rf "$RUN" 2>/dev/null || true' EXIT
@@ -51,6 +53,6 @@ i=0; while [ ! -s "$RUN/link.txt" ] && [ $i -lt 50 ]; do sleep 0.2; i=$((i + 1))
   127.0.0.2:36100 http://127.0.0.2:36101/
 for f in "$RUN"/shots/app-*.png; do
   name=$(basename "$f")
-  shrink "$f" "$ROOT/docs/img/$name" 128
-  echo "capture-app: wrote docs/img/$name"
+  shrink "$f" "$OUT/$name" 128
+  echo "capture-app: wrote $name"
 done

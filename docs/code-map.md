@@ -154,9 +154,11 @@ sits behind one mutex (`Server.mu`, `server/server.go:90`); the score store has 
   one stb-style header, not checked in) and takes `--check FILE`; tested by `tools/test_single_header.py`.
 - `tools/art/`: `capture.sh` records the transcripts in `docs/art/transcripts/` from a loopback run; `capture-app.sh`,
   `capture-status.sh` (with `capture-app.mjs`, `capture-status.mjs`, `pin.mjs`, `status-frame.js`, `browser-env.sh`)
-  take the app and status page screenshots.
-- `site/` holds the hand-written front end (`terminal.js`, `action.js`, `discuss.js`, `nav.js`, `style.css`,
-  `favicon.svg`); the pages and `site/data.json` are generated.
+  take the app and status page screenshots. `screens.sh` compares two fresh runs using the pinned renderer.
+- `tools/art/ui.py` embeds `controls.css`, the palette and symbols in both interfaces. It draws the Linux,
+  AppImage and window icons and the README divider. `tools/art/test_ui.py` checks the generated resources.
+- `site/` holds the hand-written front end (`terminal.js`, `action.js`, `discuss.js`, `nav.js`, `style.css`).
+  The pages, `site/data.json` and `favicon.svg` are generated. The favicon uses the same mark as the desktop.
 - Checkers: `tools/repo_check.py` (tracked layout, links, and the old-name rule: the pre-rename project name, `OLD_NAME`, only where
   `OLD_NAME_ALLOWED` lists it; policy in `tools/repo_layout.json`),
   `tools/check_conformance.py` (requires named Go tests to pass), `tools/loopback.py`, `tools/check_fail2ban.py`,
@@ -339,6 +341,7 @@ Commands run from the repository root. [BUILDING.md](../BUILDING.md) and [testin
 | Generated files current | `tools/features.py --check`, `tools/badges.py --check`, `tools/site.py --check` | `ci.yml` job `test` |
 | Python tools | `python3 -m unittest -v` | `ci.yml` job `test` |
 | Site and status scripts | `node --test` on `terminal`, `status`, `status_role`, `action`, `discuss`, `nav` tests in `tools/` | `ci.yml` job `test` |
+| Desktop and status UI | `python3 tools/art/ui.py --check`, `sh tools/art/screens.sh --check` | `nightly-ui.yml` on the nightly branch |
 | README art | `make_art.py --fetch-fonts`, `--check`, `python3 -m unittest -v tools.art.test_make_art` in a pinned Pillow venv | `ci.yml` job `test` |
 | Install scripts | `scripts/test-install.sh` (dash and bash), `scripts/test-install.ps1` | `ci.yml` job `test` |
 | Server action | `bash .github/actions/server/test.sh` (stub curl, a server built from the checkout) | by hand; not seen in the CI file |
