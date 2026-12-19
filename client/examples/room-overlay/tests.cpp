@@ -8,6 +8,8 @@
 namespace sample {
 namespace {
 
+using Access = Snapshot::Access;
+
 void check(bool ok, const char* message)
 {
     if (!ok) throw std::runtime_error(message);
@@ -119,7 +121,10 @@ void check_layout(Rml::Element& card)
 }
 
 using Pixels = std::vector<unsigned char>;
-Pixels capture_frame(Host& host, const char* file = nullptr)
+void invite_changes(Host& host, Pad& pad, State state);
+void recovery(Host& host, Pad& pad, State state, const Pixels& roster);
+
+Pixels capture_frame(Host& host, const char* file = nullptr, bool expect_selection = true)
 {
     int w{}, h{};
     SDL_GetRendererOutputSize(host.renderer, &w, &h);
@@ -133,7 +138,8 @@ Pixels capture_frame(Host& host, const char* file = nullptr)
 
     if (host.overlay.visible()) {
         auto* focus = host.context.GetFocusElement();
-        check(focus && focus->GetId() == "picked", "visible page must have a focused control");
+        check(focus && (expect_selection ? focus->GetId() == "picked" : focus == focus->GetOwnerDocument()),
+            "expected control focus or a busy document");
         auto* card = focus->GetOwnerDocument()->GetElementById("card");
         check(card && card->GetAbsoluteLeft() >= 0 && card->GetAbsoluteTop() >= 0 &&
             card->GetAbsoluteLeft() + card->GetOffsetWidth() <= w &&
@@ -143,11 +149,11 @@ Pixels capture_frame(Host& host, const char* file = nullptr)
         for (int y = 0; y < h; ++y) for (int col = 0; col < w; ++col) {
             const auto* p = &pixels[(w * y + col) * 4];
             if (p[0] > 200 && p[1] > 230 && p[2] > 205) ++glyphs;
-            if (p[0] == 167 && p[1] == 216 && p[2] == 176 &&
+            if (expect_selection && p[0] == 167 && p[1] == 216 && p[2] == 176 &&
                 col >= focus->GetAbsoluteLeft() && col < focus->GetAbsoluteLeft() + focus->GetOffsetWidth() &&
                 y >= focus->GetAbsoluteTop() && y < focus->GetAbsoluteTop() + focus->GetOffsetHeight()) ++highlight;
         }
-        check(glyphs > 75 && highlight > 300, "missing rendered text or selection pixels");
+        check(glyphs > 75 && (!expect_selection || highlight > 300), "missing rendered text or selection pixels");
         if (file) std::printf("%s %dx%d text=%d selection=%d\n", file, w, h, glyphs, highlight);
     }
     return pixels;
@@ -276,6 +282,8 @@ void fixtures(Host& host, Pad& pad)
 
     state.room.session++;
     state.room.phase = Phase::active;
+    state.room.error = PSNR_ROOM_E_NONE;
+    state.room.access = Access::public_room;
     state.room.owner = true;
     state.room.count = 3;
     state.room.peers[0] = {2, PSNR_ROOM_LINK_DIRECT, 18, false};
@@ -284,7 +292,21 @@ void fixtures(Host& host, Pad& pad)
     state.invite = "ABCD1234";
     menu.publish(state);
     menu.publish({});
-    check(contains(host, "Direct") && contains(host, "Relay") && !contains(host, "ABCD"), "stale state or invite leak");
+    check(contains(host, "Public at entry") && !contains(host, "Show invite") && !contains(host, "ABCD"),
+        "stale snapshot or code affected public access");
+    const auto public_view = capture_frame(host, "open-net-overlay-public.png");
+    state.room.access = Access::unknown;
+    menu.publish(state);
+    check(contains(host, "Access unknown") && !contains(host, "Show invite") && !contains(host, "ABCD") &&
+        public_view != capture_frame(host, "open-net-overlay-unknown.png"), "code implied access");
+    state.room.access = Access::invite_only;
+    state.invite.clear();
+    menu.publish(state);
+    check(contains(host, "Invite-only at entry") && !contains(host, "Show invite"), "missing code changed access");
+    state.invite = "ABCD1234";
+    menu.publish(state);
+    check(contains(host, "Direct") && contains(host, "Relay") && contains(host, "Connecting") &&
+        contains(host, "Show invite") && !contains(host, "ABCD"), "mixed paths or invite leak");
     capture_frame(host, "open-net-overlay-roster.png");
     SDL_SetWindowSize(host.window, 640, 480);
     SDL_PumpEvents();
@@ -292,6 +314,9 @@ void fixtures(Host& host, Pad& pad)
     check(host.context.GetDimensions() == Rml::Vector2i(640, 480), "resize did not reach RmlUi");
     SDL_SetWindowSize(host.window, 1280, 720);
     SDL_PumpEvents();
+    const auto roster = capture_frame(host);
+    check(host.context.GetDimensions() == Rml::Vector2i(1280, 720), "window size not restored");
+    invite_changes(host, pad, state);
     state.room.count = 7;
     state.room.peers[6] = {8, PSNR_ROOM_LINK_INCOMPATIBLE, -1, false};
     menu.publish(state);
@@ -310,19 +335,88 @@ void fixtures(Host& host, Pad& pad)
     check(!menu.take_command(), "cancel leave");
     pad.tap(b);
     check(capture_frame(host) == background && host.context.GetFocusElement() == previous, "game focus or pixels not restored");
+    recovery(host, pad, state, roster);
+    pad.detach();
+    std::puts("PASS render, keyboard grid, public results, focus, resize, controller disconnect");
+}
+
+void invite_changes(Host& host, Pad& pad, State state)
+{
+    auto& menu = host.overlay;
+    pad.tap(down);
+    pad.tap(a);
+    check(contains(host, "ABCD"), "owner reveal");
+    state.room.owner = false;
+    menu.publish(state);
+    check(contains(host, "Invite-only at entry") && !contains(host, "Show invite") && !contains(host, "ABCD"),
+        "former owner retained an invite");
+    capture_frame(host);
+    state.room.owner = true;
+    menu.publish(state);
+    check(contains(host, "Show invite") && !contains(host, "ABCD"), "ownership restored a reveal");
+    pad.tap(a);
+    state.room.self++;
+    menu.publish(state);
+    check(!contains(host, "ABCD"), "local player changed while revealed");
+    pad.tap(a);
+    state.invite = "WXYZ6789";
+    menu.publish(state);
+    check(!contains(host, "ABCD") && !contains(host, "WXYZ"), "code rotation retained a reveal");
+    pad.tap(a);
+    check(contains(host, "WXYZ"), "new code reveal");
+    state.room.access = Access::unknown;
+    menu.publish(state);
+    check(!contains(host, "Show invite") && !contains(host, "WXYZ"), "access change retained an invite");
+    pad.tap(SDL_CONTROLLER_BUTTON_DPAD_UP);
+}
+
+void recovery(Host& host, Pad& pad, State state, const Pixels& roster)
+{
+    auto& menu = host.overlay;
     // A late state from an earlier attempt cannot revive its pending join.
     State reconnect{};
     reconnect.room.session = 3;
     menu.publish(reconnect);
     pad.tap(start);
     pad.tap(a);
+    check(contains(host, "Request pending") && !contains(host, "Invite-only"), "pending request promised access");
+    const auto pending = capture_frame(host, nullptr, false);
     reconnect.room.session = 4;
     reconnect.room.phase = Phase::connecting;
     menu.publish(reconnect);
     menu.publish(state);
     check(!menu.take_command() && contains(host, "Connecting"), "reconnect invalidates pending action");
-    pad.detach();
-    std::puts("PASS render, keyboard grid, public results, focus, resize, controller disconnect");
+    check(pending != capture_frame(host, "open-net-overlay-connecting.png", false), "missing connection progress");
+    reconnect.room.phase = Phase::failed;
+    reconnect.room.error = PSNR_ROOM_E_REFUSED;
+    menu.publish(reconnect);
+    check(contains(host, "Room request failed") && contains(host, "Server refused access") &&
+        !contains(host, "Show invite"), "missing invite rejection");
+    const auto rejected = capture_frame(host, "open-net-overlay-rejected.png");
+    pad.tap(a);
+    auto retry = menu.take_command();
+    check(retry && retry->action == Action::host && retry->session == 4, "retry after rejection");
+    state.room.session = 5;
+    state.room.count = 3;
+    menu.publish(state);
+    check(roster == capture_frame(host, "open-net-overlay-recovered.png"),
+        "recovery did not restore the confirmed roster");
+    pad.tap(down);
+    pad.tap(a);
+    check(contains(host, "ABCD"), "recovered owner reveal");
+    state.room.phase = Phase::failed;
+    state.room.error = PSNR_ROOM_E_SERVER;
+    menu.publish(state);
+    menu.publish(state);
+    check(contains(host, "Connection lost") && !contains(host, "Direct") && !contains(host, "ABCD") &&
+        !contains(host, "Show invite"), "lost session retained a roster or invite");
+    check(rejected != capture_frame(host, "open-net-overlay-lost.png"), "loss and rejection rendered alike");
+    pad.tap(a);
+    state.room.session++;
+    menu.publish(state);
+    check(contains(host, "Room request failed") && !contains(host, "Connection lost"),
+        "new admission inherited a lost connection");
+    capture_frame(host);
 }
 
 void enter_invite(Pad& pad, const std::string& code)
@@ -374,7 +468,8 @@ void live(Host& host, Pad& pad, bool relay)
     pad.tap(a);
     apply(owner, Action::host);
     wait(owner, [&] { return !owner.state().invite.empty(); });
-    check(contains(host, "Your room"), "live host view");
+    check(owner.state().room.access == Access::invite_only && contains(host, "Invite-only at entry") &&
+        contains(host, "Show invite"), "live host admission");
     // Transfer this test window to a second game with a higher session number.
     menu.publish(guest.state());
     enter_invite(pad, owner.state().invite);
@@ -398,6 +493,8 @@ void live(Host& host, Pad& pad, bool relay)
     apply(guest, Action::join_code);
     wait(guest, [&] { return owner.linked && guest.linked; });
     check(menu.visible() && contains(host, relay ? "Relay" : "Direct") && contains(host, "Host"), "live roster");
+    check(guest.state().room.access == Access::invite_only && contains(host, "Invite-only at entry") &&
+        !contains(host, "Show invite") && !contains(host, relay ? "Direct" : "Relay"), "live guest admission");
     capture_frame(host); // Check actual roster pixels without exporting a live frame.
     for (bool visible : {true, false}) {
         if (!visible) pad.tap(b);

@@ -105,6 +105,10 @@ void psnr_peer_pong_from_ping(uint8_t out[PSNR_PEER_PING_LEN], const uint8_t* pi
 
 /** Exactly 8 code symbols, any case, O as 0, I and L as 1, into out (upper case, NUL). 1 if text[0..len) is one. */
 int psnr_peer_code_normalise(const char* text, size_t len, char out[PSNR_PEER_CODE_LEN + 1]);
+/** Confirm the creator is the only member in the new room before requesting a code. */
+int psnr_peer_host_alone(const psnr_room_joined* joined, uint32_t user);
+/** Accept only a successful invite-only ROOM_ACCESS with all eight code symbols. */
+int psnr_peer_confirm_invite(const psnr_msg* m, char code[PSNR_PEER_CODE_LEN + 1]);
 /** psnr_pair_parse_room's contract; returns PSNR_PEER_ROOM_*. */
 int psnr_peer_parse_room(const char* text, uint64_t* room, char code[PSNR_PEER_CODE_LEN + 1]);
 /** What the host shows: the code, else the room ID in decimal; psnr_pair_room_text's contract. */

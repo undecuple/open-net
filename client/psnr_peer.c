@@ -191,6 +191,24 @@ int psnr_peer_code_normalise(const char* text, size_t len, char out[PSNR_PEER_CO
     return 1;
 }
 
+int psnr_peer_host_alone(const psnr_room_joined* joined, uint32_t user)
+{
+    psnr_cursor members = joined->members;
+    psnr_member me;
+    return joined->room_id && joined->room_id <= PSNR_ROOM_MAX && joined->my_member == joined->owner &&
+        members.count == 1 && psnr_member_next(&members, &me) &&
+        me.user_id == user && me.member_id == joined->my_member && me.owner;
+}
+
+int psnr_peer_confirm_invite(const psnr_msg* m, char code[PSNR_PEER_CODE_LEN + 1])
+{
+    psnr_room_access access;
+    if (!psnr_room_access_parse(m, &access) || access.mode != 1 ||
+        strspn(access.code, CODE_SYMBOLS) != PSNR_PEER_CODE_LEN) return 0;
+    memcpy(code, access.code, PSNR_PEER_CODE_LEN + 1);
+    return 1;
+}
+
 int psnr_peer_parse_room(const char* text, uint64_t* room, char code[PSNR_PEER_CODE_LEN + 1])
 {
     uint64_t id = 0;

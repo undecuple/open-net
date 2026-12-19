@@ -70,6 +70,15 @@ field, set `cfg.room = 0` and pass `NULL` for the parser's ID output, including 
 
 ## Members and links
 
+A nonempty `psnr_room_code(r)` in the room confirms invite admission. An empty code alone cannot
+establish public visibility. A one-use invitation can also allow a join by ID. For an explicitly
+public host, pass the original configuration to `capture(r, session, config)`. The C++ snapshot
+reports the access known at entry without copying the code. The server does not push access changes.
+
+The host checks `PSNR_CAP_ROOM_CODES` before creation. Missing support or an unconfirmed access reply
+gives `PSNR_ROOM_E_REFUSED`. Close the failed handle and retry with a fresh one. A lost connection
+or deadline can also end setup. Never automatically select public hosting on retry.
+
 `psnr_room_member_count` is the number of **other** members now in the room, and `psnr_room_member_info(r, index, &m)` describes
 one: its `member_id` (what `psnr_room_send` takes), `name`, `link`, `rtt_ms` (the round trip over that link, from the kit's own
 pings, -1 before the first answer) and `is_owner`. `psnr_room_my_id`, `psnr_room_owner_id` and `psnr_room_code` describe the room.
@@ -116,7 +125,10 @@ invite entry and a paged roster. Its SDL2 example runs against the loopback deve
 
 ## Events
 
-Events are polled with `psnr_room_next_event`, in the order they happened, and stay readable after the room has FAILED. At most 128
+After a live room fails, the room ID, invite, member and owner IDs and roster clear. A game can still
+read the queued events, including the closing reason, before it frees the handle.
+
+Poll events with `psnr_room_next_event` in the order they happened. At most 128
 wait; if the game does not poll, the oldest are dropped. `psnr_room_step` returns early when one is waiting.
 
 | Event | When |

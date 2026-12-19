@@ -24,6 +24,8 @@ struct Snapshot {
     int error{PSNR_ROOM_E_NONE};
     int count{}; // Remote members only.
     std::array<Peer, PSNR_ROOMKIT_MAX_MEMBERS - 1> peers{};
+    // Access at admission only. A join by ID alone cannot establish visibility.
+    enum class Access { unknown, public_room, invite_only } access{Access::unknown};
 };
 
 // Call only on the thread that owns the room, after pumping it.
@@ -47,6 +49,7 @@ inline Snapshot capture(const psnr_room_kit* room, std::uint64_t session)
         return out;
     }
 
+    if (psnr_room_code(room)[0]) out.access = Snapshot::Access::invite_only;
     out.self = psnr_room_my_id(room);
     out.owner = psnr_room_is_owner(room) != 0;
     const int count = psnr_room_member_count(room);
@@ -56,6 +59,17 @@ inline Snapshot capture(const psnr_room_kit* room, std::uint64_t session)
             out.peers[out.count++] = {m.member_id, m.link, m.rtt_ms, m.is_owner != 0};
         }
     }
+    return out;
+}
+
+// Only the original host knows it deliberately created a public room.
+// Pass the configuration used for this handle, never a pending retry.
+inline Snapshot capture(const psnr_room_kit* room, std::uint64_t session, const psnr_room_config& admitted)
+{
+    Snapshot out = capture(room, session);
+    if (out.phase == Snapshot::Phase::active && out.owner && out.access == Snapshot::Access::unknown &&
+        admitted.role == PSNR_ROOM_HOST && admitted.public_room)
+        out.access = Snapshot::Access::public_room;
     return out;
 }
 

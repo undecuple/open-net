@@ -116,7 +116,7 @@ enum {
  * @brief What psnr_pair_start needs. Zero it, or call psnr_pair_config_init / psnr_pair_config_from_env.
  *
  * A zeroed struct is valid apart from host, port, name and (for a guest) code or room: role 0 is host, relay 0 is fallback,
- * public_room 0 is an invite-only room, and a zero timeout or fallback_ms means the default.
+ * public_room 0 requires invite-only access, and a zero timeout or fallback_ms means the default.
  */
 typedef struct psnr_pair_config {
     char     host[PSNR_HOST_MAX + 1];            /**< server host name or IPv4 address */
@@ -124,9 +124,9 @@ typedef struct psnr_pair_config {
     char     title[PSNR_TITLE_ID_LEN + 1];       /**< title ID (comm_id); empty means "PAIR00000_00" */
     char     name[PSNR_ONLINE_ID_MAX + 1];       /**< this player's name, 1 to 16 bytes; the server needs it unique */
     int      role;                               /**< PSNR_PAIR_HOST or PSNR_PAIR_GUEST */
-    uint64_t room;                               /**< guest: the room ID to join, 1 to PSNR_ROOM_MAX; used when code is empty (a public room) */
+    uint64_t room;                               /**< guest: the room ID to join, 1 to PSNR_ROOM_MAX; clear this for invite-only input */
     char     code[PSNR_PAIR_CODE_LEN + 1];       /**< guest: the invite code to join with (JOIN_BY_CODE), 8 characters, any case; empty: use room */
-    int      public_room;                        /**< host: 1 keeps the room public (listed, joined by ID); 0 makes it invite-only (default) */
+    int      public_room;                        /**< host: 1 keeps the room public (listed, joined by ID); 0 requires confirmed invite-only access (default) */
     uint8_t  compat_key[PSNR_PAIR_KEY_LEN];      /**< the game's build and settings hash; both sides must match exactly */
     int      relay;                              /**< PSNR_PAIR_RELAY_FALLBACK, _ONLY or PSNR_PAIR_DIRECT_ONLY */
     int      fallback_ms;                        /**< fallback: punch this long before relaying; direct only: before giving up; 0 = 6000 */
@@ -216,7 +216,7 @@ int psnr_pair_state(const psnr_pair* p);
 
 /**
  * @brief The room's ID. 0 until the room is set up (for an invite-only room that is after its code has arrived, so the ID
- * is never there before the code) and for a NULL pair.
+ * is never there before the code), after failure and for a NULL pair.
  *
  * The ID alone does not open an invite-only room; the guest needs the code (psnr_pair_code).
  *
@@ -226,8 +226,8 @@ int psnr_pair_state(const psnr_pair* p);
 uint64_t psnr_pair_room(const psnr_pair* p);
 
 /**
- * @brief The invite code: 8 upper-case characters, or "" without one (a public room, a server without invite-only rooms,
- * a room not set up yet, a NULL pair). A guest gets the code it joined with. Valid until psnr_pair_close.
+ * @brief The invite code on entry, or "" without one, before admission or after failure.
+ * A guest gets the code only after joining with it.
  *
  * The kit never prints or logs it: this is the one way it leaves the kit.
  */

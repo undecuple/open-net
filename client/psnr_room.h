@@ -134,7 +134,7 @@ enum {
  * @brief What psnr_room_start needs. Zero it, or call psnr_room_config_init / psnr_room_config_from_env.
  *
  * A zeroed struct is valid apart from host, name and (to join) code or room: role 0 is host, relay 0 is fallback,
- * public_room 0 is an invite-only room, and a zero max_members, timeout or fallback_ms means the default.
+ * public_room 0 requires invite-only access, and a zero max_members, timeout or fallback_ms means the default.
  */
 typedef struct psnr_room_config {
     char     host[PSNR_HOST_MAX + 1];            /**< server host name or IPv4 address */
@@ -142,9 +142,9 @@ typedef struct psnr_room_config {
     char     title[PSNR_TITLE_ID_LEN + 1];       /**< title ID (comm_id); empty means "ROOM00000_00" */
     char     name[PSNR_ONLINE_ID_MAX + 1];       /**< this player's name, 1 to 16 bytes; the server needs it unique */
     int      role;                               /**< PSNR_ROOM_HOST or PSNR_ROOM_JOIN */
-    uint64_t room;                               /**< join: the room ID, 1 to PSNR_ROOM_MAX; used when code is empty (a public room) */
+    uint64_t room;                               /**< join: the room ID, 1 to PSNR_ROOM_MAX; clear this for invite-only input */
     char     code[PSNR_ROOMKIT_CODE_LEN + 1];    /**< join: the invite code (JOIN_BY_CODE), 8 characters, any case; empty: use room */
-    int      public_room;                        /**< host: 1 lists the room and joins it by ID; 0 makes it invite-only (default) */
+    int      public_room;                        /**< host: 1 lists the room and joins it by ID; 0 requires confirmed invite-only access (default) */
     int      max_members;                        /**< host: room capacity including the host, 2 to 8; 0 = 4 */
     uint8_t  compat_key[PSNR_ROOMKIT_KEY_LEN];   /**< the game's build and settings hash; members with another key are not linked */
     int      relay;                              /**< PSNR_ROOM_RELAY_FALLBACK, _ONLY or PSNR_ROOM_DIRECT_ONLY */
@@ -234,10 +234,10 @@ int psnr_room_wait(psnr_room_kit* r, int timeout_ms);
 /** @brief The current state, as psnr_room_step returned it. */
 int psnr_room_state(const psnr_room_kit* r);
 
-/** @brief The room's ID; 0 until IN_ROOM (for an invite-only room, until its code has arrived) and for a NULL room. */
+/** @brief The room's ID while IN_ROOM (for an invite-only host, after confirmation), otherwise 0. */
 uint64_t psnr_room_id(const psnr_room_kit* r);
 
-/** @brief The invite code (8 upper-case characters), or "" without one. A joiner gets the code it joined with. Valid until psnr_room_close. The kit never prints it. */
+/** @brief The invite code on entry (8 upper-case characters), or "" without one or outside IN_ROOM. The kit never prints it. */
 const char* psnr_room_code(const psnr_room_kit* r);
 
 /**
