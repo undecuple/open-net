@@ -1,3 +1,3 @@
-# gitleaks: the default rules, no allow-list yet. Add an entry here only for a known false positive, with a comment.
+# Use all default rules. Exact historical test fingerprints are in .gitleaksignore.
 [extend]
 useDefault = true
