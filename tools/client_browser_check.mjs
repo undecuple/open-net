@@ -22,13 +22,16 @@ const idle=()=>c.waitFor(`!document.querySelector('#refresh-state').disabled && 
 async function navigate(link){await c.call('Emulation.setDeviceMetricsOverride',{width:1280,height:960,deviceScaleFactor:1,mobile:false});await c.call('Page.navigate',{url:link});await c.waitFor(`document.querySelector('#bridge-state')?.textContent.includes('Private app session')`);}
 try {
  await navigate(await readLink(linkFile));
- ok(await c.evaluate(`!document.querySelector('#welcome').hidden`),'explicit three-role welcome');
+ await c.waitFor(`document.querySelector('#wizard')?.open && !document.querySelector('#wizard-choice').hidden`);
+ eq(await c.evaluate(`document.querySelector('#wizard-mode').options.length`),3,'first run offers all workspaces');
  eq(await c.evaluate(`location.hash`),'','bootstrap removed from URL');
  ok(await c.evaluate(`!document.body.textContent.includes(sessionStorage.getItem('open-net-ui-token-v1'))`),'persistent capability absent from DOM');
  const colours=await c.evaluate(`({page:getComputedStyle(document.documentElement).getPropertyValue('--page').trim(),bg:getComputedStyle(document.body).backgroundColor,font:getComputedStyle(document.body).fontFamily,text:getComputedStyle(document.body).color})`);
  await writeFile(rootDir+'/browser-colours.json',JSON.stringify(colours,null,2)+'\n');
  await c.screenshot(rootDir+'/screenshots/welcome.png');
- await click('button[data-role="host"]');await c.waitFor(`!document.querySelector('#setup').hidden`);
+ await fill('#wizard-mode','host');await click('#wizard-next');
+ await c.waitFor(`!document.querySelector('#wizard-host').hidden`);await idle();
+ await click('#wizard-skip');await c.waitFor(`!document.querySelector('#wizard').open && !document.querySelector('#setup').hidden`);await idle();
  ok(await c.evaluate(`document.querySelector('#workspace').hidden`),'first run shows the checklist, not the workspace');
  await click('#setup-skip');await c.waitFor(`!document.querySelector('#workspace').hidden && document.querySelector('#workspace-badge').textContent==='Host'`);
  ok(await c.evaluate(`[...document.querySelectorAll('nav [data-personal], .sidebar [data-personal]')].every(x=>x.hidden)`),'Host intent hides personal navigation');
@@ -37,7 +40,7 @@ try {
  ok(await c.evaluate(`!document.querySelector('#host-stop').disabled`),'real host can be stopped');
  await c.screenshot(rootDir+'/screenshots/host.png');
  const started=await c.evaluate(`document.querySelector('#host-started').textContent`);
- await click('button[data-role="both"]');await c.waitFor(`document.querySelector('#workspace-badge').textContent==='Both'`);
+ await click('.navigation [data-page="settings"]');await click('#page-settings [data-role="both"]');await c.waitFor(`document.querySelector('#workspace-badge').textContent==='Both'`);
  await click('button[data-page="play"]');await fill('#play-server',playAddress);await submit('play-form');
  await c.waitFor(`document.querySelector('#play-message').textContent.includes('Reachable')`);
  eq(await c.evaluate(`document.querySelector('#host-bind').value`),hostAddress,'Both keeps separate host bind');
@@ -92,7 +95,7 @@ try {
  const fileURI=(await readFile(reopened,'utf8')).trim();ok(fileURI.startsWith('file://') && !fileURI.includes('token='),'OS dispatcher receives private file URI without bootstrap');
  c=await connect(Number(debugPort));await navigate(fileURI);
  eq(await c.evaluate(`document.querySelector('#host-started').textContent`),started,'reopen preserves actual hosted server');
- ok(await c.evaluate(`document.querySelector('#activity-host').textContent.includes('running on')`),'host still running after tab closure');
+ ok(await c.evaluate(`document.querySelector('#host-badge').textContent==='Running' && !document.querySelector('#host-stop').disabled`),'host still running after tab closure');
  await c.call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
  await click('button[data-page="trophies"]');
  ok(await c.evaluate(`document.documentElement.scrollWidth<=innerWidth+1`),'390px layout has no page overflow');

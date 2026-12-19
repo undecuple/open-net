@@ -87,6 +87,12 @@ await c.waitFor(`!document.querySelector('#watched-servers').hidden && !!documen
 await idle();
 await shotOf('app-servers', '#watched-servers', '#servers-panel');
 
+await page('servers');
+await c.evaluate(`[...document.querySelectorAll('#servers-list button')].find(b => b.textContent.includes('Bob test server')).click()`);
+await c.waitFor(`!document.querySelector('#page-server').hidden && document.querySelector('#server-result').textContent.includes('Server answers')`);
+await idle();
+await shot('app-server');
+
 await page('profile');
 await fill('#profile-name', 'alice');
 await c.evaluate(`document.querySelector('#profile-create-form').requestSubmit()`);
@@ -124,6 +130,14 @@ await c.waitFor(`!document.querySelector('#page-game').hidden && document.queryS
 await idle();
 await click('#game-check');
 await idle();
-await c.waitFor(`document.querySelector('#game-status').textContent.includes('Reachable')`);
+await c.waitFor(`document.querySelector('#game-status').textContent.includes('Server answers')`);
 await shot('app-game');
+const resize = (width, height) => c.call('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: 1, mobile: false});
+await resize(390, 844);
+await settle();
+if (!await c.evaluate(`document.documentElement.scrollWidth <= innerWidth + 1 && !document.querySelector('#page-game').hidden`)) {
+  throw new Error('Game page does not fit the narrow window');
+}
+await shot('app-game-narrow');
+await resize(1280, 1100);
 process.exit(0);

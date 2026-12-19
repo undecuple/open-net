@@ -8,7 +8,7 @@ permissions:
   contents: read
 jobs:
   desktop:
-    if: github.event.before == '63d91a7a312fa43ebab8bd2d592a965973a398c3'
+    if: github.event.before == '55ab7e1f0462d4da6363a7d4b14038db2447b44e'
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     steps:
@@ -131,6 +131,29 @@ jobs:
           test -n "$FIXTURE"
           if test -e "$FIXTURE/result"; then grep -E '^launcher=[01] server=[01] title=[01] clean=[01] live=[01]$' "$FIXTURE/result"; fi
           test "$(cat "$FIXTURE/result" 2>/dev/null)" = 'launcher=1 server=1 title=1 clean=1 live=1'
+      - name: Test the desktop with a second server, native trophy client, friends and restore
+        if: success() || failure()
+        run: |
+          RUN=$(mktemp -d)
+          DEBUG_PORT=9402
+          . tools/art/browser-env.sh
+          mkdir -p "$RUN/state" "$RUN/home"
+          go build -o "$RUN/open-net" ./server
+          go build -C app -mod=readonly -o "$RUN/open-net-app" ./cmd/open-net-app
+          gcc -std=gnu11 -Iclient client/psnr_app.c client/examples/app_trophy.c -o "$RUN/trophy"
+          export HOME="$RUN/home" XDG_CONFIG_HOME="$RUN/home/.config" XDG_DATA_HOME="$RUN/home/.local/share"
+          "$RUN/open-net" -addr 127.0.0.1:36201 >"$RUN/game.log" 2>&1 &
+          gp=$!
+          "$RUN/open-net-app" ui --no-open --url-file "$RUN/link" --config "$RUN/state/open-net.ini" --profile-dir "$RUN/state/profile" --server-binary "$RUN/open-net" >"$RUN/app.log" 2>&1 &
+          ap=$!
+          trap 'kill "$CH" "$gp" "$ap" 2>/dev/null || true' EXIT
+          for i in {1..100}; do test ! -s "$RUN/link" || break; sleep .2; done
+          test -s "$RUN/link"
+          "$node" tools/client_browser_check.mjs "$DEBUG_PORT" "$RUN/link" "$RUN" 127.0.0.1:36201 127.0.0.1:37201 "$RUN/open-net-app" "$RUN/open-net" "$PWD/client/examples/app_trophies.json" "$RUN/trophy" >"$RUN/qa.log" 2>&1 || {
+            grep -E '^([A-Za-z]*Error.*(Timed out:|missing|host|server|narrow|private|desktop|profile|first run|session|welcome|workspace)| *at .*client_browser_check.mjs:)' "$RUN/qa.log" | head -5 | cut -c1-155 | sed -E 's/[a-f0-9]{20,}/[redacted]/g'
+            exit 1
+          }
+          grep -E '^Actual-browser checks passed: [0-9]+' "$RUN/qa.log"
       - name: Save only the synthetic illustrations
         if: success() || failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -139,3 +162,127 @@ jobs:
           path: captures/*.png
           if-no-files-found: error
           retention-days: 1
+  windows:
+    if: github.event.before == '55ab7e1f0462d4da6363a7d4b14038db2447b44e'
+    runs-on: windows-2025
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version: '1.26'
+          cache: false
+      - name: Verify the Windows package and prepare a local library
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $f=Join-Path $env:RUNNER_TEMP 'open-net-test'
+          New-Item -Type Directory -Path "$f/game","$f/data" | Out-Null
+          curl.exe -fsSL --retry 3 -o "$f/setup.exe" https://github.com/elripalda/RecompLauncher/releases/download/v0.95.0-beta.2/RecompLauncher_0.95.0-beta.2_x64-setup.exe
+          if((Get-FileHash -Algorithm SHA256 "$f/setup.exe").Hash -ne 'e0942b4ed4bde9838bf9282f6949a685719ad17d950207b8e46dd5c214d07e3d'){throw 'Unexpected package'}
+          7z e "$f/setup.exe" "-o$f" -r recomplauncher.exe -y | Out-Null
+          if(!(Test-Path "$f/recomplauncher.exe")){throw 'Windows executable absent'}
+          New-Item "$f/portable" -Type File | Out-Null
+          $game=@{id='open-net-demo';name='Network demo';path="$f\game";exe='check.exe';tag='local';mode='own';local=$true;setup_checked=$true;exe_rules=22;args=''}
+          @{format=4;installed=@{'open-net-demo'=$game};settings=@{check_updates=$false;discord=$false}} | ConvertTo-Json -Depth 5 | Set-Content "$f/data/library.json" -Encoding utf8NoBOM
+          @'
+          package main
+          import ("fmt"; "os"; "path/filepath"; "time")
+          func bit(b bool) int { if b {return 1};return 0 }
+          func main(){
+            exe,err:=os.Executable(); if err!=nil{panic(err)}
+            msg:=fmt.Sprintf("launcher=%d server=%d clean=%d",bit(os.Getenv("RECOMPLAUNCHER")=="1" && os.Getenv("RECOMPLAUNCHER_VERSION")!=""),bit(os.Getenv("PSNR_SERVER")=="127.0.0.1:36100"),bit(os.Getenv("PSNR_TITLE")==""&&os.Getenv("PSNR_ROOM")==""))
+            if os.WriteFile(filepath.Join(filepath.Dir(exe),"result"),[]byte(msg),0600)!=nil{os.Exit(3)}
+            time.Sleep(2*time.Second)
+          }
+          '@ | Set-Content "$f/probe.go" -Encoding utf8NoBOM
+          go build -o "$f/game/check.exe" "$f/probe.go"
+          go build -o "$f/open-net.exe" ./server
+          go build -C app -mod=readonly -o "$f/open-net-app.exe" ./cmd/open-net-app
+          "FIXTURE=$f" >> $env:GITHUB_ENV
+      - name: Test first run, server check, confirmation and the Windows launcher
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $f=$env:FIXTURE
+          @'
+          import {connect} from './tools/site_browser_cdp.mjs';
+          import {readFile, access} from 'node:fs/promises';
+          import {setTimeout as pause} from 'node:timers/promises';
+          const [port, linkPath, launcher, marker] = process.argv.slice(2);
+          const c = await connect(Number(port));
+          const click = selector => c.evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
+          const fill = (selector, value) => c.evaluate(`{const x=document.querySelector(${JSON.stringify(selector)});x.value=${JSON.stringify(value)};for(const k of ['input','change'])x.dispatchEvent(new Event(k,{bubbles:true}));}`);
+          const wait = selector => c.waitFor(`!!document.querySelector('${selector}')?.getClientRects().length && !document.querySelector('#refresh-state').disabled`);
+          const exists=()=>access(marker).then(()=>true,()=>false);
+          let step='initial setup';
+          try {
+            await c.call('Page.navigate',{url:(await readFile(linkPath,'utf8')).trim()});
+            await wait('#wizard-mode');
+            await fill('#wizard-mode','play');
+            await click('#wizard-next');
+            step='server check';
+            await wait('#wizard-address');
+            await fill('#wizard-server-name','Test server');
+            await fill('#wizard-address','127.0.0.1:36100');
+            await click('#wizard-check');
+            await c.waitFor("document.querySelector('#wizard-check-result').textContent.includes('Server answers')");
+            await wait('#wizard-next');
+            await click('#wizard-next');
+            step='save game';
+            await wait('#wizard-game-name');
+            await fill('#wizard-game-name','Network demo');
+            await fill('#wizard-launch','recomp');
+            await fill('#wizard-launcher',launcher);
+            await fill('#wizard-catalog','recomplauncher://game/open-net-demo');
+            await click('#wizard-next');
+            await wait('#wizard-ready');
+            await click('#wizard-next');
+            step='game page';
+            await wait('#game-play');
+            await c.waitFor("document.querySelector('#game-play').textContent.includes('RecompLauncher')");
+            if(await exists())throw Error();
+            await click('#game-play');
+            step='cancel';
+            await c.waitFor("document.querySelector('#confirm-dialog').open");
+            await click('#confirm-dialog button[value="cancel"]');
+            await pause(800);
+            if(await exists())throw Error();
+            console.log('Setup, live server check, catalog URL and Cancel passed');
+            await click('#game-play');
+            step='confirm';
+            await c.waitFor("document.querySelector('#confirm-dialog').open");
+            await click('#confirm-accept');
+            step='game result';
+            for(let i=0;i<200 && !(await exists());i++)await pause(250);
+            const line = (await readFile(marker,'utf8')).trim();
+            if(!/^launcher=[01] server=[01] clean=[01]$/.test(line))throw Error();
+            console.log(line);
+            if(line!=='launcher=1 server=1 clean=1')throw Error();
+            console.log('RecompLauncher started the local test game with the expected environment');
+            await c.close(); process.exit(0);
+          } catch (e) {
+            const msg=await c.evaluate("['error','wizard-error','wizard-launch-error'].map(k=>document.getElementById(k)?.textContent || '').join(' ').toLowerCase()").catch(()=>'');
+            console.log('Failed during',step,['client','invalid','program','name','path','permission','allowed','writable','catalog','confirm','server','change','hidden'].filter(x=>msg.includes(x)));
+            process.exit(1);
+          }
+          '@ | Set-Content 'verify.mjs' -Encoding utf8NoBOM
+          $gp=Start-Process "$f/open-net.exe" -ArgumentList '-addr 127.0.0.1:36100 -http 127.0.0.1:36101' -PassThru -RedirectStandardOutput "$f/game.log" -RedirectStandardError "$f/game.err"
+          $app=Start-Process "$f/open-net-app.exe" -ArgumentList "ui --no-open --url-file `"$f/link`" --config `"$f/state/app.ini`" --profile-dir `"$f/state/profile`"" -PassThru -RedirectStandardOutput "$f/app.log" -RedirectStandardError "$f/app.err"
+          $chrome=Start-Process "$env:ProgramFiles\Google\Chrome\Application\chrome.exe" -ArgumentList "--headless=new --disable-gpu --disable-background-networking --user-data-dir=`"$f/chrome`" --remote-debugging-port=9400 --remote-debugging-address=127.0.0.1 about:blank" -PassThru
+          try {
+            for($i=0;$i -lt 90; $i++){
+              if(Test-Path "$f/link"){try{Invoke-WebRequest -Uri 'http://127.0.0.1:9400/json/version' -TimeoutSec 2 | Out-Null; break}catch{}}
+              Start-Sleep -Milliseconds 250
+            }
+            if(!(Test-Path "$f/link")){throw 'App did not open'}
+            Invoke-WebRequest -Uri 'http://127.0.0.1:36101/healthz' -TimeoutSec 4 | Out-Null
+            node verify.mjs 9400 "$f/link" "$f/recomplauncher.exe" "$f/game/result"
+            if($LASTEXITCODE){throw 'Launcher test failed'}
+          } finally { Stop-Process -Id $app.Id,$gp.Id,$chrome.Id -ErrorAction SilentlyContinue }
+      - name: Verify native Windows host and launch behavior
+        if: success() || failure()
+        working-directory: app
+        run: go test -count=1 -mod=readonly ./internal/host ./internal/launch ./internal/webui
