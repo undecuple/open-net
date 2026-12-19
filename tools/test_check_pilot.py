@@ -70,6 +70,44 @@ class PilotTests(unittest.TestCase):
         for private in ("demo-1", "server-3", "pair-1", "sample-direct-1"):
             self.assertNotIn(private, report)
 
+    def test_manual_failure_stops_trial_even_when_routes_qualify(self):
+        rows = observations()
+        rows["expired_invite_refused-1"].update(status="fail", failure_reason="private-reason",
+                                                redacted_evidence="private-reference")
+        rows["expired_invite_refused-2"] = dict(rows["expired_invite_refused-1"],
+                                                case="expired_invite_refused-2", status="pass",
+                                                failure_reason="", redacted_evidence="private-retry")
+        rows["no_relay_fail_closed-1"]["status"] = "blocked"
+        for strict in (False, True):
+            status, report, err = self.run_check(rows.values(), strict=strict)
+            self.assertEqual(status, 0, err)
+            self.assertTrue(report.startswith("**STOP"))
+            self.assertNotIn("Ready for human review", report)
+            self.assertIn("Route criteria met", report)
+            self.assertIn("1 failed, 1 blocked, 5 unrun, 1 marked pass", report)
+            self.assertIn("| expired_invite_refused-1 | fail |", report)
+            self.assertNotIn("private-", report + err)
+
+    def test_manual_stop_is_independent_of_route_failure(self):
+        rows = observations()
+        rows["direct-1"]["status"] = "fail"
+        status, report, err = self.run_check(rows.values())
+        self.assertEqual(status, 1, err)
+        self.assertNotIn("STOP", report)
+
+        rows["no_relay_fail_closed-1"]["status"] = "fail"
+        status, report, err = self.run_check(rows.values())
+        self.assertEqual(status, 1, err)
+        self.assertTrue(report.startswith("**STOP"))
+
+    def test_blocked_and_unrun_manual_checks_do_not_trigger_stop(self):
+        rows = observations()
+        rows["no_relay_fail_closed-1"]["status"] = "blocked"
+        status, report, err = self.run_check(rows.values())
+        self.assertEqual(status, 0, err)
+        self.assertNotIn("STOP", report)
+        self.assertIn("0 failed, 1 blocked, 6 unrun, 0 marked pass", report)
+
     def test_mixed_builds_and_pairs(self):
         for field in check_pilot.COMBINATION:
             with self.subTest(field=field):

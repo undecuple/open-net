@@ -65,6 +65,9 @@ python3 tools/check_pilot.py --require-ready ../match-01/runs.csv
 
 Normal mode prints a Markdown summary even for incomplete data. Both modes exit 2 for a malformed
 worksheet. Strict mode also exits 1 for any incomplete, blocked, failed or inconsistent direct or
-fallback attempt, including retries. Exit 0 in strict mode means the recorded values meet the review
-criteria. Manually confirm the date, revisions, per-player observations and failures before reporting
-what worked. A new build needs its own evidence.
+fallback attempt, including retries. Exit 0 in strict mode covers only the direct and fallback records.
+
+**STOP** at the top of the summary means a manual check failed, even if strict mode exits 0 or a
+retry passed. Halt the affected trial, withhold its claims and report the failure privately. Review
+all manual cases separately, including blocked and unrun cases. Confirm the date, revisions,
+per-player observations and failures before reporting what worked. A new build needs its own evidence.
