@@ -7,10 +7,14 @@ Two optional scripts install the open-net server from a GitHub release for the c
 no macOS builds, and the Linux script says so and stops.
 
 > [!NOTE]
-> Use the installer, tag and checksums from one release. [Packages through v0.17.0](renamed.md#what-does-not-change)
-> have their original filenames. The current source names for desktop archives are `open-net-app-vX.Y.Z-linux-amd64.tar.gz`,
-> `-linux-arm64.tar.gz` and `-windows-amd64.zip`. The scripts install the server unless asked: add
-> `--app` (Linux) or `-App` (Windows) to install the app instead. Neither works on v0.6.0 or earlier: v0.4.0 and earlier have no app archives, and the v0.5.0 and v0.6.0 app archives have no `open-net-host`, which the scripts require.
+> Use the scripts, checksums and archive from **one release**. [Through v0.17.0](renamed.md#what-does-not-change),
+> the executable names, install paths and configuration prefix differ from current source. The scripts in
+> a current checkout expect the new archive names. Use the scripts attached to the release you selected.
+>
+> For the desktop app, add `--app` (Linux) or `-App` (Windows). App archives first shipped in v0.5.0,
+> the matching host in v0.7.0 and the window in v0.8.0. The current installer requires the matching host.
+> Stop the app and its host before updating. The installer attempts to recover from a failed replacement.
+> An interruption can leave a partial update. Retain any recovery folder the installer reports.
 
 ## Contents
 
@@ -23,8 +27,8 @@ no macOS builds, and the Linux script says so and stops.
 
 ## Install, step by step
 
-Replace `vX.Y.Z` with a release from the [releases page](https://github.com/undecuple/open-net/releases). Later sections
-explain each step.
+Replace every `vX.Y.Z` below with the same tag from the [releases page](https://github.com/undecuple/open-net/releases).
+For example, use `v0.17.0` throughout to install that version. Use the executable name and path printed by its installer.
 
 **Linux**
 
@@ -38,13 +42,11 @@ explain each step.
    You see nothing printed; `install.sh` and `SHA256SUMS` are now in the current folder.
 2. Check the script: `sha256sum -c SHA256SUMS --ignore-missing`. It must print `install.sh: OK`. Stop if it does not.
 3. Read the script: `less install.sh`. Press `q` to leave.
-4. Run it: `sh install.sh`. It prints the release it found, `Checksum OK:` with a hash, `Installed` with the path of the
-   binary (`~/.local/bin/open-net` unless you gave `--dir`), and a `Start the server:` line.
-5. If it says the folder is not on your `PATH`, add the `export PATH=...` line it prints to `~/.profile`, and run that line once in this terminal (or log in again).
-6. Start the server with `open-net`. It listens on TCP and UDP 36100.
+4. Run `sh install.sh --version vX.Y.Z`. Check the version, checksum and installed path it prints.
+5. If the folder is missing from `PATH`, follow the printed instructions for your shell.
+6. Start the installed server with the command the script prints. Its default game port is 36100 over TCP and UDP.
 
-If a step fails, the script prints a line that starts with `open-net install:` and installs nothing. `sh install.sh --dry-run`
-shows what a run would do without downloading or writing anything.
+For a preview, use `sh install.sh --version vX.Y.Z --dry-run`. This makes no downloads or writes.
 
 **Windows (PowerShell)**
 
@@ -58,10 +60,9 @@ shows what a run would do without downloading or writing anything.
    You see nothing printed; the two files are now in the current folder.
 2. Check the script with the `Get-FileHash` command in the next section. It must print `True`. Stop if it does not.
 3. Read the script: `notepad install.ps1`.
-4. Run it: `powershell -ExecutionPolicy Bypass -File install.ps1`. It prints the release it found, `Checksum OK:` with a hash,
-   `Installed` with the path of `open-net.exe`, and a line that says how to start the server.
-5. If it says the folder is not on your `PATH`, run the command it prints, or run the script again with `-AddToPath`.
-6. Open a new PowerShell window and start the server with `open-net`. It listens on TCP and UDP 36100.
+4. Run `pwsh -NoProfile -File install.ps1 -Version vX.Y.Z` in PowerShell 7. Check the version, checksum and installed path.
+5. If needed, add the installation directory to your user `PATH` using the printed instructions.
+6. Open a new PowerShell window and run the printed server command. The default game port is 36100 over TCP and UDP.
 
 ## Get the script, then read it
 
@@ -98,15 +99,19 @@ shows the script is the one the release lists, not who made the release: read it
 downloads is checked against the same `SHA256SUMS`. From a clone, `git show vX.Y.Z:scripts/install.sh > install.sh` gives the
 same file.
 
-Releases after 0.17.0 also carry a build provenance attestation for every file in `SHA256SUMS`, made by the release
-workflow. With the [GitHub CLI](https://cli.github.com/), `gh attestation verify install.sh --repo undecuple/open-net` shows
+The current release workflow creates a build provenance attestation for every file in `SHA256SUMS`.
+The v0.17.0 workflow predates this step. With the [GitHub CLI](https://cli.github.com/), `gh attestation verify install.sh --repo undecuple/open-net` shows
 that the file was built by this repository's release workflow, and from which commit. It does not replace reading the script.
 
 ## Linux
 
+These options and paths describe the [current script](../scripts/install.sh). Use the matching version of the
+script for the [older archive names](renamed.md#what-does-not-change). Omitting the version selects the newest
+published release, including pre-releases. Pin it when following the instructions above.
+
 ```sh
 sh install.sh                     # the newest release, pre-releases included, into ~/.local/bin
-sh install.sh --version v0.4.0    # a pinned release (or OPEN_NET_VERSION=v0.4.0)
+sh install.sh --version vX.Y.Z    # a pinned release (or set OPEN_NET_VERSION)
 sh install.sh --dir ~/bin         # another folder (or OPEN_NET_INSTALL_DIR)
 sh install.sh --appimage          # open-net.AppImage instead of the binary (x86_64 only)
 sh install.sh --app               # the desktop app (open-net-app) instead of the server; v0.7.0 or later
@@ -133,26 +138,34 @@ export PATH="$HOME/.local/bin:$PATH"
 Then `open-net` starts the server; `open-net -http 127.0.0.1:36101` also turns on the status page. See
 [running.md](running.md) for the flags.
 
-With `--app` the script installs `open-net-app` (from `open-net-app-vX.Y.Z-linux-<arch>.tar.gz`) in the same way, with the same
-checks and the same folder, and copies the archive's `LICENSE`, `LICENSE-MIT`, `NOTICE.md` and `README.md` to `~/.local/share/open-net-app/vX.Y.Z/`.
-It installs the app *instead of* the server (run it twice for both), and cannot be combined with `--appimage`. If the archive also holds
-`open-net-window` (v0.8.0 and later do), it is installed beside the app and its host, and the three files are replaced, and restored if a
-replacement fails, together; an older release without it leaves an installed `open-net-window` alone and the script says so. Start the app
-with `open-net-app`: it opens in the window when `open-net-window` is beside it (needs WebKitGTK 4.1 on Linux, see
-[client-ui.md](client-ui.md#the-native-window)), and in your browser otherwise (`open-net-app --browser` forces a browser tab). If the release has no app archive the download fails and the script says so, and an archive without `open-net-host` stops with "the app archive has no matching open-net-host component"; nothing is installed. `--app` installs `open-net-app` and `open-net-host` (and `open-net-window` when present) together. It also writes the desktop entry
+With `--app` the installer stages `open-net-app` and `open-net-host` together. It leaves the standalone
+server alone. Run the script twice if you need both products. The `--appimage` and `--app` options
+are mutually exclusive. The installer refuses an app archive missing its matching host.
+It copies the licences, notice and README to `~/.local/share/open-net-app/vX.Y.Z/` by default.
+
+If the archive includes `open-net-window`, the installer puts it beside the app and host.
+If a replacement fails, it attempts to restore the original files. An archive without a window
+leaves an existing one in place and the installer tells you. Run `open-net-app` to start the app.
+The [native window](client-ui.md#the-native-window) needs WebKitGTK 4.1 on Linux.
+Use `open-net-app --browser` to open a browser tab.
+
+The app installer also writes the desktop entry
 `~/.local/share/applications/open-net.desktop`, which opens `open-net://add` and `open-net://join` links in the app (they only fill in its Add server form or
 preselect Play); `--no-links` leaves that handler out. See [Add-server links](../app/README.md#add-server-links) and
 [Join links](../app/README.md#join-links).
 
 ## Windows
 
+These examples use PowerShell 7 and the paths from the [current script](../scripts/install.ps1).
+Pin the same version as the downloaded script. See [earlier filenames](renamed.md#what-does-not-change).
+
 ```powershell
-powershell -ExecutionPolicy Bypass -File install.ps1               # the newest release, into %LOCALAPPDATA%\open-net\bin
-powershell -ExecutionPolicy Bypass -File install.ps1 -Version v0.4.0
-powershell -ExecutionPolicy Bypass -File install.ps1 -AddToPath    # also add that folder to the user PATH
-powershell -ExecutionPolicy Bypass -File install.ps1 -App           # the desktop app (open-net-app.exe) instead of the server
-powershell -ExecutionPolicy Bypass -File install.ps1 -App -NoLinks  # the same, without opening open-net:// links in the app
-powershell -ExecutionPolicy Bypass -File install.ps1 -DryRun
+pwsh -NoProfile -File install.ps1               # the newest release, into %LOCALAPPDATA%\open-net\bin
+pwsh -NoProfile -File install.ps1 -Version vX.Y.Z
+pwsh -NoProfile -File install.ps1 -AddToPath    # also add that folder to the user PATH
+pwsh -NoProfile -File install.ps1 -App           # the desktop app (open-net-app.exe) instead of the server
+pwsh -NoProfile -File install.ps1 -App -NoLinks  # the same, without opening open-net:// links in the app
+pwsh -NoProfile -File install.ps1 -DryRun
 ```
 
 It is written for Windows PowerShell 5.1 and PowerShell 7 (`pwsh -File install.ps1`), but it has been tested on PowerShell 7
@@ -164,8 +177,7 @@ command that would add the folder to the user PATH. `-AddToPath` rewrites the us
 With `-App` the script installs `open-net-app.exe` (from `open-net-app-vX.Y.Z-windows-amd64.zip`) the same way, into the same folder,
 and copies `LICENSE`, `LICENSE-MIT`, `NOTICE.md` and `README.md` to `%LOCALAPPDATA%\open-net-app\vX.Y.Z\`. It installs the app instead of the server and
 needs v0.7.0 or later. If the zip also holds `open-net-window.exe` (v0.8.0 and later do), it is installed beside the app and its host and
-the three files are replaced, and restored if a replacement fails, together; an older release without it leaves an installed one alone and the
-script says so. Run `open-net-app.exe`: it opens in the window when `open-net-window.exe` is beside it, and in your browser otherwise
+the installer attempts to restore the set if a replacement fails. An older release without it leaves an installed window alone and the script says so. Run `open-net-app.exe`: it opens in the window when `open-net-window.exe` is beside it, and in your browser otherwise
 (`open-net-app --browser` forces a browser tab). `-App` also registers `open-net://add` and `open-net://join` links for the current user under
 `HKCU\Software\Classes\open-net`; `-NoLinks` removes that key instead. The app is not code-signed,
 so Windows SmartScreen may warn about a downloaded `.exe`; the script checks the zip against `SHA256SUMS` first.

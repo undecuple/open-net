@@ -35,11 +35,9 @@ old check still validates the asset count, checksums and, when present, the scri
 - A tag is `v` + `VERSION` at the tagged commit, for example `v0.2.0`. Tags are never moved, deleted or reused. A bad
   release is followed by the next version.
 - Every release is a pre-release while the version is below 1.0.0: the workflow creates it with the pre-release flag,
-  the notes start with a pre-release notice, and `release-check` fails a 0.x release that is not marked pre-release.
+  the notes include a pre-release notice, and `release-check` fails a 0.x release that is not marked pre-release.
 - The notes end with `Next release: when ready`. There is no release day and no skipped cycle to announce.
-- `VERSION` starts at 0.1.0, the number the code and CHANGELOG.md already state (the original psnr's first version). No
-  `v0.1.0` tag exists. The first pre-release of open-net takes a new number with the first bump; 0.2.0 fits, since the
-  Unreleased entries include protocol changes that clients built against 0.1.0 do not match.
+- The source started at 0.1.0. The first published tag was `v0.2.0`. There is no `v0.1.0` tag.
 
 ## Cut a pre-release
 
@@ -58,7 +56,7 @@ old check still validates the asset count, checksums and, when present, the scri
    version that is not `X.Y.Z` or not newer than `VERSION`, an empty Unreleased section, a CHANGELOG whose newest version
    is not `VERSION`, and a dirty working tree. `--date YYYY-MM-DD` sets the heading's date. It writes the five files
    first and then builds the notes for the new version with `scripts/release-notes.sh`, failing if they do not build; a
-   failure there leaves the five files changed for you to look at (`git diff`, `git checkout -- .` to undo).
+   failure there leaves the five files changed. Use `git diff` to review them before retrying.
 3. Regenerate the files that state the version: `python3 tools/project_facts.py` (the README's Project Facts label,
    `docs/project-facts.svg`) and `python3 tools/site.py` (`site/index.html`, `site/data.json`, `site/action.html`,
    `site/discuss.html`, and the version stamp of `site/docs/`). CI fails while they are stale. Review: `git diff` shows only those version places, the span, the
@@ -69,7 +67,7 @@ old check still validates the asset count, checksums and, when present, the scri
    scripts/release-notes.sh X.Y.Z
    ```
 
-4. Commit the five files and the regenerated ones by name as one commit (ten files for 0.16.0), with nothing else in it,
+4. Commit the five version files and the regenerated outputs by name in one commit,
    open a pull request, and merge it once CI is green and it is reviewed. The script makes no commit, tag or push.
 5. Tag the merge commit on `main`, and only with the maintainer's word:
 
@@ -78,41 +76,39 @@ old check still validates the asset count, checksums and, when present, the scri
    git push origin vX.Y.Z
    ```
 
-6. The tag starts [`.github/workflows/release.yml`](../.github/workflows/release.yml). It first runs
-   `scripts/check-release.sh --tag <tag>`, which fails unless the tag is `v` + `VERSION` at the tagged commit and the
-   version checks pass; nothing is built after a failure. Then the `build` job vets and race-tests the server and desktop
-   app with Go 1.26, runs `cargo test --locked` for the native window, and packages the server archives for windows/amd64, linux/amd64
-   and linux/arm64, the same three archives for the desktop app (`open-net-app-vX.Y.Z-<os>-<arch>`, built from `app/`),
-   (every server and app archive also holds `THIRD-PARTY-GO.txt`, the licence texts of the Go standard library and of the Go modules in the programs: a step of the `build` job runs `go mod download` and `go mod verify` in `app`, `go list -mod=readonly -deps -json` for each program and target with the toolchain that builds, and `tools/third_party_go.py`, which fails when a module has no licence file, its licence is not MIT, BSD-3-Clause, BSD-2-Clause or Apache-2.0, or its version or hash is not in `go.mod` and `go.sum`; `scripts/release-build.sh --go-licence-file` copies it into each archive and fails when one lacks it)
-   (each app archive also holds `open-net-window`, the native window program from `app/shell/`: three `window` jobs build it, one per
-   system, on native runners with the runner's rustup at Rust 1.99.1 and `Cargo.lock` enforced; a `licences` job runs
-   `cargo fetch --locked` and `cargo metadata --locked` in `app/shell` and `tools/third_party.py` turns the result into
-   `THIRD-PARTY-WINDOW.txt`, the licence texts of the Rust crates in the window (where a crate ships no licence file, the
-   standard text of its declared licence is used, MIT or BSD-3-Clause, with the authors from its Cargo.toml as the copyright
-   holder), failing if a crate has no licence, its sources are missing, a licence is not on the script's allow-list or a
-   declared licence has neither a file nor such a standard text; `scripts/release-build.sh --shell-dir`, which needs
-   `--licence-file` with that file, checks that every app archive holds both the window and that file), and the x86_64 [AppImage](#the-appimage), copies of `scripts/install.sh` and `scripts/install.ps1`
-   (byte for byte, as `install.sh` and `install.ps1`; see [installing.md](installing.md)), and one `SHA256SUMS` listing
-   those nine files (LF, no BOM); `scripts/check-release.sh --assets` then checks that exactly the ten assets are there.
-   Then the notes, and a **draft** pre-release
-   titled with the tag. The notes are `scripts/release-notes.sh` for `VERSION` (the CHANGELOG.md entries under that
-   version's heading, which the bump filled) with the list of files, the checksums and the closing line
-   `Next release: when ready` added. A section may start with one line `Summary: ...`, a one-line account of what changed
-   for people; the notes then open with it as `**Summary:** ...`, before the pre-release notice, because a chat post made
-   from the notes shows only their start. Write it before the bump (under `## [Unreleased]`); it is optional. The job fails if a release for the tag exists already.
+6. Follow the [release workflow](../.github/workflows/release.yml) through its jobs.
+
+   | Job | What to check |
+   |---|---|
+   | `window` and `licences` | These run first, in parallel. Native runners build `open-net-window` for Linux amd64, Linux arm64 and Windows amd64 with Rust 1.99.1 and `Cargo.lock`. The licence job fetches the locked sources and passes Cargo metadata to `tools/third_party.py` for `THIRD-PARTY-WINDOW.txt`. |
+   | `build` | After downloading those artifacts, the job runs `scripts/check-release.sh --tag` on a pushed tag. A mismatch with `VERSION` stops packaging. It verifies Go modules, collects licences, vets and race-tests both Go modules with Go 1.26, and runs `cargo test --locked` for the window. |
+   | `attest` | This separate job verifies the nine downloads against `SHA256SUMS` and attests their provenance. The build jobs have no signing credentials. |
+   | `draft` | Only a tag push can reach this job. It waits for `build` and `attest`, checks the sums again, refuses to overwrite an existing release and creates a draft pre-release titled with the tag. |
+
+   The build produces a server archive and an app archive for each target. The app includes its
+   matching `open-net-host`, the native window and its Rust licences. Both archives include
+   `THIRD-PARTY-GO.txt`. The [Go licence generator](../tools/third_party_go.py) checks the dependency
+   lists for each target against the module pins and allowed licences. The Linux x86_64 [AppImage](#the-appimage),
+   byte-identical copies of both [installers](installing.md) and `SHA256SUMS` complete the ten files.
+   `scripts/check-release.sh --assets` checks the list.
+
+   `scripts/release-notes.sh` uses the changelog entry for `VERSION` and adds the files, checksums and
+   closing line. To lead with a short description, add one `Summary: ...` line under `## [Unreleased]`
+   before the bump. The script puts it before the pre-release notice.
+
 7. Check the draft: the notes, the assets (three server archives, three app archives, the AppImage, `install.sh`, `install.ps1`, `SHA256SUMS`: ten
    in all), and a download checked with `sha256sum -c SHA256SUMS`. A bad draft is deleted before it is published; then re-run the workflow for the same
    tag, or, if the tagged commit is wrong, bump to the next version.
 8. Publishing is the maintainer's. Publishing starts
    [`.github/workflows/release-check.yml`](../.github/workflows/release-check.yml), which reads the release back.
 
-Manual `release-check` runs still accept the historical lists: nine assets for v0.2.0 (each download with a `.sha256` file,
-and `SHA256SUMS`), five for v0.3.0 and seven for v0.4.0 (no app archives). Later tags require all ten assets and compare both installer scripts with the
-tagged source.
-9. Afterwards: CI is green on the tagged commit, a fixed issue gets a comment naming the release, and the places that name the
-   newest release and its image are updated in one pull request: the "newest" line and the container paragraph in `README.md`, and the
-   image tag in `docker/README.md` (`docker pull`, and "the current image"). Check that the image exists first (the container run
-   passed, and the manifest answers without a login).
+   The checker expects nine assets for v0.2.0, five for v0.3.0, seven for v0.4.0 and ten for
+   v0.5.0 onward. It compares installer scripts with the tagged files for releases that include them.
+
+9. After publication, confirm CI and the release checks passed. Reference the release on fixed issues.
+   Verify that the container workflow succeeded and that the manifest is accessible without signing in.
+   Update release links, [container instructions](../docker/README.md#the-published-image) and the
+   [image migration guide](renamed.md#container-tags) in a follow-up pull request.
    Review source-only feature labels before regenerating the website. List candidates with
    `awk -F'\t' '$6=="main" || $6=="nightly" {print $1}' docs/features.tsv`. Compare each feature’s
    implementation and tests with the tag and its changelog section. Set `since` to the release number
@@ -216,9 +212,9 @@ How it is built ([`scripts/build-appimage.sh`](../scripts/build-appimage.sh), ru
 | The bump and notes scripts on a fixture tree (`TestBumpVersion`, `TestReleaseNotes`) | the same; skipped on Windows, where the scripts do not run |
 | The notes for the current version build from the real CHANGELOG.md | `scripts/check-release.sh`; `release.yml` builds the notes with `scripts/release-notes.sh` |
 | Tag shape `vMAJOR.MINOR.PATCH` | `scripts/release-build.sh`, both release workflows |
-| The tag is `v` + `VERSION` at the tagged commit (`TestCheckReleaseTag` for the script) | `scripts/check-release.sh --tag`, first step of `release.yml` on a tag |
+| The tag is `v` + `VERSION` at the tagged commit (`TestCheckReleaseTag` for the script) | `scripts/check-release.sh --tag` in `build`, after the window and licence jobs and before packaging |
 | The deploy examples match the server's flags | `scripts/check-deploy.sh`, run by `scripts/release-build.sh` |
-| `SHA256SUMS` verifies | `scripts/release-build.sh`, `release.yml` (build and draft jobs), `release-check.yml` |
+| `SHA256SUMS` verifies | `scripts/release-build.sh`, `release.yml` (build, attestation and draft jobs), `release-check.yml` |
 | The build holds exactly the ten assets, `SHA256SUMS` has one `HASH  NAME` line (LF, no BOM) for each of the other nine, and `install.sh` and `install.ps1` are the tree's scripts byte for byte (`TestCheckReleaseAssets`); the script and both workflows name the same ten (`TestReleaseAssetListsAgree`) | `scripts/check-release.sh --assets`, run by `scripts/release-build.sh` with the AppImage, in `release.yml`; the tests in `go test ./...` |
 | appimagetool and the runtime match their SHA-256 pins; the script and the workflow pin the same files (`TestAppImagePinsAgree`); a wrong hash or tag is refused before anything runs (`TestBuildAppImageRefuses`) | `release.yml`, `scripts/build-appimage.sh`; the tests in `go test ./...` |
 | The AppImage holds the archive's binary, and its `-h` and version match | `scripts/build-appimage.sh` (smoke test), in `release.yml` |
@@ -239,4 +235,4 @@ How it is built ([`scripts/build-appimage.sh`](../scripts/build-appimage.sh), ru
   workflow built the three app archives and drafted ten assets, and `release-check.yml` passed on it (the asset names equal
   the expected ten, the scripts equal the tag's). v0.4.0 carries seven assets, v0.3.0 five and v0.2.0 nine. A manual run of
   the release workflow builds and checks the ten files but creates no draft.
-- Sample log output in `docs/running.md` (`version=0.1.0`) and the README (`version=0.2.0`) is an example and is not changed by the bump.
+- The bump leaves historical logs in [the server guide](running.md) and [the session example](guides/session-example.md) unchanged.

@@ -5,6 +5,10 @@ installation guidance and docs from the deployed revision. The [Pages workflow](
 runs on `site/` changes pushed to `main` or by manual dispatch. Deployment requires `PAGES_ENABLED=true`.
 For `nightly` work, use the [guides in your checkout](README.md#which-build-to-use) and the local index.
 
+When the release predates the rename, the container example builds the current checkout and links to
+[the image for that release](renamed.md#container-tags). From v0.18.0 the site uses the new registry
+path with the exact version tag. Both the plain page and the terminal read the same generated commands.
+
 The plain document works without JavaScript. Phones start in this view. Choose **terminal view** to use
 the menu and command line, or **plain view** to return.
 

@@ -199,7 +199,7 @@ Run the tests with `go vet ./...` and `go test ./...` (on Linux with a C compile
 #### Container
 
 For a published image, use the image name and tag in the release notes. See the
-[image naming transition](docs/renamed.md#what-still-works-and-until-when).
+[versioned image and settings](docs/renamed.md#container-tags).
 You can also build a local image from this repository with Docker or Podman.
 
 [docker/README.md](docker/README.md) covers ports, the status page and Podman.
@@ -213,7 +213,7 @@ docker run --rm -p 36100:36100 -p 36100:36100/udp open-net
 docker compose -f docker/docker-compose.yml up -d        # the same, with a restart policy
 ```
 
-It is configured only by `OPEN_NET_*` variables.
+Set `OPEN_NET_*` variables for this source build. Earlier releases use the [original prefix](docs/renamed.md#container-tags).
 
 </details>
 

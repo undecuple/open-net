@@ -1792,10 +1792,10 @@
   ],
   "verify_windows": "On Windows, compare the output of `Get-FileHash <archive>` with the line in `SHA256SUMS`.",
   "container": [
-   "docker pull ghcr.io/undecuple/open-net:0.17.0",
-   "docker run --rm -p 36100:36100 -p 36100:36100/udp ghcr.io/undecuple/open-net:0.17.0"
+   "docker build -f docker/Dockerfile -t open-net .",
+   "docker run --rm -p 36100:36100 -p 36100:36100/udp open-net"
   ],
-  "container_note": "Podman works the same way. See [docker/README.md](docker/README.md).",
+  "container_note": "Run from the repository root for a source build. For older images, see [published names and settings](docs/renamed.md#container-tags).",
   "source_note": "You need Go 1.22 or newer; a C compiler only for the C client and its tests.",
   "source": [
    "go build -o open-net ./server",

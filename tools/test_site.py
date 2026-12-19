@@ -201,6 +201,30 @@ class SiteTest(unittest.TestCase):
         self.assertEqual(d["changelog"]["unreleased"]["sections"]["Added"], ["A thing."])
         self.assertEqual(d["changelog"]["latest"]["version"], "0.1.0")
 
+    def test_container_commands_require_a_version(self):
+        (self.f.root / "CHANGELOG.md").write_text(CHANGELOG.replace("0.1.0", "latest"))
+        code, _, err = self.f.run()
+        self.assertNotEqual(code, 0)
+        self.assertIn("CHANGELOG.md: expected a release heading with X.Y.Z", err)
+
+    def test_container_examples_follow_the_release_rename(self):
+        for version in ("0.17.0", "0.18.0", "1.0.0"):
+            with self.subTest(version=version):
+                (self.f.root / "CHANGELOG.md").write_text(CHANGELOG.replace("0.1.0", version))
+                (self.f.root / "VERSION").write_text(version + "\n")
+                self.assertEqual(self.f.run()[0], 0)
+                install = json.loads(self.f.read("site/data.json"))["install"]
+                page = self.f.read("site/index.html").decode("utf-8")
+                if version == "0.17.0":
+                    self.assertIn("docker build -f docker/Dockerfile", install["container"][0])
+                    self.assertIn("docs/renamed.md#container-tags", install["container_note"])
+                    self.assertNotIn("ghcr.io/undecuple/open-net:0.17.0", page)
+                else:
+                    image = f"ghcr.io/undecuple/open-net:{version}"
+                    self.assertEqual(install["container"][0], f"docker pull {image}")
+                    self.assertTrue(install["container"][1].endswith(image))
+                    self.assertIn(f"docker pull {image}", page)
+
     def test_check_fails_on_stale_file(self):
         self.f.run()
         (self.f.root / "VERSION").write_text("0.2.0\n")

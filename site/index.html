@@ -487,9 +487,9 @@
 <pre><code>sha256sum -c SHA256SUMS --ignore-missing</code></pre>
 <p>On Windows, compare the output of <code>Get-FileHash &lt;archive&gt;</code> with the line in <code>SHA256SUMS</code>.</p>
 <h3>Container</h3>
-<pre><code>docker pull ghcr.io/undecuple/open-net:0.17.0
-docker run --rm -p 36100:36100 -p 36100:36100/udp ghcr.io/undecuple/open-net:0.17.0</code></pre>
-<p>Podman works the same way. See <a href="https://github.com/undecuple/open-net/blob/main/docker/README.md">docker/README.md</a>.</p>
+<pre><code>docker build -f docker/Dockerfile -t open-net .
+docker run --rm -p 36100:36100 -p 36100:36100/udp open-net</code></pre>
+<p>Run from the repository root for a source build. For older images, see <a href="https://github.com/undecuple/open-net/blob/main/docs/renamed.md#container-tags">published names and settings</a>.</p>
 <h3>From source</h3>
 <p>You need Go 1.22 or newer; a C compiler only for the C client and its tests.</p>
 <pre><code>go build -o open-net ./server
