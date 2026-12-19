@@ -22,7 +22,7 @@ listings, choose which communities to follow or stay private. Players could stil
 **Current boundaries**
 
 - Servers operate independently today. The app has no built-in federation client. Sharing a listing would require explicit consent.
-- The game protocol uses player names without verifying ownership. Desktop identities and per-host friend accounts
+- Player names are self-asserted by default. A host can require passes from an external issuer. Desktop profiles and per-host friend accounts
   are separate, optional services with no public directory.
 - The project excludes live console-vendor infrastructure, impersonation of those services and real PSN, Xbox Live
   or Nintendo authentication and tickets.
@@ -48,7 +48,27 @@ and still unknown.
 
 ## Done
 
-Merged into main. Releases v0.2.0 to v0.17.0 are tagged. Some lines name the release they first appear in; a line that says it is on main only is not in a tagged release.
+These features have working code or examples. Some remain partial. The [build comparison](docs/README.md#which-build-to-use)
+distinguishes packages from source. For each item, [feature evidence](docs/features.md) names the first release or the branch that contains it.
+
+**Available from source after v0.17.0**
+
+- [client-pair] Connect two peers by code with direct UDP or a relay fallback.
+- [client-room] Manage datagrams and events for up to eight players. Nightly adds a [C++ roster snapshot](docs/room-kit.md).
+- [client-lockstep] Exchange inputs for two deterministic simulations with delay and desync reporting. Rollback remains open.
+- [dev-local] Start a disposable server with `open-net dev` and a development title.
+- [rooms-matching2] Update member data and query visible rooms and users.
+- [net-xlive] Discover Xbox 360 sessions on an optional, separate TCP listener. Gameplay remains the port’s responsibility.
+
+**Additional work in nightly**
+
+- [client-room-overlay] Show a copied roster with the optional [RmlUi menu](client/overlay/README.md). Each port owns its renderer and input.
+- [rooms-invites] Deliver an invitation to an online player who has requested pushes. Offline storage is a proposal.
+- [rooms-search-filter] Filter room search by flags. User lookups can separately request a visible room ID.
+- [scores-latest] Choose latest or best on each write. The first write sets the board direction.
+- [dev-netem] Test UDP delay, jitter and loss with a local proxy.
+- [docs-search] Browse guide topics and look up C symbols offline or on the generated website.
+- [platform-pc] Follow the [PC integration guide](docs/guides/pc-ports.md). The environment helper still requires an NP-shaped title ID.
 
 [Rooms and matchmaking](docs/features.md#rooms-and-matchmaking)
 - [rooms-basic] Create, search, join and leave rooms, with room messages, owner kicks and owner handoff.
@@ -62,7 +82,7 @@ Merged into main. Releases v0.2.0 to v0.17.0 are tagged. Some lines name the rel
 - [store-file] Leaderboards kept in a file across restarts with `-db file:PATH`, off by default, first in v0.13.0.
 - [store-backup] Partial: backup and restore steps for the score file in docs/running.md, first in v0.15.0; there are no
   other databases to back up yet.
-- [players-names] One player per name on a server; a second player cannot take a name in use.
+- [players-names] Names are compared without case. A reconnect from the same address replaces the old session. Another address gets a name-taken error.
 
 [Limits](docs/features.md#limits), [logging](docs/features.md#logging) and the [status page](docs/features.md#status-page)
 - [limits-requests] Limits on rooms, connections, request rate and room data size, each refusal logged.
@@ -74,14 +94,14 @@ Merged into main. Releases v0.2.0 to v0.17.0 are tagged. Some lines name the rel
 - [status-server-state] `/api/stats` reports the version, relay state, relay payload carried, limits in force and refused TCP connections, as aggregate counts with no address or player. In v0.5.0.
 - [status-latency] The server shows each member's own reported round trip, sent in HEARTBEAT once a title opts in; it is reported by the player, not verified, and for display only. In v0.5.0.
 - [status-tags] The status page, `/api/stats`, `/api/rooms` and the app show a short random display tag after each room member who has not signed in and a mark for a signed-in member, with names shown so they cannot forge either; display only, never logged or sent to games; first in v0.14.0.
-- [admin-api] Partial: an experimental opt-in read-only admin listener with one route, `GET /admin/v1/state`, for a read token, first in v0.6.0. v0.11.0 adds optional kicks and expiring address and sign-in bans behind a separate write token and ban file (`-admin-write-token-file`, `-admin-ban-file`), and v0.14.0 a short notice to players, such as a restart warning; there is still no limit change and no app view.
+- [admin-api] The experimental admin API separates read-only state from moderation. A write token permits connection and ban inspection, kicks, expiring bans and notices. See [operator access](docs/admin-api.md).
 
 [Reverse proxy](docs/features.md#reverse-proxy), [deployment](docs/features.md#deployment) and [settings](docs/features.md#settings)
 - [proxy-support] PROXY protocol v1 and v2 and trusted proxies, so the real client address counts.
 - [ha-restart] A data-free health endpoint and bounded shutdown of client/relay sockets, with restart documentation; in v0.4.0. Rooms remain in memory and are lost on restart; scores too unless `-db file:PATH` is set.
 - [deploy-examples] A settings file, a systemd unit and a Traefik example, shipped in the release archives.
-- [deploy-nginx-haproxy] nginx and HAProxy examples, not yet run against the server.
-- [deploy-caddy] A stock Caddy 2 status-page example, in v0.4.0, not run or validated with Caddy; game TCP and UDP stay direct.
+- [deploy-nginx-haproxy] Local nginx and HAProxy tests verified the client address and room creation with PROXY v1 and v2. Public networks remain untested.
+- [deploy-caddy] The Caddy example passed validation and loopback checks with and without a status token. The HTTPS example still needs deployment evidence.
 - [deploy-fail2ban] Disabled fail2ban example for HTTP status-token failures, with offline filter checks; live journal/firewall enforcement remains unverified.
 - [deploy-container] A Dockerfile and compose file, run under Podman.
 - [settings-env] Every flag as a `OPEN_NET_*` variable, with the old `PSNR_*` names as aliases.
@@ -90,19 +110,20 @@ Merged into main. Releases v0.2.0 to v0.17.0 are tagged. Some lines name the rel
 - [net-punch] Address discovery and hole punching over UDP, reproduced in the NAT lab.
 - [net-relay] An optional relay for players who cannot reach each other directly.
 - [net-udp-guard] UDP packets accepted only from the address of the player's TCP connection.
-- [net-guardrails] Partial: bounded per-source UDP rate limits and aggregate drop counters, in v0.4.0. Failed-token blocking and UDP fuzz coverage remain planned; relay byte caps are [net-relay-rate].
+- [net-guardrails] Per-source UDP rate limits, aggregate drop counters and receive-loop fuzz coverage. Repeated-failure blocking and a separate server payload limit remain open.
 - [net-relay-force] `-relay-force`, off by default and needing `-relay`, sends every stream through the relay for testing from one network, using the host's bandwidth. In v0.5.0.
-- [net-relay-rate] `-relay-rate` (1 MiB/s by default, per stream direction and per player's relayed datagrams) and `-relay-rate-total` (off by default) cap relay bandwidth, first in v0.13.0.
+- [net-relay-rate] The per-stream and per-player default is 1 MiB/s. Optional total and per-room limits share the budget across traffic. The room limit and live load arrived after v0.17.0.
 - [net-no-peer-titles] `-no-peer-titles` lists titles that use no peer traffic: their players get no UDP probe reply or relay but still use rooms and scores. In v0.6.0.
 - [net-caps] `GET_CAPS` after HELLO returns a bit set of what the server offers that player, plus the server version; the C client can parse it. In v0.6.0.
-- [net-peer-keys] Partial: opt-in `PEER_AUTH` gives each pair of members who asked a random key in a `PEER_KEY` push; no client uses the keys yet and they travel over plain TCP, so they give no confidentiality. In v0.5.0.
+- [net-peer-keys] Clients can request pairwise keys. They travel over plain TCP. The game remains responsible for how it protects gameplay traffic.
 - [net-lan-discover] `-discover`, off by default, answers a LAN discovery request on the game UDP port from private, link-local and loopback senders; the server side (the C client and the app ask, below). In v0.5.0.
 - [net-lan-public-addr] `-lan-public-addr IP`, off by default, gives players on public addresses the host's address and P2P port for a player who connected from a private address. In v0.5.0.
 - [client-lan-discover] `psnr_discover` in the C client broadcasts one UDP request and returns the LAN servers that answer; it finds only servers started with `-discover`. In v0.5.0.
 - [client-connect-policy] `psnr_set_connect_policy` in the C client registers one callback asked before each TCP connection the client opens, including relay legs; a refusal skips that address. In v0.6.0.
 - [client-c] A one-file C client with no dependencies.
 - [app-tui] The released terminal app provides a first-run choice, Rooms/Leaderboards, Settings and dark/light themes. An optional HTTP status source adds version, totals, public room members/age and board summaries, with game-protocol fallback. Since v0.7.0 it is the advanced `open-net-app tui`, with an owned Host pane; see the client work below. It does not launch or join a game.
-- [app-client] Partial: a Go client package for the TCP protocol, used by the desktop app and `open-net-app check`; room data and messages, kicks, invite-only rooms, relay streams and UDP are not in it yet. In v0.3.0.
+- [app-client] Nightly includes control requests for codes, messages, invitations, kicks, lookups and member data. The Go package leaves gameplay UDP and stream relay legs to the game.
+- [client-python] The standard-library Python client covers the control requests on nightly. The original client shipped in v0.9.0.
 - [app-lan-discover] Find on LAN in the desktop app lists servers started with `-discover` and fills the server field with the chosen address; typing host:port still works. In v0.5.0.
 - [app-server-view] With a status URL set, the desktop app's Status screen has a read-only Server tab showing version, uptime, relay, limits, refusals and relay payload; fields an older server omits are shown as not reported. In v0.5.0.
 - [net-checks] Partial: the desktop app's connection doctor checks the saved server step by step (name, TCP game port
@@ -111,8 +132,8 @@ Merged into main. Releases v0.2.0 to v0.17.0 are tagged. Some lines name the rel
 
 [Testing and CI](docs/features.md#testing-and-ci), [release](docs/features.md#release) and [documentation](docs/features.md#documentation)
 - [test-fuzz] Fuzz tests for the frame parser, the request handlers and the PROXY header.
-- [ci-checks] CI with the race detector, vulnerability and secret scans, the NAT lab and code scanning; a focused local loopback runner for the C and Go app clients.
-- [release-archives] Release archives with checksums, built by a workflow; partial: published in the v0.2.0 pre-release; the Windows and arm64 binaries are cross-built and not run.
+- [ci-checks] Review pull requests to both branches with Linux and Windows jobs, Go and Rust advisory checks, full-history secret scanning, the NAT lab and CodeQL.
+- [release-archives] Check archives, installer names and checksums for each tag. Cross-builds and tests of a packaged binary are [separate evidence](docs/releasing.md).
 - [release-process] Written release steps and a dry run, then the first tag (v0.2.0, a pre-release); further pre-releases come with no fixed release day.
 - [release-appimage] A Linux x86_64 AppImage beside the archives; partial: published in the v0.2.0 pre-release, unsigned, and run on one machine.
 - [app-archives] Release builds make desktop app archives for linux/amd64, linux/arm64 and windows/amd64 with checksums; from v0.7.0 each app archive also holds the matching `open-net-host`, and from v0.8.0 `open-net-window`. First in v0.5.0.
@@ -139,17 +160,17 @@ On the ps3recomp side (upstream's work):
 [Sign-in passes](docs/features.md#network)
 - [net-pass-relay] Optional `-require-pass relay` makes the relay carry traffic only for players holding a short-lived signed pass checked offline; off by default. No login service exists yet, so nothing can mint a pass outside tests. In v0.9.0.
 - [net-pass-connect] Optional `-require-pass connect` makes a connection a player only after AUTH accepts a pass, with a 30 s sign-in deadline; off by default. No login service exists yet, and names are still not authenticated. In v0.9.0.
-- [client-pass-auth] The C client's `psnr_auth` and the desktop app's `Conn.Auth` send AUTH with an opaque pass and return the server's answer. No login service and no app sign-in screen exist yet, so nothing outside tests holds a pass. In v0.9.0.
+- [client-pass-auth] The C, Go and Python clients send AUTH with an opaque pass and return the server's answer. No login service and no app sign-in screen exist yet, so nothing outside tests holds a pass. In v0.9.0.
 
-### Desktop app, trophies and friends (v0.3.0 to v0.8.0)
+### Desktop app, trophies and friends
 
-These have shipped (v0.3.0 to v0.8.0) and work in synthetic local checks:
+The initial components shipped between v0.3.0 and v0.8.0. The [client guide](docs/client-ui.md#platform-evidence) records later checks by platform.
 
 - [client-desktop] Optional Windows/Linux client with independent Play/Host/Both workspaces, owned host start/stop,
   authenticated reopen and paired app/host archives. Ordinary gameplay and standalone hosting remain independent.
 - [client-gui] Embedded local browser interface, now the default launch; advanced `tui` remains available. The
   searchable sidebar, system fonts and grouped controls need no frontend dependencies. Browser close and explicit app shutdown have
-  different outcomes. The [RecompLauncher launch paths and Archipelago links](docs/integrations.md) still need installed-client checks. LibreRemotePlay runs separately.
+  different outcomes. The [companion guide](docs/integrations.md) covers launcher startup, switching servers and Archipelago links. LibreRemotePlay runs separately.
 - [app-appearance] Browser Dark/Light/System, advanced terminal dark/light. Extra presets and terminal system-following remain.
 - [app-colours] Browser custom colours: eight #rrggbb slots for Dark and for Light, a written contrast warning below
   4.5:1, Reset, and export/import as text to paste; saved in the settings file. Not in the terminal UI. First in v0.15.0.
@@ -158,7 +179,7 @@ These have shipped (v0.3.0 to v0.8.0) and work in synthetic local checks:
 - [players-accounts] Portable open-net identities and explicit authenticated per-host registration. These authenticate key
   control, not gameplay names or provider ownership; restoring a profile does not restore another host's authority.
 - [players-friends] Per-host mutually accepted requests, removal and blocks in the client and companion. Live presence,
-  game-facing NPBasic integration, invitations and join-a-friend remain absent.
+  game-facing NPBasic integration and join-a-friend remain open. Game invitations use a separate protocol request.
 
 Windows/Linux binaries are built. Linux synthetic browser/owned-host/SDK runs and Windows controller/profile/SDK/reopen
 checks under Wine are separately labeled. Wine rejects the server UDP setup with WSAIoctl error 10045; those runs do
@@ -167,15 +188,16 @@ App installers refuse archives without `open-net-host` (before v0.7.0); paired r
 
 ## Now
 
-Nothing is in progress right now; no feature is tagged in-progress.
+The current integration branch is `nightly`. Priorities are a clear route from a saved game to its server,
+repeatable tests for each adapter and accurate evidence for each title. Local hosting remains optional.
+The server dashboard is read-only. [Shared discovery](docs/hubs.md) remains a design proposal.
 
 ## Next
 
 In about this order.
 
 ### Platforms
-- [platform-pc] Games that are not PS3 ports (PC ports and mods): a guide to using open-net with any game ID, and the C
-  client's `PSNR_TITLE` accepting any ID of up to 12 bytes.
+- Extend the C environment helper to cover the wider set of title IDs accepted by the protocol. Retain the existing port settings and reserved development namespace.
 
 ### Storage, off unless a host turns it on
 - [store-sqlite] SQLite storage for data that one JSON file does not suit, such as player records once accounts exist.
@@ -190,9 +212,9 @@ In about this order.
 
 ### Running a server
 - [ha-failover] Docs and examples for a standby server that takes over the address.
-- The remaining UDP guardrails (payload limits, failed-token blocking, UDP fuzz coverage); relay rate caps are in
+- The remaining UDP guardrails (payload limits and failed-token blocking); relay rate caps are in
   since v0.13.0. See [Network](docs/features.md#network).
-- [ci-more] More CI checks, such as the C client outside Linux.
+- [ci-more] Expand native C execution beyond Linux. Windows already has MSVC compile and link checks.
 
 ### Medius profiles
 - [medius-transport] Opt-in, profile-specific transport and discovery, beginning with synthetic local tests.
@@ -200,15 +222,14 @@ In about this order.
 - [medius-data] A profile-specific data path, only after its requirements and authorization are evidenced.
 
 ### Apps
-- Per-game launch profiles beyond the Games list, which remembers a server and online ID per game and shows the line
-  to give the game but starts nothing, and native platform/runtime qualification beyond synthetic Linux/Wine checks.
+- Qualify more launcher versions, native desktops and game builds. The app already launches saved programs. Validate a real session separately from starting a process.
 - [app-themes] Colour presets in the apps, each shipped only once its licence is credited.
 
 ### Players and rooms
-- [rooms-private] Room passwords, private slots and join by room ID.
+- [rooms-private] Matching2 room passwords and private slots. Joining a public room by ID already works.
 - [match-queue] A matchmaker queue, off unless a host turns it on: players queue with properties (mode, region, a skill
   range), and the server forms a group and creates its room. Modelled on Nakama's matchmaker.
-- Game-facing friend integration, live presence, invitations and join-a-friend beyond the current opt-in consent lists.
+- Game-facing friend integration, live presence, offline invitations and join-a-friend beyond the current opt-in consent lists.
 - The rest of the connection check (net-checks): NAT type, whether another player can be reached, loss and whether each
   peer is up.
 

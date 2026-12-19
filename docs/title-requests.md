@@ -59,7 +59,10 @@ Open a [title request](https://github.com/undecuple/open-net/issues/new?template
 - **Peer traffic or not.** Packets sent directly between players. If you do not know, say so.
 - **The client side.** Which integration the game has: the C client, a runtime adapter, or none yet.
 - **A test log** (optional; needed for anything above "not tested") with user names, addresses and paths removed. Server lines from `-v` (the same as `-log-level debug`, which adds room events) and the client output.
-- **What you ran,** and what you did not run, with the commit or release you used. If you ran nothing, write "nothing run".
+- **What you ran.** Record the server and port revisions, game build and region, operating system, mode,
+  player count and network path (loopback, LAN, direct internet or relay). Give the last step both
+  players completed. Finding a session, joining a room, playing a match and recording a score are separate
+  results. If you ran nothing, write "nothing run". Omit room codes, passes and private captures.
 
 ## What the maintainers do
 

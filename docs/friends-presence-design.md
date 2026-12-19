@@ -1,7 +1,9 @@
 # Design note: friends lists and presence
 
-**Status: a design, not an implementation and not a promise.** Nothing here exists in the server, the clients or the protocol.
-Sizes of work are ESTIMATEs.
+**This note proposes game-facing friends and presence.** The [desktop social companion](app-framework.md)
+already handles friend relationships for opted-in profiles. The game protocol has a limited
+[visible-room lookup](api.md#matching2-calls) and [online invitations](api.md#invites). Neither is a general
+account directory. A port still needs its own identity mapping and consent model.
 
 ## What titles ask for
 
@@ -13,7 +15,7 @@ A title's friends layer (the port's NP "basic" module) wants, per player:
 - for a few titles, **32 bytes of opaque presence data** the game sets for itself and reads for each friend who is online;
 - **events**: a friend came online, went offline, changed presence data, was added or removed, and a one-time "list changed"
   event after the first load; events are delivered only for real friends and carry no data beyond what was asked;
-- a **friends search** that finds a friend's session and joins it (the room id: see the GET_USERS room id draft).
+- a **friends search** that finds a friend's session and joins it (the room id: see GET_USERS with capability bit 14 on `nightly`).
 
 ## What exists today
 
@@ -67,8 +69,8 @@ maximum with `ClampFor` before it sends or reads, so a 50-entry title is never g
 the title's "unknown sender counts" rule and the one-time list-changed event live: they are about the game's own state and need
 no server message.
 
-**Friends search.** The runtime layer asks GET_USERS for the friends' names with the room byte (the GET_USERS room id draft),
-and joins the room id it returns. GET_USERS takes 20 names, a title sends up to 25 or 100, so the layer splits the batch.
+**Friends search.** The runtime layer asks GET_USERS for the friends' names with the room byte (GET_USERS with capability bit 14 on `nightly`),
+and may try a nonzero room id. Visibility and space can change before joining. GET_USERS takes 20 names, a title sends up to 25 or 100, so the layer splits the batch.
 
 **Where the list comes from.** On a desktop with the app, the runtime layer reads the account's friends from the social
 service and sends each as an online ID. How an account ID becomes an online ID is not solved here: the social service holds a

@@ -13,6 +13,7 @@ missing tests, skips, failed builds and timeouts fail the command.
 - [Room delivery ordering](#room-delivery-ordering)
 - [Fuzzing the Go client](#fuzzing-the-go-client)
 - [Coverage of the code that reads input or checks rights](#coverage-of-the-code-that-reads-input-or-checks-rights)
+- [Soak test](#soak-test)
 - [Throughput and latency baseline](#throughput-and-latency-baseline)
 - [Windows build of the C client (MinGW and Wine)](#windows-build-of-the-c-client-mingw-and-wine)
 - [Fuzzing the C client](#fuzzing-the-c-client)
@@ -75,6 +76,11 @@ These checks do not run games, prove LAN/Internet reachability, exercise NAT tra
 Medius or title compatibility. Use the full Go suites and CI for broader regression coverage, and the separate
 [NAT lab](../lab/README.md) for its Docker scenarios. Runner checks were executed on Linux; Windows and macOS execution
 still need validation.
+
+A loopback pass covers the listed client paths. For a port, continue with the
+[development server and network simulation](dev-server.md#testing-on-a-bad-network) and the
+[NAT lab](../lab/README.md). Record the direct and relay outcomes separately. A title claim needs
+[build and mode evidence](title-requests.md#what-to-send).
 
 ## Room delivery ordering
 

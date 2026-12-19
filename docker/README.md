@@ -1,7 +1,7 @@
 # Running open-net in a container
 
-How to build the open-net image from this repository and run it with Docker or Podman, which ports to publish, and how
-to set it up. The current image is `ghcr.io/undecuple/open-net:0.17.0` (0.16.0, 0.15.0, 0.14.0, 0.13.0, 0.12.0, 0.11.0, 0.10.0, 0.9.0, 0.8.0, 0.7.0, 0.6.0, 0.5.0, 0.4.0, 0.3.0 and 0.2.0 are still available), or you build it from this repository.
+These examples build the server from the current checkout and use `OPEN_NET_*` settings.
+For a published release through v0.17.0, see the [original image name and settings](../docs/renamed.md#container-tags).
 
 ## Contents
 
@@ -171,23 +171,21 @@ status listener and `OPEN_NET_HTTP_TOKEN`). The other compose files define no he
 Both base images are pinned by digest (`FROM image:tag@sha256:...`, the multi-arch index digest): `golang:1.26-alpine3.24` (Go 1.26.10 when
 this was written; `go.mod` says `go 1.22`, a minimum) and `alpine:3.24`. Dependabot's docker ecosystem updates the tag and the digest
 together. The image was built and run with rootless Podman 6.1.4 only (Docker is not installed on the test machine): `podman exec` showed
-`uid=10001(open-net)`, and `client/test_psnr.c` passed against it on the host network. The NAT lab was not run, so `lab/Dockerfile`
-still has its own base tag.
+`uid=10001(open-net)`, and `client/test_psnr.c` passed against it on the host network. The [NAT lab](../lab/README.md) runs in CI with Docker and maintains its own base tag in `lab/Dockerfile`.
 
 ## The published image
 
-`.github/workflows/container.yml` builds the image for `linux/amd64` and `linux/arm64` and pushes it to GitHub's container registry as
-`ghcr.io/undecuple/open-net` when a release is published. Tags: `X.Y.Z` for every release; `X.Y` and `latest` only for a release that is
-not a pre-release, so while every release is a 0.x pre-release only the exact version tag exists. Before it pushes, the workflow starts
-the amd64 image and checks that it reports the version and runs as uid 10001; the arm64 image is built under emulation and not run.
+For v0.17.0, use the [versioned pull command](../docs/renamed.md#container-tags).
+The rename changed both the registry path and the environment variable prefix.
 
-```sh
-docker pull ghcr.io/undecuple/open-net:0.17.0
-```
+The [current workflow](../.github/workflows/container.yml) targets `ghcr.io/undecuple/open-net:X.Y.Z`
+for Linux amd64 and arm64. Replace `X.Y.Z` with a published version under that name. A pre-release
+gets an exact version tag only. The workflow starts the amd64 image, verifies the version and checks
+uid 10001. It builds arm64 under emulation without starting it.
 
 The first image, `0.2.0`, was pushed by a manual run of the workflow (the release it belongs to was tagged before the workflow existed): both
-platforms, one manifest list. The image is unsigned. Images pushed after 0.17.0 carry a build provenance attestation for
-their digest, made by the workflow and stored on GitHub and next to the image (`gh attestation verify
+platforms, one manifest list. The image is unsigned. The current workflow produces a build provenance attestation for
+the pushed digest, stored on GitHub and next to the image (`gh attestation verify
 oci://ghcr.io/undecuple/open-net:X.Y.Z --repo undecuple/open-net`); Buildx's own provenance and SBOM attestations stay off. The arm64 image was built under emulation and has not been run. A package under a user account starts private; its visibility is a
 setting on GitHub, and the image's source label links it to this repository.
 

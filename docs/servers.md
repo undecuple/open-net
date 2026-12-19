@@ -15,6 +15,8 @@ Each operator sets the rules and may require a sign-in pass.
    only if the host supplied a separate status URL.
 3. Choose **Check without saving** for a one-time check. To keep the entry, select **Add server**.
    You can run **Check server** again from the saved server’s page.
+4. To play, open **Games that use this server** and select a game. Review its address before choosing
+   **Play**. A server check confirms reachability. The game handles the room connection.
 
 If the entry has a status URL over HTTPS (plain HTTP works only for an address on your local network), you can check
 **Show this server's rooms** when you add or edit the entry. The app then reads the server's public rooms feed, which
@@ -52,7 +54,7 @@ open-net://join?server=play.example.org:36100&title=NPWR00860_00&room=42
 |---|---|
 | `server` | Required. `HOST` or `HOST:PORT`, with the host rules above; an IPv6 address with a port goes in brackets. No port means 36100. |
 | `title` | Required. The room's title communication ID: 1 to 12 letters, digits, `-` or `_`. |
-| `room` | Required. The room ID as your status page lists it: 1 to 18446744073709551615, no leading zero. |
+| `room` | Required. Copy the decimal ID from the status page without leading zeros. Play accepts 1 to 9007199254740991. The [link parser](../app/README.md#join-links) can read larger IDs but they cannot be passed to a game. |
 
 The link opens a matching game page or Play / connect. You can add an unknown server. Review the game and room before
 you continue. Opening the link starts nothing. See [the player steps](client-ui.md#links) and the

@@ -7,6 +7,10 @@ the game's peer traffic, synchronization or proprietary backend works.
 
 ## Choose an integration path
 
+For a menu inside a C++17 game using RmlUi, see [the optional room overlay](../client/overlay/README.md).
+Keep one room connection in the game and copy the roster before rendering. The [desktop app](client-ui.md)
+can launch a configured port independently of the in-game menu.
+
 | Your project | Start here |
 |---|---|
 | A ps3recomp port using its NP modules | [Add open-net to a ps3recomp port](recomp-quickstart.md): keep its existing `np_psnr` bridge and client copy, start it with the right settings and test that path. Do not link a second client copy. |
@@ -162,7 +166,7 @@ lifetime with the host runtime: this C-client snapshot calls `WSAStartup` on con
 cursor read by `psnr_member_next`), `psnr_member_parse` (one member entry, as in MEMBER_JOINED after its `room_id`),
 `psnr_room_list_parse` with `psnr_room_next` (ROOM_LIST), `psnr_ranking_parse` with `psnr_rank_next` (RANKING),
 `psnr_rooms_external_parse` with `psnr_room_external_next` (ROOMS_EXTERNAL), `psnr_users_parse` with `psnr_user_next` (USERS), `psnr_users_room_parse` with `psnr_user_room_next` (USERS with room ids) and
-`psnr_member_data_parse` (the MEMBER_DATA push) and `psnr_invite_parse` (the INVITE push, draft). The other rooms,
+`psnr_member_data_parse` (the MEMBER_DATA push) and `psnr_invite_parse` (the INVITE push, bit 11). The other rooms,
 route and relay messages have one each too: `psnr_room_access_parse` (ROOM_ACCESS), `psnr_score_recorded_parse`,
 `psnr_stream_ready_parse`, and for the pushes `psnr_member_joined_parse`, `psnr_member_left_parse`,
 `psnr_room_data_parse`, `psnr_room_msg_parse`, `psnr_kicked_parse`, `psnr_route_parse`, `psnr_peer_key_parse` and
@@ -259,13 +263,13 @@ run of this mapping. The room and score rows are covered by server tests, which 
 | Matching2 context start; Score title-context creation (connection start) | HELLO (0x01) -> HELLO_ACK (0x81) | Sends the 12-byte communication ID and the 16-byte online ID. A name held by another player gets ERROR 8. HELLO_ACK grants no identity proof or PSN ticket. | suggested, not tested in a title | [api.md](api.md), Session; this file, Direct C/C++ integration |
 | Matching2 create room | CREATE_ROOM (0x10) -> ROOM_JOINED (0x90) | Creator becomes owner. Each external, internal and member-data blob is at most 4096 bytes (else ERROR 1). | suggested, not tested in a title | [api.md](api.md), Rooms|
 | Matching2 search room | SEARCH_ROOMS (0x11) -> ROOM_LIST (0x91) | Lists the title's rooms that are not full and not invite-only, oldest first; `start` is 0-based. With GET_CAPS bit 12 (`PSNR_CAP_SEARCH_FILTER`) the request can end with a flags mask and value (8 bytes), so a bridge can leave out the rooms its title marks closed or hidden and still page by 20. A reply holds as many rooms as fit one packet: while the rooms read so far are fewer than `total` and the last reply was not empty, ask again with `start` = the rooms already read. A room can fill or disappear before the join. | suggested, not tested in a title | [api.md](api.md), Rooms; this file, Direct C/C++ integration|
-| Matching2 join room | JOIN_ROOM (0x12) -> ROOM_JOINED (0x90) | Joining a room the caller is already in returns the room again. An invite-only room cannot be joined by ID (ERROR 2). | suggested, not tested in a title | [api.md](api.md), Rooms|
+| Matching2 join room | JOIN_ROOM (0x12) -> ROOM_JOINED (0x90) | Joining a room the caller is already in returns the room again. An invite-only room returns ERROR 2 by ID to nonmembers without an unused [invite grant](api.md#invites). | suggested, not tested in a title | [api.md](api.md), Rooms|
 | Matching2 leave room | LEAVE_ROOM (0x13) -> OK (0x93) | The room closes when the last member leaves or disconnects. Disconnecting removes live membership; it is not restored on reconnect. | suggested, not tested in a title | [api.md](api.md), Rooms; this file, Direct C/C++ integration|
 | Matching2 set room data (external, internal) | SET_ROOM_DATA (0x14) -> OK (0x93) | Owner only. `which` 0 = external, 1 = internal, 2 = flags (4-byte u32). Searchers see external data and flags. | suggested, not tested in a title | [api.md](api.md), Rooms|
 | Matching2 send room message | ROOM_MESSAGE (0x15) -> OK (0x93) | `to` is a member ID, or 0 for everyone except the sender. Recipients get ROOM_MSG (0xA4). | suggested, not tested in a title | [api.md](api.md), Rooms|
 | Matching2 kick member | KICK_MEMBER (0x16) -> OK (0x93) | Owner only. The kicked member gets KICKED (0xA5). A kicked member can rejoin: `KICK_MEMBER` does not block it. | suggested, not tested in a title | [api.md](api.md), Rooms; [features.md](features.md) `rooms-basic` |
 | Matching2 callbacks for room events | Pushes MEMBER_JOINED (0xA1), MEMBER_LEFT (0xA2), ROOM_DATA (0xA3), ROOM_MSG (0xA4), KICKED (0xA5) | Pushes carry `req` 0 and go to every member except the one who acted, with two exceptions: a ROOM_MSG with `to` set goes to that member only, and the owner who kicks a member also gets MEMBER_LEFT. KICKED goes to the kicked member only. The adapter queues them for the guest callback thread. Member entries carry the `ip` and `p2p_port` to use for that peer. | suggested, not tested in a title | [api.md](api.md), Rooms; this file, Direct C/C++ integration|
-| Score record score | RECORD_SCORE (0x20) -> SCORE_RECORDED (0xB0) | Keeps each player's best score; a tie goes to the earlier score. `order` 0 = higher is better, 1 = lower is better. The first record on a board sets its order, so the title must send it. `comment` is at most 64 bytes. Boards are in memory and a restart empties them unless the server runs with `-db file:PATH`; a title has at most 1000 boards, a board 10000 players and the server 100000 players in all, and a record past any of them gets ERROR 6. | suggested, not tested in a title | [api.md](api.md), Leaderboards; [features.md](features.md) `scores-boards` |
+| Score record score | RECORD_SCORE (0x20) -> SCORE_RECORDED (0xB0) | The first write sets direction (0 higher, 1 lower). These modes keep the best score. With bit 13 use 2 or 3 respectively on each write to keep the latest result. `comment` is at most 64 bytes. Boards are in memory and a restart empties them unless the server runs with `-db file:PATH`; a title has at most 1000 boards, a board 10000 players and the server 100000 players in all, and a record past any of them gets ERROR 6. | suggested, not tested in a title | [api.md](api.md), Leaderboards; [features.md](features.md) `scores-boards` |
 | Score ranking by range | GET_RANKING (0x21) -> RANKING (0xB1) | `start` is a 1-based rank; `count` is at most 100. | suggested, not tested in a title | [api.md](api.md), Leaderboards|
 | Score ranking by online ID | GET_RANKING_BY_ID (0x22) -> RANKING (0xB1) | One row per requested ID, in request order, at most 100 IDs. An ID with no score gets rank 0 and score 0. | suggested, not tested in a title | [api.md](api.md), Leaderboards|
 
@@ -303,7 +307,7 @@ service or stay offline for them.
   [api.md](api.md), Rooms), but the stock ps3recomp bridge has no Matching2 mapping for them ([quickstart](recomp-quickstart.md#details-that-catch-people-out)). NP room
   flags or passwords do not become invite codes.
 - **Signaling beyond the UDP helpers**: connection checks and UPnP are planned or later ([features.md](features.md) `net-checks`,
-  `net-upnp`). Peer keys are on the server, but no client uses them yet and nothing is tagged on the wire
+  `net-upnp`). The C client decodes PEER_KEY with `psnr_peer_key_parse`. A title still has to protect its own packets
   ([features.md](features.md) `net-peer-keys`). Relay streams need the server's `-relay` option and a real relay path
   ([api.md](api.md), Relay).
 - **Durable rooms and scores**: rooms are in memory only; scores survive a restart only with `-db file:PATH`; the SQLite
@@ -324,7 +328,7 @@ checked against a header in this repository.
 | Code | Protocol meaning | Recommended NP error category | Reason | Source |
 |---|---|---|---|---|
 | 1 `PSNR_E_BAD_REQUEST` | malformed, or a value out of range | invalid argument | The caller passed bad data. Retrying the same call fails the same way. | [api.md](api.md), Session, error table; [psnr.h](../client/psnr.h) |
-| 2 `PSNR_E_NOT_FOUND` | not found | not found (room or ID) | The room or ID is gone, or the room is invite-only and was joined by ID. Searching again is the useful next step. | [api.md](api.md), Session, error table|
+| 2 `PSNR_E_NOT_FOUND` | not found | not found (room or ID) | The room or ID is gone, or a nonmember tried to join a private room by ID without a valid invitation. Searching again is the useful next step. | [api.md](api.md), Session, error table|
 | 3 `PSNR_E_ROOM_FULL` | room full | capacity or room-full | The room has no free slot. Retry only after a new search. | [api.md](api.md), Session, error table; [psnr.h](../client/psnr.h) |
 | 4 `PSNR_E_NOT_OWNER` | not the room owner | not allowed (permission) | Only the owner may set data or kick. A retry without ownership changes nothing. | [api.md](api.md), Session, error table|
 | 5 `PSNR_E_NOT_IN_ROOM` | not in that room | invalid state (not a room member) | The call assumed membership that the server no longer has, often after a disconnect. Rebuild the room state before retrying. | [api.md](api.md), Session, error table; this file, Direct C/C++ integration |

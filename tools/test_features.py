@@ -5,6 +5,7 @@
 import contextlib
 import io
 import pathlib
+import re
 import sys
 import tempfile
 import unittest
@@ -60,6 +61,26 @@ class FeaturesTest(unittest.TestCase):
         rc, err = f.run("--check")
         self.assertEqual(rc, 1, err)
         self.assertIn(needle, err)
+
+    def test_project_release_labels_and_roadmap_coverage(self):
+        root = pathlib.Path(__file__).resolve().parents[1]
+        problems = []
+        rows = features.read_rows(root, problems)
+        self.assertEqual(problems, [])
+        releases = set(re.findall(r"^## \[(\d+\.\d+\.\d+)\]", (root / "CHANGELOG.md").read_text(encoding="utf-8"), re.M))
+        self.assertTrue(releases)
+        self.assertEqual({r["since"] for r in rows} - releases - {"", "main", "nightly"}, set())
+        tags = set(features.TAG_RE.findall((root / features.ROADMAP).read_text(encoding="utf-8")))
+        self.assertEqual({r["id"] for r in rows}, tags)
+
+    def test_sdk_guide_matches_public_capability_bits(self):
+        root = pathlib.Path(__file__).resolve().parents[1]
+        header = (root / "client/psnr.h").read_text(encoding="utf-8")
+        guide = (root / "docs/sdk-guide.md").read_text(encoding="utf-8")
+        bits = re.findall(r"\b(PSNR_CAP_\w+)\s*=\s*1u\s*<<\s*(\d+)", header)
+        documented = re.findall(r"^\| `(PSNR_CAP_\w+)` \| (\d+) \|", guide, re.M)
+        self.assertTrue(bits)
+        self.assertCountEqual(documented, bits)
 
     def test_good(self):
         f = self.fixture()
@@ -119,6 +140,12 @@ class FeaturesTest(unittest.TestCase):
 
     def test_bad_id(self):
         self.broken(GOOD_ROWS + ["Relay2\tNetwork\tAgain\tSomething.\tplanned\t\t\t"], "id 'Relay2'")
+
+    def test_distinguish_release_from_branch_and_proposal(self):
+        self.broken(GOOD_ROWS + ["net-extra\tNetwork\tExtra\tSome work.\tpartial\tlatest\t\t"], "since must name")
+        self.broken(GOOD_ROWS + ["net-extra\tNetwork\tExtra\tSome work.\tplanned\tnightly\t\t"], "empty since")
+        f = self.fixture(rows=[r.replace("\tmain\t", "\tnightly\t") for r in GOOD_ROWS])
+        self.assertEqual(f.run()[0], 0)
 
     def test_available_without_evidence(self):
         self.broken(GOOD_ROWS + ["net-extra\tNetwork\tExtra\tSomething.\tavailable\tmain\t\t"], "available needs evidence")

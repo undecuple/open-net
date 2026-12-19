@@ -22,9 +22,12 @@ rooms and leaderboards across ports through a game or runtime adapter.
 The [hub proposal](docs/hubs.md) explains how project and community servers could share public listings by choice.
 Today you connect to a server you select. Each port still needs an integration, and compatibility depends on the build and mode.
 
+**Choose a build.** [Compare packages, main and nightly](docs/README.md#which-build-to-use).
+The examples use current source names. The desktop screenshots show `nightly`.
+
 Upgrading an earlier install? Check [the migration guide](docs/renamed.md) for filenames and supported aliases.
 
-<p align="center"><sub>Each part's status is in the <a href="docs/features.md">features list</a>: available means merged, with a test or a recorded run. No shipped game is claimed to work. Sign-in passes have no login service yet, so nothing can mint a pass outside tests.</sub></p>
+<p align="center"><sub>The <a href="docs/features.md">feature list</a> links each claim to its evidence. A passing SDK example only verifies that example. Sign-in passes have no login service yet. The host must supply an issuer.</sub></p>
 
 <p align="center">
   <img src="docs/project-facts.svg" alt="Project Facts: what open-net does, its limits and how to use it" width="624">
@@ -36,7 +39,7 @@ Upgrading an earlier install? Check [the migration guide](docs/renamed.md) for f
 | **1** default game port | The main protocol uses TCP and UDP 36100 ([ports](docs/running.md#ports)) |
 | **1** core C source file | The core client has no third-party dependencies ([client/psnr.c](client/psnr.c)) |
 | **Linux and Windows** | amd64 and arm64 on Linux, amd64 on Windows ([releases](https://github.com/undecuple/open-net/releases)) |
-| **1** optional desktop app | a local browser UI opens for Play, Host or Both, offline trophies and authenticated friends; advanced terminal controls remain available ([client guide](docs/client-ui.md)) |
+| **1** optional desktop app | a native window or local browser for saved games, server checks, optional hosting, trophies and friends; advanced terminal controls remain available ([client guide](docs/client-ui.md)) |
 
 [Play with friends](#play-for-players) · [Host a server](#host-run-a-server) · [Add support to a game](#start-here) · [Contribute to open-net](CONTRIBUTING.md)
 
@@ -57,7 +60,9 @@ Check that your game build supports open-net and that your group uses compatible
 
 The optional [Windows/Linux app](app/README.md) opens a local browser interface with `open-net-app` or
 `open-net-app ui`. The `nightly` client groups saved games and servers in a searchable sidebar.
-Choose a game to check its server, browse rooms or launch it. Settings offers Dark, Light, System
+Choose a game to check its server, browse rooms or launch it. On a saved server, use **Check server**
+or open **Games that use this server**. To change servers with a running Linux RecompLauncher,
+review [Restart and play](docs/integrations.md#set-the-game-server) first. Settings offers Dark, Light, System
 and custom colours. Run `open-net-app tui` for the terminal interface.
 App archives from v0.8.0 include `open-net-window`. Keep it beside `open-net-app` to open the interface in
 [its own window](docs/client-ui.md#the-native-window).
@@ -194,7 +199,7 @@ Run the tests with `go vet ./...` and `go test ./...` (on Linux with a C compile
 #### Container
 
 For a published image, use the image name and tag in the release notes. See the
-[image naming transition](docs/renamed.md#what-still-works-and-until-when).
+[versioned image and settings](docs/renamed.md#container-tags).
 You can also build a local image from this repository with Docker or Podman.
 
 [docker/README.md](docker/README.md) covers ports, the status page and Podman.
@@ -208,7 +213,7 @@ docker run --rm -p 36100:36100 -p 36100:36100/udp open-net
 docker compose -f docker/docker-compose.yml up -d        # the same, with a restart policy
 ```
 
-It is configured only by `OPEN_NET_*` variables.
+Set `OPEN_NET_*` variables for this source build. Earlier releases use the [original prefix](docs/renamed.md#container-tags).
 
 </details>
 
@@ -255,7 +260,7 @@ Ports still use the `psnr_*` client API and `PSNR_SERVER`.
 #### Ports
 
 Allow TCP and UDP on 36100 for players. The optional status page lists player names. Keep it
-on loopback with `-http 127.0.0.1:36101`. See [ports and firewall rules](docs/running.md#ports)
+on loopback with `-http 127.0.0.1:36101`. Other binds require `OPEN_NET_HTTP_TOKEN` on nightly. See [ports and firewall rules](docs/running.md#ports)
 for player connections and other listeners.
 
 #### Reverse proxy, status page, limits and storage
@@ -273,7 +278,7 @@ and [persistent scores](docs/running.md#storage).
   connect. The status page names the members of public rooms and each leaderboard's leader (who may be offline), and only
   counts invite-only rooms and verified players. That is why it is off unless `-http` is set, and then stays on localhost
   or behind a token.
-- **Game-protocol names:** a name is not authenticated; by default anyone who can reach TCP 36100 can join; only a host that sets `-require-pass connect` with its own login service (none exists yet) can change that. Run it for people you would let onto your
+- **Game-protocol names:** names are self-asserted by default. Hosts can require a pass with `-require-pass connect` and their own issuer. The project supplies no issuer. Run it for people you would let onto your
   network.
 
 Limits, the UDP source check and how to report a vulnerability privately are in [SECURITY.md](SECURITY.md).
@@ -367,6 +372,9 @@ Compare your logs with the server and client output, then check the room and sco
   the [SDK guide](docs/sdk-guide.md) covers every call.
 - **Kits on top of it:** the [pair kit](docs/pair-kit.md) (two players), the [room kit](docs/room-kit.md) (up to 8) and the
   [lockstep kit](docs/lockstep-kit.md) (delay-based lockstep).
+- **In-game menus on nightly.** The optional [RmlUi room overlay](client/overlay/README.md) reads a copy of
+  the active room. The port supplies rendering, input and the connection. The reference host includes
+  controller and keyboard navigation.
 - **Python client:** one file, [client/python/psnr_client.py](client/python/psnr_client.py).
 - **Local trophy SDK:** `psnr_app.c` and `psnr_app.h` ([docs/app-framework.md](docs/app-framework.md)).
 - **Testing on one PC:** `open-net dev`, a local server with no settings ([docs/dev-server.md](docs/dev-server.md)).
@@ -399,19 +407,14 @@ For a game that already offers LAN play, an overlay may be enough. For a differe
 
 ### Features
 
-Available on `main` today; [docs/features.md](docs/features.md) has every feature with its status, evidence and notes.
+See [feature status and evidence](docs/features.md) for the first release or source branch of each feature.
 
-- **Rooms:** create, search, join and leave, room and member data, owner handoff, and invite-only rooms with an 8-character code.
-- **Leaderboards:** each player's best score, higher- or lower-is-better, ranked by range or by name; kept in memory, or across restarts in a file with `-db file:PATH`.
-- **NAT traversal:** address probes and hole punching, an optional relay, and a UDP source address check.
-- **Hosting:** limits, log levels, a status page with an optional token, reverse proxy support, `OPEN_NET_*` settings, Docker and
-  Podman files, and deployment examples.
-- **Lobby view (v0.5.0):** the status page and `/api/stats` name known games, count verified players and show the
-  round trip each player reports, labelled as reported and unverified.
-- **Peer keys (v0.5.0, server side only):** an opt-in way for the server to give each pair of players in a room a shared
-  key for tagging their direct packets. No client uses it yet, and it gives no confidentiality ([docs/api.md](docs/api.md#peer-keys)).
-- **C client:** four files (`psnr.c`, `psnr.h`, `psnr_app.c`, `psnr_app.h`), no third-party libraries, no threads.
-- **Checks:** fuzz targets (CI runs their seed inputs only); CI with the race detector, vulnerability and secret scans, the NAT lab and code scanning.
+- **Rooms** support search, member data, messages, owner handoff and eight-character codes. Nightly can deliver an [online invitation](docs/api.md#invites) to a player who opted in.
+- **Leaderboards** keep best scores by default. Nightly adds a latest-score mode. Hosts can persist boards with `-db file:PATH`.
+- **Networking** supports address probes, UDP hole punching and an optional relay with per-stream, per-room and total limits. [Peer keys](docs/api.md#peer-keys) are opt-in and travel over plain TCP.
+- **Hosting** includes a private status dashboard, an optional public room feed, metrics and a separate admin listener. [Review access settings](SECURITY.md) before opening ports.
+- **Clients** include the core C library, session kits, a Python control client and the optional desktop app. [Choose a path](docs/integrating.md#choose-an-integration-path) for each port.
+- **Checks** include protocol conformance, race tests, sanitizer runs, the NAT lab, source analysis and dependency checks. See [testing](docs/testing.md).
 
 Partial, unverified and planned work (release archives and the AppImage, the nginx and HAProxy examples, storage backends, the
 desktop apps and more) is in [ROADMAP.md](ROADMAP.md) too.

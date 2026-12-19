@@ -8,7 +8,7 @@
 Sources, one for each kind of content, so no number or status is copied by hand:
 
     docs/features.tsv   the features list, the status counts and the roadmap summary
-    VERSION             the version, and the release and container names in the install steps
+    VERSION             the source version and release stage
     docs/running.md     the settings table (the one that starts with | Flag | Variable | Default |)
     CHANGELOG.md        the Unreleased section and the latest release
     go.mod              the Go version named in the build steps
@@ -341,6 +341,8 @@ def read_changelog(root):
     latest = next((r for r in releases if r["version"].lower() != "unreleased"), None)
     if latest is None:
         raise SourceError("CHANGELOG.md: no released version")
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", latest["version"]):
+        raise SourceError("CHANGELOG.md: expected a release heading with X.Y.Z")
     out = {}
     for key, r in (("unreleased", unreleased), ("latest", latest)):
         if r is None:
@@ -387,6 +389,17 @@ def build_data(root):
     go = read_go_version(root)
     stage = "pre-release" if version.startswith("0.") else "release"
     latest = changelog["latest"]["version"]
+    # Pre-rename tags used a different image and settings prefix. Keep the
+    # historical pull command with the migration guide and show how to build this tree.
+    if tuple(map(int, latest.split("."))) < (0, 18, 0):
+        container = ["docker build -f docker/Dockerfile -t open-net .",
+                     "docker run --rm -p 36100:36100 -p 36100:36100/udp open-net"]
+        container_note = ("Run from the repository root for a source build. For older images, see "
+                          "[published names and settings](docs/renamed.md#container-tags).")
+    else:
+        image = f"ghcr.io/undecuple/open-net:{latest}"
+        container = [f"docker pull {image}", f"docker run --rm -p 36100:36100 -p 36100:36100/udp {image}"]
+        container_note = "Podman works the same way. See [docker/README.md](docker/README.md)."
     by_flag = {r["flag"]: r for r in settings}
     game = by_flag.get("-addr", {}).get("default", "")
     web = by_flag.get("-http", {}).get("default", "")
@@ -414,9 +427,8 @@ def build_data(root):
                         "`SHA256SUMS` file. Check a download on Linux:",
             "verify_unix": ["sha256sum -c SHA256SUMS --ignore-missing"],
             "verify_windows": "On Windows, compare the output of `Get-FileHash <archive>` with the line in `SHA256SUMS`.",
-            "container": [f"docker pull ghcr.io/undecuple/open-net:{latest}",
-                          f"docker run --rm -p 36100:36100 -p 36100:36100/udp ghcr.io/undecuple/open-net:{latest}"],
-            "container_note": "Podman works the same way. See [docker/README.md](docker/README.md).",
+            "container": container,
+            "container_note": container_note,
             "source_note": f"You need {'Go ' + go + ' or newer' if go else 'Go'}; a C compiler only for the C client and its tests.",
             "source": ["go build -o open-net ./server", "./open-net"],
         },

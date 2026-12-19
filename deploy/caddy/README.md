@@ -1,7 +1,6 @@
 # Caddy status-page example
 
-This example uses stock Caddy 2 to proxy the HTTP status page on the same host. It is written from Caddy's
-documentation and has **not been run or checked with `caddy validate`**. The default listener is loopback HTTP so
+This example uses stock Caddy 2 to proxy the HTTP status page on the same host. The default listener is loopback HTTP so
 copying the file does not expose the status page or request a certificate. The explicit `bind 127.0.0.1` restricts
 the socket; the hostname in the site address alone would not do that (see [bind](https://caddyserver.com/docs/caddyfile/directives/bind)).
 Caddy is optional; it is not bundled.
@@ -34,6 +33,11 @@ is the first proxy. An additional CDN or proxy needs its own reviewed trust conf
 
 ## Validate and run on your host
 
+The [Linux loopback check](../README.md#behind-a-reverse-proxy) used Caddy 2.6.2. The repository
+Caddyfile passed validation. With Caddy’s administration endpoint disabled for the run, the same route
+returned `401` for unauthenticated requests to `/healthz` and `/api/stats`, and `200` on both with
+the configured bearer token. Public HTTPS and the rooms-only example below remain unverified.
+
 From the repository root, with Caddy 2 already installed:
 
 ```sh
@@ -59,7 +63,7 @@ The app watches a server's rooms through `/api/rooms`, without a token. To allow
 and keep `OPEN_NET_HTTP_TOKEN` set, then publish only that path, so the status page, `/api/stats` and `/healthz` are not
 reachable through Caddy at all. Anyone can then read the server version, the client count and the online IDs of
 public-room members; see [Letting players watch your rooms](../../docs/operating.md#letting-players-watch-your-rooms).
-This site block is untested like the rest of this example; use a hostname you control:
+This separate site block is untested. Use a hostname you control.
 
 ```caddyfile
 status.example.org {

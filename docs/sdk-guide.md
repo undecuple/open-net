@@ -345,7 +345,7 @@ caps=0x7f1f version=0.17.0
 0 room(s) in total
 ```
 
-The output above is from a plain 0.17.0 server; `user_id` counts up from 1 for each connection, so it is higher on a
+The output above is from a default nightly source build reporting `0.17.0`. The v0.17.0 tag returns `0x31f` with the same settings. `user_id` counts up from 1 for each connection, so it is higher on a
 server that has seen others. A plain 0.9.0 server reported `caps=0x1f version=0.9.0` and a plain 0.16.0 server `caps=0x31f
 version=0.16.0` (compatibility keys and notices are bits 8 and 9); the other lines are the same.
 
@@ -1264,7 +1264,7 @@ treat any unknown code as a general failure.
 | Constant | Code | Where you will meet it |
 |---|---|---|
 | `PSNR_E_BAD_REQUEST` | 1 | malformed, short or out of range; unknown request type; a second HELLO; an empty `comm_id`; a blob over 4096 bytes; `AUTH` on a server with no pass settings |
-| `PSNR_E_NOT_FOUND` | 2 | `JOIN_ROOM` with an unknown id (also another title's room, or an invite-only room you are not in); `JOIN_BY_CODE` with an unknown code; `KICK_MEMBER` for an absent member |
+| `PSNR_E_NOT_FOUND` | 2 | `JOIN_ROOM` with an unknown id (also another title's room, or an invite-only room where you have neither membership nor a valid invite); `JOIN_BY_CODE` with an unknown code; `KICK_MEMBER` for an absent member |
 | `PSNR_E_ROOM_FULL` | 3 | the room is at capacity |
 | `PSNR_E_NOT_OWNER` | 4 | an owner-only request from a non-owner |
 | `PSNR_E_NOT_IN_ROOM` | 5 | every other room request that names an unknown room, or a room you are not in |
@@ -1368,7 +1368,7 @@ the server answers `CAPS`, a `u32` of bits and a blob with its version text. The
 Bits 15 and up are reserved. A clear bit means "not offered to this player". `GET_CAPS` before HELLO gets `ERROR 7`. Under
 `-require-pass connect`, before `AUTH` is accepted `GET_CAPS` shows only bit 7 (or 0) and an empty version. A plain 0.9.0 server
 answered `0x1f` with the version text `0.9.0`; the Python client's `caps()` returns `(31, '0.9.0')` against it. A plain
-0.16.0 server answers `0x31f` (bits 0 to 4, 8 and 9) with `0.16.0`, and a plain 0.17.0 server `0x7f1f` (bits 0 to 4 and 8 to 14) with `0.17.0`. See
+0.16.0 server answers `0x31f` (bits 0 to 4, 8 and 9) with `0.16.0`, and the v0.17.0 tag has the same default bits. Current nightly source can still report `0.17.0` while returning `0x7f1f` (bits 0 to 4 and 8 to 14). Negotiate capabilities on each connection. See
 [protocol.md 6.3](protocol.md#63-get_caps-0x04) and [api.md](api.md#session).
 
 ### `psnr_relay_available` is not the relay capability
@@ -1551,7 +1551,7 @@ for you in a room; room messages are for lobby chat and control only.
 The wire layout of every message in this chapter is in [api.md](api.md#rooms) and
 [protocol.md](protocol.md#7-rooms).
 
-### There are no request builders in the C client
+### Building CREATE_ROOM and JOIN_ROOM requests
 
 `psnr.h` has decoders for replies and pushes (`psnr_room_joined_parse`, `psnr_room_list_parse`, `psnr_member_parse`,
 `psnr_room_msg_parse` and the rest of the list in the table below) but no
@@ -1718,10 +1718,12 @@ CREATE_ROOM answers ERROR 6. Always `room_leave` when a match is over.
 ### Search for rooms
 
 SEARCH_ROOMS body: `start u16` (a 0-based offset into the open list) and `max u16` (the most entries you want).
-The reply lists only rooms of your title that are not full and not invite-only, oldest first. There is no filter and
-no sorting: you filter on external data and flags yourself.
+The server lists open rooms for your title and compatibility key, oldest first. It skips full and invite-only rooms.
+With `PSNR_CAP_SEARCH_FILTER` (bit 12), append `mask u32` and `value u32` to match `(flags & mask) == value`.
+A value with bits outside the mask gives ERROR 1. The filter applies before counting and paging. Older servers
+ignore those extra bytes. The portable example below checks the flags locally. Inspect external blobs locally too.
 
-`total` is the length of the whole open list, not of the page. A reply stops adding rooms when the next one would
+`total` is the length of the matching open list, not of the page. A reply stops adding rooms when the next one would
 pass 65535 bytes, so a page can hold fewer than `max` rooms even when more remain. Continue at `start + count`,
 where `count` is what you read, not at `start + max`. A room whose entry alone does not fit is sent with an empty
 external blob so the list always makes progress. Rooms can fill or close between pages, so pages are not a
@@ -1798,7 +1800,7 @@ The errors, in the order the server checks them:
 | Code | When |
 |---|---|
 | 1 | the body is short, or the member data is over 4096 bytes |
-| 2 | no such room, a room of another title, or an invite-only room you are not in (the answer never reveals that it exists) |
+| 2 | no such room, a room of another title, or an invite-only room where you have neither membership nor a valid invite (the answer never reveals that it exists) |
 | (reply) | you are already a member: you get the room again, with your old member data, and nobody is told |
 | 3 | the room is full |
 | 6 | you are in the maximum number of rooms, or the reply would not fit 65535 bytes (you are not added; with 4096-byte member data a room holds 15 members) |
@@ -1828,7 +1830,7 @@ bytes, or a blob over 4096 bytes is ERROR 1.
 
 Flags are yours to define. The server never reads them. A common use is bit 0 for "started" or "closed". Setting
 a bit does not hide a room from `SEARCH_ROOMS`: a started room that is not full is still listed, so your search code
-must filter it (as `find_room` does above), or you make the room invite-only.
+can exclude it with the flag filter or check it locally as `find_room` does above.
 
 ```c
 /* psnr_util.h, part 6: owner-only requests */
@@ -1859,11 +1861,13 @@ static inline int room_kick(psnr_client* c, uint64_t room, uint16_t member, uint
 
 ### Member data
 
-Member data is set only when you join (CREATE_ROOM, JOIN_ROOM or JOIN_BY_CODE). The protocol has no request to
-change it afterwards. If a player's state changes (ready, a loadout), send it in a ROOM_MESSAGE, or let the owner
-publish it in the internal room data, or leave and rejoin (which announces the player again). Putting the changing
-parts somewhere else and keeping in member data only what is fixed for the visit (a display name, a team) is the
-simplest design.
+Supply initial member data on CREATE_ROOM, JOIN_ROOM or JOIN_BY_CODE. When the server advertises
+`PSNR_CAP_MATCHING2` (bit 10), use `psnr_set_member_data` to replace your own data while in the room.
+The caller receives OK. Other members receive `PSNR_MEMBER_DATA`, decoded by `psnr_member_data_parse`.
+Apply the update to the correct member and room. See [room calls](api.md#rooms).
+
+For an older server, agree on an application message for transient changes or let the owner publish a snapshot.
+A new member needs a snapshot because earlier room messages are not replayed.
 
 ### Room messages
 
@@ -1963,7 +1967,9 @@ ERROR 5 if you are not in the room). The reply is ROOM_ACCESS: `mode u8`, `code[
 - JOIN_BY_CODE body: `code[8]`, `member_data blob`. The reply is ROOM_JOINED. A malformed code (not 8 valid symbols)
   is ERROR 1; a wrong, expired, or other-title code is ERROR 2; a full room is ERROR 3; the room limit or a too big
   reply is ERROR 6.
-- Joining an invite-only room by its room id is ERROR 2 unless you are already in it.
+- A join by id gives ERROR 2 unless you already belong to the room or hold an unused [invite](api.md#invites).
+  On a server advertising `PSNR_CAP_INVITES`, a delivered room invite grants the recipient one join for ten
+  minutes. The room still needs space and the same compatibility key. Sharing the id alone grants no access.
 
 Wrong codes close connections. Each ERROR 1 (bad symbol) or ERROR 2 from JOIN_BY_CODE counts as a miss: 5 misses on
 one connection, or 20 from one address (an IPv6 /64 counts as one address) within 60 seconds, close the connection. A
@@ -2098,7 +2104,7 @@ for the reply, at most `timeout_ms`. "Returns" is for `psnr_call`, which returns
 | Request (`PSNR_*`) | Body after the request id | Reply | Errors | Blocking |
 |---|---|---|---|---|
 | `CREATE_ROOM` 0x10 | `max u8` (1-255), `flags u32`, 3 blobs | `ROOM_JOINED` (`psnr_room_joined_parse`) | 1 (max 0, blob over 4096), 6 (room limit) | `psnr_call` yes, `psnr_send` no |
-| `SEARCH_ROOMS` 0x11 | `start u16`, `max u16` | `ROOM_LIST` (`psnr_room_list_parse`, `psnr_room_next`) | 1 (short body) | same |
+| `SEARCH_ROOMS` 0x11 | `start u16`, `max u16`, optional flags mask and value (bit 12) | `ROOM_LIST` (`psnr_room_list_parse`, `psnr_room_next`) | 1 (short body) | same |
 | `JOIN_ROOM` 0x12 | `room_id u64`, `member_data blob` | `ROOM_JOINED` | 1, 2, 3, 6 | same |
 | `LEAVE_ROOM` 0x13 | `room_id u64` | `OK` | 5 | same |
 | `SET_ROOM_DATA` 0x14 | `room_id u64`, `which u8`, `data blob` | `OK` | 1, 5, 4, 6 | same |
@@ -2165,7 +2171,7 @@ lists rooms oldest first. Both reset when the server restarts.
 - **Forgetting LEAVE_ROOM.** CREATE_ROOM never leaves earlier rooms. A title that creates a room per match and
   never leaves gets ERROR 6 after 8 rooms.
 - **ERROR 2 versus ERROR 5.** An unknown room is 2 for joins and 5 for everything else.
-- **Invite-only looks like "not found".** Joining one by id is ERROR 2, and the code is not in ROOM_JOINED or any
+- **Invite-only looks like "not found".** A nonmember without a grant gets ERROR 2 by id. The code is absent from ROOM_JOINED and every
   push. Members must ask with GET_ROOM_ACCESS. Changing access sends no push.
 - **Search does not reserve anything.** A room can fill (ERROR 3) or close (ERROR 2) between search and join.
 - **Search can return fewer rooms than `max`.** Continue at `start + count`.
@@ -2520,14 +2526,13 @@ title supplies).
 ### The model
 
 - A board is identified by `(title comm_id, board u32)`. Your title decides what each number means.
-- Each player (matched by the exact `online_id`, capital letters included) keeps one entry: the best score so far.
-- The first RECORD_SCORE on a board fixes its order for good. `order` 1 means lower is better (lap times); any other
-  value means higher is better. Later calls' `order` bytes are ignored, with no error. On PSN the order is
-  configuration that lives on the server and the title does not send it; here the title must pass the order it knows
-  on every call, the same every time, because whoever records first decides.
-- Only a strictly better score replaces a player's entry (with a new timestamp and comment). A worse score changes
-  nothing and its comment is thrown away, but you still get the standing rank back. An equal score keeps the old entry
-  and its timestamp, so ties go to whoever set the score first.
+- Each player has one entry per board. Names match exactly, including case.
+- The first successful record fixes the sort direction. Use 0 for higher scores or 1 for lower scores (lap times).
+  In both modes a worse or equal result leaves the old score, comment and timestamp in place.
+- For ratings that can go down, check `PSNR_CAP_SCORE_LATEST` (bit 13). Use 2 for higher or 3 for lower.
+  Each such write replaces the entry, even on a tie. Ties favor the earlier entry.
+- The server chooses best or latest **on each write**. A later call cannot reverse the board direction.
+  Keep the same order byte for every writer. Older servers treat 2 and 3 as 0, so disable latest-only boards there.
 - Scores are signed 64-bit integers. The comment is at most 64 bytes, a limit far below the 4096 of rooms.
 - Boards live in server memory, and a restart empties them, unless the server runs with `-db file:PATH`.
 
@@ -2536,9 +2541,8 @@ Wire layout: [api.md](api.md#leaderboards), [protocol.md](protocol.md#8-scores).
 ### Record a score
 
 RECORD_SCORE body: `board u32`, `order u8`, `score s64` (two's complement; cast to `uint64_t` for `psnr_put64`),
-`comment blob`. The reply is SCORE_RECORDED with one field, `rank u32` (1 is best): your rank after recording. If your
-new score was worse, the old best stands and the rank is the old one. There is no C decoder for it; read
-`psnr_get32(reply.data)`.
+`comment blob`. The reply is SCORE_RECORDED with one field, `rank u32` (1 is best). The C decoder
+`psnr_score_recorded_parse` reads the rank after this write. In best mode a worse score leaves the old rank in place.
 
 ```c
 /* psnr_util.h, part 10: scores */
@@ -2558,8 +2562,7 @@ static inline int score_record(psnr_client* c, uint32_t board, uint8_t order, in
     p = put_blob(p, comment);
     rc = call_ok(c, PSNR_RECORD_SCORE, body, (uint32_t)(p - body), PSNR_SCORE_RECORDED, &r, err);
     if (rc != CALL_OK) return rc;
-    if (r.len != 4) { psnr_msg_free(&r); return CALL_ODD; }
-    *rank = psnr_get32(r.data);
+    if (!psnr_score_recorded_parse(&r, rank)) { psnr_msg_free(&r); return CALL_ODD; }
     psnr_msg_free(&r);
     return CALL_OK;
 }
@@ -2694,7 +2697,7 @@ int main(int argc, char** argv)
 
 | Request | Body after the request id | Reply | Errors | Notes |
 |---|---|---|---|---|
-| `PSNR_RECORD_SCORE` 0x20 | `board u32`, `order u8`, `score s64`, `comment blob` | `PSNR_SCORE_RECORDED`: `rank u32` (read with `psnr_get32`) | 1 (comment over 64 bytes), 6 | the first call on a board fixes its order |
+| `PSNR_RECORD_SCORE` 0x20 | `board u32`, `order u8`, `score s64`, `comment blob` | `PSNR_SCORE_RECORDED`: `rank u32` (`psnr_score_recorded_parse`) | 1 (comment over 64 bytes), 6 | the first call sets the direction, bit 13 permits latest scores |
 | `PSNR_GET_RANKING` 0x21 | `board u32`, `start u32` (1-based rank), `count u16` (at most 100) | `PSNR_RANKING` (`psnr_ranking_parse`, `psnr_rank_next`) | 1 (start 0, count over 100) | out of range gives zero rows |
 | `PSNR_GET_RANKING_BY_ID` 0x22 | `board u32`, `n u16`, `n` x `online_id[16]` | `PSNR_RANKING`, `n` rows in request order | 1 (n over 100, or too few names) | rank 0 means no score |
 
@@ -2708,7 +2711,7 @@ All three go through `psnr_call` (blocking) or `psnr_send` (the reply then comes
 
 ### Pitfalls: scores
 
-- **The first score fixes the order.** A different `order` later is not an error; it is silently ignored. Keep one
+- **The first score fixes the direction.** Switching to 2 or 3 later still replaces an existing best score. Keep one
   table of boards and orders in your title and always pass from it.
 - **`start` is a rank, not an offset.** `GET_RANKING` with `start` 0 is ERROR 1. (`SEARCH_ROOMS` `start` is a 0-based offset.)
 - **`count` over 100 is ERROR 1.** The server does not clamp.
@@ -2733,15 +2736,18 @@ starting point. The table matches [integrating.md](integrating.md#mapping-the-np
 |---|---|---|
 | Matching2 context start; Score title-context creation | `psnr_connect` or `psnr_connect_timeout` (HELLO, HELLO_ACK) | `comm_id` is the title's NP communication ID (12 bytes, for example `NPWR00001_00`); a name already held by another address is ERROR 8 (`psnr_connect_error()` returns 8) |
 | Matching2 create room | `PSNR_CREATE_ROOM` -> ROOM_JOINED | creator is the owner; blobs of at most 4096 bytes; `max` 1-255 |
-| Matching2 search room | `PSNR_SEARCH_ROOMS` -> ROOM_LIST | open rooms only (not full, not invite-only), oldest first, no filter; you filter on external data and flags yourself |
-| Matching2 join room | `PSNR_JOIN_ROOM` -> ROOM_JOINED | an invite-only room cannot be joined by id (ERROR 2) |
+| Matching2 search room | `PSNR_SEARCH_ROOMS` -> ROOM_LIST | open rooms only (not full, not invite-only), oldest first. Bit 12 enables a flags filter. Read external data locally |
+| Matching2 join room | `PSNR_JOIN_ROOM` -> ROOM_JOINED | an invite-only room requires membership or an unused grant to join by id (otherwise ERROR 2) |
+| Matching2 update own member data | `PSNR_SET_MEMBER_DATA` | bit 10. Other members get `PSNR_MEMBER_DATA` |
+| Matching2 external room lookup | `PSNR_GET_ROOMS_EXTERNAL` | bit 10. Up to 20 ids, with visibility checks |
+| Matching2 user lookup | `PSNR_GET_USERS` | bit 10. Up to 20 names. Ask for room ids only with bit 14 |
 | Matching2 leave room | `PSNR_LEAVE_ROOM` -> OK | the room is deleted when the last member leaves |
 | Matching2 set room data (external, internal) | `PSNR_SET_ROOM_DATA` `which` 0 or 1 | owner only |
 | Matching2 room flags | `PSNR_SET_ROOM_DATA` `which` 2 | owner only; a 4-byte big-endian value, opaque to the server |
 | Matching2 send room message | `PSNR_ROOM_MESSAGE` | `to` 0 is everyone but the sender |
 | Matching2 kick member | `PSNR_KICK_MEMBER` | owner only; not a ban |
 | Matching2 room event callbacks | pushes 0xA1 to 0xA5, read with `psnr_poll` | an adapter queues them for the guest callback thread |
-| Score record score | `PSNR_RECORD_SCORE` -> SCORE_RECORDED | the title sends the order; the first call on a board wins; comment at most 64 bytes |
+| Score record score | `PSNR_RECORD_SCORE` -> SCORE_RECORDED | the first call sets direction. Bit 13 allows latest scores. Comments hold up to 64 bytes |
 | Score ranking by range | `PSNR_GET_RANKING` | `start` is a 1-based rank; `count` at most 100 |
 | Score ranking by online id | `PSNR_GET_RANKING_BY_ID` | rows in request order; rank 0 means no score |
 
@@ -2749,7 +2755,7 @@ Details that matter when you translate:
 
 - **Opaque blobs.** Matching2 "bin attributes" (external, internal, member) travel as opaque blobs; the server never
   needs an SDK header. You choose the byte layout, and your bridge must keep it identical between all clients.
-- **Error numbers.** The server's codes (1 to 10) are its own. Your bridge maps them to the title's errors.
+- **Error numbers.** The server's codes (1 to 11) are its own. Your bridge maps them to the title's errors.
   [integrating.md](integrating.md#error-codes-for-a-bridge) lists a suggested category for each code. Those are
   suggestions that were not tested in a title. An ERROR 6 for scores can mean a full store as well as a store failure;
   use the request type to choose.
@@ -2759,16 +2765,14 @@ Details that matter when you translate:
 
 Where there is no equivalent (do not claim these in a bridge):
 
-- Changing your own member data after you joined. It is set only when joining. Leave and rejoin, or use a room
-  message.
 - An owner-change push, or a request to give the room to a chosen member. Ownership moves only when the owner
   leaves, and you read it from MEMBER_LEFT.
-- Search filters or sorting on attributes. SEARCH_ROOMS has only `start` and `max`.
+- Searching or sorting by arbitrary external attributes. The server understands a flags mask only.
 - Room passwords, private slots and join-by-id as a private room. These are planned. The invite code mechanism is
   separate, and [integrating.md](integrating.md#not-covered) says that NP room flags or passwords do not become invite codes.
 - Lobbies, worlds and world lists (the Medius family): not offered.
-- Friends, presence, join-a-friend and block lists (the sceNpBasic family): not in the server. An invite message has a carrier on the server (SEND_INVITE and INVITE, [api.md](api.md#invites)); the C client wraps it with `psnr_send_invite` and `psnr_invite_parse` (draft).
-- Reading a room's state without joining, and listing members in a search result. The member list comes only in ROOM_JOINED.
+- Friends, presence, join-a-friend and block lists (the sceNpBasic family): not in the server. An invite message has a carrier on the server (SEND_INVITE and INVITE, [api.md](api.md#invites)); the C client wraps it with `psnr_send_invite` and `psnr_invite_parse` (bit 11).
+- Reading internal data or a full member list without joining. External data is available by id with bit 10. The member list comes only in ROOM_JOINED.
 - Durable rooms across a server restart: rooms are in memory. Scores survive one only with `-db file:PATH`.
 - Deleting a score, large attached data, per-title board configuration, or an "around me" query (build it from two
   calls, as shown above).
@@ -4135,7 +4139,7 @@ connection (the old client's next `psnr_poll` returns -1 with `PSNR_DEAD_PEER_CL
 | `client/test_env.c`, `TestCClientEnv` | the `PSNR_SERVER`, `PSNR_TITLE` and `PSNR_ROOM` helpers: valid, edge, invalid, empty and unset values, and that nothing is written unless the value is valid. Needs no server |
 | `client/test_decoders.c`, `TestCClientDecoders`, `TestCClientDecodesLiveFrames` | the typed decoders for ROOM_ACCESS, SCORE_RECORDED, STREAM_READY and the MEMBER_JOINED, MEMBER_LEFT, ROOM_DATA, ROOM_MSG, KICKED, ROUTE, PEER_KEY and STREAM_OFFER pushes: golden bytes cut at every length, given a byte too many and given every other type; and the same messages recorded from a running server, read by the C decoders and by the server's own reader, and compared |
 | `client/test_notice.c`, `TestCClientNotice` | NOTICE: the decoder, a notice that is current when the client asks, a client that did not ask, and a notice sent while connected |
-| `client/test_invites.c`, `TestCClientInvites` | SEND_INVITE and INVITE (draft): the decoder on hand-built payloads (every cut, a byte left over, each limit), the push with its three blobs, the join of an invite-only room by id after an invite, the same OK for a player who did not ask or is not here, the refusals, the SDK's argument checks and the 10-a-minute limit |
+| `client/test_invites.c`, `TestCClientInvites` | SEND_INVITE and INVITE (bit 11): the decoder on hand-built payloads (every cut, a byte left over, each limit), the push with its three blobs, the join of an invite-only room by id after an invite, the same OK for a player who did not ask or is not here, the refusals, the SDK's argument checks and the 10-a-minute limit |
 | `client/test_matching2.c`, `TestCClientMatching2` | SEARCH_ROOMS with a flags mask and value (leave out, only, a value outside the mask), GET_USERS with room ids, SET_MEMBER_DATA, GET_ROOMS_EXTERNAL and GET_USERS: the MEMBER_DATA, ROOMS_EXTERNAL and USERS decoders on hand-built payloads (short, long, wrong type), then the three requests against a live server |
 | `TestCClientReportsRTT` (`server/rtt_client_test.go`) | the round trip a client reports reaches the server |
 | `client/python/test_psnr_client.py` | the Python client, against `./server` or the binary named in `PSNR_SERVER`; skips if neither |

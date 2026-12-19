@@ -229,6 +229,8 @@ from a saved check, matching Play check or watched feed. Filter by game ID or ro
 slots** or expand **Members**. Scores come from the last matching check. A watched room feed carries no scores.
 A join link limits this server’s list to its exact room and game ID after a fresh check or feed.
 **Show all rooms** clears that limit. **Games that use this server** opens games with this exact pair of addresses.
+Choose a game there to reach its **Play** button. If a saved Linux launcher is already running, review
+[how to switch servers](integrations.md#set-the-game-server) before restarting it.
 
 **Details** holds **Edit**, **Remove**, the [connection doctor](#connection-doctor) and **Protocol filters**.
 Set a title communication ID for rooms over the game connection and optionally request a leaderboard by

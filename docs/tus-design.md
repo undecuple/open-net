@@ -25,8 +25,8 @@ write) and a server limit on unfinished uploads; that is a separate design and n
 
 ## What the server has today
 
-No per-player storage. The only per-player data is a score (one number and a 64-byte comment per board, best or, with the
-latest-score draft, latest) in `server/store`, behind an interface with a memory and a file backend, a contract test
+No per-player storage. The only per-player data is a score (one number and a 64-byte comment per board, best or, with
+[capability bit 13](protocol.md#8-scores) on `nightly`, latest) in `server/store`, behind an interface with a memory and a file backend, a contract test
 (`storetest`) and limits that answer `ErrFull`. TUS fits that shape well: a second interface in the same package, the same
 two backends, the same contract-test style, the same error code (ERROR 6 for a full store or a store failure).
 

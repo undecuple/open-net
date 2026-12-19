@@ -4,7 +4,11 @@ How to build the C client, or use the single-file Python client, against an open
 work. The server has no account of its own: run your own server on loopback while you develop.
 For what the messages mean see [Protocol](api.md); for wiring a client into a recompiled game see
 [Integrating open-net into a recompiled game](integrating.md). For two-player sessions in a few calls (a room by code, UDP
-punching, relay fallback, a build check) see the [pair kit](pair-kit.md).
+punching, relay fallback, a build check) see the [pair kit](pair-kit.md). For two deterministic simulations
+add [lockstep](lockstep-kit.md). For three to eight peers use the [room kit](room-kit.md).
+These kits require [source after v0.17.0](README.md#which-build-to-use). Build the headers, library and examples from one revision.
+For a C++17 port with RmlUi, the optional [in-game overlay](../client/overlay/README.md) displays a
+snapshot from the game’s room connection. Keep networking on its owning thread.
 
 All commands run from the repository root. The repository's `nix develop` shell supplies Go, a C compiler and make only. The pkg-config and CMake steps below need
 `pkg-config` (or `pkgconf`) and `cmake` from your system, or from a shell that adds them.

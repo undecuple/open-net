@@ -4,7 +4,7 @@
       "content": "open-net lets communities host multiple compatible game ports. The main protocol offers matchmaking rooms, leaderboards and an optional relay. The separate xlive listener offers session discovery. Federation is a proposal. Describe title support with tested builds and modes. This unofficial project is independent of Sony, Microsoft and Nintendo. It includes no game files, keys or firmware."
     },
     {
-      "content": "Layout: server/ is the Go server (one package, main). client/ is the MIT C client (psnr.h/psnr.c) with the pair kit (psnr_pair.*), the lockstep kit (psnr_lockstep.*), the trophy SDK (psnr_app.*), examples and native tests that run from Go tests in server/client_*_test.go. client/python is a small Python client. app/ is the Go desktop app (local web UI, TUI, Tauri window) with its own go.mod. deploy/ and docker/ hold service, reverse proxy, fail2ban and compose files. site/ builds the project website. tools/ holds repository checks (repo_check.py, features.py, site.py, badges.py). lab/ is a network-namespace NAT lab. docs/ is the source of truth for behaviour; prefer it over guessing from code."
+      "content": "Layout: server/ is the Go server with storage in server/store/. client/ is the MIT C client (psnr.h/psnr.c) with the pair kit (psnr_pair.*), the room kit (psnr_room.*), the lockstep kit (psnr_lockstep.*), the trophy SDK (psnr_app.*), examples and native tests that run from Go tests in server/client_*_test.go. client/python is a small Python client. app/ is the Go desktop app (local web UI, TUI, Tauri window) with its own go.mod. deploy/ and docker/ hold service, reverse proxy, fail2ban and compose files. site/ builds the project website. tools/ holds repository checks (repo_check.py, features.py, site.py, badges.py). lab/ is a network-namespace NAT lab. Use docs/README.md to choose the matching release or branch. Verify claims against docs/features.tsv, current code and tests. Keep proposals separate."
     },
     {
       "content": "Status words follow docs/features.md: available means merged with a test or a recorded run. Do not claim that any shipped game works online unless the docs say so. The Medius switch (server/medius.go, -medius) only opens and closes a TCP connection; no Medius protocol is implemented (docs/medius-scope.md)."
@@ -69,6 +69,11 @@
     {
       "title": "Pair Kit",
       "purpose": "client/psnr_pair.*: two players in a few calls, invite codes, direct UDP with relay fallback, the compatibility key check in the kit hello, and datagrams that hide the path. Docs: docs/pair-kit.md. Example: client/examples/pair/pair_chat.c.",
+      "parent": "C Client"
+    },
+    {
+      "title": "Room Kit",
+      "purpose": "Use client/psnr_room.h and docs/room-kit.md for rooms of up to eight players, membership events, peer links and a copied roster for a game menu. See client/overlay/README.md for the optional RmlUi integration and reference host.",
       "parent": "C Client"
     },
     {

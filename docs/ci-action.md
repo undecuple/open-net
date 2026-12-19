@@ -6,8 +6,9 @@ port's tests can connect to it the way the game does. It downloads a release you
 health endpoint answers, and gives you the address. It is for Linux runners only for now.
 
 > [!IMPORTANT]
-> The action works with releases from v0.18.0 on, the first with the open-net file names, and it can only be tried for real
-> once a commit that has it is on `main` and such a release exists. See [What is not proven yet](#what-is-not-proven-yet).
+> The examples target v0.18.0 or later. v0.17.0 still has the [original filenames](renamed.md#what-does-not-change).
+> Until a compatible release is published, build the server from your checkout using [the local guide](dev-server.md).
+> CI exercises the action with local fixtures. See [What is not proven yet](#what-is-not-proven-yet).
 
 ## Contents
 

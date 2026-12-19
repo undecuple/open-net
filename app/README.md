@@ -335,8 +335,9 @@ A join link is read as strictly as an add link, with all three settings required
 - `server` is `HOST` or `HOST:PORT`, with the same host and port rules as an add link; an IPv6 address with a port goes in
   brackets (`[2001:db8::1]:36100`), and no port means 36100.
 - `title` is 1 to 12 letters, digits, `-` or `_`, as a game's title communication ID; it is shown in upper case.
-- `room` is a room number as the server gives it: decimal digits without a sign or leading zero, from 1 to
-  18446744073709551615.
+- `room` is a decimal number without a sign or leading zero. The link parser accepts 1 through
+  18446744073709551615. A room created by open-net fits in 1 through 9007199254740991.
+  Play checks that smaller range again before passing `PSNR_ROOM` to a game.
 
 No other settings (not even `port` or `name`), fragments or paths are accepted and the whole link is at most 2048 bytes.
 A refused join link is handled like a refused add link: the app opens with the same note, never the link's text, no
