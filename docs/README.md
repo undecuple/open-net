@@ -25,6 +25,7 @@ Words such as title, online ID, room, push, PROBE, PUNCH, relay and pass are exp
 
 ## Play and connect
 
+- [RecompLauncher and Archipelago](integrations.md) covers launch options, multiworld clients and achievement ownership.
 - [Connecting players](connecting.md): the ways players can reach a server (one LAN, port forward, public address, VPN, reverse proxy).
 - [Servers you can try](servers.md) lists addresses that operators share for players to add by hand.
 - [open-net and the alternatives](alternatives.md): RPCN, VPN overlays, Steam, game backends, streaming, rollback and

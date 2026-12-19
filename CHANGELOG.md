@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+- Desktop app players can [copy RecompLauncher options or open an Archipelago multiworld](docs/integrations.md). Neither action requires saving a game.
+
 - Docs: a first-run check of docs/integrating.md, docs/sdk.md and the SDK guide, from a fresh export of the repository: the server, the minimal example by hand, by pkg-config and by CMake (install and FetchContent), the single header, the guide's `first.c`, `lobby.c`, the trophy SDK demo, the Python scripts and the conformance and loopback checks all ran. Fixed what did not match: the guide's `first` output and capability bits (it stopped at bit 9 and printed `0x1f`; a current server answers `0x7f1f`), and what `make install` builds and installs (the pair, lockstep and room kits as well).
 - Tests: native Go fuzz targets for the app client's reply decoders, push decoders, frame reader, LAN discovery parser, `Room.Apply`, the read loop and the request encoders, each checked against a reference written from the protocol field lists and calibrated with planted faults (docs/testing.md, "Fuzzing the Go client").
 - **Fixed (Go client library): a reply followed at once by a hang-up could be lost.** A server that answered a request and closed the connection straight away (an ERROR and then a close, say) could make the call return "connection ended" instead of the reply, because the reply and the end of the connection were both ready and the wait picked one at random. A call now takes a reply that is already queued before it reports the end. Found by `FuzzConnReplies`.

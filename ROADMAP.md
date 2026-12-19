@@ -149,7 +149,7 @@ These have shipped (v0.3.0 to v0.8.0) and work in synthetic local checks:
   authenticated reopen and paired app/host archives. Ordinary gameplay and standalone hosting remain independent.
 - [client-gui] Embedded local browser interface, now the default launch; advanced `tui` remains available. The
   undecuple/me colors/fonts/framing need no frontend dependencies. Browser close and explicit app shutdown have
-  different outcomes; see [client operation](docs/client-ui.md).
+  different outcomes. The [launcher options and Archipelago links](docs/integrations.md) still need installed-client checks.
 - [app-appearance] Browser Dark/Light/System, advanced terminal dark/light. Extra presets and terminal system-following remain.
 - [app-colours] Browser custom colours: eight #rrggbb slots for Dark and for Light, a written contrast warning below
   4.5:1, Reset, and export/import as text to paste; saved in the settings file. Not in the terminal UI. First in v0.15.0.

@@ -557,10 +557,10 @@
    "id": "client-gui",
    "area": "Client",
    "feature": "Local browser interface",
-   "detail": "The optional app serves embedded HTML/CSS/JavaScript on literal loopback; no arguments or `ui` opens it. First-run Play/Host/Both cards lead to real host, check, profile, trophy, friend, backup and settings actions. Colors, local monospace fonts and double frames follow undecuple/me.",
+   "detail": "The optional app serves embedded HTML/CSS/JavaScript on literal loopback; no arguments or `ui` opens it. First-run Play/Host/Both cards lead to real host, check, profile, trophy, friend, backup and settings actions. Nightly can copy RecompLauncher options and hand a multiworld address to Archipelago.",
    "status": "partial",
    "since": "0.7.0",
-   "evidence": "app/internal/webui, app/internal/desktop/browser.go, tools/client_ui.test.js, tools/client_browser_check.mjs, docs/client-ui.md",
+   "evidence": "app/internal/webui, app/internal/desktop/browser.go, tools/client_ui.test.js, tools/client_browser_check.mjs, docs/client-ui.md, docs/integrations.md",
    "note": "No frontend dependencies or external assets. The interface is shown in the native window when open-net-window is installed, or in the browser otherwise. One-use launch bootstrap is exchanged for a separate session API capability; private HTML dispatch avoids credential-bearing process arguments. This local control surface is separate from the read-only status page and static website. Browser and physical/native platform accessibility/runtime evidence remain distinct.",
    "status_label": "partial",
    "status_class": "warn"

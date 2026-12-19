@@ -97,6 +97,9 @@ Under 720 pixels wide, **Menu** opens the sidebar in place of the page. After yo
 
 ## Play and read-only snapshots
 
+Use [RecompLauncher options](integrations.md#recomplauncher) to keep starting a compatible game from your library.
+For a multiworld, [Use Archipelago](integrations.md#archipelago) also works from setup without an open-net server.
+
 ![Play: a checked game server at 127.0.0.1:36100 with its status URL, the address to copy into the game, and Find on your network below](img/app-play.png)
 
 Enter a game `HOST:PORT` and optionally the server's HTTP status URL. Choose **Save & check server** explicitly.
@@ -379,7 +382,7 @@ The list holds at most 64 games and no two share a name. **Use** copies the game
 server and status URL into the Play target and, when the game has an online ID, into your settings; a game with none leaves your
 saved online ID alone. Like **Use** for a server it forgets the status-reader token file when the status URL changes, asks first
 if you have unsaved edits, and contacts nothing: you still press **Save & check server** when you are ready. Then the page shows
-the line to give your game, such as `PS3_NET_ONLINE=1 PSNR_SERVER=play.example.org:36100 PS3_NP_ONLINE_ID=Gamer_9`, with a
+the ps3recomp bridge variables, such as `PS3_NET_ONLINE=1 PSNR_SERVER=play.example.org:36100 PS3_NP_ONLINE_ID=Gamer_9`, with a
 **Copy line** button. The line is text for you to use. It is built only
 for a plain address (letters, digits, dots, dashes, underscores, colons and square brackets); a saved server with other
 characters in its address cannot be given a game, and if one arrives some other way the page shows no line.
@@ -475,6 +478,8 @@ open-net-app host serve --listen 127.0.0.1:36100
 It runs until that controller stops. It needs the trusted server component, not a player profile or account.
 
 ## Local trophies
+
+See [achievements and local trophies](integrations.md#achievements-and-local-trophies) for ports with multiple reporting options.
 
 In **Profile & backup**, explicitly create a local profile. In **Trophies**, choose a developer catalog JSON file,
 review it and approve it. The backend validates the original document, including duplicate/unknown fields and quotas.

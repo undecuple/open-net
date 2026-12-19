@@ -504,7 +504,39 @@
   }
   // Home's Check never reads the Play page's unsaved boxes: with unsaved or invalid edits it sends the person to Play instead.
   const homeCheckGate = (dirty, valid) => dirty || !valid ? 'go-play' : 'check';
-  const exported = {homeCheckGate, noticeLine, filterRooms, buildWords, displayName, memberLabels, nowPlaying, nowPlayingWords, nowPlayingLine, copyAddressNote, copyAddressLabel, statusWord, hostWord, statusTone, pingWord, pingTone, gameLine, MAX_ARCHIVE, SESSION_KEY, personal, hosting, ageWords, historyLine, historySpark, historySparkLabel, historyAge, historyClearWords, setupSteps, roomsNote, failureHints, copyText, lanPortFrom, lanRows, lanNote, inviteKind, inviteLoopbackOnly, inviteWanted, statusUptime, statusSummary, statusRows, statusKey, readGuard, clean, fragmentToken, takeToken, openSession, windowKeyOf, windowOnlyNote, WINDOW_HEADER, WINDOW_ONLY_NOTE, catalogBody, base64, clientAddress, localBind, selectedRelay, responseBytes, makeAPI, serverFormBody, doctorWord, doctorSteps, doctorNote, addOfferFields, addOfferNote, addOfferElsewhere, LINK_REFUSED, joinOfferFields, joinOfferNote, joinLaunchNote, joinOfferElsewhere, linkedRoomWords, linkedRoomPendingWords, linkedRoomState, doctorGate, COLOUR_SLOTS, COLOUR_DERIVED, validColour, contrast, colourSet, colourWarnings, mixColour, colourVars, exportColours, importColours, joinPlayGames, joinPlayChoice, joinPlayProblem, joinPlayWait, playConfirmText, ALLOW_SHARED_OPTION, playStarts, playBody, playTitle, playRoom, gameFormBody};
+  // Only an explicit endpoint can be handed to another app. Reject user info, URL
+  // delimiters, alternate numeric IPv4 spellings and missing or ambiguous ports.
+  function partnerAddress(value, ipv6) {
+    if (typeof value !== 'string' || value.length > 260 || /\s/.test(value)) return false;
+    const parts = /^([a-z0-9.-]+|\[[a-f0-9:.]+\]):([1-9]\d{0,4})$/i.exec(value);
+    if (!parts || Number(parts[2]) > 65535) return false;
+    const host = parts[1];
+    if (host.startsWith('[')) {
+      if (!ipv6) return false;
+      try { return new URL('ws://' + value).hostname !== '[::]'; } catch { return false; }
+    }
+    if (host.length > 253 || host === '0.0.0.0' || host.split('.').some(label =>
+      !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(label))) return false;
+    try { return new URL('ws://' + value).hostname === host.toLowerCase(); } catch { return false; }
+  }
+  function recompOptions(address, ps3) {
+    if (!partnerAddress(address, false)) return '';
+    return (ps3 ? 'PS3_NET_ONLINE=1 ' : '') + 'PSNR_SERVER=' + address + ' %command%';
+  }
+  // Match the official room URL or construct a launcher target. Leave credentials
+  // and slot selection with the client. No supplied URL becomes a custom scheme.
+  function archipelagoTarget(address, game) {
+    if (typeof address !== 'string' || typeof game !== 'string') return null;
+    if (/^https:\/\/archipelago\.gg\/room\/[A-Za-z0-9_-]{22}$/.test(address)) {
+      return game ? null : {room: true, href: address};
+    }
+    if (!partnerAddress(address, true) || game.length > 128 || game !== game.trim() ||
+        game !== clean(game) || /[\r\n\t]/.test(game)) return null;
+    try {
+      return {room: false, href: game ? 'archipelago://' + address + '?game=' + encodeURIComponent(game) : ''};
+    } catch { return null; }
+  }
+  const exported = {archipelagoTarget, recompOptions, homeCheckGate, noticeLine, filterRooms, buildWords, displayName, memberLabels, nowPlaying, nowPlayingWords, nowPlayingLine, copyAddressNote, copyAddressLabel, statusWord, hostWord, statusTone, pingWord, pingTone, gameLine, MAX_ARCHIVE, SESSION_KEY, personal, hosting, ageWords, historyLine, historySpark, historySparkLabel, historyAge, historyClearWords, setupSteps, roomsNote, failureHints, copyText, lanPortFrom, lanRows, lanNote, inviteKind, inviteLoopbackOnly, inviteWanted, statusUptime, statusSummary, statusRows, statusKey, readGuard, clean, fragmentToken, takeToken, openSession, windowKeyOf, windowOnlyNote, WINDOW_HEADER, WINDOW_ONLY_NOTE, catalogBody, base64, clientAddress, localBind, selectedRelay, responseBytes, makeAPI, serverFormBody, doctorWord, doctorSteps, doctorNote, addOfferFields, addOfferNote, addOfferElsewhere, LINK_REFUSED, joinOfferFields, joinOfferNote, joinLaunchNote, joinOfferElsewhere, linkedRoomWords, linkedRoomPendingWords, linkedRoomState, doctorGate, COLOUR_SLOTS, COLOUR_DERIVED, validColour, contrast, colourSet, colourWarnings, mixColour, colourVars, exportColours, importColours, joinPlayGames, joinPlayChoice, joinPlayProblem, joinPlayWait, playConfirmText, ALLOW_SHARED_OPTION, playStarts, playBody, playTitle, playRoom, gameFormBody};
   if (typeof module !== 'undefined' && module.exports) module.exports = exported;
   if (typeof document === 'undefined') return;
 
@@ -801,7 +833,7 @@
   });
   search.addEventListener('input', filterSidebar);
   document.addEventListener('keydown', event => {
-    if ($('workspace').hidden || event.ctrlKey || event.metaKey || event.altKey || $('confirm-dialog').open || $('wizard').open) return;
+    if ($('workspace').hidden || event.ctrlKey || event.metaKey || event.altKey || $('confirm-dialog').open || $('wizard').open || $('ap-dialog').open || $('rl-dialog').open) return;
     if (event.key === '/' && !event.target.matches('input, textarea, select, [contenteditable]')) {
       event.preventDefault();
       sidebarScreen(true);
@@ -1249,6 +1281,77 @@
     applyColours();
   }
   function coloursEdited() { coloursDirty = true; fillColours(); }
+  // Both handoffs work locally, without a saved game or a call to the app API.
+  async function copyPartnerField(dialog, field, note) {
+    const value = $(field).value;
+    const result = await copyText(value, navigator.clipboard);
+    if (!$(dialog).open || $(field).value !== value) return;
+    if (result === 'copied') { text(note, 'Copied.'); return; }
+    $(field).focus(); $(field).select();
+    text(note, 'Press Ctrl+C (Cmd+C on a Mac) to copy the selected text.');
+  }
+  let launcherServer = '';
+  function updateLauncherOptions() {
+    const line = recompOptions(launcherServer, $('rl-port').value === 'ps3');
+    $('rl-line').value = line;
+    $('rl-copy').disabled = !line;
+    text('rl-note', line ? '' : 'Enter a DNS name or IPv4 address and port on Play, then reopen these options.');
+  }
+  function launcherOptions(server) {
+    launcherServer = server;
+    $('rl-port').value = 'standard';
+    updateLauncherOptions();
+    $('rl-dialog').showModal();
+  }
+  $('play-rl').addEventListener('click', () => launcherOptions($('play-server').value));
+  $('game-rl').addEventListener('click', () => launcherOptions(gameServer(activeGame())?.server));
+  $('rl-port').addEventListener('change', updateLauncherOptions);
+  $('rl-copy').addEventListener('click', () => copyPartnerField('rl-dialog', 'rl-line', 'rl-note'));
+  $('rl-close').addEventListener('click', () => $('rl-dialog').close());
+  $('rl-dialog').addEventListener('close', () => { launcherServer = ''; $('rl-line').value = ''; });
+
+  function resetAPReview() {
+    $('ap-open').removeAttribute('href');
+    show('ap-open', false); show('ap-review', false);
+    for (const id of ['ap-note', 'ap-error', 'ap-info']) text(id, '');
+  }
+  const apTarget = () => archipelagoTarget($('ap-address').value, $('ap-game').value);
+  for (const id of ['wizard-ap', 'setup-ap', 'play-ap']) {
+    $(id).addEventListener('click', () => $('ap-dialog').showModal());
+  }
+  $('ap-form').addEventListener('input', resetAPReview);
+  $('ap-form').addEventListener('submit', event => {
+    event.preventDefault();
+    resetAPReview();
+    const target = apTarget();
+    if (!target) {
+      text('ap-error', 'Use host:port and the exact game name, or the full HTTPS room link from archipelago.gg with the game field empty. Leave out sign-in details.');
+      return;
+    }
+    text('ap-info', target.room
+      ? 'Open the room in your browser and choose your slot. The room page has the current port.'
+      : target.href ? 'Open the installed Archipelago launcher. If the link is blocked or opens Text Client, use the address in your game’s client.'
+        : 'Copy this address into a game with built-in support. To use the Archipelago launcher, enter the game name and review again.');
+    if (target.href) {
+      $('ap-open').setAttribute('href', target.href);
+      text('ap-open', target.room ? 'Open room page' : 'Open Archipelago');
+    }
+    show('ap-open', !!target.href);
+    text('ap-copy', target.room ? 'Copy room link' : 'Copy address');
+    show('ap-review', true);
+  });
+  $('ap-open').addEventListener('click', event => {
+    const href = apTarget()?.href;
+    if (!href || href !== $('ap-open').getAttribute('href')) { event.preventDefault(); resetAPReview(); }
+  });
+  $('ap-copy').addEventListener('click', () => {
+    if (!apTarget() || $('ap-review').hidden) return;
+    copyPartnerField('ap-dialog', 'ap-address', 'ap-note');
+  });
+  $('ap-close').addEventListener('click', () => $('ap-dialog').close());
+  $('ap-dialog').addEventListener('close', () => {
+    $('ap-address').value = ''; $('ap-game').value = ''; resetAPReview();
+  });
   // One native modal keeps the drafts while its labelled screen changes.
   // Only the current step may submit. Back never submits anything.
   let wizardScreen = '', wizardServer, wizardGame;

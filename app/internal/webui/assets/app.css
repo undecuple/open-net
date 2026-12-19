@@ -1205,3 +1205,12 @@ th{
   #wizard{padding:1rem}
   #wizard .invite-row{display:flex;flex-wrap:wrap}
 }
+
+#rl-dialog,#ap-dialog{width:34rem;max-height:90vh;overflow-wrap:anywhere}
+#rl-dialog label,#ap-form label{margin-bottom:1rem}
+#ap-error{color:var(--alert)}
+#ap-error:empty,#ap-note:empty,#rl-note:empty{display:none}
+#ap-open{color:var(--accent);text-decoration:underline}
+@media(max-width:35rem){
+  #rl-dialog,#ap-dialog{padding:1rem}
+}

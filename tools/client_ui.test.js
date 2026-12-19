@@ -2572,3 +2572,103 @@ test('a late doctor reply cannot replace the prompt after the title changes', as
   assert.equal($('doctor-report').value, '');
   assert.ok($('doctor-report-box').hidden);
 });
+
+test('launcher handoffs require an unambiguous host and explicit port, with no credentials or options', () => {
+  for (const address of ['', null, 'host', 'host:0', 'host:00', 'host:65536', 'host:1\n', 'name@host:1',
+    'name:pass@host:1', 'wss://host:1', 'host:1/path', 'host:1?token=x', 'host:1#slot', 'host:1 %command%',
+    'host:1;run', '-x:1', 'a..b:1', '127.1:1', '0x7f000001:1', '001.0.0.1:1', '0.0.0.0:1', '300.1.1.1:1',
+    'a'.repeat(64) + '.org:1', '[::]:1', '[::x]:1', 'host:\u202e1']) {
+    assert.equal(ui.archipelagoTarget(address, 'Game'), null, String(address));
+    assert.equal(ui.recompOptions(address, true), '', String(address));
+  }
+  assert.equal(ui.recompOptions('[::1]:1', false), '', 'C clients use IPv4');
+  assert.equal(ui.recompOptions('127.0.0.1:36100', false), 'PSNR_SERVER=127.0.0.1:36100 %command%');
+  assert.equal(ui.recompOptions('play.example.org:1', true), 'PS3_NET_ONLINE=1 PSNR_SERVER=play.example.org:1 %command%');
+});
+
+test('Archipelago links encode one game and accept only the official room URL shape', () => {
+  const game = 'A+B & C?room=1/#星', address = '[2001:db8::1]:65535';
+  const target = new URL(ui.archipelagoTarget(address, game).href);
+  assert.equal(target.protocol, 'archipelago:');
+  assert.equal(target.host, address);
+  assert.equal(target.username + target.password + target.hash, '');
+  assert.deepEqual([...target.searchParams], [['game', game]]);
+  for (const bad of [' title', '\n', 'a\tb', 'A\u200bB', 'a\u202e', '\ud800', 'a'.repeat(129)]) {
+    assert.equal(ui.archipelagoTarget(address, bad), null);
+  }
+  const room = 'https://archipelago.gg/room/0123456789ABCDEFGHIJ_Q';
+  assert.deepEqual(ui.archipelagoTarget(room, ''), {room: true, href: room});
+  assert.equal(ui.archipelagoTarget(room, 'Game'), null);
+  for (const bad of [room + '?a', room + '#foo', room.slice(0, -1), room.replace('https', 'http'),
+    room.replace('.gg', '.gg.example.org'), room.replace('room', 'tracker'), room.replace('gg/', 'gg@foo/')]) {
+    assert.equal(ui.archipelagoTarget(bad, ''), null);
+  }
+});
+
+test('Archipelago works from a fresh wizard without a game, server, save or API request', async () => {
+  const h = libraryHarness(true), {$, calls, copies, click, state} = h;
+  const before = JSON.stringify(state);
+  await click('wizard-ap');
+  assert.equal($('ap-dialog').open, true);
+  assert.equal($('wizard').open, true);
+  $('ap-address').value = 'archipelago.gg:38281';
+  assert.equal($('ap-form').fire('submit'), true);
+  assert.equal($('ap-open').hidden, true);
+  await click('ap-copy');
+  assert.deepEqual(copies, ['archipelago.gg:38281']);
+  $('ap-game').value = 'Example Game'; $('ap-game').fire('input');
+  assert.equal($('ap-review').hidden, true);
+  $('ap-form').fire('submit');
+  assert.equal($('ap-open').getAttribute('href'), 'archipelago://archipelago.gg:38281?game=Example%20Game');
+  assert.equal($('ap-open').getAttribute('rel'), 'noopener noreferrer');
+  $('ap-address').value = 'other.example.org:1';
+  assert.equal($('ap-open').fire('click'), true, 'never follow a stale link');
+  assert.equal($('ap-open').getAttribute('href'), null);
+  $('ap-form').fire('submit');
+  $('ap-address').fire('input');
+  assert.equal($('ap-open').getAttribute('href'), null);
+  $('ap-address').value = 'name:secret@host:1'; $('ap-form').fire('submit');
+  assert.ok($('ap-error').textContent && !$('ap-error').textContent.includes('secret'));
+  await click('ap-close');
+  assert.equal($('ap-address').value + $('ap-game').value, '');
+  assert.equal($('ap-open').getAttribute('href'), null);
+  wizardAt(h, 1, 'What do you want to do?');
+  assert.deepEqual(calls, []);
+  assert.equal(JSON.stringify(state), before);
+});
+
+test('Play opens a room page only on request, closing it clears the room and keeps the game server', async () => {
+  const {$, calls, page, copies, click} = libraryHarness();
+  page('play').click();
+  const server = $('play-server').value, room = 'https://archipelago.gg/room/0123456789ABCDEFGHIJ_Q';
+  await click('play-ap');
+  $('ap-address').value = room; $('ap-form').fire('submit');
+  assert.equal($('ap-open').getAttribute('href'), room);
+  await click('ap-copy');
+  assert.deepEqual(copies, [room]);
+  $('ap-dialog').close();
+  assert.equal($('ap-open').getAttribute('href'), null);
+  assert.equal($('ap-address').value, '');
+  assert.equal($('play-server').value, server);
+  assert.deepEqual(calls, []);
+});
+
+test('RecompLauncher exports only the selected endpoint, even from a game with a program, arguments and name', async () => {
+  const {$, game, calls, copies, page} = gameHarness();
+  $('game-rl').click();
+  assert.equal($('rl-dialog').open, true);
+  assert.equal($('rl-line').value, 'PSNR_SERVER=' + game.server + ' %command%');
+  $('rl-port').value = 'ps3'; $('rl-port').fire('change');
+  $('rl-copy').click(); await settled();
+  assert.deepEqual(copies, ['PS3_NET_ONLINE=1 PSNR_SERVER=' + game.server + ' %command%']);
+  $('rl-close').click();
+  assert.equal($('rl-line').value, '');
+  page('play').click();
+  $('play-server').value = 'bad %command%'; $('play-rl').click();
+  assert.equal($('rl-line').value, '');
+  assert.equal($('rl-copy').disabled, true);
+  $('rl-close').click();
+  $('play-server').value = 'new.example.org:2'; $('play-rl').click();
+  assert.equal($('rl-line').value, 'PSNR_SERVER=new.example.org:2 %command%');
+  assert.deepEqual(calls, []);
+});
