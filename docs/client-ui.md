@@ -304,7 +304,9 @@ status page for 10 minutes before trying `/api/rooms` again. Any other failure, 
 `/api/stats`. To make a server watchable, its operator can enable
 `-public-rooms` while keeping `-http-token` on for the rest of the status listener.
 
-On Play, **Other servers you saved** shows each watched server's status, public rooms and player counts. Expand a room's
+On Play, **Other servers you saved** lists public rooms and connected clients separately. A client can
+be outside a room or occupy slots in more than one room. Counts across matching rooms give occupied
+slots. Partial lists and old answers are marked. Each room shows its own occupancy. Expand a room's
 **Members** to see the names. A name is followed by the server's [display tag](api.md#display-tags), such as
 `Ratchet ·a3f9`, for a player who has not signed in, or by `✓` for a player signed in with a pass; the Play rooms table
 and the advanced terminal's status view show names the same way. A tag only tells connections apart on that server and
@@ -317,7 +319,7 @@ use accented or non-Latin letters shows `?` for them here; ASCII letters that lo
 alike. The app keeps the names as the server sent them. A server before display tags shows bare names. Older results
 show their age and the rooms are dimmed. If a room with players has a title
 communication ID that matches the one in Play's protocol filters or in your Games list (letter case does not matter), and that
-server is not already your Play target, **Play there** selects that saved server as your Play target.
+server is not already your Play target, **Set as default server** selects that saved server as your Play target.
 You still press **Save & check server** when you are ready.
 
 Once you have saved a server, the Play form also has a **Fill from a saved server** drop-down above the Game server box. Choosing an
@@ -382,14 +384,13 @@ Use **Games** at the top to return to the list. The full game address appears un
 
 </details>
 
-- **Saved server** saves your choice for this game immediately. The full game address stays below the menu at every width. If two saved servers share a name, the menu includes their addresses to distinguish them. **Check server** runs the same check as the saved server’s
-  **Check** button. **Server answers**, **No answer at the last check** and **Not checked yet** appear both here and in Details.
+- **Saved server** saves your choice for this game immediately. The full game address stays below the menu at every width. If two saved servers share a name, the menu includes their addresses to distinguish them. **Check server** checks the saved address pair using this game’s title ID when available. **Server answers**, **No answer at the last check** and **Not checked yet** appear both here and in Details.
   Changing the selection and checking the server both leave the separate Play target alone.
 - **Player name** shows the game’s online ID or your default name from Settings.
 - **Rooms for this game** shows rooms with the same game ID from the newest available list for this server, including
   watched rooms and the matching Play check. Filter by room number or free slots and expand **Members** to see names.
-  A saved-server check can list rooms from a status page. With just a game
-  address, open **Details → Advanced connection filters**. An old watched list is marked **Out of date**. **Play there** chooses
+  A check for another game cannot clear this list. An old watched list is marked **Out of date**.
+  **Set as default server** chooses
   the server on Play when a matching room has players and the server is not already selected. It starts nothing.
 - **Trophies for this game** shows the approved list with the same title ID. If none matches, choose one of your
   lists or open **Trophies** to add one. The choice affects only this display. It never changes the game ID or

@@ -1031,6 +1031,11 @@
   // The watched servers list is rebuilt when a feed changes (a room's age changes on every poll), so open Members and the
   // focused control are carried over by key: a keyboard or screen-reader user keeps their place.
   let partnersKey = '', partnerDetails = new Map(), partnerFocus = new Map();
+  // Names can be truncated, so use the occupancy reported for each room.
+  const reportedCount = n => Number.isSafeInteger(n) && n >= 0;
+  const occupiedRoom = room => reportedCount(room.current) && room.current > 0;
+  const roomOccupancy = room => reportedCount(room.current) ? room.current + ' of ' + room.max + (room.max === 1 ? ' player' : ' players') : 'Player count unavailable';
+  const memberSummary = room => room.members.length < room.current ? 'Members (' + room.members.length + ' of ' + room.current + ' shown)' : 'Members';
   function renderPartners() {
     const feeds = state.partners || [];
     show('watched-servers', feeds.length > 0);
@@ -1048,8 +1053,7 @@
     let focused = '';
     for (const [focusKey, element] of partnerFocus) if (element === document.activeElement) focused = focusKey;
     const list = document.createDocumentFragment(), detailsByRoom = new Map(), focusable = new Map();
-    const playerCount = n => n + (n === 1 ? ' player' : ' players');
-    const roomPlayers = room => room.current ?? room.members?.length ?? 0;
+    const count = (n, label) => n + ' ' + label + (n === 1 ? '' : 's');
     for (const [i, feed] of feeds.entries()) {
       const stale = feed.status === 'out_of_date';
       const status = stale ? '◐ Out of date · ' + ages[i] : feed.status === 'unavailable' ? '✕ Not available' : statusWord(feed.status);
@@ -1058,18 +1062,21 @@
       heading.append(node('h3', feed.name, 'break'), node('span', status, stale ? 'tone-warn' : statusTone(feed.status)));
       section.append(heading);
       if (feed.status === 'reachable' || stale) {
-        const rooms = feed.rooms || [];
-        const gameCount = rooms.length + (rooms.length === 1 ? ' game' : ' games');
-        section.append(node('p', gameCount + ' being played, ' + playerCount(feed.clients)));
+        const listed = Array.isArray(feed.rooms), rooms = listed ? feed.rooms : [];
+        const roomCount = listed ? count(rooms.length, 'public room') + (feed.more ? ' shown (partial list)' : '') : 'Room list unavailable';
+        const clients = reportedCount(feed.clients) ? count(feed.clients, 'connected client') : 'Client count unavailable';
+        section.append(node('p', (stale ? 'Last check · ' : '') + roomCount + ' · ' + clients));
         // Only rooms with players count, and never for the server that already is the Play target.
         const isTarget = (feed.server || '') === target[0] && (feed.status_url || '') === target[1];
-        const matching = isTarget ? [] : rooms.filter(room => roomPlayers(room) > 0 && titleKey(room.title) && (titleKey(room.title) === playTitle || names.has(titleKey(room.title))));
+        const matching = isTarget ? [] : rooms.filter(room => occupiedRoom(room) && titleKey(room.title) && (titleKey(room.title) === playTitle || names.has(titleKey(room.title))));
         if (matching.length) {
-          const count = matching.reduce((total, room) => total + roomPlayers(room), 0);
-          const hint = node('div', undefined, 'actions'), play = serverButton('Play there', feed, useServer);
-          play.setAttribute('aria-label', 'Play there: ' + clean(feed.name));
-          focusable.set(JSON.stringify(['play', feed.server, feed.status_url]), play);
-          hint.append(node('span', 'Also ' + playerCount(count) + ' on ' + feed.name + '.', 'break'), play);
+          // One player can occupy a slot in several rooms.
+          const slots = matching.reduce((total, room) => total + room.current, 0);
+          const match = count(matching.length, 'matching room') + ' · ' + count(slots, matching.length === 1 ? 'player' : 'occupied slot');
+          const hint = node('div', undefined, 'actions'), button = serverButton('Set as default server', feed, useServer);
+          button.setAttribute('aria-label', button.textContent + ', ' + clean(feed.name));
+          focusable.set(JSON.stringify(['default', feed.server, feed.status_url]), button);
+          hint.append(node('span', match, 'break'), button);
           section.append(hint);
         }
         const rows = node('ul', undefined, stale ? 'watched-rooms watched-rooms-stale' : 'watched-rooms');
@@ -1077,12 +1084,12 @@
           const row = node('li'), label = names.get(titleKey(room.title)) || room.label;
           const game = label && label !== room.title ? node('span', label) : node('small', room.title || 'Unknown game', 'muted');
           const info = node('div', undefined, 'watched-room-info');
-          info.append(game, node('span', roomPlayers(room) + ' of ' + room.max + ' players'));
+          info.append(game, node('span', 'Room ' + room.id, 'muted'), node('span', roomOccupancy(room)));
           if (buildWords(room.compat_key)) info.append(node('span', buildWords(room.compat_key).slice(3), 'muted'));
           if (room.age) info.append(node('span', room.age, 'muted'));
           row.append(info);
           if (room.members?.length) {
-            const details = node('details'), roomKey = JSON.stringify([feed.server, feed.status_url, room.id]), summary = node('summary', 'Members');
+            const details = node('details'), roomKey = JSON.stringify([feed.server, feed.status_url, room.id]), summary = node('summary', memberSummary(room));
             details.open = partnerDetails.get(roomKey)?.open === true;
             details.append(summary, memberList('p', room, 'break'));
             detailsByRoom.set(roomKey, details);
@@ -1092,7 +1099,6 @@
           rows.append(row);
         }
         if (rooms.length) section.append(rows);
-        if (feed.more) section.append(node('p', 'and more', 'muted'));
       }
       list.append(section);
     }
@@ -2292,7 +2298,7 @@
     text(page + '-rooms-note', pending ? '' : hint + (rooms.length < matching.length ? ' Showing ' + rooms.length + ' of ' + matching.length + '.' : ''));
     if (game) {
       show('game-room-filter', !!matching.length);
-      show('game-there', !target && rooms.some(r => (r.current ?? r.members?.length) > 0));
+      show('game-there', !target && rooms.some(occupiedRoom));
       show('game-scores', boards.length > 0);
     }
     renderPublicRows(page, game || server, rooms, boards, stale);
@@ -2307,11 +2313,11 @@
     let focus;
     list.replaceChildren(...rooms.map(r => {
       const title = page === 'game' ? '' : (r.title || 'Unknown game') + ' · ';
-      const row = node('li', 'Room ' + r.id + ' · ' + title + (r.current ?? r.members?.length ?? 0) + ' of ' + r.max + ' players' + buildWords(r.compat_key));
+      const row = node('li', 'Room ' + r.id + ' · ' + title + roomOccupancy(r) + buildWords(r.compat_key));
       if (r.age) row.append(node('span', ' · ' + r.age, 'muted'));
       if (r.members?.length) {
         const key = JSON.stringify([identity, r.title, r.id]);
-        const old = previous?.members.get(key), details = node('details'), summary = node('summary', 'Members');
+        const old = previous?.members.get(key), details = node('details'), summary = node('summary', memberSummary(r));
         details.open = old?.open === true;
         if (old && old.firstChild === document.activeElement) focus = summary;
         details.append(summary, memberList('p', r, 'muted'));
@@ -2456,7 +2462,7 @@
   async function useServer(e) {
     if ((playDirty || settingsDirty) && !await confirm('Replace your unsaved edits?', 'Using ' + e.name + ' replaces the Play server and status URL you are editing.', 'Use this server')) return null;
     const next = await api.post('/api/servers/use', ref(e)); settingsDirty = playDirty = false; lanAsked = false; lanMessage = '';
-    message('Play target is now ' + e.name + '. Press Save & check server when you are ready to contact it.'); return next;
+    message(e.name + ' is now your default server for Play. Press Save & check server when you are ready to contact it.'); return next;
   }
   async function removeServer(e) {
     if (!await confirm('Remove this server?', e.name + ' (' + e.server + ') is removed from your list. Nothing else changes.', 'Remove')) return null;
