@@ -1,0 +1,108 @@
+/* SPDX-License-Identifier: MIT */
+body {
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    font-family: "DejaVu Sans";
+    font-size: 18dp;
+    color: #e1ffe5;
+    background-color: #10111355;
+}
+#card {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    margin-left: -260dp;
+    margin-top: -265dp;
+    width: 520dp;
+    height: 530dp;
+    background-color: #161719;
+    border: 1dp #74667f;
+    border-radius: 16dp;
+}
+.brand, .section, .footer, .title, .detail, .content {
+    position: absolute;
+    left: 32dp;
+    width: 456dp;
+}
+.brand, .section {
+    top: 24dp;
+    line-height: 20dp;
+    font-weight: bold;
+    color: #a7d8b0;
+}
+.pulse {
+    display: inline-block;
+    background-color: #a7d8b0;
+    width: 12dp;
+    height: 12dp;
+    border-radius: 6dp;
+    margin-right: 8dp;
+}
+.section {
+    text-align: right;
+    letter-spacing: 2dp;
+    font-size: 13dp;
+    color: #c1afcc;
+}
+.title { top: 60dp; font-size: 34dp; font-weight: bold; line-height: 44dp; }
+.detail { top: 110dp; color: #c7c4d1; font-size: 17dp; line-height: 24dp; white-space: pre; }
+.content { top: 158dp; }
+.option, .compact, .key {
+    position: relative;
+    background-color: #2b2733;
+    color: #f2eef6;
+    border-radius: 8dp;
+    font-weight: bold;
+    margin-bottom: 12dp;
+    padding-left: 18dp;
+    line-height: 60dp;
+    height: 60dp;
+}
+.compact {
+    height: 44dp;
+    line-height: 44dp;
+    margin-bottom: 7dp;
+}
+.code {
+    font-size: 28dp;
+    letter-spacing: 4dp;
+    text-align: center;
+    line-height: 56dp;
+    height: 56dp;
+    margin-bottom: 14dp;
+    color: #a7d8b0;
+    white-space: pre;
+    font-weight: bold;
+}
+.key {
+    display: inline-block;
+    width: 50dp;
+    height: 48dp;
+    line-height: 48dp;
+    margin: 3dp;
+    padding: 0;
+    text-align: center;
+}
+.selected { tab-index: auto; background-color: #a7d8b0; color: #101113; }
+.member {
+    position: relative;
+    padding-left: 10dp;
+    height: 33dp;
+    line-height: 33dp;
+    font-size: 16dp;
+    white-space: pre;
+    border-bottom: 1dp #383440;
+}
+span { position: absolute; right: 14dp; top: 0; }
+.member span { color: #c7c4d1; }
+.gap { height: 12dp; }
+.footer {
+    top: 478dp;
+    color: #c1afcc;
+    border-top: 1dp #554a62;
+    font-size: 15dp;
+    font-weight: bold;
+    line-height: 50dp;
+    white-space: pre;
+}

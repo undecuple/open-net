@@ -82,7 +82,7 @@ side has seen the other's hello, as in the pair kit. A link that cannot come up 
 CONNECTING and keeps trying; the room itself does not fail for it.
 
 **Displaying the roster in a game menu.** The optional
-[C++17 snapshot example](../client/examples/pair/room_snapshot.hpp) reads the room your game already owns.
+[C++17 snapshot](../client/room_snapshot.hpp) reads the room your game already owns.
 A second connection with the same player name and address can replace the first one. Keep the game's
 network loop running while the menu is open or hidden.
 
@@ -90,10 +90,10 @@ network loop running while the menu is open or hidden.
 #include "room_snapshot.hpp"
 
 // Run on the thread that owns the room, after handling game packets and events.
-const auto roster = open_net_demo::capture(room, session);
+const auto roster = open_net::rooms::capture(room, session);
 ```
 
-Add `client/` and `client/examples/pair/` to the include path. Link the usual room kit. The example has no
+Add `client/` to the include path. Link the usual room kit. The example has no
 renderer dependency. For a menu on another thread, pass the copy through a synchronised queue. Keep the
 room handle on the network thread. Increment the game's session number when leaving or reconnecting and
 ignore copies from older sessions. Pass `nullptr` with the new number to publish an idle, empty roster.
@@ -102,6 +102,9 @@ ignore copies from older sessions. Pass `nullptr` with the new number to publish
 change the array order. Show the path per player and leave latency blank while `rtt_ms` is negative. The
 snapshot omits player names, addresses and invite codes. Run `go test -v ./server -run '^TestCClientRoomSnapshot$'`
 on Linux with C and C++17 compilers to check direct and relayed play on loopback.
+
+For a rendered menu, the optional [RmlUi room overlay](../client/overlay/README.md) adds controller navigation,
+invite entry and a paged roster. Its SDL2 example runs against the loopback development server.
 
 ## Events
 
