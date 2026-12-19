@@ -12,6 +12,7 @@ package client
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"math/rand"
 	"net"
@@ -186,7 +187,6 @@ func TestSoakClient(t *testing.T) {
 					continue
 				}
 				var rooms []uint64
-				gaveUp := false // a cancelled send closes the connection (the client says so: a part-written frame is unusable)
 				for end := time.Now().Add(time.Duration(1+rng.Intn(5)) * time.Second); time.Now().Before(end); {
 					rctx := ctx
 					cancelThis := func() {}
@@ -194,7 +194,8 @@ func TestSoakClient(t *testing.T) {
 						rctx, cancelThis = context.WithTimeout(ctx, time.Duration(rng.Intn(3))*time.Millisecond)
 					}
 					var err error
-					switch rng.Intn(8) {
+					operation := rng.Intn(8)
+					switch operation {
 					case 0, 1:
 						var r Room
 						if r, err = c.CreateRoom(rctx, CreateRoom{Max: uint8(2 + rng.Intn(5)), External: []byte("e"), Internal: []byte("i")}); err == nil {
@@ -220,23 +221,17 @@ func TestSoakClient(t *testing.T) {
 					default:
 						err = c.Heartbeat(rctx)
 					}
-					if rctx != ctx && rctx.Err() != nil {
-						gaveUp = true // the cancellation fired, possibly in the middle of a write
-					}
+					// A socket deadline can fire before the context timer runs. Only a timeout
+					// from an intentionally shortened request is an expected end to this round.
+					timedOut := soakShortTimeout(ctx, rctx, err, time.Now())
 					cancelThis()
 					ops.Add(1)
-					// server refusals (not in room, room full) and our own cancellations are part of the load; anything else is not
-					if err != nil && !(rctx != ctx && rctx.Err() != nil) && !(gaveUp && isEnded(err)) {
-						if _, refused := err.(*ServerError); !refused {
-							select {
-							case <-stop:
-							default:
-								noteErr("request", err)
-							}
-							break
-						}
+					if timedOut {
+						break // a partial write closes this connection
 					}
-					if gaveUp && err != nil {
+					// A score-store failure uses the same code as a room limit.
+					if err != nil && !soakExpectedRefusal(operation, err) {
+						noteErr("request", err)
 						break
 					}
 					time.Sleep(time.Duration(5+rng.Intn(25)) * time.Millisecond)
@@ -363,7 +358,87 @@ func TestSoakClient(t *testing.T) {
 	}
 }
 
-// isEnded reports whether err says the connection ended, as after a request given up on while it was being written.
-func isEnded(err error) bool {
-	return err != nil && strings.Contains(err.Error(), "connection ended")
+// Check the reported error before the caller cancels the child for cleanup.
+func soakShortTimeout(parent, request context.Context, err error, now time.Time) bool {
+	if request == parent || parent.Err() != nil || err == nil {
+		return false
+	}
+	end, ok := request.Deadline()
+	outer, bounded := parent.Deadline()
+	if !ok || now.Before(end) || (bounded && !now.Before(outer)) {
+		return false
+	}
+	return errors.Is(err, context.DeadlineExceeded) || errors.Is(err, os.ErrDeadlineExceeded)
+}
+
+func TestSoakShortTimeout(t *testing.T) {
+	parent, stop := context.WithTimeout(context.Background(), time.Minute)
+	defer stop()
+	short, cancel := context.WithTimeout(parent, time.Second)
+	defer cancel()
+	end, _ := short.Deadline()
+	outer, _ := parent.Deadline()
+	writeTimeout := fmt.Errorf("create room: send: %w", &net.OpError{Op: "write", Err: os.ErrDeadlineExceeded})
+	for _, tc := range []struct {
+		name string
+		ctx  context.Context
+		at   time.Time
+		err  error
+		want bool
+	}{
+		{"write deadline before context timer", short, end, writeTimeout, true},
+		{"context deadline", short, end, fmt.Errorf("wait: %w", context.DeadlineExceeded), true},
+		{"earlier timeout", short, end.Add(-time.Millisecond), os.ErrDeadlineExceeded, false},
+		{"normal request", parent, end, os.ErrDeadlineExceeded, false},
+		{"lost connection", short, end, fmt.Errorf("connection ended: %w", net.ErrClosed), false},
+		{"closed client", short, end, ErrClosed, false},
+		{"cancellation", short, end, context.Canceled, false},
+		{"server refusal", short, end, &ServerError{Code: ErrRoomFull}, false},
+		{"other error", short, end, errors.New("unexpected reply"), false},
+		{"success", short, end, nil, false},
+		{"outer deadline", short, outer, writeTimeout, false},
+		{"after outer deadline", short, outer.Add(time.Millisecond), context.DeadlineExceeded, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := soakShortTimeout(parent, tc.ctx, tc.err, tc.at); got != tc.want {
+				t.Fatalf("got %v, want %v", got, tc.want)
+			}
+		})
+	}
+	stop()
+	if soakShortTimeout(parent, short, writeTimeout, end) {
+		t.Fatal("a cancelled parent masked a write timeout")
+	}
+}
+
+// Each player only revisits its own room IDs, including IDs retained after leaving.
+func soakExpectedRefusal(operation int, err error) bool {
+	refusal, ok := err.(*ServerError)
+	if !ok {
+		return false
+	}
+	switch operation {
+	case 0, 1: // create
+		return refusal.Code == ErrLimitReached
+	case 3: // join a room that may already have been deleted
+		return refusal.Code == ErrNotFound
+	case 4: // leave the same room twice
+		return refusal.Code == ErrNotInRoom
+	}
+	return false
+}
+
+func TestSoakExpectedRefusal(t *testing.T) {
+	for op := 0; op < 8; op++ {
+		for code := ErrBadRequest; code <= ErrIncompatible+1; code++ {
+			want := (op < 2 && code == ErrLimitReached) ||
+				(op == 3 && code == ErrNotFound) || (op == 4 && code == ErrNotInRoom)
+			if soakExpectedRefusal(op, &ServerError{Code: code}) != want {
+				t.Errorf("operation %d, code %d: expected refusal = %t", op, code, want)
+			}
+		}
+		if soakExpectedRefusal(op, net.ErrClosed) || soakExpectedRefusal(op, context.DeadlineExceeded) {
+			t.Errorf("operation %d treated a transport failure as a refusal", op)
+		}
+	}
 }
