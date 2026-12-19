@@ -173,8 +173,9 @@ sits behind one mutex (`Server.mu`, `server/server.go:90`); the score store has 
 
 | Piece | Where |
 | --- | --- |
-| Main CI | `.github/workflows/ci.yml`: jobs `test`, `app`, `shell`, `govulncheck`, `secrets`, `nat-lab` |
+| CI for PRs to `nightly` and `main`, pushes to `main` | `.github/workflows/ci.yml`: jobs `test`, `app`, `shell`, `govulncheck`, `secrets`, `nat-lab` |
 | Static analysis | `.github/workflows/codeql.yml` |
+| Review workflow checks | `tools/test_review_workflows.py` checks PR targets and deployment boundaries |
 | Release draft | `.github/workflows/release.yml` (tag push; creates a draft pre-release, never publishes; a manual run is a build-only dry run) |
 | After publish | `.github/workflows/release-check.yml`, `release-notify.yml`, `container.yml` |
 | Pages | `.github/workflows/pages.yml`: a build job that uploads `site/` and a separate deploy job (only when the repository variable `PAGES_ENABLED` is `true`) |
@@ -341,11 +342,11 @@ Commands run from the repository root. [BUILDING.md](../BUILDING.md) and [testin
 | Repo layout, links and the old name | `python3 tools/repo_check.py` (the old-name rule: `OLD_NAME_ALLOWED`, tested in `tools/test_repo_check.py`) | `ci.yml` job `test` |
 | Generated files current | `tools/features.py --check`, `tools/badges.py --check`, `tools/site.py --check` | `ci.yml` job `test` |
 | Python tools | `python3 -m unittest -v` | `ci.yml` job `test` |
-| Site and status scripts | `node --test` on `terminal`, `status`, `status_role`, `action`, `discuss`, `nav` tests in `tools/` | `ci.yml` job `test` |
-| Desktop and status UI | `python3 tools/art/ui.py --check`, `sh tools/art/screens.sh --check` | `nightly-ui.yml` on the nightly branch |
+| Site and status scripts | `node --test` on `terminal`, `status`, `status_role`, `action`, `discuss`, `nav`, `docs_index` tests in `tools/` | `ci.yml` job `test` |
+| Desktop and status UI | `python3 tools/art/ui.py --check`, `sh tools/art/screens.sh --check` | `nightly-ui.yml` for the nightly branch |
 | README art | `make_art.py --fetch-fonts`, `--check`, `python3 -m unittest -v tools.art.test_make_art` in a pinned Pillow venv | `ci.yml` job `test` |
 | Install scripts | `scripts/test-install.sh` (dash and bash), `scripts/test-install.ps1` | `ci.yml` job `test` |
-| Server action | `bash .github/actions/server/test.sh` (stub curl, a server built from the checkout) | by hand; not seen in the CI file |
+| Server action | `bash .github/actions/server/test.sh` (stub curl, a server built from the checkout) | `ci.yml` Linux test job |
 | App module | `gofmt`, `go mod verify`, `go vet -mod=readonly`, `go test -mod=readonly -race -json ./...` (14 required on Linux, 12 without `-race` on Windows) | `ci.yml` job `app` |
 | App web UI script | `node --test tools/client_ui.test.js` | `ci.yml` job `app` |
 | App cross-build | `GOOS=windows` and `GOOS=darwin` builds; guard that root `go.mod` has no `require` | `ci.yml` job `app` |

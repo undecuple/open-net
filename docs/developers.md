@@ -22,16 +22,17 @@ needs Go 1.22 or newer; CI tests it with 1.22, the oldest it supports, and relea
 packages; Go can download that toolchain, or install it yourself. On Linux, `nix develop` gives a shell with Go, gcc and make; otherwise install them yourself.
 
 ```sh
-git clone https://github.com/undecuple/open-net.git
+git clone --branch nightly https://github.com/undecuple/open-net.git
 cd open-net
 nix develop            # optional: Go, gcc and make
 go test ./server       # the first run compiles everything and takes a few minutes
 python3 tools/repo_check.py
 ```
 
-To send a change: fork the repository on GitHub, clone your fork, create a branch from `main`, commit there, push the
-branch to your fork and open a pull request against `main` using the template. The server has no dependency outside the standard library, so there
-is nothing to download for it. The desktop app in `app/` has a few; `go test` fetches them on first use.
+For development, branch from `nightly` and open a pull request back to `nightly` using the template.
+If you use a fork, fetch the upstream `nightly` branch first. Keep promotion to `main` separate.
+CI and CodeQL check pull requests to both branches and pushes to `main`. A push to a topic branch
+alone does not run these checks. The server uses the standard library. The first app build downloads its modules.
 
 ## Repository map
 
