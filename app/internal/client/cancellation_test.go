@@ -3,7 +3,9 @@ package client
 import (
 	"context"
 	"errors"
+	"io"
 	"net"
+	"os"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -118,5 +120,63 @@ func TestCancelQueuedCallPreservesActiveWriter(t *testing.T) {
 	}
 	if n := observed.writes.Load(); n != 2 {
 		t.Fatalf("got %d writes, want the two heartbeats only", n)
+	}
+}
+
+// A write deadline can fire while the request context is still active. The
+// caller must see the timeout and the stream must close even if a prefix of
+// the frame has already reached the peer.
+func TestWriteDeadlineEndsConnection(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		partial bool
+	}{
+		{"before first byte", false},
+		{"after type byte", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c, observed, peer := pipeClient(t)
+			ctx := context.Background()
+			result := make(chan error, 1)
+			go func() { result <- c.Heartbeat(ctx) }()
+			select {
+			case <-observed.started:
+			case <-time.After(time.Second):
+				t.Fatal("heartbeat did not reach the writer")
+			}
+			if err := peer.SetReadDeadline(time.Now().Add(3 * time.Second)); err != nil {
+				t.Fatal(err)
+			}
+			var b [1]byte
+			if tc.partial {
+				if n, err := peer.Read(b[:]); n != 1 || err != nil || b[0] != typeHeartbeat {
+					t.Fatalf("heartbeat prefix: n=%d byte=%#x err=%v", n, b[0], err)
+				}
+			}
+			// net.Pipe blocks until the peer consumes the entire write.
+			if err := observed.SetWriteDeadline(time.Now()); err != nil {
+				t.Fatal(err)
+			}
+			if err := awaitResult(t, result); !errors.Is(err, os.ErrDeadlineExceeded) {
+				t.Fatalf("heartbeat: %v, want a socket deadline error", err)
+			}
+			if n, err := peer.Read(b[:]); n != 0 || err != io.EOF {
+				t.Fatalf("after timeout: n=%d err=%v, want EOF", n, err)
+			}
+			select {
+			case _, ok := <-c.Events():
+				if ok {
+					t.Fatal("unexpected event on the failed stream")
+				}
+			case <-time.After(time.Second):
+				t.Fatal("client did not report the end of the stream")
+			}
+			if _, err := c.CreateRoom(ctx, CreateRoom{Max: 2}); err == nil {
+				t.Fatal("new request succeeded on the failed connection")
+			}
+			if n := observed.writes.Load(); n != 1 {
+				t.Fatalf("got %d writes, want only the interrupted heartbeat", n)
+			}
+		})
 	}
 }
