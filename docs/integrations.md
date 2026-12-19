@@ -56,13 +56,17 @@ RecompLauncher. This screen cannot install or uninstall games.
 ### Set the game server
 
 With a saved game, open-net gives the launcher process `PSNR_SERVER` and any applicable `PSNR_TITLE`
-and `PSNR_ROOM` values. A launcher already running in the background can reuse its own environment.
-A sandbox, wrapper or a game's saved Launch Options can also change which settings reach the port.
-Check the server and room inside the game after it starts.
+and `PSNR_ROOM` values. A running Linux launcher can accept the game ID while keeping its old connection.
 
-**The game opens on the wrong server.** Exit RecompLauncher completely, including the tray icon, then
-press **Play via RecompLauncher** again. If you want to keep the launcher open, use the per-game
-**Launch Options** below. Check for a saved server there after switching hosts.
+For a saved Linux RecompLauncher executable or Flatpak preset, open-net checks the desktop session
+with `dbus-send`. If the launcher is open, save your progress and finish any active games. Choose
+**Restart and play** to ask the launcher to quit and wait for it to close before starting the game.
+**Cancel** leaves the launcher alone. If it stays open, quit it from the tray and try again.
+Open-net never edits the launcher library or its Launch Options.
+
+**The game opens on the wrong server.** Check for a saved address in that game's Launch Options.
+A sandbox or wrapper can also change which settings reach the port. Custom commands and one-off links
+do not get a restart prompt. To set a fixed address manually, follow these steps.
 
 1. Choose **RecompLauncher** on Play or in **Details** on the game page. Check the server field.
    Editing this copy leaves your saved server unchanged.

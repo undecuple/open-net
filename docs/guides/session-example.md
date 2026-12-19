@@ -57,7 +57,7 @@ $ curl -s http://127.0.0.1:36101/api/stats
 ## Status page
 
 Start the server with `-http 127.0.0.1:36101` and open [the status page](http://127.0.0.1:36101/)
-on that computer. Select **Play → Overview** to see the room and leaderboard together. Choose **Rooms**
+on that computer. The page opens on **Overview** where you can see the room and leaderboard together. Choose **Rooms**
 or **Leaderboards** to see just one table. This view is read-only. Join from the game using port `36100`.
 
 ![Overview showing alice in a two-seat room with one free slot and a leading score of 100](../status.png)

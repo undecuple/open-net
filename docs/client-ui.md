@@ -21,17 +21,18 @@ timings are examples. To play with friends, use the game address their host give
 
 | Workspace | What it does |
 |---|---|
-| **Play / connect** | Select/check a remote game server, inspect public snapshots and use optional local trophies/friends. |
-| **Host** | Configure a local game bind/relay and explicitly start or stop the server owned by this app. No player identity is required. |
-| **Both** | Keep those two configurations independent. An explicit action can set the Play target to your local host. |
+| **Play only** (default) | Choose a game, check a server and use local trophies or friends. Hosting controls stay hidden. |
+| **Host only** | Run a server on this computer. No player profile is required. |
+| **Play and host** | Manage a local server while playing. The game address and local listening address stay separate. |
 
+On first run, choose **Play games online** to join an existing server. To host later, open **Settings → Workspace**.
+Throughout this guide, Play, Host and Both refer to the three choices above.
 Selecting a workspace or saving settings starts no host, trophy broker or registration. Local-only trophy setup does
 not need a remote server. Role-appropriate controls stay separate; a successful check is labeled reachability, not a
 live game session. The app does not change a recomp's networking files. It starts a game only when you press **Play** on a
 saved game that has a program (see [Games](#games)), and it does not join rooms itself.
 
-To change workspace later, open **Settings** and press **Play**, **Host** or **Both** at the top. The buttons moved
-here from the header. They switch workspace straight away. The app asks before discarding unsaved Settings edits
+In **Settings → Workspace**, choose **Play only**, **Host only** or **Play and host**. The change takes effect immediately. The app asks before discarding unsaved Settings edits
 or stopping a running host when switching to Play.
 
 ### First-run setup wizard
@@ -40,7 +41,7 @@ On a fresh launch, focus moves to the first of four numbered headings. **Next** 
 screen. **Back** keeps what you typed. Going forward again updates a row you already saved in this run.
 Enter advances when the fields are valid. A refused save leaves the screen open with the reason.
 
-1. Choose **Play games online**, **Run a server for friends** or **Both**. Choosing starts nothing.
+1. Choose **Play games online**, **Run a server for friends** or **Play and host on this computer**. Choosing starts nothing.
 2. For Play or Both, name the server you play on and type its address and port. Add its status page if you
    know it. A friend or community gives you the address; the screen points to Servers you can try in the
    project documentation. **Check it** asks that address once without saving anything, the same check as
@@ -80,7 +81,11 @@ In Play or Both, open **Home** for the overview or **Play / connect** for the wh
 a [game page](#game-page), choose the game’s name in the sidebar. Choosing a server opens its [server page](#server-page). The **Servers** heading opens the whole list.
 **+ Add game** and **+ Add server** take you to the first box of the matching form. These shortcuts start nothing.
 
-![Home with separate Play and Your server panels, saved servers and the Network demo game in the sidebar](img/app-overview.png)
+**My games** on Home lists up to three saved games. **Open game** takes you to its server and launch controls.
+**View all games** opens the full list when you have more. **Server check** tests a separate address.
+Changing that address leaves your saved games alone.
+
+![Home with My games above separate server check and hosting controls](img/app-overview.png)
 
 - **Games** shows a letter from the name and **▶ ready** (a program and saved server are set), **! no program**
   or **✕ server removed**. Ready says nothing about whether the server answers.
@@ -360,8 +365,9 @@ Press **Tab** for **Play**. If you see **Set the program**, press it to open **D
 program you trust and press **Save changes**. To use RecompLauncher, choose it under **Launch through**
 and enter the launcher executable and catalog ID. **Play via RecompLauncher** uses the same program
 checks as **Play**. The first launch asks for confirmation of the executable and its arguments.
-If the game opens on a previous server, quit RecompLauncher completely or check the game's
-[Launch Options](integrations.md#set-the-game-server).
+On Linux, if RecompLauncher is already open, save any active games first. **Restart and play** closes
+the launcher and starts it again with the selected connection. **Cancel** leaves it open and skips this launch.
+If the game still uses an old server, check its [Launch Options](integrations.md#set-the-game-server).
 
 ![A saved game showing Play via RecompLauncher, the selected server, open room and leaderboard](img/app-game.png)
 
@@ -704,13 +710,13 @@ stops or kills a process for you. A separately installed `open-net` is preserved
 
 ## Platform evidence
 
-The [nightly integration run](https://github.com/undecuple/open-net/actions/runs/50433730236) used a
-local test game and RecompLauncher `0.95.0-beta.2`. On Linux and Windows, **Cancel** kept the game closed
-and confirming **Play** started it with the selected server. The Linux client also verified the title ID and
-completed a game connection to a running server. With the Linux launcher already running, the new server and
-title were absent until [per-game Launch Options](integrations.md#set-the-game-server) supplied them.
-These checks used the native executables from the packages and a disposable library. Flatpak permissions,
-system link registration and individual game ports need their own checks.
+The [original Linux test](https://github.com/undecuple/open-net/actions/runs/50433730236) reproduced a
+problem with RecompLauncher `0.95.0-beta.2`. An open launcher kept its old server and title.
+The [updated desktop checks](https://github.com/undecuple/open-net/actions/runs/50436582916) passed on Linux and Windows.
+The [workflow](../.github/workflows/nightly-desktop-check.yml) exercises the native Linux package
+both closed and already running with a stale server, title and room. A local SDK game checks the values and
+connects to a loopback server. On Windows the check covers a closed launcher. Both use disposable libraries.
+Flatpak permissions, system link registration and individual game ports need their own checks.
 
 The [public server check](https://github.com/undecuple/open-net/actions/runs/50427080067) received an answer
 from `play.undecuple.com:36100` through the setup wizard. It stopped before saving the address or joining a room.

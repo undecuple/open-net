@@ -32,7 +32,14 @@ const settle = async () => {
     throw new Error('Unexpected horizontal page overflow');
   }
 };
-const shot = async name => { await settle(); await c.evaluate(`window.scrollTo(0, 0)`); await c.screenshot(resolve(outDir, name + '.png')); console.log('wrote', name + '.png'); };
+const shot = async name => {
+  // A height change can scroll the focused control and the sticky sidebar.
+  // Reset both before waiting for the final layout and paint.
+  await c.evaluate(`window.scrollTo(0, 0); document.querySelector('.sidebar').scrollTop = 0`);
+  await settle();
+  await c.screenshot(resolve(outDir, name + '.png'));
+  console.log('wrote', name + '.png');
+};
 // One area of the page, from the top of the first element to the bottom of the last, full width of the content column.
 const shotOf = async (name, first, last = first) => {
   await settle();
@@ -120,6 +127,11 @@ await c.evaluate(`[...document.querySelectorAll('#servers-list button')].find(b 
 await c.waitFor(`!document.querySelector('#page-server').hidden && document.querySelector('#server-result').textContent.includes('Server answers')`);
 await idle();
 await checkByKeyboard('server-check');
+// The previous batch already populated this view. Wait for the keyboard
+// check itself to be reflected in both the history and the room list.
+await c.waitFor(`document.querySelector('#server-history').textContent.includes('Reachable 4 of last 4') &&
+  document.querySelector('#server-rooms').textContent.includes('1234567890123456')`);
+await idle();
 await shotTo('app-server', '#server-boards-list', true);
 
 await page('profile');
@@ -186,6 +198,9 @@ await c.call('Page.reload');
 await c.waitFor(`document.querySelector('#nav-games button') && document.querySelector('#host-badge').textContent === 'Running'`);
 await idle();
 await page('home');
-await resize(1280, 840);
+await resize(1280, 900);
 await shot('app-overview');
+await click('#home-games button');
+await c.waitFor("!document.querySelector('#page-game').hidden && document.querySelector('#game-heading-name').textContent === 'Network demo'");
+if (await c.evaluate("document.querySelector('#confirm-dialog').open")) throw new Error('Opening a game must never start it');
 process.exit(0);

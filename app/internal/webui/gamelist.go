@@ -322,6 +322,7 @@ type playRequest struct {
 	Room      string `json:"room"`
 	Link      bool   `json:"link"`
 	Confirm   string `json:"confirm"`
+	Restart   string `json:"restart"`
 }
 
 // playConfirm asks the page to show the full program path and its arguments and ask once before Play starts them.
@@ -424,7 +425,34 @@ func (s *Server) playGame(w http.ResponseWriter, r *http.Request) error {
 			return err
 		}
 	}
-	if err := s.start(launch.Command{Program: real, Args: g.Args, Env: env}); err != nil {
+	cmd := launch.Command{Program: real, Args: g.Args, Env: env}
+	restart, err := s.prepareLauncher(r.Context(), q, stamp, cmd)
+	if err != nil {
+		return err
+	}
+	if restart != "" {
+		writeJSON(w, map[string]string{"restart": restart})
+		return nil
+	}
+	if q.Restart != "" {
+		// A quit may take seconds or install an update. Check the executable and
+		// current room invitation again before starting anything.
+		path, info, err := checkProgram(g.Program, g.AllowShared)
+		if err != nil || path != real {
+			return errRestartChanged
+		}
+		current, err := games.StampOf(g, path, info)
+		if err != nil || current != stamp {
+			return errRestartChanged
+		}
+		if _, err := s.playValues(q, g); err != nil {
+			return err
+		}
+	}
+	if r.Context().Err() != nil || s.ctx.Err() != nil {
+		return errors.New("Play was cancelled")
+	}
+	if err := s.start(cmd); err != nil {
 		return errors.New(sentence(err.Error()))
 	}
 	s.games.remember(g.TitleID, g.Name)

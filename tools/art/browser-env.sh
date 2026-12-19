@@ -64,3 +64,37 @@ im = Image.open(sys.argv[1]).convert("RGB")
 im.quantize(int(sys.argv[3]), method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).save(sys.argv[2], optimize=True)
 PY
 }
+
+# Wait for our loopback process and, after natcheck starts, its one public
+# room. Polling the HTTP endpoints leaves the game connection counters alone.
+wait_for_capture_fixture() {
+  "$python" - "$@" <<'PY'
+import http.client, json, os, sys, time
+
+pid, host, *member = sys.argv[1:]
+deadline = time.monotonic() + 10
+path = "/api/stats" if member else "/healthz"
+while time.monotonic() < deadline:
+    os.kill(int(pid), 0)
+    conn = http.client.HTTPConnection(host, 36101, timeout=1)
+    try:
+        conn.request("GET", path)
+        response = conn.getresponse()
+        body = response.read()
+        if response.status == 200:
+            if member:
+                state = json.loads(body)
+                rooms = state["rooms"] or []
+                if state["clients"] == state["verified_players"] == 1 and len(rooms) == 1 and rooms[0]["members"] == member:
+                    break
+            elif body.strip() == b"ok":
+                break
+    except (OSError, http.client.HTTPException):
+        pass
+    finally:
+        conn.close()
+    time.sleep(0.1)
+else:
+    sys.exit(f"Capture fixture did not become ready on {host}{path}")
+PY
+}

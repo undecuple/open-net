@@ -180,6 +180,8 @@ type Server struct {
 	discover         discoverer
 	doctor           doctorRunner
 	lan              []LANServer
+	launcherOwner    func(context.Context, string) (string, error)
+	restart          *launcherRestart
 	start            func(launch.Command) error // starts a game's program on Play; tests replace it
 	ctx              context.Context
 	cancel           context.CancelFunc
@@ -204,7 +206,7 @@ func New(opts Options) (*Server, error) {
 		return nil, err
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	srv := &Server{servers: newServerStore(opts.ConfigPath), games: newGameStore(opts.ConfigPath), fetch: tui.NativeStatus{}, addrs: interfaceAddresses, stats: tui.FetchHTTPStats, discover: client.Discover, doctor: gatherDoctor, lan: []LANServer{}, start: launch.Start, opts: opts, file: f, profile: tui.NewProfileSession(opts.ProfileDir), host: host.New(opts.ServerBinary), action: make(chan struct{}, 1), play: Play{Status: "unchecked", Rooms: []Room{}, Boards: []Board{}}, token: hex.EncodeToString(token[:]), bootstrap: hex.EncodeToString(bootstrap[:]), bootstrapExpires: time.Now().Add(time.Minute), reopenKey: hex.EncodeToString(reopen[:]), ctx: ctx, cancel: cancel}
+	srv := &Server{servers: newServerStore(opts.ConfigPath), games: newGameStore(opts.ConfigPath), fetch: tui.NativeStatus{}, addrs: interfaceAddresses, stats: tui.FetchHTTPStats, discover: client.Discover, doctor: gatherDoctor, lan: []LANServer{}, launcherOwner: launch.LauncherOwner, start: launch.Start, opts: opts, file: f, profile: tui.NewProfileSession(opts.ProfileDir), host: host.New(opts.ServerBinary), action: make(chan struct{}, 1), play: Play{Status: "unchecked", Rooms: []Room{}, Boards: []Board{}}, token: hex.EncodeToString(token[:]), bootstrap: hex.EncodeToString(bootstrap[:]), bootstrapExpires: time.Now().Add(time.Minute), reopenKey: hex.EncodeToString(reopen[:]), ctx: ctx, cancel: cancel}
 	srv.hostSnapshot = func() (host.View, string, string) {
 		url, file := srv.host.StatusSource()
 		return srv.host.View(), url, file

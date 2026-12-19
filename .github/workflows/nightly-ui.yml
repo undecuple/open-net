@@ -1,5 +1,7 @@
 name: Nightly UI
 on:
+  pull_request:
+    branches: [nightly]
   push:
     branches: [nightly]
     paths:
@@ -35,6 +37,9 @@ on:
       - 'docs/art/**'
 permissions:
   contents: read
+concurrency:
+  group: nightly-ui-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   render:
     runs-on: ubuntu-24.04

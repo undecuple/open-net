@@ -61,6 +61,20 @@ func CheckRoom(s string) error {
 	return nil
 }
 
+// WithoutPSNR copies the environment without connection or invitation data.
+// The launcher's quit command only needs the desktop session.
+func WithoutPSNR(base []string) []string {
+	out := make([]string, 0, len(base)+3)
+	for _, kv := range base {
+		name, _, _ := strings.Cut(kv, "=")
+		if strings.HasPrefix(strings.ToUpper(name), Prefix) {
+			continue
+		}
+		out = append(out, kv)
+	}
+	return out
+}
+
 // Env is base with every PSNR_ variable removed (in any letter case, since Windows does not tell them apart), then
 // PSNR_SERVER, and PSNR_TITLE and PSNR_ROOM when set. Each value is checked first; one that fails its check is an error
 // saying why, and nothing is returned. Nothing is quoted or escaped, because no shell reads the values.
@@ -78,14 +92,7 @@ func Env(base []string, v Values) ([]string, error) {
 			return nil, err
 		}
 	}
-	out := make([]string, 0, len(base)+3)
-	for _, kv := range base {
-		name, _, _ := strings.Cut(kv, "=")
-		if strings.HasPrefix(strings.ToUpper(name), Prefix) {
-			continue
-		}
-		out = append(out, kv)
-	}
+	out := WithoutPSNR(base)
 	out = append(out, "PSNR_SERVER="+v.Server)
 	if v.Title != "" {
 		out = append(out, "PSNR_TITLE="+v.Title)

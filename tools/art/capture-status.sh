@@ -28,12 +28,11 @@ gcc -std=gnu11 -o natcheck client/psnr.c lab/natcheck.c
 gcc -std=gnu11 -o test_psnr client/psnr.c client/test_psnr.c
 ./open-net -addr 127.0.0.1:36100 -http 127.0.0.1:36101 >/dev/null 2>&1 &
 SP=$!
-sleep 1
+wait_for_capture_fixture "$SP" 127.0.0.1
 ./test_psnr 127.0.0.1 36100 >/dev/null
 ./natcheck 127.0.0.1 alice host 3658 >/dev/null 2>&1 &
 AP=$!
-sleep 1
-curl -s http://127.0.0.1:36101/api/stats >/dev/null
+wait_for_capture_fixture "$AP" 127.0.0.1 alice
 "$node" "$ROOT/tools/art/capture-status.mjs" "$DEBUG_PORT" http://127.0.0.1:36101/ "$RUN/raw.png"
 shrink "$RUN/raw.png" "$OUT/status.png" 128
 echo "capture-status: wrote status.png"

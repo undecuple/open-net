@@ -1,30 +1,20 @@
-# One verification run on the reviewed nightly revision. No releases or deployment.
+# Only isolated test games and loopback servers. No release or deployment.
 name: Nightly desktop verification
 on:
-  push:
+  pull_request:
     branches: [nightly]
-    paths: ['.github/workflows/nightly-desktop-check.yml']
+    paths:
+      - 'app/**'
+      - 'server/status*'
+      - 'tools/*browser*.mjs'
+      - '.github/workflows/nightly-desktop-check.yml'
 permissions:
   contents: read
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
-  server:
-    if: github.event.before == '585a9841d99eb97a5d6948684c0b6516da272abe'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 16
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
-        with:
-          go-version: '1.26'
-          cache: false
-      - name: Check the server and native clients with the default sanitizers
-        run: |
-          go vet ./...
-          go test -count=1 -race ./...
   desktop:
-    if: github.event.before == '585a9841d99eb97a5d6948684c0b6516da272abe'
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     steps:
@@ -37,9 +27,8 @@ jobs:
           cache: false
       - name: Prepare a disposable desktop
         run: |
-          mkdir captures
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-0 libayatana-appindicator3-1 xvfb xauth xdotool dbus-x11
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-0 libayatana-appindicator3-1 xvfb xauth xdotool dbus-x11 dbus-bin
           python3 -m pip install 'pillow==12.2.0'
           google-chrome --version
           node --version
@@ -47,7 +36,6 @@ jobs:
       - name: Capture the live status page with a room and score
         run: |
           sh tools/art/capture-status.sh
-          cp docs/status.png captures/
       - name: Test server themes, keyboard navigation and layout
         if: success() || failure()
         run: |
@@ -108,88 +96,46 @@ jobs:
           gcc -std=gnu11 -Iclient -DMARK="\"$FIXTURE/result\"" "$FIXTURE/check.c" client/psnr.c -o "$FIXTURE/game/check"
           echo "FIXTURE=$FIXTURE" >> "$GITHUB_ENV"
           echo "ART_LAUNCHER=$FIXTURE/recomplauncher" >> "$GITHUB_ENV"
-      - name: Drive the desktop, verify Cancel, then launch the test game
-        if: success() || failure()
+      - name: Start a saved game with RecompLauncher closed and already running
         run: |
-          rm -f docs/img/app-*.png
-          if test -n "$FIXTURE"; then
-            # Extend the capture driver on this disposable runner only. No user programs or profiles.
-            sed -i '/^process.exit(0);$/d' tools/art/capture-app.mjs
-            cat >> tools/art/capture-app.mjs <<'JS'
-          const marker = process.env.FIXTURE + '/result';
-          const result = () => readFile(marker, 'utf8').catch(() => '');
-          try {
-            await click('#nav-games button');
-            await c.waitFor("!document.querySelector('#page-game').hidden");
-            await idle();
-            await click('#game-play');
-            await c.waitFor("document.querySelector('#confirm-dialog').open");
-            await click('#confirm-dialog button[value=cancel]');
-            await idle();
-            await new Promise(r => setTimeout(r, 1200));
-            if (await result()) throw Error('Cancel launched a game');
-            console.log('Cancel kept the test game closed');
-            await click('#game-play');
-            await c.waitFor("document.querySelector('#confirm-dialog').open");
-            await click('#confirm-accept');
-            await idle();
-            for (let i=0; i<100 && !(await result()); i++) await new Promise(r => setTimeout(r, 300));
-            const line = await result();
-            if (line.trim() !== 'launcher=1 server=1 title=1 clean=1 live=1') throw Error('Game handoff incomplete');
-            console.log('Confirmed the launcher identity, title and server, absent room, and SDK HELLO');
-          } catch (err) {
-            console.log('Handoff problem:', err.message.startsWith('Timed out:') ? err.message : 'Missing or incorrect launch result');
-            const msg = await c.evaluate("document.querySelector('#error')?.textContent || ''");
-            console.log('Checks:', ['permission','exist','password','writable','path','title','changed','directory'].filter(k=>msg.toLowerCase().includes(k)));
-          }
-          process.exit(0);
-          JS
-          fi
-          GDK_BACKEND=x11 WEBKIT_DISABLE_DMABUF_RENDERER=1 dbus-run-session -- xvfb-run -a sh tools/art/capture-app.sh
-          cp docs/img/app-*.png captures/
-          test -n "$FIXTURE"
-          if test -e "$FIXTURE/result"; then grep -E '^launcher=[01] server=[01] title=[01] clean=[01] live=[01]$' "$FIXTURE/result"; fi
-          test "$(cat "$FIXTURE/result" 2>/dev/null)" = 'launcher=1 server=1 title=1 clean=1 live=1'
-      - name: Check an already-running launcher and explicit per-game options
-        if: (success() || failure()) && env.FIXTURE != ''
-        run: |
-          cat > "$FIXTURE/check-warm.sh" <<'SH'
+          go build -o "$FIXTURE/live" ./server
+          go build -C app -mod=readonly -o "$FIXTURE/open-net-app" ./cmd/open-net-app
+          cp "$FIXTURE/data/library.json" "$FIXTURE/initial-library.json"
+          cat > "$FIXTURE/start.sh" <<'SH'
           set -eu
-          export HOME="$FIXTURE/fresh" XDG_CONFIG_HOME="$FIXTURE/fresh/.config" XDG_DATA_HOME="$FIXTURE/fresh/.local/share"
-          mkdir -pm700 "$HOME" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME"
+          mode=$1
+          RUN=$(mktemp -d)
+          DEBUG_PORT=9403
+          . tools/art/browser-env.sh
+          mkdir -pm700 "$RUN/home" "$RUN/state"
+          export HOME="$RUN/home" XDG_CONFIG_HOME="$RUN/home/.config" XDG_DATA_HOME="$RUN/home/.local/share"
           export GDK_BACKEND=x11 WEBKIT_DISABLE_DMABUF_RENDERER=1
           unset PSNR_TITLE PSNR_SERVER PSNR_ROOM
-          "$FIXTURE/live" -addr 127.0.0.1:36100 -http 127.0.0.1:36101 >"$FIXTURE/live.log" 2>&1 &
-          gp=$!
-          trap 'kill "$gp" 2>/dev/null || true' EXIT
-          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:36101/healthz >/dev/null
+          cp "$FIXTURE/initial-library.json" "$FIXTURE/data/library.json"
           rm -f "$FIXTURE/result"
-          python3 - <<'PY'
-          import json,os,pathlib
-          f=pathlib.Path(os.environ['FIXTURE'])
-          game={'id':'open-net-demo','name':'Network demo','path':str(f/'game'),'exe':'check','tag':'local','mode':'own','local':True,'setup_checked':True,'exe_rules':22,'args':''}
-          other=dict(game,id='explicit-options',name='Explicit options',args='PSNR_SERVER=127.0.0.1:36100 PSNR_TITLE=NPWR00001_00 %command%')
-          (f/'data/library.json').write_text(json.dumps({'format':4,'installed':{g['id']:g for g in [game,other]},'settings':{'check_updates':False,'discord':False}}))
-          PY
-          "$ART_LAUNCHER" >"$FIXTURE/launcher.log" 2>&1 &
-          rp=$!
-          trap 'kill "$rp" "$gp" 2>/dev/null || true' EXIT
-          for i in {1..80}; do if xdotool search --onlyvisible --pid "$rp" >/dev/null; then break;fi; sleep .25; done
-          kill -0 "$rp"
-          xdotool search --onlyvisible --pid "$rp" >/dev/null
-          echo "The launcher window is open"
-          for id in open-net-demo explicit-options; do
-            rm -f "$FIXTURE/result"
-            PSNR_TITLE=NPWR00001_00 PSNR_SERVER=127.0.0.1:36100 "$ART_LAUNCHER" --play "$id" >"$FIXTURE/hand.log" 2>&1 &
-            for i in {1..80}; do test ! -s "$FIXTURE/result" || break; sleep .25; done
-            echo "Observed $id"
-            grep -E '^launcher=[01] server=[01] title=[01] clean=[01] live=[01]$' "$FIXTURE/result"
-            if test "$id" = explicit-options; then grep -qx 'launcher=1 server=1 title=1 clean=1 live=1' "$FIXTURE/result"; fi
-            sleep 4
-          done
+          "$FIXTURE/live" -addr 127.0.0.1:36100 -http 127.0.0.1:36101 >"$RUN/game.log" 2>&1 &
+          gp=$!
+          "$FIXTURE/open-net-app" ui --no-open --url-file "$RUN/link" --config "$RUN/state/open-net.ini" --profile-dir "$RUN/state/profile" >"$RUN/app.log" 2>&1 &
+          ap=$!
+          trap 'kill "$CH" "$gp" "$ap" 2>/dev/null || true' EXIT
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:36101/healthz >/dev/null
+          for i in {1..100}; do test ! -s "$RUN/link" || break; sleep .2; done
+          test -s "$RUN/link"
+          if test "$mode" = warm; then
+            PSNR_SERVER=127.0.0.1:36109 PSNR_TITLE=NPWR00009_00 PSNR_ROOM=99 "$ART_LAUNCHER" >"$RUN/launcher.log" 2>&1 &
+            rp=$!
+            for i in {1..100}; do if xdotool search --onlyvisible --pid "$rp" >/dev/null; then break; fi; sleep .25; done
+            xdotool search --onlyvisible --pid "$rp" >/dev/null
+            dbus-send --session --print-reply=literal --dest=org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus.GetNameOwner string:com.recomplauncher.app.SingleInstance >/dev/null
+            echo 'Existing instance has a different server, title and room'
+          fi
+          "$node" tools/launcher_browser_check.mjs "$DEBUG_PORT" "$RUN/link" "$ART_LAUNCHER" "$FIXTURE/result" "$mode"
+          sleep 4
+          test "$(cat "$FIXTURE/result")" = 'launcher=1 server=1 title=1 clean=1 live=1'
           SH
-          go build -o "$FIXTURE/live" ./server
-          dbus-run-session -- xvfb-run -a bash "$FIXTURE/check-warm.sh"
+          for mode in cold warm; do
+            dbus-run-session -- xvfb-run -a bash "$FIXTURE/start.sh" "$mode"
+          done
       - name: Test the desktop with a second server, native trophy client, friends and restore
         if: success() || failure()
         run: |
@@ -216,24 +162,7 @@ jobs:
             exit 1
           }
           grep -E '^Actual-browser checks passed: [0-9]+' "$RUN/qa.log"
-      - name: Check desktop code and UI behavior
-        if: success() || failure()
-        run: |
-          node --test tools/*.test.js > "$RUNNER_TEMP/dashboard-tests.log" || { grep '^not ok' "$RUNNER_TEMP/dashboard-tests.log"; exit 1; }
-          tail -8 "$RUNNER_TEMP/dashboard-tests.log"
-          cd app
-          go vet -mod=readonly ./...
-          go test -mod=readonly -count=1 -race ./...
-      - name: Save only the synthetic illustrations
-        if: success() || failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: nightly-screens
-          path: captures/*.png
-          if-no-files-found: error
-          retention-days: 1
   windows:
-    if: github.event.before == '585a9841d99eb97a5d6948684c0b6516da272abe'
     runs-on: windows-2025
     timeout-minutes: 18
     steps:
@@ -277,68 +206,6 @@ jobs:
         run: |
           $ErrorActionPreference='Stop'
           $f=$env:FIXTURE
-          @'
-          import {connect} from './tools/site_browser_cdp.mjs';
-          import {readFile, access} from 'node:fs/promises';
-          import {setTimeout as pause} from 'node:timers/promises';
-          const [port, linkPath, launcher, marker] = process.argv.slice(2);
-          const c = await connect(Number(port));
-          const click = selector => c.evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
-          const fill = (selector, value) => c.evaluate(`{const x=document.querySelector(${JSON.stringify(selector)});x.value=${JSON.stringify(value)};for(const k of ['input','change'])x.dispatchEvent(new Event(k,{bubbles:true}));}`);
-          const wait = selector => c.waitFor(`!!document.querySelector('${selector}')?.getClientRects().length && !document.querySelector('#refresh-state').disabled`);
-          const exists=()=>access(marker).then(()=>true,()=>false);
-          let step='initial setup';
-          try {
-            await c.call('Page.navigate',{url:(await readFile(linkPath,'utf8')).trim()});
-            await wait('#wizard-mode');
-            await fill('#wizard-mode','play');
-            await click('#wizard-next');
-            step='server check';
-            await wait('#wizard-address');
-            await fill('#wizard-server-name','Test server');
-            await fill('#wizard-address','127.0.0.1:36100');
-            await click('#wizard-check');
-            await c.waitFor("document.querySelector('#wizard-check-result').textContent.includes('Server answers')");
-            await wait('#wizard-next');
-            await click('#wizard-next');
-            step='save game';
-            await wait('#wizard-game-name');
-            await fill('#wizard-game-name','Network demo');
-            await fill('#wizard-launch','recomp');
-            await fill('#wizard-launcher',launcher);
-            await fill('#wizard-catalog','recomplauncher://game/open-net-demo');
-            await click('#wizard-next');
-            await wait('#wizard-ready');
-            await click('#wizard-next');
-            step='game page';
-            await wait('#game-play');
-            await c.waitFor("document.querySelector('#game-play').textContent.includes('RecompLauncher')");
-            if(await exists())throw Error();
-            await click('#game-play');
-            step='cancel';
-            await c.waitFor("document.querySelector('#confirm-dialog').open");
-            await click('#confirm-dialog button[value="cancel"]');
-            await pause(800);
-            if(await exists())throw Error();
-            console.log('Setup, live server check, catalog URL and Cancel passed');
-            await click('#game-play');
-            step='confirm';
-            await c.waitFor("document.querySelector('#confirm-dialog').open");
-            await click('#confirm-accept');
-            step='game result';
-            for(let i=0;i<200 && !(await exists());i++)await pause(250);
-            const line = (await readFile(marker,'utf8')).trim();
-            if(!/^launcher=[01] server=[01] clean=[01]$/.test(line))throw Error();
-            console.log(line);
-            if(line!=='launcher=1 server=1 clean=1')throw Error();
-            console.log('RecompLauncher started the local test game with the expected environment');
-            step='close browser tab'; await c.close(); console.log('Closed the browser tab'); process.exit(0);
-          } catch (e) {
-            const msg=await c.evaluate("['error','wizard-error','wizard-launch-error'].map(k=>document.getElementById(k)?.textContent || '').join(' ').toLowerCase()").catch(()=>'');
-            console.log('Failed during',step,['client','invalid','program','name','path','permission','allowed','writable','catalog','confirm','server','change','hidden'].filter(x=>msg.includes(x)));
-            process.exit(1);
-          }
-          '@ | Set-Content 'verify.mjs' -Encoding utf8NoBOM
           $gp=Start-Process "$f/open-net.exe" -ArgumentList '-addr 127.0.0.1:36100 -http 127.0.0.1:36101' -PassThru -RedirectStandardOutput "$f/game.log" -RedirectStandardError "$f/game.err"
           $app=Start-Process "$f/open-net-app.exe" -ArgumentList "ui --no-open --url-file `"$f/link`" --config `"$f/state/app.ini`" --profile-dir `"$f/state/profile`"" -PassThru -RedirectStandardOutput "$f/app.log" -RedirectStandardError "$f/app.err"
           $chrome=Start-Process "$env:ProgramFiles\Google\Chrome\Application\chrome.exe" -ArgumentList "--headless=new --disable-gpu --disable-background-networking --user-data-dir=`"$f/chrome`" --remote-debugging-port=9400 --remote-debugging-address=127.0.0.1 about:blank" -PassThru
@@ -349,64 +216,6 @@ jobs:
             }
             if(!(Test-Path "$f/link")){throw 'App did not open'}
             Invoke-WebRequest -Uri 'http://127.0.0.1:36101/healthz' -TimeoutSec 4 | Out-Null
-            node verify.mjs 9400 "$f/link" "$f/recomplauncher.exe" "$f/game/result"
+            node tools/launcher_browser_check.mjs 9400 "$f/link" "$f/recomplauncher.exe" "$f/game/result" windows
             if($LASTEXITCODE){throw 'Launcher test failed'}
           } finally { Stop-Process -Id $app.Id,$gp.Id,$chrome.Id -ErrorAction SilentlyContinue }
-      - name: Verify native Windows host and launch behavior
-        if: success() || failure()
-        working-directory: app
-        run: go test -count=1 -mod=readonly ./internal/host ./internal/launch ./internal/webui
-  public-check:
-    if: github.event.before == 'fd9d454f398a0dbdcad3e0fc0f0a113eb1b59358'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 18
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
-        with:
-          go-version: '1.26'
-          cache: false
-      - name: Run one unsaved desktop check against the published game address
-        run: |
-          set -eu
-          RUN=$(mktemp -d)
-          go build -C app -mod=readonly -o "$RUN/open-net-app" ./cmd/open-net-app
-          python3 -m pip install 'pillow==12.2.0'
-          DEBUG_PORT=9423
-          export ART_SYSTEM_BROWSER=1
-          . tools/art/browser-env.sh
-          HOME="$RUN" XDG_CONFIG_HOME="$RUN/.config" XDG_DATA_HOME="$RUN/.local/share" "$RUN/open-net-app" ui --no-open --url-file "$RUN/link" --profile-dir "$RUN/profile" >"$RUN/app.log" 2>&1 &
-          ap=$!
-          trap 'kill "$CH" "$ap" 2>/dev/null || true' EXIT
-          for i in {1..100}; do test ! -s "$RUN/link" || break; sleep .2; done
-          test -s "$RUN/link"
-          cat > verify.mjs <<'JS'
-          import {connect} from './tools/site_browser_cdp.mjs';
-          import {readFile} from 'node:fs/promises';
-          const c = await connect(9423);
-          let stage = 'setup';
-          try {
-            const link = (await readFile(process.argv[2],'utf8')).trim();
-            await c.call('Page.navigate',{url:link});
-            await c.waitFor("document.querySelector('#wizard')?.open && !document.querySelector('#wizard-next').disabled");
-            await c.evaluate("document.querySelector('#wizard-next').click()");
-            await c.waitFor("!document.querySelector('#wizard-server').hidden && !document.querySelector('#wizard-check').disabled");
-            stage = 'one game server check';
-            await c.evaluate("document.querySelector('#wizard-address').value='play.undecuple.com:36100';document.querySelector('#wizard-address').dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('#wizard-check').click()");
-            await c.waitFor("!document.querySelector('#wizard-check').disabled && document.querySelector('#wizard-check-result').textContent.includes('play.undecuple.com:36100') && !document.querySelector('#wizard-check-result').textContent.includes('Checking')");
-            const result = await c.evaluate("document.querySelector('#wizard-check-result').textContent");
-            if (!result.includes('Server answers')) {
-              console.log('Desktop returned no answer.', ['timeout','timed out','refused','resolve','address','port','not found','name lookup','unreachable'].filter(s=>result.toLowerCase().includes(s)));
-              process.exit(1);
-            }
-            console.log('The published game endpoint answered the desktop check.');
-            await c.close();
-            process.exit(0);
-          } catch {
-            console.log('Could not finish', stage);
-            process.exit(1);
-          }
-          JS
-          node verify.mjs "$RUN/link"

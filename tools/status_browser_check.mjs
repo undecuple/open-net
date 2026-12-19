@@ -45,18 +45,18 @@ try {
   ok(await evaluate("document.title === 'open-net · server status'"), 'updated title');
   ok(await evaluate("document.querySelector('#rooms-body').textContent.includes('alice')"), 'real loopback room is rendered');
   ok(await evaluate("document.querySelector('#boards-body').textContent.includes('100')"), 'real loopback score is rendered');
-  ok(await evaluate("document.querySelector('#boards-panel').hidden"), 'rooms tab starts selected');
+  ok(await evaluate("!document.querySelector('#boards-panel').hidden && !document.querySelector('#rooms-panel').hidden"), 'Overview opens with both tables');
   ok(await fits(), 'desktop fits');
-  ok(await evaluate("document.querySelector('#host-view').hidden"), 'Play hides operator counters');
-  await click('button[data-role="host"]');
-  ok(await evaluate("!document.querySelector('#host-view').hidden && document.querySelector('#status-tabs').hidden"), 'Host focuses real server observation');
-  ok(await evaluate("document.querySelector('#host-view').textContent.includes('read-only') || document.querySelector('#host-view').textContent.includes('administrative')"), 'Host grants no administration');
+  ok(await evaluate("!document.querySelector('[data-role]') && document.querySelectorAll('[role=tab]').length === 4"), 'one navigation list without player or operator modes');
+  await click('#details-tab');
+  await c.waitFor("document.querySelector('#host-metrics').textContent.includes('Connection limit')");
+  ok(await evaluate("!document.querySelector('#details-view').hidden && document.querySelector('#overview-view').hidden"), 'Server details shows the live counters');
+  ok(await evaluate("document.querySelector('#rooms-panel').hidden && document.querySelector('#boards-panel').hidden"), 'Server details keeps both public tables out of view');
+  await click('#overview-tab');
+  ok(await evaluate("document.querySelectorAll('#overview-view .table-scroll').length === 2"), 'returning to Overview restores both tables');
+  await evaluate("localStorage.setItem('open-net-status-role-v1','host')");
   await navigate();
-  ok(await evaluate("document.querySelector('button[data-role=host]').getAttribute('aria-pressed')==='true'"), 'Host view preference survives reload');
-  await click('button[data-role="both"]');
-  ok(await evaluate("!document.querySelector('#host-view').hidden && !document.querySelector('#status-tabs').hidden"), 'Both shows player views and host counters');
-  await click('button[data-role="play"]');
-
+  ok(await evaluate("document.querySelector('#overview-tab').getAttribute('aria-selected')==='true'"), 'a stale preference cannot hide the tables');
   await contrast();
   await screenshot('desktop-dark.png');
   const readmeFrame = await framing.prepareStatusScreenshot({evaluate, viewport});
@@ -72,7 +72,7 @@ try {
   await c.key('ArrowUp');
   ok(await evaluate("document.activeElement.id === 'overview-tab'"), 'Up returns to Overview');
   await c.key('ArrowLeft');
-  ok(await evaluate("document.activeElement.id === 'boards-tab' && !document.querySelector('#boards-view').hidden"), 'tab keys wrap from Overview to Leaderboards');
+  ok(await evaluate("document.activeElement.id === 'details-tab' && !document.querySelector('#details-view').hidden"), 'tab keys wrap from Overview to Server details');
   await c.key('Home');
   ok(await evaluate("document.activeElement.id === 'overview-tab' && !document.querySelector('#overview-view').hidden"), 'Home selects Overview');
   await click('#rooms-tab');

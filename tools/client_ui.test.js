@@ -1373,7 +1373,7 @@ test('filterRooms is pure and the filter row is outside the play form', () => {
 
 test('Home has a Check button and a Stop host button that reuse the Play and Host handlers', () => {
   const root = path.join(__dirname, '../app/internal/webui/assets'), html = fs.readFileSync(path.join(root, 'index.html'), 'utf8'), js = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
-  assert.match(html, /<button type="button" id="overview-check" data-mutates>Check<\/button>/);
+  assert.match(html, /<button type="button" id="overview-check" data-mutates>Check server<\/button>/);
   assert.match(html, /<button type="button" id="overview-host-stop" data-mutates hidden>Stop host<\/button>/);
   assert.match(js, /submit\('play-form', playCheck\);/);
   const handler = js.slice(js.indexOf("$('overview-check').addEventListener"));
@@ -2743,8 +2743,7 @@ test('save, edit and play a RecompLauncher game through the checked Play route, 
   assert.equal(saved.title_id, 'GAME01');
   assert.equal(saved.allow_shared, false);
   assert.equal($('game-play').textContent, 'Play via RecompLauncher');
-  assert.match($('game-launch-note').textContent, /quit RecompLauncher completely/i);
-  assert.match($('game-launch-note').textContent, /Launch Options/);
+  assert.match($('game-launch-note').textContent, /Check the saved server/);
   await click('game-rl');
   assert.equal($('rl-launch').getAttribute('href'), 'recomplauncher://launch/catalog-id--edition');
   await click('rl-close');
@@ -2911,4 +2910,37 @@ test('a response never steals focus back from the next control', async () => {
   $('game-details-toggle').focus();
   await settled();
   assert.equal(document.activeElement, $('game-details-toggle'));
+});
+
+test('Home opens a saved game without checking or launching it, and hides hosting for players', () => {
+  const {$, page, state, calls} = gameHarness();
+  page('home').click();
+  assert.ok(page('host').hidden);
+  assert.ok($('home-games').children.length > 0 && $('home-games').children.length <= 3);
+  $('home-games').firstChild.click();
+  assert.equal($('game-heading-name').textContent, state.games.entries[0].name);
+  assert.ok(!$('page-game').hidden);
+  assert.deepEqual(calls, []);
+});
+
+test('restart is a separate choice, cancellation sends nothing and acceptance stays on the selected game', async () => {
+  const {$, app, state, game, click} = gameHarness();
+  game.program = '/games/RecompLauncher'; game.args = ['--play', 'demo'];
+  app.render(state);
+  const requests = [];
+  app.api.post = (url, body) => {
+    assert.equal(url, '/api/games/play');
+    requests.push(body);
+    return body.restart ? state : {restart: 'one-use'};
+  };
+  $('game-play').click(); await settled();
+  assert.equal($('confirm-accept').textContent, 'Restart and play');
+  assert.ok($('confirm-description').textContent.includes(game.server));
+  $('confirm-dialog').querySelector('[value="cancel"]').click(); await settled();
+  assert.equal(requests.length, 1);
+  $('game-play').click(); await settled();
+  $('confirm-accept').click(); await settled();
+  assert.equal(requests.length, 3);
+  assert.deepEqual(requests[2], {...requests[1], restart: 'one-use'});
+  assert.equal($('page-game').hidden, false);
 });

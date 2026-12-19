@@ -72,11 +72,17 @@
 
       <div class="pages" id="pages" tabindex="-1">
         <section id="page-home" class="page" aria-labelledby="home-title">
-          <div class="page-heading"><div><p class="eyebrow">Workspace · <span id="workspace-badge">Local</span></p><h1 id="home-title">Home</h1></div><button type="button" id="home-projects" data-personal>Companion projects</button></div>
-          <p class="lede" data-personal>Choose a game under Games or check a server before you play.</p>
+          <div class="page-heading"><div><p class="eyebrow"><span id="workspace-badge">Local</span></p><h1 id="home-title">Home</h1></div><button type="button" id="home-projects" data-personal>Companion projects</button></div>
+          <section class="home-library" aria-labelledby="home-library-title" data-personal>
+            <div class="panel-heading"><h2 id="home-library-title">My games</h2>
+              <button type="button" id="home-add-game">+ Add game</button></div>
+            <p class="muted" id="home-empty">Add a game and choose the server you want to use with it.</p>
+            <div id="home-games"></div>
+            <button type="button" id="home-all-games" hidden>View all games</button>
+          </section>
           <div class="overview-grid">
-            <article class="panel" data-personal><div class="panel-heading"><h2>Play</h2><span class="tag" id="overview-play-tag">Not checked</span></div><p class="large-value break" id="overview-target">No server selected</p><p class="muted" id="overview-play-note">Choose a target and check it explicitly.</p><p class="muted" id="overview-now-playing">Not checked</p><div class="actions"><button type="button" data-page="play" class="primary">Open Play</button><button type="button" id="overview-check" data-mutates>Check</button></div></article>
-            <article class="panel" data-host><div class="panel-heading"><h2>Your server</h2><span class="tag" id="overview-host-tag">Stopped</span></div><p class="large-value break" id="overview-host-address">Not configured</p><p class="muted" id="overview-host-note">Only servers started by this app can be stopped here.</p><div class="actions"><button type="button" data-page="host">Manage server</button><button type="button" id="overview-host-stop" data-mutates hidden>Stop host</button></div></article>
+            <article class="panel" data-personal><div class="panel-heading"><h2>Server check</h2><span class="tag" id="overview-play-tag">Not checked</span></div><p class="large-value break" id="overview-target">No server selected</p><p class="muted" id="overview-play-note">Choose a target and check it explicitly.</p><p class="muted" id="overview-now-playing">Not checked</p><div class="actions"><button type="button" id="overview-check" data-mutates>Check server</button><button type="button" data-page="play">Change address</button></div></article>
+            <article class="panel" data-host><div class="panel-heading"><h2>Hosting on this computer</h2><span class="tag" id="overview-host-tag">Stopped</span></div><p class="large-value break" id="overview-host-address">Not configured</p><p class="muted" id="overview-host-note">Only servers started by this app can be stopped here.</p><div class="actions"><button type="button" data-page="host">Manage server</button><button type="button" id="overview-host-stop" data-mutates hidden>Stop host</button></div></article>
           </div>
           <div class="overview-list" data-personal>
             <article>
@@ -92,7 +98,7 @@
 
         <section id="page-play" class="page" aria-labelledby="play-title" hidden>
           <div class="page-heading"><h1 id="play-title">Play / connect</h1><span class="badge" id="play-badge">Not checked</span></div>
-          <p class="lede">Check a server and browse its rooms. Your game connects using its own settings.</p>
+          <p class="lede">Check an address and browse public rooms. Open a saved game to play on its own server.</p>
           <div class="actions"><button type="button" id="play-ap">Use Archipelago</button><button type="button" id="play-projects">Companion projects</button></div>
           <p class="callout server-notice" id="play-server-notice" role="status" hidden></p>
           <div id="play-link-slot"><div class="panel" id="play-join" aria-labelledby="play-join-title" hidden><h2 id="play-join-title" tabindex="-1">Join a room from a link</h2>
@@ -172,7 +178,7 @@
               <label>RecompLauncher catalog ID<input id="game-catalog" autocomplete="off" spellcheck="false" placeholder="example-port" aria-describedby="game-catalog-help game-launch-error"></label>
               <p class="launch-error" id="game-launch-error"></p>
               <p class="muted" id="game-catalog-help">Use the ID after --play in the launcher shortcut or paste a recomplauncher://game/ link. A collection uses parent--game. This is separate from the online title ID.</p>
-              <p class="muted">Play asks the launcher to start the installed game. Set the server in the game or RecompLauncher’s Launch Options too if the launcher is already running.</p>
+              <p class="muted">On Linux, Play asks before restarting an open RecompLauncher. Saved Launch Options can override the game server.</p>
             </div>
             <fieldset id="game-args-box"><legend>Optional arguments for the program, one per box, passed exactly as typed</legend><div id="game-args" class="actions"></div><p class="muted" id="game-args-none">No arguments.</p><div class="actions"><button type="button" id="game-args-add">Add an argument</button></div></fieldset>
             <label class="checkbox"><input id="game-allow-shared" type="checkbox" aria-describedby="game-allow-shared-note">Allow this program even though other users can change it or its folders</label><p class="muted" id="game-allow-shared-note">Only for a program the app refuses because others can change it, such as on a shared NTFS or exFAT drive, in a group-writable home folder or in /Applications on a Mac. Anyone who can change the program or its folders can then decide what Play runs. Windows has no such check, so there it lifts nothing; it is still saved, and turning it on or off asks you to confirm the program again.</p>
@@ -367,11 +373,11 @@
           <div class="page-heading"><h1 id="settings-title">Settings</h1><span class="badge" id="settings-dirty">Saved</span></div>
           <div class="panel"><h2>Workspace</h2>
             <div class="role-switch" role="group" aria-label="Workspace">
-              <button type="button" data-role="play" data-mutates>Play <span>connect</span></button>
-              <button type="button" data-role="host" data-mutates>Host</button>
-              <button type="button" data-role="both" data-mutates>Both</button>
+              <button type="button" data-role="play" data-mutates>Play only</button>
+              <button type="button" data-role="host" data-mutates>Host only</button>
+              <button type="button" data-role="both" data-mutates>Play and host</button>
             </div>
-            <p class="muted">Your saved games and addresses stay here. Switching to Play asks before stopping a server you’re hosting.</p>
+            <p class="muted">Choose Play only to hide hosting tools. If you’re hosting, the app asks before stopping your server. Your games and saved servers stay here.</p>
             <button type="button" id="settings-wizard" data-mutates>Run the setup wizard again</button>
           </div>
           <form id="settings-form">
@@ -508,10 +514,10 @@
   <p class="eyebrow">Set up open-net</p>
   <h2 id="wizard-title" tabindex="-1" autofocus></h2>
   <div id="wizard-choice">
-    <label>Workspace<select id="wizard-mode">
-      <option value="play">Play games online</option><option value="host">Run a server for friends</option><option value="both">Both</option>
+    <label>Use this computer to<select id="wizard-mode">
+      <option value="play">Play games online</option><option value="host">Run a server for friends</option><option value="both">Play and host on this computer</option>
     </select></label>
-    <p>Next saves your workspace without starting a game or server. Skip keeps your current choice, or selects Play on first run. You can change it in Settings.</p>
+    <p>Choose Play games online to join friends. Hosting is optional. You can change this later in Settings.</p>
     <div class="actions"><button type="button" id="wizard-ap">Use Archipelago</button><button type="button" id="wizard-projects">Companion projects</button></div>
   </div>
   <div id="wizard-server" hidden>
@@ -538,7 +544,7 @@
               <label>RecompLauncher catalog ID<input id="wizard-catalog" autocomplete="off" spellcheck="false" placeholder="example-port" aria-describedby="wizard-catalog-help wizard-launch-error"></label>
               <p class="launch-error" id="wizard-launch-error"></p>
               <p class="muted" id="wizard-catalog-help">Use the ID after --play in the launcher shortcut or paste a recomplauncher://game/ link. A collection uses parent--game. This is separate from the online title ID.</p>
-              <p class="muted">Play asks the launcher to start the installed game. Set the server in the game or RecompLauncher’s Launch Options too if the launcher is already running.</p>
+              <p class="muted">On Linux, Play asks before restarting an open RecompLauncher. Saved Launch Options can override the game server.</p>
             </div>
     <label id="wizard-direct">Program (full path)<input id="wizard-program" maxlength="4096" autocomplete="off" spellcheck="false"></label>
     <p>Choose a program you trust. Next checks the file and saves your game. Play asks before the first start.</p>

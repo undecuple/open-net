@@ -111,7 +111,7 @@ to compare with the checkout without replacing images. Use system-browser captur
 
 The [nightly UI check](../.github/workflows/nightly-ui.yml) checks the image inventory, regenerates the artwork
 and compares both screenshot runs with the committed files. If the comparison fails, review the `verified-screens`
-artifact against the change. Check the selected theme and view in light and dark modes. On the game and server
+artifact against the change. Check the selected theme and each status tab in light and dark modes. On the game and server
 pages, press Enter on **Check server**. Focus should stay there unless you move it during the request.
 
 ## Tests to run

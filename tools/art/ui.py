@@ -32,6 +32,8 @@ PATHS = {
     "refresh": "M20 10a8 8 0 1 0-1 7M20 4V10H14",
 }
 
+PATHS["metrics"] = PATHS["host"]
+
 
 def mark(colours=None, size=TILE):
     """The same triangle and three rings in a themed header or a standalone SVG."""
