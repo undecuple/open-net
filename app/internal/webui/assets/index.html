@@ -263,16 +263,17 @@
           <div class="page-heading"><h1 id="game-heading" tabindex="-1"><span id="game-letter" class="nav-letter" aria-hidden="true"></span><span id="game-heading-name"></span></h1></div>
           <div id="game-link-slot"></div>
           <div class="panel game-session">
-            <div class="game-start">
+            <div id="game-start" class="game-start">
               <button type="button" class="primary" id="game-play" data-mutates>Play</button>
+              <button type="button" class="primary" id="game-recover" aria-describedby="game-status" data-mutates hidden>Add server</button>
               <p id="game-launch-note" class="muted" hidden></p>
             </div>
-            <div class="game-connection">
+            <div id="game-connection" class="game-connection">
               <div>
                 <label>Saved server<select id="game-pick" aria-describedby="game-pick-note" data-mutates></select></label>
-                <p class="muted" id="game-pick-note"><span id="game-endpoint"></span>Saved automatically for this game.</p>
+                <p class="muted" id="game-pick-note"><span id="game-endpoint"></span><span id="game-pick-help">Saved automatically for this game.</span></p>
               </div>
-              <div class="actions game-status-row">
+              <div id="game-status-row" class="actions game-status-row">
                 <span id="game-status" role="status" aria-live="polite"></span>
                 <span class="muted" id="game-age"></span>
                 <button type="button" id="game-check" data-mutates>Check server</button>
@@ -311,7 +312,7 @@
             </div>
           </div>
           <div class="panel">
-            <div class="panel-heading"><h2>Rooms for this game</h2><button type="button" id="game-there" hidden data-mutates>Play there</button></div>
+            <div class="panel-heading"><h2>Rooms for this game</h2><button type="button" id="game-there" hidden data-mutates>Set as default server</button></div>
             <div class="form-grid" id="game-room-filter" hidden>
               <label>Filter by room<input type="search" id="game-room-text" maxlength="64" autocomplete="off"></label>
               <label class="checkbox"><input type="checkbox" id="game-room-free">Has free slots</label>

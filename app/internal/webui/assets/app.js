@@ -99,12 +99,22 @@
   }
   function linkedRoomWords(room) { return 'Showing room ' + room + ' from a link.'; }
   function linkedRoomPendingWords(room) { return 'Room ' + room + ' will be shown after Save & check server.'; }
-  // Whether the room a link set can be shown: 'none' without one; 'ready' once the last check was of the link's server and
-  // finished after the link arrived (since, in ms); 'pending' before that, so an earlier check of another server is never
-  // filtered and shown as if it were the link's room.
+  // Title IDs match without regard to letter case; servers report them in upper case.
+  const titleKey = value => String(value || '').trim().replace(/[a-z]+/g, m => m.toUpperCase());
+  // Empty scope means all titles. Older responses without a scope can only prove a match with a row.
+  function coversTitle(scope, rows, wanted) {
+    return !wanted || scope === '' || (typeof scope === 'string'
+      ? titleKey(scope) === wanted : rows?.some(r => titleKey(r.title) === wanted));
+  }
   function linkedRoomState(play, offer, room, since) {
     if (!room || !offer) return 'none';
-    return play && play.address === offer.server && Number(play.checked_at) >= since ? 'ready' : 'pending';
+    return play?.status === 'reachable' && play.address === offer.server && play.checked_at >= since &&
+      (play.titled || play.source === 'status_page') && coversTitle(play.query_title, play.rooms, titleKey(offer.title))
+      ? 'ready' : 'pending';
+  }
+  function linkedResult(room, rows, partial) {
+    if (rows.length) return linkedRoomWords(room);
+    return 'Room ' + room + (partial ? ' is missing from this partial list.' : ' is not listed for this game.');
   }
   // The connection doctor checks the saved game server, so it waits while the Play boxes hold unsaved edits.
   function doctorGate(dirty) { return dirty ? 'Save & check the server first; the doctor checks the saved game server.' : ''; }
@@ -619,9 +629,9 @@
     $('overview-check').disabled = blocked;
     if (currentPage === 'game') {
       const game = activeGame(), missing = !gameServer(game);
-      $('game-play').disabled = blocked || (missing && !!game?.program);
+      $('game-play').disabled = blocked || missing;
       $('doctor-run').disabled = $('game-check').disabled = $('game-fill-play').disabled = blocked || missing;
-      $('game-pick').disabled = blocked || editingHere();
+      $('game-pick').disabled = blocked || editingHere() || !savedServers().entries.length || (missing && editingGame === game?.name);
       $('game-list').disabled = blocked || missing || editingHere();
     } else if (currentPage === 'server') {
       $('doctor-run').disabled = blocked || !activeServer();
@@ -738,10 +748,7 @@
     show('server-preview', add);
     if (!add) show('preview-result', false);
     show('server-edit-cancel', add || !!editingServer || !$('servers-link-note').hidden);
-    const joinGame = page === 'game' && joinOffer && activeGame().title_id === joinOffer.title;
-    // The link's Play is the only start button until Dismiss. It has its
-    // own delay, destination, room number and server validation.
-    show('game-play', !joinGame);
+    const joinGame = page === 'game' && gameHasInvite(activeGame());
     place('play-join', joinGame ? 'game-link-slot' : 'play-link-slot');
     placeLan();
   }
@@ -1009,16 +1016,23 @@
     const all = state.play.rooms || [], text_ = $('rooms-filter-text').value, free = $('rooms-filter-free').checked;
     // Until the link's server has been checked the table is left empty with a line saying so, never the previous server's rooms.
     const linked = linkedRoomState(state.play, joinOffer, linkedRoom, joinAt), pending = linked === 'pending';
-    const shown = pending ? [] : filterRooms(all, text_, free, linkedRoom), filtering = !!text_.trim() || free || !!linkedRoom;
-    text('rooms-linked-note', pending ? linkedRoomPendingWords(linkedRoom) : linked === 'ready' ? linkedRoomWords(linkedRoom) : ''); show('rooms-linked', linked !== 'none');
-    tableRows('rooms-body', shown, 4, pending ? linkedRoomPendingWords(linkedRoom) : all.length && filtering ? 'No rooms match this filter.' : 'No room snapshot. Check a server to load its public rooms.', r => [r.id, r.title + buildWords(r.compat_key), r.current + '/' + r.max, memberList('span', r)]);
+    const matches = linked === 'ready' ? all.filter(r => titleKey(r.title) === joinOffer.title && String(r.id) === linkedRoom) : [];
+    const shown = filterRooms(linked === 'none' ? all : matches, text_, free);
+    const filtering = !!text_.trim() || free || !!linkedRoom;
+    const note = pending ? linkedRoomPendingWords(linkedRoom) : linked === 'ready' ? linkedResult(linkedRoom, matches, state.play.more) : '';
+    text('rooms-linked-note', note); show('rooms-linked', linked !== 'none');
+    const empty = pending || (linkedRoom && !matches.length) ? note : all.length && filtering ? 'No rooms match this filter.' : 'No room snapshot. Check a server to load its public rooms.';
+    tableRows('rooms-body', shown, 4, empty, r => [r.id, r.title + buildWords(r.compat_key), r.current + '/' + r.max, memberList('span', r)]);
     text('rooms-filter-note', filtering && all.length && !pending ? 'Showing ' + shown.length + ' of ' + all.length : '');
   }
   // The watched servers list is rebuilt when a feed changes (a room's age changes on every poll), so open Members and the
   // focused control are carried over by key: a keyboard or screen-reader user keeps their place.
   let partnersKey = '', partnerDetails = new Map(), partnerFocus = new Map();
-  // Title IDs match without regard to letter case; servers report them in upper case.
-  const titleKey = value => String(value || '').trim().replace(/[a-z]+/g, m => m.toUpperCase());
+  // Names can be truncated, so use the occupancy reported for each room.
+  const reportedCount = n => Number.isSafeInteger(n) && n >= 0;
+  const occupiedRoom = room => reportedCount(room.current) && room.current > 0;
+  const roomOccupancy = room => reportedCount(room.current) ? room.current + ' of ' + room.max + (room.max === 1 ? ' player' : ' players') : 'Player count unavailable';
+  const memberSummary = room => room.members.length < room.current ? 'Members (' + room.members.length + ' of ' + room.current + ' shown)' : 'Members';
   function renderPartners() {
     const feeds = state.partners || [];
     show('watched-servers', feeds.length > 0);
@@ -1036,8 +1050,7 @@
     let focused = '';
     for (const [focusKey, element] of partnerFocus) if (element === document.activeElement) focused = focusKey;
     const list = document.createDocumentFragment(), detailsByRoom = new Map(), focusable = new Map();
-    const playerCount = n => n + (n === 1 ? ' player' : ' players');
-    const roomPlayers = room => room.current ?? room.members?.length ?? 0;
+    const count = (n, label) => n + ' ' + label + (n === 1 ? '' : 's');
     for (const [i, feed] of feeds.entries()) {
       const stale = feed.status === 'out_of_date';
       const status = stale ? '◐ Out of date · ' + ages[i] : feed.status === 'unavailable' ? '✕ Not available' : statusWord(feed.status);
@@ -1046,18 +1059,21 @@
       heading.append(node('h3', feed.name, 'break'), node('span', status, stale ? 'tone-warn' : statusTone(feed.status)));
       section.append(heading);
       if (feed.status === 'reachable' || stale) {
-        const rooms = feed.rooms || [];
-        const gameCount = rooms.length + (rooms.length === 1 ? ' game' : ' games');
-        section.append(node('p', gameCount + ' being played, ' + playerCount(feed.clients)));
+        const listed = Array.isArray(feed.rooms), rooms = listed ? feed.rooms : [];
+        const roomCount = listed ? count(rooms.length, 'public room') + (feed.more ? ' shown (partial list)' : '') : 'Room list unavailable';
+        const clients = reportedCount(feed.clients) ? count(feed.clients, 'connected client') : 'Client count unavailable';
+        section.append(node('p', (stale ? 'Last check · ' : '') + roomCount + ' · ' + clients));
         // Only rooms with players count, and never for the server that already is the Play target.
         const isTarget = (feed.server || '') === target[0] && (feed.status_url || '') === target[1];
-        const matching = isTarget ? [] : rooms.filter(room => roomPlayers(room) > 0 && titleKey(room.title) && (titleKey(room.title) === playTitle || names.has(titleKey(room.title))));
+        const matching = isTarget ? [] : rooms.filter(room => occupiedRoom(room) && titleKey(room.title) && (titleKey(room.title) === playTitle || names.has(titleKey(room.title))));
         if (matching.length) {
-          const count = matching.reduce((total, room) => total + roomPlayers(room), 0);
-          const hint = node('div', undefined, 'actions'), play = serverButton('Play there', feed, useServer);
-          play.setAttribute('aria-label', 'Play there: ' + clean(feed.name));
-          focusable.set(JSON.stringify(['play', feed.server, feed.status_url]), play);
-          hint.append(node('span', 'Also ' + playerCount(count) + ' on ' + feed.name + '.', 'break'), play);
+          // One player can occupy a slot in several rooms.
+          const slots = matching.reduce((total, room) => total + room.current, 0);
+          const match = count(matching.length, 'matching room') + ' · ' + count(slots, matching.length === 1 ? 'player' : 'occupied slot');
+          const hint = node('div', undefined, 'actions'), button = serverButton('Set as default server', feed, useServer);
+          button.setAttribute('aria-label', button.textContent + ', ' + clean(feed.name));
+          focusable.set(JSON.stringify(['default', feed.server, feed.status_url]), button);
+          hint.append(node('span', match, 'break'), button);
           section.append(hint);
         }
         const rows = node('ul', undefined, stale ? 'watched-rooms watched-rooms-stale' : 'watched-rooms');
@@ -1065,12 +1081,12 @@
           const row = node('li'), label = names.get(titleKey(room.title)) || room.label;
           const game = label && label !== room.title ? node('span', label) : node('small', room.title || 'Unknown game', 'muted');
           const info = node('div', undefined, 'watched-room-info');
-          info.append(game, node('span', roomPlayers(room) + ' of ' + room.max + ' players'));
+          info.append(game, node('span', 'Room ' + room.id, 'muted'), node('span', roomOccupancy(room)));
           if (buildWords(room.compat_key)) info.append(node('span', buildWords(room.compat_key).slice(3), 'muted'));
           if (room.age) info.append(node('span', room.age, 'muted'));
           row.append(info);
           if (room.members?.length) {
-            const details = node('details'), roomKey = JSON.stringify([feed.server, feed.status_url, room.id]), summary = node('summary', 'Members');
+            const details = node('details'), roomKey = JSON.stringify([feed.server, feed.status_url, room.id]), summary = node('summary', memberSummary(room));
             details.open = partnerDetails.get(roomKey)?.open === true;
             details.append(summary, memberList('p', room, 'break'));
             detailsByRoom.set(roomKey, details);
@@ -1080,7 +1096,6 @@
           rows.append(row);
         }
         if (rooms.length) section.append(rows);
-        if (feed.more) section.append(node('p', 'and more', 'muted'));
       }
       list.append(section);
     }
@@ -1800,7 +1815,8 @@
   // Dismiss puts the Play boxes back to the saved server and status URL, and the title box back to what it held before the
   // link, so no press of Enter afterwards saves or contacts the link's server once its panel is gone.
   function dismissJoin() {
-    joinOffer = null; linkedRoom = ''; renderJoinPlay(); show('game-play', true);
+    joinOffer = null; linkedRoom = ''; renderJoinPlay();
+    if (currentPage === 'game') renderGamePage();
     $('play-server').value = state.settings.server || ''; $('play-status-url').value = state.settings.status_url || ''; $('play-title-id').value = joinTitleBefore;
     playDirty = false; syncPicked(); renderRooms(); renderPartners(); renderJoin(); controls();
     focusPage();
@@ -1982,9 +1998,13 @@
   // Restore it only if the user has not moved on while waiting for the result.
   async function checkInPlace(id, check) {
     const button = $(id), focused = document.activeElement === button, page = currentPage;
+    const playing = id === 'game-play', name = playing && gameName;
     await action(check);
-    if (focused && page === currentPage && document.activeElement === document.body && !button.disabled) {
-      button.focus({preventScroll: true});
+    if (!focused || page !== currentPage || button.disabled || (playing && gameName !== name)) return;
+    const dialog = $('confirm-dialog');
+    if (document.activeElement === document.body ||
+        (playing && !dialog.open && dialog.contains(document.activeElement))) {
+      button.focus({preventScroll: !playing});
     }
   }
   function checkCurrentServer() {
@@ -2035,13 +2055,15 @@
     restoreGameForm();
     text('game-save', 'Add game'); show('game-edit-cancel', false);
   }
-  function editGame(e, program = false) {
+  function editGame(e, focus = true) {
     editingGame = e.name;
+    $('game-new-address').value = '';
     show('game-new-box', false);
     const entries = savedServers().entries || [], index = entries.findIndex(s => s.server === e.server && (s.status_url || '') === (e.status_url || ''));
     $('game-name').value = e.name; $('game-server').value = index >= 0 ? String(index) : ''; $('game-player').value = e.player_name || ''; $('game-title-id').value = e.title_id || '';
     gameLaunch.load(e); $('game-allow-shared').checked = e.allow_shared === true;
-    text('game-save', 'Save changes'); show('game-edit-cancel', true); $(program ? 'game-program' : 'game-name').focus();
+    text('game-save', 'Save changes'); show('game-edit-cancel', true);
+    if (focus) $('game-name').focus();
     return null;
   }
   // Play from the game page or the Games table: the game's own saved server and title ID, no room. The app shows the full program path and
@@ -2106,13 +2128,14 @@
       if (e.program) name.append(node('br'), node('small', 'Starts ' + e.program + (e.allow_shared ? ' (other users may be able to change it)' : ''), 'muted'));
       if (e.server_name) { server.append(node('br'), node('span', e.server, 'muted')); }
       const buttons = node('span', undefined, 'actions');
-      if (e.program) {
+      if (e.program && e.server_name) {
         const via = savedLauncher(e) ? ' via RecompLauncher' : '';
         const play = gameButton('Play' + via, e, playGame);
         play.setAttribute('aria-label', 'Play ' + clean(e.name) + via); buttons.append(play);
       }
       const edit = gameButton('Edit', e, editGame); edit.setAttribute('aria-label', 'Edit ' + clean(e.name));
-      buttons.append(gameButton('Use', e, useGame), edit, gameButton('Remove', e, removeGame));
+      if (e.server_name) buttons.append(gameButton('Use', e, useGame));
+      buttons.append(edit, gameButton('Remove', e, removeGame));
       return [name, server, e.player_name || 'App setting', buttons];
     });
     for (const [index, row] of [...$('games-body').rows].entries()) {
@@ -2142,6 +2165,7 @@
   // both addresses, even when two rows have the same name or game address.
   let gameName = '', gameTrophiesKey = '';
   const activeGame = () => savedGames().entries.find(g => g.name === gameName);
+  const gameHasInvite = game => joinOffer && game?.title_id === joinOffer.title;
   const gameServer = game => game && savedServers().entries.find(s => sameTarget(s, game.server, game.status_url || ''));
   const editingHere = () => $('game-editor').contains($('games-form'));
   function gameDetails(open) {
@@ -2172,17 +2196,25 @@
     navigate('game', true, button);
   }
   // Edit the same form on either page. Leaving the game returns any draft to Play.
-  async function editHere(program) {
+  async function editHere(focus = 'game-name') {
     const game = activeGame();
     if (editingGame !== game.name && (editingGame || gameLaunch.dirty() || $('game-name').value || $('game-program').value || $('game-server').value ||
-        $('game-player').value || $('game-title-id').value || argValues().length || $('game-allow-shared').checked)) {
+        $('game-new-address').value || $('game-player').value || $('game-title-id').value || argValues().length || $('game-allow-shared').checked)) {
       if (!await confirm('Discard this edit?', 'Editing this game replaces the unfinished Games form on Play.', 'Discard edit')) return;
     }
     gameDetails(true);
     show('game-saved-details', false);
-    $('game-editor').append($('games-form'));
-    if (editingGame !== game.name) editGame(game, program);
-    else $(program ? 'game-program' : 'game-name').focus();
+    place('games-form', 'game-editor');
+    if (editingGame !== game.name) editGame(game, false);
+    if (focus === 'game-server') {
+      const choice = $('game-server');
+      if (!savedServers().entries.length) choice.value = 'new';
+      if (choice.value === 'new') {
+        show('game-new-box', true);
+        focus = 'game-new-address';
+      }
+    }
+    $(focus).focus();
   }
   function fillChoices(select, choices, prompt, value) {
     const key = JSON.stringify([choices, prompt]);
@@ -2213,6 +2245,30 @@
     trophyRows('game-trophies', title);
   }
   const roomViews = new Map();
+  // A subsequent check of another game replaces the saved result. Remember a
+  // definitive empty answer only while it can mask an older watched room.
+  // Keys disappear with the feed or its rows. No player data is retained.
+  const roomKey = (server, title) => JSON.stringify([server.server, server.status_url || '', title]);
+  let clearedRooms = new Map();
+  function rememberEmptyChecks() {
+    const next = new Map();
+    for (const feed of state.partners || []) {
+      const here = e => sameTarget(e, feed.server, feed.status_url || '');
+      const check = savedServers().entries.find(here)?.check;
+      const play = here(state.settings) && state.play.address === feed.server ? state.play : null;
+      for (const title of new Set((feed.rooms || []).map(r => titleKey(r.title)))) {
+        if (!title) continue;
+        const key = roomKey(feed, title);
+        let at = clearedRooms.get(key) || 0;
+        if (check?.status === 'reachable' && !check.no_room_list && check.rooms === 0 &&
+            coversTitle(check.query_title, check.room_list, title)) at = Math.max(at, check.checked_at);
+        if (play?.status === 'reachable' && (play.titled || play.source === 'status_page') && !play.more &&
+            play.rooms?.length === 0 && coversTitle(play.query_title, play.rooms, title)) at = Math.max(at, play.checked_at);
+        if (at && at >= feed.checked_at) next.set(key, at);
+      }
+    }
+    clearedRooms = next;
+  }
   function renderGameRooms(game, server) {
     renderRoomView('game', server, game);
   }
@@ -2222,37 +2278,41 @@
     const target = here(state.settings);
     const play = target && state.play.address === server.server && state.play.checked_at ? state.play : null;
     const feed = (state.partners || []).find(here);
-    // Pick the newest list, never combining duplicates from a check and a feed.
+    const linked = !game && linkedRoom && joinOffer?.server === server.server ? linkedRoom : '';
+    const wanted = id || (linked && titleKey(joinOffer.title));
+    // Resolve scope before freshness. Stable ties prefer saved, then Play, then the watched feed.
     const sources = [];
-    if (check?.status === 'reachable' && !check.no_room_list) {
+    if (check?.status === 'reachable' && !check.no_room_list && coversTitle(check.query_title, check.room_list, wanted)) {
       const rows = check.room_list || [];
       sources.push({rooms: rows, checked_at: check.checked_at, more: check.rooms > rows.length});
     }
     if (play?.status === 'reachable' && (play.titled || play.source === 'status_page') &&
-        (!game || !play.titled || !play.rooms?.length || play.rooms.some(r => titleKey(r.title) === id))) sources.push(play);
-    if (feed && ['reachable', 'out_of_date'].includes(feed.status)) sources.push(feed);
+        coversTitle(play.query_title, play.rooms, wanted)) sources.push(play);
+    const clearedAt = feed && wanted && clearedRooms.get(roomKey(feed, wanted));
+    if (clearedAt) sources.push({rooms: [], checked_at: clearedAt});
+    else if (feed && ['reachable', 'out_of_date'].includes(feed.status)) sources.push(feed);
     const list = sources.sort((a, b) => (b.checked_at || 0) - (a.checked_at || 0))[0];
     const matching = (list?.rooms || []).filter(r => !game || (id && titleKey(r.title) === id));
-    const linked = !game && linkedRoom && joinOffer?.server === server.server ? linkedRoom : '';
     const pending = linked && (!list || !(list.checked_at >= joinAt));
+    const rows = pending ? [] : linked ? matching.filter(r => titleKey(r.title) === wanted && String(r.id) === linked) : matching;
     if (!game) {
       show('server-linked', !!linked);
-      text('server-linked-note', !linked ? '' : pending ? 'Check server to look for room ' + linked + ' from the link.' : linkedRoomWords(linked));
+      text('server-linked-note', !linked ? '' : pending ? 'Check server to look for room ' + linked + ' from the link.' : linkedResult(linked, rows, list.more));
     }
-    const rows = pending ? [] : linked ? matching.filter(r => titleKey(r.title) === joinOffer.title) : matching;
-    const rooms = filterRooms(rows, $(page + '-room-text').value, $(page + '-room-free').checked, linked);
+    const rooms = filterRooms(rows, $(page + '-room-text').value, $(page + '-room-free').checked);
     const stale = list?.status === 'out_of_date';
     const recent = play && play.checked_at > (check?.checked_at || 0) ? play : check;
     const boards = (recent?.boards || []).filter(b => !game || (id && titleKey(b.title) === id));
     const notice = noticeLine(recent?.notice, Date.now());
     text(page + '-notice', notice); show(page + '-notice', !!notice);
-    const hint = !server ? 'Choose a saved server to see rooms.' : game && !id ? 'Set the game ID in Details to match rooms.' :
+    const hint = !server ? 'No server selected for this game.' : game && !id ? 'Set the game ID in Details to match rooms.' :
+      game && !list ? 'Check server to look for rooms for this game.' :
       !list ? (feed?.status === 'unavailable' ? 'Watched rooms unavailable. ' : '') + 'No room list yet. Use Protocol filters in Details to check for a game.' :
-      (stale ? 'Out of date · ' : '') + 'Checked ' + stamp(list.checked_at) + (matching.length ? '' : ' · No matching rooms listed.') + (list.more ? ' Only part of the list is shown.' : '');
+      (stale ? 'Out of date · ' : '') + 'Checked ' + stamp(list.checked_at) + (matching.length || list.more || linked ? '' : ' · No matching rooms listed.') + (list.more ? ' Only part of the list is shown.' : '');
     text(page + '-rooms-note', pending ? '' : hint + (rooms.length < matching.length ? ' Showing ' + rooms.length + ' of ' + matching.length + '.' : ''));
     if (game) {
       show('game-room-filter', !!matching.length);
-      show('game-there', !target && rooms.some(r => (r.current ?? r.members?.length) > 0));
+      show('game-there', !target && rooms.some(occupiedRoom));
       show('game-scores', boards.length > 0);
     }
     renderPublicRows(page, game || server, rooms, boards, stale);
@@ -2267,11 +2327,11 @@
     let focus;
     list.replaceChildren(...rooms.map(r => {
       const title = page === 'game' ? '' : (r.title || 'Unknown game') + ' · ';
-      const row = node('li', 'Room ' + r.id + ' · ' + title + (r.current ?? r.members?.length ?? 0) + ' of ' + r.max + ' players' + buildWords(r.compat_key));
+      const row = node('li', 'Room ' + r.id + ' · ' + title + roomOccupancy(r) + buildWords(r.compat_key));
       if (r.age) row.append(node('span', ' · ' + r.age, 'muted'));
       if (r.members?.length) {
         const key = JSON.stringify([identity, r.title, r.id]);
-        const old = previous?.members.get(key), details = node('details'), summary = node('summary', 'Members');
+        const old = previous?.members.get(key), details = node('details'), summary = node('summary', memberSummary(r));
         details.open = old?.open === true;
         if (old && old.firstChild === document.activeElement) focus = summary;
         details.append(summary, memberList('p', r, 'muted'));
@@ -2291,14 +2351,25 @@
     const game = activeGame(), server = gameServer(game), check = server?.check;
     text('game-heading-name', game.name);
     text('game-letter', (Array.from(clean(game.name))[0] || '?').toUpperCase());
-    const launcher = savedLauncher(game);
+    const launcher = savedLauncher(game), servers = savedServers().entries;
+    // Until Dismiss the invite owns the destination, server validation and launch delay.
+    const invite = gameHasInvite(game);
+    show('game-start', !invite);
+    show('game-play', !invite && !!server);
+    show('game-recover', !invite && !server);
+    const recovery = servers.length ? 'Choose server' : 'Add server';
+    text('game-recover', recovery);
+    const recoveryLabel = recovery + ' for ' + clean(game.name);
+    if ($('game-recover').getAttribute('aria-label') !== recoveryLabel) $('game-recover').setAttribute('aria-label', recoveryLabel);
+    show('game-connection', !!servers.length && (!invite || !!server));
+    place('game-status-row', servers.length ? 'game-connection' : 'game-start');
+    show('game-check', !!server);
     text('game-play', launcher ? 'Play via RecompLauncher' : game.program ? 'Play' : 'Set the program');
     text('game-launch-note', launcher ? 'Catalog ID ' + launcher.id + '. Check the saved server below before playing.' : '');
-    show('game-launch-note', !!launcher);
+    show('game-launch-note', !!launcher && !invite && !!server);
     const label = (game.program ? 'Play ' : 'Set the program for ') + clean(game.name) + (launcher ? ' via RecompLauncher' : '');
     if ($('game-play').getAttribute('aria-label') !== label) $('game-play').setAttribute('aria-label', label);
     // The full address stays below the picker. Distinguish duplicate labels before selection.
-    const servers = savedServers().entries;
     const names = new Set(), duplicates = new Set();
     for (const s of servers) {
       if (names.has(s.name)) duplicates.add(s.name);
@@ -2308,8 +2379,9 @@
       s.name + (addressTag(s) ? ' · ' + addressTag(s) : '')]);
     fillChoices($('game-pick'), choices, 'Choose a saved server', server ? String(servers.indexOf(server)) : '');
     text('game-endpoint', server?.server || '');
+    text('game-pick-help', server ? 'Saved automatically for this game.' : 'Your selection will be saved for this game.');
     const status = check?.status, answers = status === 'reachable';
-    text('game-status', !server ? '✕ Server removed. Choose a saved server.' : checkWords(status));
+    text('game-status', !server ? 'Server removed. Your game settings are saved.' : checkWords(status));
     $('game-status').className = server ? statusTone(status) : 'tone-alert';
     const ping = answers && pingWord(check.round_trip_ms);
     text('game-age', check?.checked_at ? 'Checked ' + ageWords(check.checked_at, Date.now()) + (ping ? ' · ' + ping : '') : '');
@@ -2331,6 +2403,7 @@
     const game = activeGame();
     if (!game) return;
     if (!server || editingHere()) { renderGamePage(); return; }
+    const pick = $('game-pick'), focused = document.activeElement === pick;
     const body = gameFormBody({name: game.name, server: server.server, statusURL: server.status_url, player: game.player_name || '',
       title: game.title_id || '', program: game.program || '', args: game.args, allowShared: game.allow_shared}, game.name);
     if (trophyID) body.trophy_id = trophyID;
@@ -2338,6 +2411,8 @@
       if (currentPage === 'game') {
         gameTrophiesKey = '';
         renderGamePage();
+        // Saving disables the picker briefly. Restore focus only if the browser dropped it.
+        if (focused && gameName === game.name && document.activeElement === document.body && !pick.disabled) pick.focus({preventScroll: true});
       }
     });
   }
@@ -2351,10 +2426,25 @@
   });
   $('game-list').addEventListener('change', () => changeGameChoice(gameServer(activeGame()), $('game-list').value));
   $('game-details-toggle').addEventListener('click', () => gameDetails($('game-details').hidden));
-  $('game-play').addEventListener('click', () => action(() => activeGame().program ? playGame(activeGame()) : editHere(true)));
-  $('game-edit').addEventListener('click', () => action(() => editHere(false)));
+  $('game-play').addEventListener('click', () => {
+    if ($('game-play').hidden) return;
+    const game = activeGame();
+    if (!game.program) return action(() => editHere('game-program'));
+    checkInPlace('game-play', () => playGame(game));
+  });
+  $('game-recover').addEventListener('click', () => {
+    const game = activeGame();
+    if (!game || gameHasInvite(game) || gameServer(game)) return;
+    // The picker saves immediately. Resume this game's draft instead if one exists.
+    if (savedServers().entries.length && editingGame !== game.name) $('game-pick').focus();
+    else checkInPlace('game-recover', () => editHere('game-server'));
+  });
+  $('game-edit').addEventListener('click', () => action(() => editHere()));
   $('game-remove').addEventListener('click', () => action(() => removeGame(activeGame())));
-  $('game-check').addEventListener('click', () => checkInPlace('game-check', () => checkServer(gameServer(activeGame()))));
+  $('game-check').addEventListener('click', () => checkInPlace('game-check', () => {
+    const game = activeGame();
+    return checkServer(gameServer(game), game.title_id ? {title: game.title_id} : {});
+  }));
   $('game-there').addEventListener('click', () => action(() => useServer(gameServer(activeGame()))));
   $('game-copy').addEventListener('click', async () => {
     const field = $('game-line'), result = await copyText(field.value, navigator.clipboard);
@@ -2413,10 +2503,13 @@
   async function useServer(e) {
     if ((playDirty || settingsDirty) && !await confirm('Replace your unsaved edits?', 'Using ' + e.name + ' replaces the Play server and status URL you are editing.', 'Use this server')) return null;
     const next = await api.post('/api/servers/use', ref(e)); settingsDirty = playDirty = false; lanAsked = false; lanMessage = '';
-    message('Play target is now ' + e.name + '. Press Save & check server when you are ready to contact it.'); return next;
+    message(e.name + ' is now your default server for Play. Press Save & check server when you are ready to contact it.'); return next;
   }
   async function removeServer(e) {
-    if (!await confirm('Remove this server?', e.name + ' (' + e.server + ') is removed from your list. Nothing else changes.', 'Remove')) return null;
+    const count = savedGames().entries.filter(g => sameTarget(g, e.server, e.status_url || '')).length;
+    const impact = count === 1 ? ' One saved game will need another server to play.' :
+      count ? ' ' + count + ' saved games will need another server to play.' : '';
+    if (!await confirm('Remove this server?', e.name + ' (' + e.server + ') will be removed from your list.' + impact, 'Remove')) return null;
     copyNote('');
     afterRemove(await api.post('/api/servers/remove', ref(e)), $('nav-servers'), JSON.stringify(ref(e)), $('add-server'));
   }
@@ -2492,6 +2585,7 @@
   function render(next) {
     if (!next || !next.settings || !next.host || !next.play || !next.grant) throw new Error('Invalid local app response.');
     state = next; const mode = state.settings.mode;
+    rememberEmptyChecks();
     document.documentElement.dataset.theme = ['dark', 'light', 'system'].includes(state.settings.theme) ? state.settings.theme : 'dark';
     text('version', 'v' + state.version); text('footer-version', state.version);
     show('welcome', !mode); renderSetup();
@@ -2734,6 +2828,11 @@
   $('game-edit-cancel').addEventListener('click', () => {
     const here = editingHere();
     resetGameForm(); controls();
+    if (here && !$('game-recover').hidden) {
+      gameDetails(false);
+      $('game-recover').focus();
+      return;
+    }
     $(here ? 'game-edit' : 'game-name').focus();
   });
   $('game-args-add').addEventListener('click', () => {

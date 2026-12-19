@@ -27,7 +27,7 @@ Line numbers are for the 0.17.0 sources and drift; the symbol names are the stab
 - [Entry points](#entry-points)
 - [Data and control flow](#data-and-control-flow)
 - [Build and test map](#build-and-test-map)
-- [Not covered](#not-covered)
+- [Reading test results](#reading-test-results)
 
 ## Layers
 
@@ -76,6 +76,8 @@ sits behind one mutex (`Server.mu`, `server/server.go:90`); the score store has 
 | --- | --- |
 | Entry and flags | `server/main.go` `main` (:27); flag defaults from the environment in `server/config.go` (`envStr`, `envInt`, `envBool`, `lookupSetting`); `var version` at `server/main.go:25` |
 | Core and TCP | `server/server.go`: `Server`, `NewServer`, `Serve` (accept loop), `admit`, `run` (per-connection loop), `handle` (dispatch), `hello`, `register` |
+| Status bind and token | `server/main.go` checks `checkedStatusAddr` in `server/api.go` before startup. See `server/api_test.go` and `server/statuspage_test.go` |
+| xlive session discovery | `server/xlive.go` uses `ServeXLive`, `admitXLive` and `runXLive`. See `server/xlive_test.go` and [xlive](xlive.md) for session scope and limits |
 | Wire framing | `server/proto.go`: message constants, `readPacket`, `writePacket`, `reader`/`writer`. Feature messages live beside their code (`server/caps.go`, `server/peerkey.go`, `server/pass.go`, `server/relay.go`) |
 | Rooms | `server/rooms.go`: `createRoom`, `searchRooms`, `joinRoom`, `leaveRoom`, `setRoomData`, `roomMessage`, `kick`, `setRoomAccess`, `joinByCode`; compatibility keys in `server/compat.go` `setCompatKey` |
 | Scores | `server/scores.go`: `scoreRequest`, `recordScore`, `getRanking`, `getRankingByID`; backends in `server/store/store.go` (interface, `Open`: `off` or `memory`, or `file:PATH`; a planned prefix such as `postgresql://` returns `NotBuiltError`, any other setting `ErrUnknown`), `server/store/memory.go`, `server/store/file.go` (memory with the boards kept in a JSON file) |
@@ -90,7 +92,7 @@ sits behind one mutex (`Server.mu`, `server/server.go:90`); the score store has 
 | Users with room id | `server/matching2.go` `getUsers` (optional last byte; capability `capUsersRoom`); tests `server/users_room_test.go`, `client/test_matching2.c` |
 | Latest score mode | `server/scores.go` `recordScore` (order 2 and 3), `server/store` `PutLatest`; tests `server/score_latest_test.go`, `store/storetest` "latest score stands", `TestFilePutLatestIsSaved` |
 | Search filter | `server/rooms.go` `searchRooms` (the optional flags mask and value; capability `capSearchFilter`); tests `server/search_filter_test.go` |
-| Invites | `server/invites.go`: `sendInvite`, `findPlayer`, `room.grant`, `room.invited` (SEND_INVITE, the INVITE push and the one-use grant for an invite-only room; capability `capInvites`, GET_CAPS want bit `wantInvite`); tests `server/invites_test.go`. Client side (draft): `psnr_send_invite` and `psnr_invite_parse` in `client/psnr.c`, `Conn.SendInvite` and the `*Invite` push in `app/internal/client`; tests `client/test_invites.c` (run by `server/client_invites_test.go`) and `app/internal/client/invite_test.go` |
+| Invites | `server/invites.go`: `sendInvite`, `findPlayer`, `room.grant`, `room.invited` (SEND_INVITE, the INVITE push and the one-use grant for an invite-only room; capability `capInvites`, GET_CAPS want bit `wantInvite`); tests `server/invites_test.go`. Clients on `nightly` include `psnr_send_invite` and `psnr_invite_parse` in `client/psnr.c`, `Conn.SendInvite` and the `*Invite` push in `app/internal/client`; tests `client/test_invites.c` (run by `server/client_invites_test.go`) and `app/internal/client/invite_test.go` |
 | Matching2 calls | `server/matching2.go`: `setMemberData`, `getRoomsExternal`, `getUsers`, `visibleTo` (SET_MEMBER_DATA, GET_ROOMS_EXTERNAL, GET_USERS; capability `capMatching2`); tests `server/matching2_test.go`, `client/test_matching2.c` run by `server/client_matching2_test.go` |
 | Operator notice | `server/notice.go`: `sendNotice`, `broadcastNotice`, `current` (the NOTICE text sent to clients that asked for it) |
 | Proxy, logging | `server/proxy.go` (PROXY v1/v2, `-trusted-proxies`); `server/logging.go` (`log/slog`) |
@@ -120,6 +122,7 @@ sits behind one mutex (`Server.mu`, `server/server.go:90`); the score store has 
 | C typed decoders | `psnr_room_access_parse`, `psnr_score_recorded_parse`, `psnr_stream_ready_parse`, `psnr_member_joined_parse`, `psnr_member_left_parse`, `psnr_room_data_parse`, `psnr_room_msg_parse`, `psnr_kicked_parse`, `psnr_route_parse`, `psnr_peer_key_parse` and `psnr_stream_offer_parse` in `client/psnr.c` and `client/psnr.h`; tests `client/test_decoders.c`, run by `TestCClientDecoders` and `TestCClientDecodesLiveFrames` in `server/client_decoders_test.go`; fuzzed in `client/fuzz_wire.c` |
 | C client fuzzers | `client/fuzz_common.h` (mutation engine), `client/fuzz_wire.c`, `client/fuzz_peer.c`, `client/fuzz_room.c`, `client/fuzz_lockstep.c`, run under sanitizers by `server/client_fuzz_test.go` ([Testing](testing.md#fuzzing-the-c-client)) |
 | Lockstep kit (C) | `client/psnr_lockstep.c`, `client/psnr_lockstep.h`: delay-based input exchange over the pair kit with resends and desync detection, rollback-ready ([Lockstep kit](lockstep-kit.md)). Example `client/examples/pair/lockstep_demo.c`; tests `client/test_lockstep_core.c` and `client/test_lockstep.c` run by `server/client_lockstep_test.go`. Hash logs are compared by `tools/desync_compare.py`; `client/examples/pair/hash_log.c` writes one (built and run by `tools/test_desync_compare.py`) |
+| Pair, room and lockstep examples | `tools/test_pair_examples.py` checks the source and include paths in the build instructions under `client/examples/pair/`. |
 | FetchContent example | `client/examples/fetchcontent/CMakeLists.txt` builds `minimal.c` with `psnr::sources`. `tools/test_client_cmake.py` tests the offline build on POSIX with CMake 3.28+, make and a C compiler |
 
 ## Desktop app (`app/`)
@@ -133,7 +136,7 @@ sits behind one mutex (`Server.mu`, `server/server.go:90`); the score store has 
 | [Companion projects](integrations.md) | `app/internal/webui/assets/app.js` (`launchFields`, `launcherArgs`, `savedLauncher`, `catalogID`, `recompOptions`, `archipelagoTarget`), dialogs in `index.html` and tests in `tools/client_ui.test.js`. Saved RecompLauncher games use `gamelist.go` and the regular `/api/games/play` path. One-off links stay in the UI. Linux session detection lives in `app/internal/launch/recomp.go` and restart confirmation in `app/internal/webui/launcher.go`, covered by `recomp_linux_test.go` and `launcher_linux_test.go`. |
 | Web UI features | `app/internal/webui/`: `doctor.go` (the connection doctor, `/api/doctor`), `gamelist.go` (`GameRow`, the saved games list), `partners.go` (public room feeds of watched saved servers), `colours.go` (`ColourSet`, `/api/colours`); every `/api/*` action is registered in `actions.go` |
 | Terminal UI and shared services | `app/internal/tui/` (`ProfileSession` in `profile.go`; `Fetcher`, `Protocol`, `NativeStatus` in `status.go` and `http_status.go`; `ServerStats` in `server_stats.go`; `FetchPartnerRooms` in `partner_status.go`; `CompatShort` in `http_view.go`; `server_view.go`, `field.go`, `text.go` (`clean` for server text), `theme.go` (palette)) |
-| Game-protocol client | `app/internal/client/`: `wire.go` (framing, field codecs), `messages.go` (typed messages, `HelloAck` flags), `requests.go` (one method per request: `Hello`, `Caps`, `Auth`, `SearchRooms`, `Ranking`, `SendInvite` (draft), `SetCompatKey`, `SetRoomData`, `RoomMessage`, `KickMember`, `SetRoomAccess`, `JoinByCode`, `SetMemberData`, `RoomsExternal`, `UsersRoom`, ...), `rtt.go` (`RTT`, `ReportRTT`), LAN discovery |
+| Game-protocol client | `app/internal/client/`: `wire.go` (framing, field codecs), `messages.go` (typed messages, `HelloAck` flags), `requests.go` (one method per request: `Hello`, `Caps`, `Auth`, `SearchRooms`, `Ranking`, `SendInvite`, `SetCompatKey`, `SetRoomData`, `RoomMessage`, `KickMember`, `SetRoomAccess`, `JoinByCode`, `SetMemberData`, `RoomsExternal`, `UsersRoom`, ...), `rtt.go` (`RTT`, `ReportRTT`), LAN discovery |
 | Owned server child | `app/internal/host/host.go` (`Manager.Start` runs the sibling `open-net-host` with fixed hardening flags; `process_*.go` per platform) |
 | Single instance | `app/internal/appinstance/instance.go` (`Acquire`, `Reopen`, `ReopenWith`; `lock_unix.go`, `lock_windows.go`) |
 | Add-server and join links | `app/internal/addlink/addlink.go` (`Parse`, `Check`, `Action`) and `join.go` (`ParseJoin`, `CheckJoin`); `open-url` in `app/cmd/open-net-app/main.go`; `--add-link` and `--join-link` in `ui.go`; `OfferAdd`, `OfferJoin` and the `/api/open` offer in `app/internal/webui/server.go`; `addOfferFields`, `applyAddOffer`, `joinOfferFields` and `applyJoinOffer` in `app.js` |
@@ -175,8 +178,10 @@ sits behind one mutex (`Server.mu`, `server/server.go:90`); the score store has 
 
 | Piece | Where |
 | --- | --- |
-| CI for PRs to `nightly` and `main`, pushes to `main` | `.github/workflows/ci.yml`: jobs `test`, `app`, `shell`, `govulncheck`, `secrets`, `nat-lab` |
+| CI for PRs to `nightly` and `main`, pushes to `main` | `.github/workflows/ci.yml`: jobs `test`, `app`, `shell`, `govulncheck`, `cargo-audit`, `secrets`, `nat-lab` |
 | Static analysis | `.github/workflows/codeql.yml` |
+| Desktop and status page | `nightly-ui.yml` compares independent renders and checked-in art. `nightly-desktop-check.yml` exercises browser and launcher paths on relevant changes |
+| In-game overlay | `room-overlay.yml` tests the optional C++ menu, virtual controller and local peer traffic on relevant changes |
 | Review workflow checks | `tools/test_review_workflows.py` checks PR targets and deployment boundaries |
 | Release draft | `.github/workflows/release.yml` (tag push; creates a draft pre-release, never publishes; a manual run is a build-only dry run) |
 | After publish | `.github/workflows/release-check.yml`, `release-notify.yml`, `container.yml` |
@@ -333,9 +338,11 @@ Commands run from the repository root. [BUILDING.md](../BUILDING.md) and [testin
 | --- | --- | --- |
 | Server format, vet, unit and loopback tests | `gofmt -l server`, `go vet ./...`, `go test -race -json ./...` through `tools/check_conformance.py` (the tests passed as `--require` in `ci.yml`) | `ci.yml` job `test`, Linux |
 | Server tests without race | `go test -v ./...` | `ci.yml` job `test`, Windows |
+| Room chat example | `TestCClientRoomChat` in `server/client_room_chat_test.go` builds `client/examples/pair/room_chat.c` in strict C11 mode and checks a two-process exchange on loopback | Required by `ci.yml` job `test`, Linux |
 | C client (`test_psnr.c`, `test_stream.c`, `test_auth.c`, `test_connect_wait.c`, `test_call_deadline.c`, `test_queue_bounds.c`, `test_relay_pair.c`, `test_relay_wrap.c`, `test_call.c`, `test_env.c`, `minimal.c`) | Go tests in `server/` (`client_test.go`, `rtt_client_test.go`, `client_stream_test.go`, `client_auth_test.go`, `client_connect_wait_test.go`, `client_relay_pair_test.go`, `client_relay_wrap_test.go`, `client_call_test.go`, `client_env_test.go`, `client_call_deadline_test.go`) compile and run them; skipped without `cc`, `gcc` or `clang` | Linux CI inside `go test`; also `python3 tools/loopback.py` (`TestCClient` plus four app tests) |
 | C client on MSVC | compile and link of `psnr.c`, `minimal.c`, `psnr_app.c`, `app_trophy.c`; not run | `ci.yml` job `test`, Windows |
 | Python client | `python3 -m unittest discover -s client/python -v`; skips without `PSNR_SERVER` or Go | `ci.yml` job `test` |
+| Python sign-in and UDP relay | `server/client_python_auth_test.go` runs `server/testdata/python_auth_relay.py` against a loopback server with disposable passes. UDP is test-only. | Required on Linux in `ci.yml` |
 | Go client fuzz | `app/internal/client/fuzz_test.go`: `FuzzDecodeReply`, `FuzzDecodePush`, `FuzzCleanNotice`, `FuzzReadFrame`, `FuzzParseDiscoverReply`, `FuzzApply`, `FuzzConnReplies`, `FuzzEncode`; plain regression tests `apply_test.go`, `reply_then_close_test.go` | seeds in `go test ./...`; `go test -fuzz` by hand |
 | Protocol layouts | `server/protocol_layouts_test.go`: `TestProtocolLayouts` (every reply and push of docs/protocol.md section 4 read at its exact size and fields from a running server; the fixed sizes in the tables are parsed out of the page and compared), `TestProtocolEdgeAnswers` | part of `go test ./...` |
 | Fuzz | `FuzzReadPacket`, `FuzzHandle` in `server/fuzz_test.go`; in `server/fuzz_wire_test.go` `FuzzReadPacketLimit`, `FuzzReader`, `FuzzSendInvite`, `FuzzRoomRequests`, `FuzzMatching2Requests`, `FuzzScoreRequests`, `FuzzSessionRequests`, `FuzzRelayLeg`, `FuzzUDPDatagram`, `FuzzXLiveStream`, `FuzzProxyHeader`, `FuzzTitleRules` and `FuzzSmallParsers`; in `server/fuzz_auth_test.go` `FuzzPassCheck`, `FuzzPassClaims` and `FuzzAuthRequest` (AUTH and the pass parser, with a signing key made in each run); `FuzzAdminAuth` in `server/admin_test.go`, `FuzzReadProxyHeader` in `server/proxy_test.go` | `go test -fuzz` by hand |
@@ -347,6 +354,7 @@ Commands run from the repository root. [BUILDING.md](../BUILDING.md) and [testin
 | Site and status scripts | `node --test` on `terminal`, `status`, `status_role`, `action`, `discuss`, `nav`, `docs_index` tests in `tools/` | `ci.yml` job `test` |
 | Desktop and status UI | `python3 tools/art/ui.py --check`, `sh tools/art/screens.sh --check` | `nightly-ui.yml` for the nightly branch |
 | README art | `make_art.py --fetch-fonts`, `--check`, `python3 -m unittest -v tools.art.test_make_art` in a pinned Pillow venv | `ci.yml` job `test` |
+| Native window dependencies | [Fetch the locked registry entries and check withdrawals and RustSec advisories](../CONTRIBUTING.md#testing) | `ci.yml` job `cargo-audit` |
 | Install scripts | `scripts/test-install.sh` (dash and bash), `scripts/test-install.ps1` | `ci.yml` job `test` |
 | Server action | `bash .github/actions/server/test.sh` (stub curl, a server built from the checkout) | `ci.yml` Linux test job |
 | App module | `gofmt`, `go mod verify`, `go vet -mod=readonly`, `go test -mod=readonly -race -json ./...` (14 required on Linux, 12 without `-race` on Windows) | `ci.yml` job `app` |
@@ -356,38 +364,29 @@ Commands run from the repository root. [BUILDING.md](../BUILDING.md) and [testin
 | Known vulnerabilities | `govulncheck` for root and `app/` | `ci.yml` job `govulncheck` |
 | Secrets in history | `gitleaks git` with `.gitleaks.toml` and two historical invalid grant fixtures in `.gitleaksignore` | `ci.yml` job `secrets` |
 | NAT scenarios (cone, symmetric, symmetric-norelay, samelan) | `sh lab/run.sh` | `ci.yml` job `nat-lab` |
+| [Two-player match worksheet](../lab/pilot.md) | `lab/pilot-runs.csv`, `tools/check_pilot.py` | `tools/test_check_pilot.py` checks synthetic records in the Python suite. Gameplay requires manual review. |
 | Static analysis | CodeQL for Go and workflow files | `codeql.yml` |
 | Release assembly | `scripts/check-release.sh --tag`, `go vet`, `go test -race -count=1 ./...` (root module), vet and race tests for `app/`, `cargo test --locked` for the window, `scripts/release-build.sh` | `release.yml` job `build` |
 | Window crate licences | `tools/third_party.py` on `cargo metadata --locked`; its own tests are `python3 -m unittest` (`tools/test_third_party.py`) | `release.yml` job `licences` |
 | Go licences | `tools/third_party_go.py` on `go list -deps -json`; its own tests are `python3 -m unittest` (`tools/test_third_party_go.py`) | `release.yml` job `build` |
 | Published release | tag shape, asset list, `sha256sum -c`, installer scripts equal the tag | `release-check.yml` |
 | Container image | amd64 smoke test (version in log, uid 10001), then push | `container.yml` |
-| fail2ban filter | `python3 tools/check_fail2ban.py --out FRESHDIR` (needs `fail2ban-regex` and `fail2ban-client`) | by hand; not seen in the CI file |
+| fail2ban filter | `python3 tools/check_fail2ban.py --out FRESHDIR` (needs `fail2ban-regex` and `fail2ban-client`) | manual offline test |
 | Native client and app loopback | `python3 tools/loopback.py` | by hand; see [testing.md](testing.md) |
 | Browser acceptance | `tools/site_browser_check.mjs` (with `site_browser_cdp.mjs`), `status_browser_check.mjs`, `client_browser_check.mjs`, `launcher_browser_check.mjs` | Site checks run manually. The nightly desktop workflow runs the other checks on relevant pull requests. |
 
 Local library builds: `make` in `client/` (`libpsnr.a`, `psnr.pc`) or the CMake project in `client/CMakeLists.txt`;
 server builds with `go build` in `server/` (see `setup.sh`, `Setup.cmd`); `nix develop` gives a toolchain shell.
 
-## Not covered
+## Reading test results
 
-- Bodies of the less-read server handlers (`joinMember`, `setRoomData`, `roomMessage`, `kick`, `setRoomAccess`),
-  `snapshot` and `boardStats` in `server/api.go`, and `server/store/memory.go` internals.
-- Individual test bodies: tests are mapped by file name, helpers in `server/server_test.go`, and the fuzz and vector
-  files only.
-- Verification steps inside `checkPass` after the format checks, and the `loadPassKeys` line parser.
-- `server/status.html`, `status.css`, `status.js`, the `titles.tsv` rows and the stats JSON field list.
-- C client test bodies, the discovery wire format in `client/psnr.c`, and where `psnr_discover_to` is declared.
-- App terminal screens (`app/internal/tui/model.go`, `view.go`), the web UI assets, `framework/social.go` rules, the
-  `account-relay` command handler, and the `/api/state` field list.
-- The version difference between `app/shell` (0.7.0 in its Cargo and Tauri files) and the app default (0.17.0) was seen
-  but not checked as intended or not.
-- Contents of `scripts/` beyond header comments, `docs/website.md`, and the `docker/` and `lab/` README files.
-- `.github/workflows` jobs outside the ranges read, and whether CI runs `tools/loopback.py`, `tools/check_fail2ban.py`
-  or the browser checks (none was seen).
-- Other `.github` files (CODEOWNERS, dependabot, issue and pull request templates).
-- Whether the repository variable `PAGES_ENABLED` or the release-notification secret is set; that is repository
-  configuration, not code.
-- Internals of `tools/repo_check.py` link parsing, `tools/art/make_art.py` rendering, `tools/site.py` render functions
-  and `site/*.js`.
-- Everything was read statically; nothing was built, run or measured.
+The table maps checks to code. For the result of a particular run, use the check details on the
+pull request and record the commit, platform and skipped tests. A compiled client, a loopback run and
+two players finishing a match answer different questions.
+
+- [Testing](testing.md) covers local protocol, browser and network checks.
+- [Title requests](title-requests.md) describes the evidence for a specific game and mode.
+- [Release checks](releasing.md) cover archive contents and provenance. The server and app version
+  comes from `VERSION`. The window crate has its own package metadata.
+- [Website](website.md) explains the generated files. A successful build alone does not establish
+  that Pages is enabled or that a public host runs this revision.

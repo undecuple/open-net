@@ -5,8 +5,8 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for the report. Do not attach game files, keys, saves or private logs: only the server log lines and
-        the client output that show the problem. Remove user names and paths from anything you paste.
+        Report security concerns [privately](https://github.com/undecuple/open-net/security/advisories/new).
+        For bugs, share only the output needed to show the problem. Omit game files, keys, saves and private logs.
   - type: textarea
     id: what
     attributes:
@@ -48,5 +48,5 @@ body:
     id: log
     attributes:
       label: Log lines
-      description: Server log (run with `-v`) or client output. Remove user names and paths first.
+      description: Share only relevant lines. Remove names, addresses, paths, tokens, passes and room codes.
       render: text

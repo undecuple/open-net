@@ -6,6 +6,19 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+- **Server upgrade.** A status listener outside loopback now requires `OPEN_NET_HTTP_TOKEN` or `-http-token`
+  before startup. This includes wildcard binds inside containers. [Check your configuration](docs/running.md#flags)
+  before restarting. Leave `-public-rooms` off unless you intend to publish public-room members.
+
+- The optional [RmlUi room menu](client/overlay/README.md) ships as source with a controller-driven
+  reference host. It uses a copy of the existing room roster.
+- The desktop window uses patched versions of `serde_json` (1.0.157) and `url` (2.5.9).
+  CI now checks the window lockfile against RustSec and the registry for withdrawn versions. [Known warnings](KNOWN_ISSUES.md#dependency-advisories)
+  remain visible.
+- Development pull requests to `nightly` now run CI and CodeQL. Manual release rehearsals stay dry even
+  on tag refs. Published-asset checks use the original archive names through v0.17.0.
+- The [build comparison](docs/README.md#which-build-to-use) separates packages, main and nightly.
+  The SDK examples now explain room visibility, one-use invitations, capability checks and score replacement.
 - The [guide index](docs/README.md) groups documentation by task. Local and website search can narrow results by topic.
 - The [server reference](docs/running.md#flags) now supplies the website settings, including `-relay-rate-room`.
 

@@ -711,7 +711,7 @@ func TestReachableWithoutRoomListStoresNoRooms(t *testing.T) {
 func TestProbeWithoutRoomsIsNoRoomList(t *testing.T) {
 	srv := &Server{fetch: emptyRooms{}}
 	c, ok := srv.probe(context.Background(), servers.Entry{Server: "192.0.2.2:36100"}, checkFilters{})
-	if !ok || c.Status != "reachable" || !c.NoRoomList {
+	if !ok || c.Status != "reachable" || !c.NoRoomList || c.QueryTitle != nil {
 		t.Fatalf("%+v", c)
 	}
 }
@@ -962,6 +962,45 @@ func (f *savedRoomFetch) Fetch(ctx context.Context, q tui.Query) (tui.Snapshot, 
 	return s, err
 }
 
+// Drive both real action routes through the status client. A filtered empty
+// answer must carry its scope even though JSON omits the saved room_list.
+func TestRoomQueryScope(t *testing.T) {
+	status := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/stats" {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"uptime":"1s","clients":1,"connections_total":1,"unlisted_rooms":0,
+			"rooms":[{"id":7,"title":"RACE","members":["One"],"max":4}],
+			"boards":[{"title":"RACE","board":1,"entries":1,"leader":"One","best":7}]}`))
+	}))
+	defer status.Close()
+	f := serveUI(t)
+	server := strings.TrimPrefix(status.URL, "http://")
+	saveRole(t, f, "play", map[string]any{"server": server, "status_url": status.URL})
+	addServer(t, f, "Local", server, status.URL, 200)
+	for _, tc := range []struct {
+		title string
+		rows  int
+	}{{"RACE", 1}, {"race", 1}, {"COOP", 0}, {"", 1}} {
+		want := strings.ToUpper(tc.title)
+		p := playCheck(t, f, tc.title)
+		if p.Source != "status_page" || p.QueryTitle == nil || *p.QueryTitle != want || len(p.Rooms) != tc.rows || len(p.Boards) != tc.rows {
+			t.Fatalf("Play query %q: %+v", tc.title, p)
+		}
+		var st State
+		q := map[string]string{"server": server, "status_url": status.URL, "title": tc.title}
+		if err := json.Unmarshal(callUI(t, f, f.token, "/api/servers/check", q, 200), &st); err != nil {
+			t.Fatal(err)
+		}
+		c := st.Servers.Entries[0].Check
+		if c.NoRoomList || c.QueryTitle == nil || *c.QueryTitle != want || len(c.RoomList) != tc.rows || len(c.Boards) != tc.rows {
+			t.Fatalf("saved query %q: %+v", tc.title, c)
+		}
+	}
+}
+
 func TestSavedCheckRooms(t *testing.T) {
 	f := &savedRoomFetch{}
 	s := &Server{fetch: f}
@@ -1040,7 +1079,7 @@ func TestServerPageFiltersAndBoards(t *testing.T) {
 	}
 	c := st.Servers.Entries[0].Check
 	want := tui.Query{Server: address, Title: "TEST", Board: 2, Boards: true}
-	if len(fetch.queries) != 1 || fetch.queries[0] != want || len(c.RoomList) != 1 || c.RoomList[0].Title != "TEST" || len(c.Boards) != 1 || c.Boards[0].ID != 2 || c.Boards[0].Best != "8" {
+	if c.QueryTitle == nil || *c.QueryTitle != want.Title || len(fetch.queries) != 1 || fetch.queries[0] != want || len(c.RoomList) != 1 || c.RoomList[0].Title != "TEST" || len(c.Boards) != 1 || c.Boards[0].ID != 2 || c.Boards[0].Best != "8" {
 		t.Fatal("wrong filtered query or lost game connection results")
 	}
 	fetch.snap.HTTP = &tui.HTTPStats{Boards: make([]tui.HTTPBoard, 400)}

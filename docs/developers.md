@@ -132,6 +132,12 @@ CI runs these too, plus `tools/check_conformance.py`, `govulncheck`, a secret sc
 against temporary loopback servers ([testing.md](testing.md)). The NAT lab needs Docker. Say in the pull request which of
 these you did not run.
 
+The native window has a separate [dependency check](../CONTRIBUTING.md#testing).
+Run a locked Cargo fetch before checking the lockfile. The withdrawal check needs a populated registry
+index, even with a local RustSec database. CI verifies the scanner checksum and records the advisory
+database revision. Review [remaining warnings](../KNOWN_ISSUES.md#dependency-advisories) separately
+from the exit status.
+
 ## A good pull request
 
 - One focused change, with its tests and docs in the same commit.
@@ -156,5 +162,5 @@ these you did not run.
 - A new dependency in the server module, or one added in a change that does something else.
 - Renames of the names that stay (see [AGENTS.md](../AGENTS.md)): the Go module path, the `psnr_*` C functions and the UDP magic.
 - A wire-format change that breaks [protocol.md section 13](protocol.md#13-versioning-and-compatibility) instead of adding a capability bit or message type, or that leaves `protocol.md` and `api.md` out of date.
-- Anything that reaches a service you do not run yourself, including the project's own public server. There are no accounts.
+- Anything that reaches a service you do not run yourself, including the project's own public server. Use local fixtures and the [development server](dev-server.md).
 - Security problems as issues or pull requests: use [SECURITY.md](../SECURITY.md).

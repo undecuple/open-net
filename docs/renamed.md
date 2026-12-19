@@ -36,4 +36,21 @@ Match the installer and checksums to the release you downloaded. The rename itse
   that names `re-psn` needs the new path.
 - **Players:** install the new app; it brings your settings, profile and saved servers along.
 - **Windows installs:** the installer now uses `%LOCALAPPDATA%\open-net\`. The old `%LOCALAPPDATA%\re-psn\` folder and its PATH entry stay until you remove them; the old binaries have different names, so they don't get in the way.
-- **Container users:** pull `ghcr.io/undecuple/open-net`.
+- **Container users:** use the [image name for your release](#container-tags).
+
+## Container tags
+
+The [v0.17.0 workflow](https://github.com/undecuple/open-net/blob/v0.17.0/.github/workflows/container.yml)
+published under the previous name. Pin that image explicitly for a v0.17.0 host.
+
+```sh
+docker pull ghcr.io/undecuple/re-psn:0.17.0
+```
+
+That build reads `RE_PSN_*` settings. Follow the [guide at the tag](https://github.com/undecuple/open-net/blob/v0.17.0/docker/README.md)
+for runtime options. In particular, the older build can start with an exposed status page and no token.
+Keep status private and set `RE_PSN_HTTP_TOKEN` if you enable it.
+
+The [current workflow](../.github/workflows/container.yml) uses `ghcr.io/undecuple/open-net:X.Y.Z`.
+Use an exact published version in place of `X.Y.Z`. Pre-releases have no `latest` tag.
+For a development build, [build the image from the checkout](../docker/README.md#build-and-run).

@@ -4,7 +4,7 @@
  * Without a terminal on stdin (a pipe, a script) a counter drives the dot instead and the program stops after 200 frames.
  * POSIX only (terminal input); the kits themselves also build on Windows. Press q to quit.
  *
- * Build: cc -std=c11 -Wall -Wextra -pedantic -D_POSIX_C_SOURCE=200112L -I.. lockstep_demo.c ../psnr.c ../psnr_peer.c ../psnr_pair.c ../psnr_lockstep.c -o lockstep_demo
+ * Build: cc -std=c11 -Wall -Wextra -pedantic -D_POSIX_C_SOURCE=200112L -I../.. lockstep_demo.c ../../psnr.c ../../psnr_peer.c ../../psnr_pair.c ../../psnr_lockstep.c -o lockstep_demo
  *        (run from client/examples/pair)
  * Run:   PSNR_SERVER=127.0.0.1:36100 ./lockstep_demo host            prints an 8-character invite code (the room is invite-only)
  *        PSNR_SERVER=127.0.0.1:36100 ./lockstep_demo join CODE       on the other machine (or terminal)

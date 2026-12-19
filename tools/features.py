@@ -19,7 +19,7 @@ cell holds a straight double quote (GitHub's table view of a .tsv reads one as C
               planned      wanted and intended, not started
               later        wanted, after the planned items or after a decision
               declined     will not be done
-    since     the release that first had it (a version from CHANGELOG.md), main for merged but not yet released,
+    since     the release that first had it (a version from CHANGELOG.md), main or nightly for unreleased source,
               empty for anything not merged
     evidence  comma-separated: a repository path (must exist), a Go test or fuzz name (TestX, FuzzX; must be defined
               in a *_test.go file), or a pull request of this repository (#7). Required for available.
@@ -102,6 +102,11 @@ def read_rows(root, problems):
             seen[row["id"]] = ln
         if row["status"] not in STATUS:
             problems.append(f"{DATA}:{ln}: status '{row['status']}' not in {', '.join(STATUS)}")
+        if row["status"] in ("available", "partial", "unverified"):
+            if row["since"] not in ("main", "nightly") and not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", row["since"]):
+                problems.append(f"{DATA}:{ln}: since must name a version, main or nightly")
+        elif row["since"]:
+            problems.append(f"{DATA}:{ln}: unreleased proposals must have an empty since field")
         if not row["feature"]:
             problems.append(f"{DATA}:{ln}: empty feature")
         if not row["area"]:
@@ -188,7 +193,8 @@ def render(rows, root, problems):
     w("What open-net does today and what is planned, one row per feature. Each status rests on the evidence next to it: "
       "a test in this repository, a recorded run in the docs, or the pull request that added it. *Not yet verified* "
       "means the code or config is in the repository but nothing here checks it. *Since* is the version that first "
-      "had the feature; *main* means merged but not in a release yet.\n\n")
+      "included the original feature. *main* and *nightly* identify unreleased source. Notes describe later additions. "
+      "For a particular game, check its adapter, build and mode. See [Which build to use](README.md#which-build-to-use).\n\n")
     w("| Status | Meaning | Features |\n|---|---|---|\n")
     for s, (word, meaning) in STATUS.items():
         w(f"| {word} | {meaning} | {n[s]} |\n")

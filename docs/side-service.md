@@ -47,18 +47,18 @@ decides whether to call `psnr_connect` again. The server drops a connection that
 
 ## What open-net does not do
 
-- It does not log players in for the title's server, and it has no accounts. Identity is the name sent in HELLO.
-- It offers none of the platform social services: no sign-in ticket, friends list, presence, block list or recent players, stored
-  messages, lookup of a player by online ID, and no account region or age values. A title that keeps its own game
-  server answers these calls itself, locally. An invite message has a carrier (SEND_INVITE, [api.md](api.md#invites)), but it needs a recipient's online ID and is not stored. Friends, presence and invites for everyone on one server are a planned feature
-  ([ROADMAP.md](../ROADMAP.md), [features](features.md)); they are not built, and this page does not promise them to a title that
-  runs its own server.
+- A title keeps its own login. HELLO names are self-asserted by default. A host can require a pass from
+  a separate issuer. The companion’s desktop profiles are independent of these game identities.
+- There is no general player directory. [GET_USERS](api.md#matching2-calls) reports only information
+  visible through shared or discoverable rooms. With bit 14 it can include a room id.
+- [Online invitations](api.md#invites) on `nightly` need a recipient name and opt-in. The server provides
+  no offline inbox, game-wide friend list or presence service. Keep those in the title’s own service.
 - The probe, hole punching and relay are server-wide settings, except that `-no-peer-titles` (`OPEN_NET_NO_PEER_TITLES`) names
   titles that use no peer traffic. For their players the server answers no UDP probe (so nobody learns a UDP endpoint to
   punch toward), relays nothing, sends ROUTE with the relay bit cleared and clears the relay flag in HELLO_ACK; they still
   use rooms and scores. A `-title-rules` file does the same per title: `peer: false` acts like `-no-peer-titles`, and
   `relay: false` turns off only the relay ([running.md](running.md)). A host who wants no relay for any title leaves `-relay` off; the probe and UDP stay available but unused unless
   the title sends them.
-- A title can ask what the server offers it: GET_CAPS returns a bit set (rooms, scores, room codes, peer keys, probe, relay,
-  LAN discovery) and the server version, per title ([api.md](api.md), "Capabilities"; `psnr_caps_parse` in the C client). A
+- A title can ask what the server offers it: GET_CAPS returns [capability bits](protocol.md#63-get_caps-0x04)
+  and the server version, per title ([api.md](api.md), "Capabilities"; `psnr_caps_parse` in the C client). A
   server from v0.5.0 or before does not know the request and answers it with an error.

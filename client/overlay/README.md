@@ -35,11 +35,16 @@ Close the window to exit. The optional second argument is a directory holding De
 
 | Controller | Keyboard | Effect |
 | --- | --- | --- |
-| Start | Tab | Open or close |
+| Start | Tab | Show or hide the menu while the game continues |
 | D-pad or left stick | Arrow keys | Select a row or character, page through a long roster with left and right |
 | A | Enter | Choose, confirm or reveal |
 | X | Backspace | Erase a character |
-| B | Escape | Go back, conceal the invite or close |
+| B | Escape | Cancel a pending connection, go back, conceal an invite or close |
+
+While **Connecting** is visible, B or Escape requests cancellation. Start or Tab hides
+the menu without cancelling. Unplugging the controller also hides the menu. Press Tab
+to reopen it and use the keyboard. A connected player must confirm **Leave room**
+to disconnect.
 
 ## Integrate the kit
 
@@ -57,9 +62,11 @@ target_link_libraries(my_game PRIVATE psnr::psnr open_net::room_overlay)
    context uses `min(width / 600.f, height / 600.f)` pixels per dp. Adapt the skin to your scale.
 2. Construct [RoomOverlay](room_overlay.hpp) on the UI thread after creating the context. Verify
    `ready()`. Destroy the overlay before its context. The host runs `Update()` and `Render()`.
-3. Route press **and** release edges to `input(button, down)` before gameplay. Suppress consumed
-   edges and block other gameplay actions while `visible()` is true. Call `reset_input()` on
-   focus loss or device removal. Use a single input owner or combine sources before routing.
+3. Route press **and** release edges to `input(button, down, source)` before gameplay.
+   Use `InputSource::controller` (the default), `InputSource::keyboard` or `InputSource::stick`
+   consistently on both edges. The menu updates its hints and tracks overlapping presses.
+   Suppress consumed edges even after dismissal, block other gameplay actions while
+   `visible()` is true and call `reset_input()` on focus loss or device removal.
 4. Keep your game loop pumping `psnr_room_recv` and draining events. On its owning thread call
    `open_net::rooms::capture(room, session)`. Send that copy in a `State` through your existing
    queue. On the UI thread call `publish` with the latest state. An invite is optional. Only
@@ -75,7 +82,12 @@ target_link_libraries(my_game PRIVATE psnr::psnr open_net::room_overlay)
 | `host` | Request invite-only hosting with the game's compatibility key and settings |
 | `join_code` | Join using the reviewed eight-character `code` |
 | `join_public` | Recheck the chosen `room_id` against current discovery results, then join by ID |
-| `leave` | Close the handle, increment the session and publish an idle snapshot |
+| `cancel` | Only while connecting, invalidate the session and publish an idle snapshot. Discard the old worker's result before starting a retry |
+| `leave` | Close the active handle, increment the session and publish an idle snapshot |
+
+Cancellation does not interrupt an in-progress TCP connect. The sample queues a retry
+until that worker returns and closes its stale handle. This keeps the UI responsive
+and avoids a second login. A late cancel must never disconnect an active player.
 
 By default, the menu offers hosting and invite entry. To enable browsing, provide a list of
 joinable public rooms from your game's own title-compatible search in `State::public_rooms`.
@@ -114,8 +126,10 @@ MIT-licensed SDL backend from the supplied checkout. No font or third-party libr
 With the dev server running and no physical controller attached, run
 `SDL_RENDER_DRIVER=opengl ./room-overlay --test` from the build directory. The
 [Linux check](../../.github/workflows/room-overlay.yml) uses Xvfb and software OpenGL.
-It drives an SDL virtual game controller through the event queue, reads back pixels before
-presentation and checks selection, focus restoration, resize, invite editing, stale state,
-disconnect and confirmed leave. The live passes connect two local players on direct and
-forced relay paths. Each delivers a game packet with the menu open and again after closing it. Only synthetic frames are saved.
-Physical controllers and the target game's own renderer still require a port-specific smoke test.
+It uses an SDL virtual game controller and injected SDL keyboard events. It reads back
+pixels before presentation and checks repeated open and close, overlapping buttons, key
+repeats, resize, invite editing, focus restoration and teardown of a visible menu.
+On both direct and forced relay paths, the test removes the controller during a join,
+cancels by keyboard, reconnects the controller and retries. It verifies game delivery
+with the menu open and hidden, then confirms leave. Only synthetic frames are saved.
+Physical input devices and the target game's own renderer still require a port-specific smoke test.

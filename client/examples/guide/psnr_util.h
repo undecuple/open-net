@@ -341,8 +341,7 @@ static inline int score_record(psnr_client* c, uint32_t board, uint8_t order, in
     p = put_blob(p, comment);
     rc = call_ok(c, PSNR_RECORD_SCORE, body, (uint32_t)(p - body), PSNR_SCORE_RECORDED, &r, err);
     if (rc != CALL_OK) return rc;
-    if (r.len != 4) { psnr_msg_free(&r); return CALL_ODD; }
-    *rank = psnr_get32(r.data);
+    if (!psnr_score_recorded_parse(&r, rank)) { psnr_msg_free(&r); return CALL_ODD; }
     psnr_msg_free(&r);
     return CALL_OK;
 }

@@ -17,7 +17,7 @@ struct Host {
     RoomOverlay& overlay;
     SDL_GameController* pad{};
     int horizontal{}, vertical{};
-    int presses{}, releases{}, axes{};
+    int presses{}, releases{}, axes{}, key_presses{}, key_releases{};
     bool running{true};
 
     ~Host();

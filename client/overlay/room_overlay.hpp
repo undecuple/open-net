@@ -16,7 +16,8 @@ using rooms::Snapshot;
 using rooms::capture;
 
 enum class Button { toggle, up, down, left, right, accept, back, erase, count };
-enum class Action { host, join_code, join_public, leave };
+enum class InputSource : unsigned { controller = 1, stick = 2, keyboard = 4 };
+enum class Action { host, join_code, join_public, leave, cancel };
 
 struct Command {
     Action action;
@@ -51,7 +52,8 @@ public:
     bool visible() const { return shown; }
     void show(bool open);
     void reset_input(); // Focus loss or controller removal. Hides the menu.
-    bool input(Button button, bool down); // True consumes this edge, including closing releases.
+    // True consumes this edge, including the release following dismissal.
+    bool input(Button button, bool down, InputSource source = InputSource::controller);
 
     // Publish on the UI thread. Increase room.session on every command result
     // (including failure) and every reconnect. Older snapshots are ignored.
@@ -74,8 +76,8 @@ private:
     Page page{Page::home};
     int cursor{};
     int roster_page{};
-    bool shown{}, revealed{}, pending{};
-    std::array<bool, static_cast<unsigned>(Button::count)> held{};
+    bool shown{}, revealed{}, pending{}, keyboard{true};
+    std::array<unsigned, static_cast<unsigned>(Button::count)> held{};
     std::string typed, markup;
     std::uint64_t selected_room{};
     std::optional<Command> command;

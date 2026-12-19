@@ -338,7 +338,7 @@ The lengths include the request ID and exclude the frame header. Bytes after `wa
 | 14 | 0x4000 | users with room | always (after 0.17.0): GET_USERS may end with a flags byte and then returns each player's room id, see [7.6](#76-matching2-calls). |
 
 Bit 7 needs `-relay` as well as `-require-pass relay`. Under connect mode, before AUTH, `bits` is 0x80 or 0 and the
-version blob is empty; the whole set is returned after AUTH. A server with no optional settings answers 0x7F1F. A `want` sent before AUTH is kept for after it: if it sets
+version blob is empty; the whole set is returned after AUTH. With default settings, nightly answers 0x7F1F and the v0.17.0 tag answers 0x031F. Check the bits even when the version text matches. A `want` sent before AUTH is kept for after it: if it sets
 bit 0 and a notice is kept, the first AUTH that is accepted sends that notice immediately before its OK.
 
 Only bit 5 says whether this player can use the relay now. A client MUST NOT treat any capability bit, or an ERROR 1 in
@@ -461,7 +461,7 @@ rooms it marks closed or hidden. A `flag_value` with a bit outside `flag_mask` c
 value 0 is the plain search. Any other number of bytes after `max` is ignored, as it always was, and so is the filter on a
 server from before bit 12 (the list is then not filtered).
 
-**JOIN_ROOM.** ERROR 2 for an unknown room, another title's room, or an invite-only room the caller is not in. ERROR 11
+**JOIN_ROOM.** ERROR 2 for an unknown room, another title's room, or an invite-only room without membership or an unused [invite grant](#77-invites). ERROR 11
 when the room's compatibility key is not the caller's ([7.5](#75-compatibility-keys)). ERROR 3 when members equal `max`. Joining a room the caller is already in returns ROOM_JOINED again with the old member data,
 and sends nothing new. ERROR 6 if the room has grown too large to describe.
 
@@ -628,14 +628,14 @@ The server logs the sizes of an invite and never its content.
 
 Scores are scoped to the title and the board, and use the title and name from HELLO.
 
-A board is keyed by (title, `board`). Each player keeps their best score only, and ties go to whoever set the score first. A board written with `order` 2 or 3 (GET_CAPS bit 13) keeps each player's **latest** score instead.
+A board holds one entry per player. The first record fixes the direction and each write selects whether to
+keep the best result or replace it with the latest. Ties go to the earlier entry.
 
 **RECORD_SCORE.** `board u32`, `order u8`, `score s64`, `comment blob`. `order` 1 means lower is better and keeps the player's best; 2 is higher is better and 3 lower is better, both keeping the player's
 **latest** score: a worse score replaces a better one, the entry's time is the new one, and a tie goes to the score reached earlier (GET_CAPS bit 13;
 for a game whose rating or last result is the value to show, not the best). Any other value behaves as 0, higher is better with the best kept, and is not
 validated; before bit 13, 2 and 3 were among those values, so a title that sent one of them by accident now gets latest mode. The first RECORD_SCORE on a board sets its direction (lower or higher is better); each call applies its own keep rule to the player's one entry. The comment is at
-most 64 bytes, else ERROR 1. Reply SCORE_RECORDED with `rank u32`, the player's rank after recording, 1 for the best (their
-best stands if this one is worse). Memory store limits: 1000 titles, 1000 boards per title, 10000 players per board, 100000
+most 64 bytes, else ERROR 1. Reply SCORE_RECORDED with `rank u32`, the player's rank after recording, 1 for the best (in best mode a worse score leaves the old entry in place). Memory store limits: 1000 titles, 1000 boards per title, 10000 players per board, 100000
 players across all boards; past them ERROR 6.
 
 **GET_RANKING.** `board`, `start u32` (a 1-based rank; 0 is ERROR 1), `count u16` (at most 100; more is ERROR 1).
@@ -866,7 +866,7 @@ being exactly these.
    of the later group: a byte too many is refused. The Go client's decoders (`app/internal/client/messages.go`) do the opposite and ignore bytes after the last
    field; that too was read from the source. A server that grows a reply therefore breaks the C client first.
 6. **Flags and bits.** Ignore the ones you do not know. HELLO_ACK bits 4 to 7, ROUTE bits 1 to 7, CAPS bits 15 and
-   up and GET_CAPS `want` bits 1 and up are reserved. CAPS bit 8 and SET_COMPAT_KEY came in 0.13.0, without a protocol
+   up and GET_CAPS `want` bits 2 and up are reserved. CAPS bit 8 and SET_COMPAT_KEY came in 0.13.0, without a protocol
    version change, as point 3 allows. CAPS bit 9 (notice) came in 0.14.0, and so did the GET_CAPS `want` field and
    the NOTICE push: a server from 0.13.0 or before ignores `want` and never sends NOTICE. CAPS bit 10 (the Matching2
    calls, [7.6](#76-matching2-calls)) came after 0.17.0; a server without it answers those requests with ERROR 1.

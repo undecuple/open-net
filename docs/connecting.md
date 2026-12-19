@@ -253,6 +253,5 @@ The C client's Windows build sends its request only to 255.255.255.255, which ma
 | open-net over NetBird, Headscale or plain WireGuard | **not tested here** |
 | A Tailscale subnet router or ZeroTier managed route in front of players | **not tested here**; the caution above is reasoning from the code |
 
-The upstream architecture notes say a shared VPN such as Tailscale works for players behind routers that cannot be reached
-directly ([architecture.md](architecture.md#why-the-server-doesnt-carry-game-traffic)); no run of it is recorded in this
-repository.
+A shared VPN is an option when direct connectivity fails. See [direct and relayed game traffic](architecture.md#direct-and-relayed-game-traffic).
+The table distinguishes local simulations from runs recorded on a real network in this repository.

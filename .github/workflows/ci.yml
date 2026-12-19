@@ -46,10 +46,12 @@ jobs:
           --require github.com/sp00nznet/psnr/server:TestCClientStreamDeadline
           --require github.com/sp00nznet/psnr/server:TestCClientConnectWait
           --require github.com/sp00nznet/psnr/server:TestCClientRelayPair
+          --require github.com/sp00nznet/psnr/server:TestCClientRoomChat
           --require github.com/sp00nznet/psnr/server:TestCheckReleaseAssets
           --require github.com/sp00nznet/psnr/server:TestReleaseAssetListsAgree
           --require github.com/sp00nznet/psnr/server:TestReleaseCheckWorkflow
           --require github.com/sp00nznet/psnr/server:TestCClientAuth
+          --require github.com/sp00nznet/psnr/server:TestPythonClientAuthRelay
           --require github.com/sp00nznet/psnr/server:TestCClientCall
           --require github.com/sp00nznet/psnr/server:TestCClientEnv
           --require github.com/sp00nznet/psnr/server:TestCClientHardening

@@ -43,7 +43,7 @@ type PartnerFeed struct {
 
 // PartnerRoom is the subset of a public room kept by the reader.
 type PartnerRoom struct {
-	ID      uint64   `json:"id"`
+	ID      uint64   `json:"id,string"` // Keep all 64 bits in the desktop, just like checked rooms.
 	Title   string   `json:"title"`
 	Label   string   `json:"label"`
 	Max     int      `json:"max"`

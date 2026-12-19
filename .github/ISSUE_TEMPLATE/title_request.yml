@@ -4,7 +4,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Read [Requesting a title](https://github.com/undecuple/open-net/blob/main/docs/title-requests.md) first.
+        Read [Requesting a title](https://github.com/undecuple/open-net/blob/nightly/docs/title-requests.md) first.
         open-net carries no game code, and a stock game cannot use it without a client-side integration.
         Do not attach game files, keys, firmware, saves or private logs, and do not link to them.
   - type: input
@@ -57,12 +57,12 @@ body:
     id: ran
     attributes:
       label: What you ran, and what you did not
-      description: Commit or version, and the commands. If you ran nothing, write nothing run.
+      description: Include the server and port commits, game build, platform, mode, player count, network path and last step both players completed. If you ran nothing, write nothing run.
     validations:
       required: true
   - type: textarea
     id: log
     attributes:
       label: Log lines (optional, needed above Not tested)
-      description: Server log (run with `-v`) or client output. Remove user names, addresses and paths first.
+      description: Share only relevant lines. Remove names, addresses, paths, tokens, passes and room codes.
       render: text

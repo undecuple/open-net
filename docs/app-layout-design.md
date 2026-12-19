@@ -1,6 +1,10 @@
 # Design note: a library-style layout for the desktop client
 
 **Steps a to c are built.** The [sidebar](client-ui.md#sidebar) opens a [game page](client-ui.md#game-page) or a [server page](client-ui.md#server-page). Home stays the start page.
+For current behaviour, start on a game to play or on a saved server to check connectivity.
+[Hosting](client-ui.md) remains an optional workspace. The separate [status dashboard](running.md#status-page-appearance)
+is read-only.
+
 The four-item lists in decision 9 are planned. The current sidebar lists every saved item.
 Step d remains a proposal ([decisions](#8-decisions)). Sizes of work are ESTIMATEs. “Today” below describes
 the [desktop client](client-ui.md) before step a.
@@ -127,7 +131,7 @@ The page of one saved game. One big **Play** button; everything else is quieter.
   yet", with **Check server** (today's saved-server Check).
 - **Your name in this game** (the game's online ID, or "your default name").
 - **Rooms for this game** on its server, when a check or a watched feed listed some (today's Public rooms filtered by the
-  game's title ID, and Play there).
+  game's title ID, and **Set as default server**).
 - **Trophies for this game** when a trophy list with the same title ID is approved; otherwise a link to Trophies.
   **Friends**: a link to Friends. The app has no online presence, so the page does not claim to know which friends play.
 - **Details** (closed by default): program path, arguments, **Allow this program even though other users can change it
@@ -351,7 +355,7 @@ Every current control keeps a place. "Details" means the closed **Details** part
 | Play: **Copy address**, failure hints | Server page (**Copy**; hints under a failed status) |
 | Play: Connection doctor, **Copy report** | Details on game and server pages |
 | Play: Find on your network (confirm, **Use**) | **+ Add server** page |
-| Play: Other servers you saved (rooms, Members, **Play there**) | Each server page; game page "Rooms for this game" |
+| Play: Other servers you saved (rooms, Members, **Set as default server**) | Each server page; game page "Rooms for this game" |
 | Play: Saved servers form (name, address, status URL, **Show this server's rooms**, **Add server**, **Cancel**) | **+ Add server**; Edit in server Details |
 | Play: Saved servers table (status, last check, Ping, Rooms, Recent checks) | Sidebar mark; server page |
 | Saved server row: **Copy address**, **Check**, **Use**, **Edit**, **Remove**, **Clear** | Server page (Check, Copy, Clear); Details (Use, Edit, Remove) |

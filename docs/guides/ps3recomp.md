@@ -34,8 +34,8 @@ read from its source at one commit, not from a game run ([quick start](../recomp
 2. **Add the launcher glue.** Settle the online settings first thing in `main()`, before anything calls `getenv`, and
    never default the player's name to the OS user name. The project template does not call `np_psnr_setup`, so a port
    started from it adds the glue ([Launcher glue](../recomp-quickstart.md#launcher-glue)).
-3. **Start a development server.** Run `open-net dev` (a [release](https://github.com/undecuple/open-net/releases), or
-   `go run . dev` in `server/` of a checkout) and leave it running. It listens on `127.0.0.1:36100` with the relay and the status
+3. **Start a development server.** From a [current checkout](../README.md#which-build-to-use), run
+   `go run ./server dev` at the repository root and leave it running. It listens on `127.0.0.1:36100` with the relay and the status
    page on and no settings or token. It accepts the game's own communication ID like any other title, so the `DEVL`
    development titles are not needed here ([The development server](../dev-server.md#two-minute-start),
    [Run locally](../recomp-quickstart.md#run-locally)).

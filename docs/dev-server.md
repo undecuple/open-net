@@ -17,7 +17,8 @@ for other people: for that see [Running the server](running.md).
 
 ## Two-minute start
 
-1. Run the server binary (a [release](https://github.com/undecuple/open-net/releases), or `go run .` in `server/`) with `dev`:
+1. Use [source after v0.17.0](README.md#which-build-to-use). From the checkout root run `go run ./server dev`
+   or, if you already built and installed the current server, run
 
    ```sh
    open-net dev
@@ -32,11 +33,12 @@ for other people: for that see [Running the server](running.md).
    PSNR_TITLE=DEVL00001_00
    ```
 
-3. Run the game twice. The first copy hosts and shows a room code; the second joins with it:
+3. Start the host in one terminal. In a second terminal, set `ROOM_CODE` to the printed code before
+   starting the guest. These examples use the pair or room kit’s environment helpers.
 
    ```sh
    PSNR_SERVER=127.0.0.1:36100 PSNR_TITLE=DEVL00001_00 ./your-game
-   PSNR_SERVER=127.0.0.1:36100 PSNR_TITLE=DEVL00001_00 PSNR_ROOM=<room code> ./your-game
+   PSNR_SERVER=127.0.0.1:36100 PSNR_TITLE=DEVL00001_00 PSNR_ROOM="$ROOM_CODE" ./your-game
    ```
 
 4. Watch it at `http://127.0.0.1:36101/`: players, rooms (a pair kit room is invite-only, so it is counted but not listed) and
@@ -100,6 +102,8 @@ one, with different IDs never see each other's rooms or scores. No request and n
 
 ## Testing on a bad network
 
+Use a `nightly` build for `netem`. First confirm that both players can exchange traffic on a clean connection.
+
 Two copies of a game on one PC see a perfect network: no delay and no loss, so lag and loss bugs hide. `open-net netem` is a
 small UDP proxy that puts them back. It holds each datagram back for a delay with a random jitter around it, and drops a share
 of them, in both directions. It needs no root and no settings, and listens on `127.0.0.1` only unless `-lan` is given.
@@ -124,12 +128,12 @@ unchanged. Peer traffic goes through the server only on the relay path, so force
    open-net netem -delay 80ms -jitter 20ms -loss 2%
    ```
 
-3. Run both copies against the proxy's port, with the relay forced
+3. Run both copies against the proxy’s port. Set `ROOM_CODE` from the new host and force relay
    ([pair kit](pair-kit.md) and [room kit](room-kit.md): `PSNR_PAIR_RELAY=only`):
 
    ```sh
    PSNR_SERVER=127.0.0.1:36200 PSNR_TITLE=DEVL00001_00 PSNR_PAIR_RELAY=only ./your-game
-   PSNR_SERVER=127.0.0.1:36200 PSNR_TITLE=DEVL00001_00 PSNR_PAIR_RELAY=only PSNR_ROOM=<room code> ./your-game
+   PSNR_SERVER=127.0.0.1:36200 PSNR_TITLE=DEVL00001_00 PSNR_PAIR_RELAY=only PSNR_ROOM="$ROOM_CODE" ./your-game
    ```
 
 Every datagram between the copies now crosses the proxy twice (game to server, server to the other game), so with
@@ -181,5 +185,4 @@ the title, so those made under `DEVL00001_00` do not carry over.
   game's own communication ID, not `PSNR_TITLE`; `open-net dev` accepts that too (any title is accepted), so `DEVL` titles are for
   games that choose their own ID.
 - [Integrating](integrating.md): the other ways to add online play.
-
-There is no room kit in this repository yet; the [C client](sdk-guide.md) has the room calls directly.
+- [The room kit](room-kit.md) supports up to eight players. Use its [chat example](../client/examples/pair/room_chat.c) for membership and routing, or use the [C client](sdk-guide.md) directly for custom room handling.

@@ -106,5 +106,5 @@ The broader roadmap item is partial. TCP relay streams now close after `-relay-i
 default) or a 30 s write stall. Relay bytes are capped by `-relay-rate` (per stream direction and per player's relayed
 datagrams, 1 MiB/s by default), `-relay-rate-room` (one room's traffic, off by default) and `-relay-rate-total` (all relay
 traffic, off by default); a datagram over a cap is dropped, never queued, so the UDP loop does not wait. The 65490-byte relay payload ceiling is checked only by the C client's
-`psnr_relay_wrap`; the server has no payload limit of its own. A server-side relay payload limit, repeated-failed-token blocking and a UDP fuzz target remain planned. A larger token would change
-the protocol and needs its own versioned change. This work introduces no protocol change or new dependency.
+`psnr_relay_wrap`; the server has no payload limit of its own. The [UDP fuzz target](../server/fuzz_wire_test.go) exercises receive handling. A server payload limit and repeated-failure blocking remain planned. A larger token would change
+the protocol and needs its own versioned change. The current limits use the existing wire format.

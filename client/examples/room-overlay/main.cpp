@@ -61,7 +61,9 @@ void Host::poll()
             horizontal = vertical = 0;
         }
         if (ev.type == SDL_KEYDOWN || ev.type == SDL_KEYUP) {
-            if (!ev.key.repeat) overlay.input(key(ev.key.keysym.sym), ev.type == SDL_KEYDOWN);
+            const bool down = ev.type == SDL_KEYDOWN;
+            if (!ev.key.repeat && overlay.input(key(ev.key.keysym.sym), down, InputSource::keyboard))
+                ++(down ? key_presses : key_releases);
         }
         if (ev.type == SDL_CONTROLLERDEVICEADDED) connect(ev.cdevice.which);
         if (!pad) continue;
@@ -81,8 +83,8 @@ void Host::poll()
             const int v = ev.caxis.value;
             const int next = v < -16000 ? -1 : v > 16000 ? 1 : std::abs(v) < 8000 ? 0 : held;
             if (held == next) continue;
-            if (held) overlay.input(held < 0 ? low : high, false);
-            if (next && overlay.input(next < 0 ? low : high, true)) ++axes;
+            if (held) overlay.input(held < 0 ? low : high, false, InputSource::stick);
+            if (next && overlay.input(next < 0 ? low : high, true, InputSource::stick)) ++axes;
             held = next;
         }
     }

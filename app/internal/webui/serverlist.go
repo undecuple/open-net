@@ -29,6 +29,7 @@ const (
 type Check struct {
 	Boards      []Board       `json:"boards,omitempty"`
 	RoomList    []Room        `json:"room_list,omitempty"`
+	QueryTitle  *string       `json:"query_title,omitempty"` // same room scope as Play, even when room_list is omitted
 	Notice      *ServerNotice `json:"notice,omitempty"`
 	Kind        string        `json:"kind,omitempty"`
 	Status      string        `json:"status"` // unchecked, reachable or unavailable
@@ -391,11 +392,13 @@ func (s *Server) probe(parent context.Context, e servers.Entry, filters checkFil
 	}
 	if q.Title != "" {
 		view := playView(q, snap, nil)
+		c.QueryTitle = view.QueryTitle
 		c.Notice = view.Notice
 		c.Rooms = len(view.Rooms)
 		c.RoomList = checkedRows(view.Rooms, func(r Room) Room { return r })
 		c.Boards = checkedRows(view.Boards, func(b Board) Board { return b })
 	} else if snap.HTTP != nil {
+		c.QueryTitle = &q.Title // unfiltered status page
 		c.Rooms = len(snap.HTTP.Rooms)
 		c.RoomList = checkedRooms(snap.HTTP.Rooms)
 		c.Boards = checkedRows(snap.HTTP.Boards, publicBoard)

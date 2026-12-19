@@ -80,9 +80,17 @@ name. Use **Menu** in a narrow window.
 | **Both** | Keep the remote Play target and local host independent. An explicit button can copy the local host address into the Play target. |
 
 On a game page, **Play** starts the saved program after the usual confirmation. **Set the program** opens the
-Games form in **Details**. Changing **Server** saves the game. **Check server** runs the saved-server check. The
-app keeps up to 200 complete public room rows per check in memory (32 KiB per server, omitted if the full view
-exceeds its limit). The game page filters rooms and trophies by title ID.
+Games form in **Details**. Changing **Server** saves the game. **Check server** includes the saved title ID when
+available, so even a server without a status page can return rooms for this game. The app keeps up to 200 complete public room rows per check in memory (32 KiB per server, omitted if the full view
+exceeds its limit). The game page filters rooms and trophies by title ID. It compares the last saved-server
+check, Play check and watched feed for the same game address and status URL. The newest list covering this
+title wins. Checking another title leaves matching watched rooms visible. An empty answer for this game or
+the whole server clears older rooms. Check history stores no title filter.
+
+Removing a saved server leaves your games and their settings intact. The confirmation tells you how many
+games use that address and status URL. On an affected game, **Choose server** focuses the saved-server
+list. If the list is empty, **Add server** opens the address field in Details. Saving a replacement
+does not check the server or launch the game. Use **Check server** or **Play** when you are ready.
 
 The server page shows **Server answers**, **No answer at the last check** or **Not checked yet**, plus
 history, rooms, leaderboards and links to games. **Check server** posts the saved address pair to
@@ -308,9 +316,9 @@ same controls on Play / connect.
   note names it; if not, the note says it is not in your saved servers and **Fill in Add server** fills in the Add server
   form (the same step as an [add link](#add-server-links)), which you then save with **Add server**;
 - **Title communication ID** (under Protocol filters, opened) set to the title;
-- the Public rooms table set to show only the room with exactly that ID, once a check of the link's server that finished
-  after the link has listed rooms. Until then the table shows no rows and says "Room N will be shown after Save & check
-  server", so the previous server's rooms are never shown as the link's. Then a "Showing room N from a link" line has
+- the Public rooms table set to show only the exact title and room ID, once a successful check of the link's server
+  after the link has listed rooms for this title or the whole server. Until then the table shows no rows and says "Room N will be shown after Save & check
+  server", so the previous server's rooms are never shown as the link's. If the room is missing, the app says so. Use
   **Show all rooms** to go back to every room. The typed **Filter by game or room** box is left as it was;
 - a **Join a room from a link** panel that says what the link asks for and from which server, shows the room ID with
   **Copy room ID**, and **Dismiss**. Dismiss closes the panel, clears the room and puts the Game server, status URL and
@@ -335,8 +343,9 @@ A join link is read as strictly as an add link, with all three settings required
 - `server` is `HOST` or `HOST:PORT`, with the same host and port rules as an add link; an IPv6 address with a port goes in
   brackets (`[2001:db8::1]:36100`), and no port means 36100.
 - `title` is 1 to 12 letters, digits, `-` or `_`, as a game's title communication ID; it is shown in upper case.
-- `room` is a room number as the server gives it: decimal digits without a sign or leading zero, from 1 to
-  18446744073709551615.
+- `room` is a decimal number without a sign or leading zero. The link parser accepts 1 through
+  18446744073709551615. A room created by open-net fits in 1 through 9007199254740991.
+  Play checks that smaller range again before passing `PSNR_ROOM` to a game.
 
 No other settings (not even `port` or `name`), fragments or paths are accepted and the whole link is at most 2048 bytes.
 A refused join link is handled like a refused add link: the app opens with the same note, never the link's text, no
@@ -380,10 +389,11 @@ Room watching contacts only saved servers with **Show this server's rooms** chec
 reads each watched server's status page about every 30 seconds, with up to 5 seconds of jitter. It waits 60 seconds after
 two identical answers and up to 5 minutes after repeated failures. Each request is a GET from your address with no player
 name or access token. Entries that share a status page share its requests and answers. Polling pauses after 15 seconds without
-a state read. Results stay in memory. Play shows them under **Other servers you saved**, with status, room and player counts,
-and expandable member names. When a watched room with players matches a title communication ID in Play or your Games list
-(letter case does not matter), and that server is not already your Play target, **Play there**
-sets the saved server as your Play target for the next time you press **Save & check server**.
+a state read. Results stay in memory. **Other servers you saved** shows the public rooms listed and the server's connected
+clients. Each room shows its player count even when only some names are available. One player can occupy a slot in several
+rooms. The app marks partial lists and out-of-date results. When an occupied room matches a title ID in Play or your Games
+list (ignoring letter case), **Set as default server** lets you change the default for Play. This also works on a game
+page. It leaves each game's saved server unchanged and starts no game.
 
 ## Check history file
 

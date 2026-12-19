@@ -18,9 +18,9 @@ nginx, HAProxy and Caddy configs. They are text files; nothing here runs by itse
 | `open-net.env.example` | Every setting, commented, with its default, as `OPEN_NET_*` variables (the old `PSNR_*` names still work and are listed at the end). Copy it to `open-net.env` and edit; keep it private. |
 | `open-net.service` | A systemd unit (Linux) for `/usr/local/bin/open-net`. It reads `/etc/psnr/psnr.env`, then `/etc/re-psn/re-psn.env`, then `/etc/open-net/open-net.env` (all optional; a later file wins), keeps the state directory `/var/lib/psnr` (a score file goes there: `OPEN_NET_DB=file:/var/lib/psnr/scores.json`), and allows 16384 open files (`LimitNOFILE`; raise it if you raise `OPEN_NET_MAX_CONNS` above 8000). |
 | `traefik/` | Traefik, a TCP router with PROXY protocol v2. Tested with Traefik 3.1 under Podman. |
-| `nginx/psnr.conf` | nginx `stream` with PROXY protocol v1. Not run. |
-| `haproxy/haproxy.cfg` | HAProxy with `send-proxy-v2`. Not run. |
-| [`caddy/`](caddy/README.md) | Stock Caddy 2 for the HTTP status page only, bound to loopback; game TCP and UDP stay direct. Not run or validated with Caddy. |
+| `nginx/psnr.conf` | nginx `stream` with PROXY protocol v1. Checked on loopback. |
+| `haproxy/haproxy.cfg` | HAProxy with `send-proxy-v2`. Checked on loopback. |
+| [`caddy/`](caddy/README.md) | Stock Caddy 2 for the HTTP status page only, bound to loopback; game TCP and UDP stay direct. Validated and checked on loopback. |
 | [`fail2ban/`](../docs/fail2ban.md) | Disabled journal/filter example for refused HTTP status tokens, with an offline checker. Host firewall/jail behavior is unverified; game TCP/UDP is outside its scope. |
 
 ## Which file to use
@@ -38,14 +38,29 @@ flowchart TD
   hand --> proxy
   proxy -- "No" --> direct["Publish TCP and UDP 36100 to open-net"]
   proxy -- "Traefik" --> traefik["traefik/traefik.yml and traefik/dynamic.yml (tested)"]
-  proxy -- "nginx" --> nginx["nginx/psnr.conf (not run)"]
-  proxy -- "HAProxy" --> haproxy["haproxy/haproxy.cfg (not run)"]
+  proxy -- "nginx" --> nginx["nginx/psnr.conf (loopback)"]
+  proxy -- "HAProxy" --> haproxy["haproxy/haproxy.cfg (loopback)"]
   traefik --> settings["Set OPEN_NET_TRUSTED_PROXIES and OPEN_NET_PROXY_PROTOCOL=true<br/>publish UDP 36100 straight to the host"]
   nginx --> settings
   haproxy --> settings
 ```
 
 ## Behind a reverse proxy
+
+**What was checked on 18 December 2026.** The [tested source](https://github.com/undecuple/open-net/commit/5f069438a802d46eef4c4873eaf40808564cfb06)
+ran on Linux amd64. Each example used a fresh server and a loopback-only frontend.
+
+| Proxy | Local setup | Result |
+|---|---|---|
+| nginx 1.26.3 | Load the stream module and include the example at top level. Restrict `listen` to `127.0.0.1:36100` for this test. | `nginx -t` passed. The server received the original client address via PROXY v1. |
+| HAProxy 3.0.11 | Validate the supplied config with `haproxy -c -f deploy/haproxy/haproxy.cfg`. For the run, restrict `bind` to `127.0.0.1:36100`. | Validation passed. The server received the original client address via PROXY v2. |
+| Caddy 2.6.2 | Validate the supplied [Caddyfile](caddy/Caddyfile). Test its status route with a temporary token. | Both health and stats refused an anonymous request and accepted the bearer token. See [Caddy checks](caddy/README.md#validate-and-run-on-your-host). |
+
+For the TCP checks, the backend listened on `127.0.0.1:36200` with `-proxy-protocol` and
+`-trusted-proxies 127.0.0.1/32`. The Python client connected through each frontend from a second loopback address.
+HELLO_ACK returned that client address, and GET_CAPS and CREATE_ROOM succeeded. The published examples still
+bind the game port on all interfaces. Review firewall rules before using them. These tests did not
+exercise internet routing, TLS, UDP forwarding, HAProxy health checks or a live firewall.
 
 For the Traefik, nginx and HAProxy game TCP examples, set these on open-net. The
 [Caddy HTTP-only example](caddy/README.md) uses different settings: game traffic stays direct and PROXY protocol stays off.

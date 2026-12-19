@@ -48,7 +48,7 @@ export async function pinPage(c, width, height) {
   await c.call('Emulation.setTimezoneOverride', {timezoneId: 'UTC'});
   await c.call('Emulation.setLocaleOverride', {locale: 'en-US'});
   await c.call('Emulation.setEmulatedMedia', {features: [{name: 'prefers-color-scheme', value: 'dark'}, {name: 'prefers-reduced-motion', value: 'reduce'}]});
-  await c.call('Page.addScriptToEvaluateOnNewDocument', {source});
+  return c.call('Page.addScriptToEvaluateOnNewDocument', {source});
 }
 
 // A layout read and document.fonts.ready can finish before Chromium paints
