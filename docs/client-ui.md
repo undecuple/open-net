@@ -4,9 +4,9 @@ Run `open-net-app` or `open-net-app ui` to open the Windows/Linux client. When `
 release archives, the client opens in that window (see [The native window](#the-native-window)); otherwise, or with
 `--browser`, it opens in your browser. The app serves its own
 interface on a private loopback address; no website account, frontend package manager or external asset is needed.
-Its dark colors, local monospace fonts, compact metadata and double frames follow
-[undecuple/me](https://undecuple.github.io/me/). Settings also offers Light and System appearance and
-[custom colours](#colours).
+The desktop interface uses system fonts and the project palette. Settings offers Dark, Light, System and
+[custom colours](#colours). A selected sidebar row has an edge marker, and status labels include words.
+When the launcher path or catalog ID is invalid, the app focuses that field and shows the error beside it.
 
 This guide describes the current source. Published app archives can predate this interface and its paired host
 component. Games still connect directly to the standalone server without this app, a profile or a friend account.
@@ -47,8 +47,9 @@ Enter advances when the fields are valid. A refused save leaves the screen open 
    address and clears the status page and previous result. Press **Check it** to test this server. **Next** saves the server
    without checking it or turning on room watching. When you run the wizard again with servers already
    saved, you can leave the boxes empty and choose one on the next screen.
-3. Choose the game's server: the one from step 2, or another saved server. Name your game and type the full
-   path of a program you trust. **Next** checks the file locally and saves the game.
+3. Choose the game's server and name your game. Under **Launch through**, choose the game program,
+   [RecompLauncher](integrations.md#recomplauncher) or its Linux Flatpak. Enter the full executable path
+   and, for RecompLauncher, the catalog ID. **Next** checks the file locally and saves the game.
 4. On **Ready**, press **Next** to open the game page with **Play** focused. The game stays closed until you
    press Play and confirm the program.
 
@@ -97,8 +98,11 @@ Under 720 pixels wide, **Menu** opens the sidebar in place of the page. After yo
 
 ## Play and read-only snapshots
 
-Use [RecompLauncher options](integrations.md#recomplauncher) to keep starting a compatible game from your library.
-For a multiworld, [Use Archipelago](integrations.md#archipelago) also works from setup without an open-net server.
+Open [Companion projects](integrations.md) here, from Home or on the first setup screen. Choose
+**Launch or set options** for a one-time RecompLauncher launch by catalog ID, or **Use Archipelago**
+for a multiworld. Neither requires a saved open-net server. **Project page** opens the project's GitHub
+repository. **Copy link** is available if the native window blocks external pages. The LibreRemotePlay
+entry links to the external streaming tool. Its WebRTC traffic is separate from open-net's relay.
 
 ![Play: a checked game server at 127.0.0.1:36100 with its status URL, the address to copy into the game, and Find on your network below](img/app-play.png)
 
@@ -348,16 +352,18 @@ save, the new server stays selected so you can correct the game and try again. A
 
 Choose a game in the sidebar or press its name in the Games table on Play. Focus moves to the game’s heading.
 Press **Tab** for **Play**. If you see **Set the program**, press it to open **Details**, type the full path of the
-program you trust and press **Save changes**. The first Play asks you to confirm the program and its arguments.
+program you trust and press **Save changes**. To use RecompLauncher, choose it under **Launch through**
+and enter the launcher executable and catalog ID. **Play via RecompLauncher** uses the same program
+checks as **Play**. The first launch asks for confirmation of the executable and its arguments.
 
-- **Server** saves your choice for this game immediately. **Check server** runs the same check as the saved server’s
+- **Saved server** saves your choice for this game immediately. Narrow windows repeat the address below the menu. **Check server** runs the same check as the saved server’s
   **Check** button. **Server answers**, **No answer at the last check** and **Not checked yet** appear both here and in Details.
   Changing the selection and checking the server both leave the separate Play target alone.
 - **Your name in this game** shows the game’s online ID or your default name from Settings.
 - **Rooms for this game** shows rooms with the same game ID from the newest available list for this server, including
   watched rooms and the matching Play check. Filter by room number or free slots and expand **Members** to see names.
   A saved-server check can list rooms from a status page. With just a game
-  address, use **Protocol filters** below. An old watched list is marked **Out of date**. **Play there** chooses
+  address, open **Details → Advanced connection filters**. An old watched list is marked **Out of date**. **Play there** chooses
   the server on Play when a matching room has players and the server is not already selected. It starts nothing.
 - **Trophies for this game** shows the approved list with the same title ID. If none matches, choose one of your
   lists or open **Trophies** to add one. The choice affects only this display. It never changes the game ID or
@@ -366,7 +372,7 @@ program you trust and press **Save changes**. The first Play asks you to confirm
 - **Details** starts closed. Open it for **Edit**, **Remove**, the program and arguments, the shared program option,
   title communication ID, **Copy line** and the [connection doctor](#connection-doctor). The line is available
   without changing settings. **Remove** asks first and keeps the server.
-- In **Protocol filters**, set a board ID and choose whether to include a leaderboard request. **Fill in Play**
+- In **Details → Advanced connection filters**, set a board ID and choose whether to include a leaderboard request. **Fill in Play**
   copies the server, saved title ID and filters into Play. Press **Save & check server** there to request the lists.
   Return to the game for matching rooms and leaderboard results.
 
@@ -386,6 +392,10 @@ the ps3recomp bridge variables, such as `PS3_NET_ONLINE=1 PSNR_SERVER=play.examp
 **Copy line** button. The line is text for you to use. It is built only
 for a plain address (letters, digits, dots, dashes, underscores, colons and square brackets); a saved server with other
 characters in its address cannot be given a game, and if one arrives some other way the page shows no line.
+
+**Launch through** defaults to **Game or other program**. Selecting RecompLauncher fills a fixed argument list
+when you save. The [launcher guide](integrations.md#recomplauncher) covers catalog IDs, Flatpak,
+already-running launchers and how to change back.
 
 **Optional program Play starts** is the full path of the game, or of a launcher you trust, and **Add an argument** adds a box
 for each argument, passed exactly as typed. Use **Edit** on Play or in the game’s Details to change them. Saving
@@ -548,17 +558,16 @@ colour. Each slot drives these page colours:
 
 | Slot | Page colours it sets | Borders and outlines among them |
 |---|---|---|
-| background | the page and the lettering on Play, the current sidebar button and chosen workspace | none |
-| surface | panels, and the hover and panel-heading shade (surface moved a little toward text) | none |
-| text | body text, brighter headings and the fill of Play, the current sidebar button and chosen workspace | primary, current and chosen button borders, hover borders and focus outlines |
-| muted | quiet text, and small labels and summaries | the top rule of the brand mark, role cards, invite rows and doctor steps; the left edge of a callout |
-| accent | links, game letters, highlights and selected text | notice and focused row edges and the navigation focus outline on unselected items |
-| good | good-status words | none |
-| warn | warning words | the left edge of a server notice |
-| bad | errors and alert words | the left edge of an error notice |
+| background | page, selected row background and text on primary buttons | none |
+| surface | panels, sidebar, dialogs and hover shading | none |
+| text | body text and headings | hover borders and some focus outlines |
+| muted | secondary labels, summaries and hints | callouts, invite rows and doctor steps |
+| accent | links, Play, selected workspace and game initials | selected sidebar edge, primary buttons and focus rings |
+| good | successful status checks | none |
+| warn | warnings | server notices |
+| bad | errors | invalid input and error notices |
 
-The two frame colours (`--frame` and `--line` in the stylesheet), used for most panel, table, field and button borders
-and the double rules, are not slots: they always keep the preset.
+The app keeps its preset control borders and dividers (`--frame` and `--line`) when you change colours.
 
 Export or import colours, under the buttons, moves them as a short text with no file needed. Export & copy puts both
 modes in the box and copies it (when copying is blocked, the text is selected for Ctrl+C). To import, paste such a text

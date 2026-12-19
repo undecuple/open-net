@@ -17,6 +17,9 @@ does not connect to a game server or change its configuration.
 The site has one dark theme and stores nothing in the browser; a theme choice saved by an earlier version of the page is
 removed.
 
+The **Docs** section and the terminal's `links` command also list the optional
+[companion projects](integrations.md). Their project pages open only when selected.
+
 ## Docs search
 
 `site/docs/index.html` searches the C client's API, the headings of the guides in `docs/` and the features list.

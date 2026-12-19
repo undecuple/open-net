@@ -4,12 +4,18 @@ The optional Windows/Linux client opens a private local browser interface for Pl
 management and authenticated friends. Games connect directly to the standalone server without this app, a local
 profile or a relay account. Local trophies need no relay registration.
 
-Run `open-net-app` or `open-net-app ui`. The interface uses the dark palette, local monospace fonts and double framing
-of [undecuple/me](https://undecuple.github.io/me/), with accessible controls and Light/System appearance options.
+Run `open-net-app` or `open-net-app ui`. On `nightly`, search for a game or server with `/` and use the arrow keys
+to move through the sidebar. Select a game to see Play, its saved server and the last check together.
+Settings offers Dark, Light, System and [custom colours](../docs/client-ui.md#colours).
 The advanced terminal interface remains available as `open-net-app tui`.
 
 This page describes the current source. Previously published app archives can predate these screens and the paired
 host component. See the [client guide](../docs/client-ui.md) for normal operation and platform qualifications.
+
+On `nightly`, choose [Companion projects](../docs/integrations.md) on Home, Play or the first setup screen.
+**Launch through** in Add game supports RecompLauncher and its Linux Flatpak. The same menu in the setup wizard
+saves the launcher path and catalog ID. Archipelago can open a multiworld without saving a game.
+LibreRemotePlay is linked for remote couch co-op and runs separately.
 
 ## Contents
 

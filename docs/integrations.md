@@ -1,47 +1,78 @@
-# Playing with RecompLauncher and Archipelago
+# Companion projects for open-net
 
-You can use either tool independently. A port needs built-in support for the network it uses.
-An entry in a launcher or a working server check alone cannot add multiplayer to a game.
+Choose **Companion projects** in the first-run wizard, on Home or on **Play / connect** in the
+`nightly` desktop client. Opening the list does not start a program, check a server or contact a project.
+Each **Project page** opens the project's GitHub repository. Use **Copy link** if your window blocks it.
 
-| I want to… | Start here | What to expect |
+| Goal | Use | What you need |
 |---|---|---|
-| Keep my usual library and Play button | [RecompLauncher](#recomplauncher) | Copy the server setting once per port. RecompLauncher starts and updates the game. |
-| Find other players, check a host or use a relay | [open-net](client-ui.md#play-and-read-only-snapshots) | Choose a compatible server and title. Join through the game. |
-| Join a randomized multiworld | [Archipelago](#archipelago) | The game or its client handles locations, items and reconnects. No open-net server is required. |
-| Play couch co-op remotely | [LibreRemotePlay and other streaming tools](alternatives.md#libreremoteplay-for-local-co-op) | One host runs the game. Screen sharing and controller access stay separate from open-net. |
-| Report a trophy from a port | [Achievements](#achievements-and-local-trophies) | Pick one owner for each unlock and notification. |
+| Start an installed game | [RecompLauncher](#recomplauncher) | A catalog ID and either the launcher executable or a registered link handler |
+| Play a randomized multiworld | [Archipelago](#archipelago) | A room link or the current server address and a compatible game client |
+| Share local multiplayer remotely | [LibreRemotePlay](#libreremoteplay) | A local co-op game, a trusted host and a separate stream |
+| Report a trophy from a port | [Achievements](#achievements-and-local-trophies) | A game integration and one reporter per session |
 
 ## RecompLauncher
 
-1. Open **Play / connect** in the open-net desktop app. Enter a trusted game server such as
-   `play.example.org:36100` or fill it from a saved server. You can check it separately.
-   A saved game's **Details** also offers **RecompLauncher options**.
-2. Choose **RecompLauncher options**. Use the default for a port that reads `PSNR_SERVER`.
-   Only choose **ps3recomp** if the port uses its NP bridge and needs `PS3_NET_ONLINE=1`.
-3. Copy the line. In RecompLauncher open the game's **Manage** tab and edit **Launch Options**.
-   If there are already options, merge the variables before a single `%command%` and keep your
-   arguments after it. This is launcher syntax. Do not paste it into a terminal.
-4. Press Play in RecompLauncher. Check the in-game lobby. To switch servers, replace the address
-   there. To undo, restore the original options. If a port ignores environment variables, use its
-   own network menu or ask its developer which settings it supports.
+Install [RecompLauncher](https://github.com/elripalda/RecompLauncher) and set up your game there first.
+Find the **catalog ID** after `--play` in the game's launcher shortcut. For a collection, the ID may be
+`parent--game`. You can also paste a `recomplauncher://game/…` or `recomplauncher://launch/…` link.
+The desktop app accepts up to 80 ASCII letters, digits and dashes, beginning with a letter or digit.
+Use the full identifier, without query strings or extra switches. The open-net title ID is a separate field.
 
-Example with an existing game argument, using a placeholder address and an IPv4-capable port:
+### Save a game for repeated play
 
-```text
-PSNR_SERVER=play.example.org:36100 %command% --fullscreen
-```
+1. Open **+ Add game**, edit an existing game or use the game step in the setup wizard.
+   Name the game and choose its saved open-net server.
+2. Under **Launch through**, choose your installation and enter its executable path.
+   Paths are literal. Leave off surrounding quotes even when a directory name contains spaces.
+3. Enter the catalog ID. Save the game and choose **Play via RecompLauncher**. Review the executable
+   and separate arguments before accepting the first start. Saving alone never launches a game.
 
-The copy action includes only the address and, if selected, the bridge switch. It never writes
-launcher settings or copies a name, account, grant, private room code, executable or status URL.
-The clipboard and launcher can retain the address. Choose the in-game room each session.
-For a one-time room invite, use [open-net's join flow](client-ui.md#links) with a compatible port.
+| Installation | Executable | Arguments saved automatically |
+|---|---|---|
+| RecompLauncher on Windows or Linux | Full path to its `.exe`, Linux executable or AppImage | `--play` and the catalog ID |
+| RecompLauncher (Linux Flatpak) | Full path to `flatpak`, normally `/usr/bin/flatpak` | `run`, `com.recomplauncher.RecompLauncher`, `--play` and the catalog ID |
 
-**For port authors.** Read the [adapter settings](runtime-adapter.md#connecting) before network startup.
-Keep installation, updates, input files, controller support and cloud save configuration in your
-[RecompLauncher manifest](https://github.com/elripalda/RecompLauncher/blob/v0.95.0-beta.2/docs/DEVELOPERS.md).
-The [desktop launch options parser](https://github.com/elripalda/RecompLauncher/blob/v0.95.0-beta.2/src-tauri/src/launch_options.rs)
-accepts player overrides. Do not ship a private host or credentials as defaults. Keep grants and local
-identity files out of save sync. A launcher flag such as `RECOMPLAUNCHER=1` is a UI hint and conveys no authority.
+The app reuses its [normal program checks](client-ui.md#games-on-play), including confirmation after
+argument changes. It stores the path and individual arguments in the existing game format.
+Older clients, renamed executables and custom wrappers may show **Play** with ordinary arguments.
+Changing the server preserves the command. To switch back, edit the game, choose **Game or other program**,
+enter the game executable and save. Keep any custom arguments you need before replacing a launch setup.
+
+### Launch once without a saved server
+
+Choose **Companion projects → Launch or set options** or **RecompLauncher** on Play. Enter the catalog
+ID, then choose **Launch through RecompLauncher**. The registered launcher asks for confirmation.
+Only the ID is in the `recomplauncher://launch/…` link. **Copy launch link** is available when the system
+cannot open it here. If no handler is registered, use the saved executable method or start the game in
+RecompLauncher. This screen cannot install or uninstall games.
+
+### Set the game server
+
+With a saved game, open-net gives the launcher process `PSNR_SERVER` and any applicable `PSNR_TITLE`
+and `PSNR_ROOM` values. A launcher already running in the background can reuse its own environment.
+A sandbox, wrapper or a game's saved Launch Options can also change which settings reach the port.
+A successful start means the launcher process started. Check the actual server and room inside the game.
+
+1. Choose **RecompLauncher** on Play or in **Details** on the game page. Check the server field.
+   Editing this copy leaves your saved server unchanged.
+2. Use the default for a port that reads `PSNR_SERVER`. Select **ps3recomp** only when the game uses
+   its NP bridge and needs `PS3_NET_ONLINE=1`.
+3. Copy the launch options and paste them into the game's **Manage → Launch Options** in RecompLauncher.
+   Merge existing variables before one `%command%` and preserve game arguments after it. For example,
+   `PSNR_SERVER=play.example.org:36100 %command% --fullscreen` uses a placeholder server.
+4. Replace the address there if you change hosts. Restore the original options to undo the change.
+
+The clipboard and launcher can retain the server address. Copied options exclude names, grants,
+tokens and room IDs. Keep one-time invitations out of persistent settings. If a room invite does
+not reach the port, join from its lobby or [launch the game directly](client-ui.md#links).
+
+**For port authors.** Read [adapter settings](runtime-adapter.md#connecting) before network startup.
+Use RecompLauncher's [manifest and launch options](https://github.com/elripalda/RecompLauncher/blob/v0.95.0-beta.2/docs/DEVELOPERS.md)
+for installation, updates and save locations. Keep grants and local identity files out of cloud saves.
+The launch methods follow the upstream [shortcut code](https://github.com/elripalda/RecompLauncher/blob/v0.95.0-beta.2/src-tauri/src/shortcuts.rs),
+[Flatpak guide](https://github.com/elripalda/RecompLauncher/blob/v0.95.0-beta.2/docs/FLATPAK.md)
+and [link specification](https://github.com/elripalda/RecompLauncher/blob/v0.95.0-beta.2/docs/LINKS.md).
 
 ## Archipelago
 
@@ -69,6 +100,14 @@ accepts a server address. The generated URI omits user information. Follow the g
 client requires a slot-specific link or generated patch. The app does not host a multiworld,
 read a seed, exchange items or translate game traffic. Keep item delivery and save recovery in the
 Archipelago integration even if the same port also uses open-net rooms.
+
+## LibreRemotePlay
+
+[LibreRemotePlay](https://github.com/PiterWeb/LibreRemotePlay) runs separately. The host can start a
+local co-op game through RecompLauncher, share its window and authorize the guest's controller.
+Use **Project page** or **Copy link** for setup. No stream starts from open-net. A direct WebRTC connection
+can expose a peer's IP address even when an open-net room requires the relay. Review the
+[remote play guidance](alternatives.md#libreremoteplay-for-local-co-op) before sharing.
 
 ## Achievements and local trophies
 

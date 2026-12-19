@@ -357,3 +357,17 @@ test('renderFile colours the plain text and keeps span classes and safe links', 
   assert.strictEqual(spans[1].tagName, 'A');
   assert.strictEqual(spans[1].getAttribute('rel'), 'noopener noreferrer');
 });
+
+test('companion projects have the same three public destinations in links, the app, the website and the guides', () => {
+  const pages = ['README.md', 'docs/integrations.md', 'app/internal/webui/assets/index.html', 'site/index.html']
+    .map(p => fs.readFileSync(path.join(root, p), 'utf8'));
+  const projects = ['elripalda/RecompLauncher', 'ArchipelagoMW/Archipelago', 'PiterWeb/LibreRemotePlay'];
+  const output = T.run('links', data);
+  for (const path of projects) {
+    const url = 'https://github.com/' + path;
+    assert.ok(links(output).includes(url));
+    assert.ok(text(output).includes(data.links.find(link => link.url === url).summary));
+    for (const page of pages) assert.ok(page.includes(url), url);
+  }
+  assert.ok(text(output).includes('IP privacy'));
+});

@@ -186,10 +186,11 @@ Each row pairs a command-line flag with its environment variable. See
 
 ## Status page appearance
 
-With `-http 127.0.0.1:36101`, open `http://127.0.0.1:36101/`. The read-only status page uses the same
-dark palette and monospace framing as the project website and terminal app. Rooms and Leaderboards
-are tabs; Overview shows both tables together. Use the arrow keys while a tab is focused, or click one.
-Invite-only rooms remain counted without names.
+With `-http 127.0.0.1:36101`, open `http://127.0.0.1:36101/`. The read-only status page starts on **Rooms**.
+Choose **Overview** for rooms and leaderboards together, or **Leaderboards** for scores. The sidebar becomes a
+top bar in a narrow window. With a tab focused, press Left or Right to switch tabs. Up and Down also work in
+the sidebar. Home and End select the first and last tabs. **Host** shows server counters, and **Both** adds
+them to the player view. These controls change only this browser's view. Invite-only rooms stay unlisted.
 The numbers on the page and in `/api/stats` are built at most once a second and shared by every request, so a busy or hostile
 status address costs the game one snapshot a second however often it is asked; a change shows within a second. Building a
 snapshot takes the lock every game request takes, for about 0.2 ms at 1,000 players and 1.2 ms at 5,000.
@@ -202,7 +203,8 @@ contrast on both backgrounds; invalid changes leave the current colours intact. 
 Choices stay in this browser's storage for the server origin; they change no server flags or other visitors' settings.
 If storage is unavailable, choices work for the current page and a message explains that they cannot be saved.
 
-Each number at the top has a one-line caption saying what it counts, and "What do these words mean?" at the bottom explains
+Each number has a short description. Narrow windows keep it available to screen readers and save space for the tables.
+**What do these words mean?** at the bottom explains
 the room, member and leaderboard columns and the host counters in plain words. For example, "connections total" counts every
 connection the server has accepted since it started, including ones that have closed and ones it turned away for a bad
 request, so it is higher than the number of players.

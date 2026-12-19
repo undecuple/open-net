@@ -27,7 +27,7 @@
     ['credits', 'who wrote what'],
     ['licence', 'the licence'],
     ['docs', 'the documentation, and the page that searches it'],
-    ['links', 'repository and related links'],
+    ['links', 'repository and companion projects'],
     ['clear', 'clear the screen'],
     ['history', 'commands typed in this tab']
   ];
@@ -285,7 +285,9 @@
           .concat(data.docs.map(function (d) { return [link(d.title, d.url, data), '  ' + d.summary]; })) };
         break;
       case 'links':
-        res = { lines: data.links.map(function (l) { return [l.title + '  ', link(l.url, l.url, data)]; }) };
+        res = { lines: data.links.map(function (l) {
+          return [l.title + '  ', link(l.url, l.url, data)].concat(l.summary ? ['  ' + l.summary] : []);
+        }) };
         break;
       case 'clear': res = { lines: [], clear: true }; break;
       case 'history':

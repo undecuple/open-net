@@ -9,7 +9,9 @@ All notable changes to this project are documented here. The format follows
 - The [guide index](docs/README.md) groups documentation by task. Local and website search can narrow results by topic.
 - The [server reference](docs/running.md#flags) now supplies the website settings, including `-relay-rate-room`.
 
-- Desktop app players can [copy RecompLauncher options or open an Archipelago multiworld](docs/integrations.md). Neither action requires saving a game.
+- The desktop game page groups Play, the saved server and its last check. Invalid launcher fields get focus and an explanation. The read-only server page adds a responsive sidebar and keyboard controls.
+- [Companion projects](docs/integrations.md) adds RecompLauncher to the setup wizard and saved games. Launch once by catalog ID or open an Archipelago multiworld without saving a server. The desktop app and site also link to LibreRemotePlay for remote couch co-op.
+- Changing an Archipelago address or game invalidates the reviewed copy action, including changes made by browser autofill.
 
 - Docs: a first-run check of docs/integrating.md, docs/sdk.md and the SDK guide, from a fresh export of the repository: the server, the minimal example by hand, by pkg-config and by CMake (install and FetchContent), the single header, the guide's `first.c`, `lobby.c`, the trophy SDK demo, the Python scripts and the conformance and loopback checks all ran. Fixed what did not match: the guide's `first` output and capability bits (it stopped at bit 9 and printed `0x1f`; a current server answers `0x7f1f`), and what `make install` builds and installs (the pair, lockstep and room kits as well).
 - Tests: native Go fuzz targets for the app client's reply decoders, push decoders, frame reader, LAN discovery parser, `Room.Apply`, the read loop and the request encoders, each checked against a reference written from the protocol field lists and calibrated with planted faults (docs/testing.md, "Fuzzing the Go client").

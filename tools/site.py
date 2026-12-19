@@ -241,7 +241,7 @@ LICENCE = ("AGPL-3.0-or-later, see [LICENSE](LICENSE), except the C client in [`
 # (path, title, what is in it); each path must exist
 DOCS = (
     ("docs/README.md", "Guides by task", "Play, host, add online play to a port, operate or contribute"),
-    ("docs/integrations.md", "RecompLauncher and Archipelago", "Launch options, multiworld clients and local trophies"),
+    ("docs/integrations.md", "Companion projects", "Launch through RecompLauncher, open Archipelago or stream local co-op with LibreRemotePlay"),
     ("docs/code-map.md", "Code map", "Find an entry point and the tests for a change"),
     ("docs/website.md", "Website controls", "Numbered terminal output, keyboard controls and contributor checks"),
     ("docs/architecture.md", "Architecture", "The parts, the threadless client, why game traffic is peer to peer, the relay"),
@@ -448,6 +448,12 @@ def build_data(root):
             {"title": "Security policy", "url": doc_url("SECURITY.md")},
             {"title": "Upstream psnr", "url": "https://github.com/sp00nznet/psnr"},
             {"title": "ps3recomp", "url": "https://github.com/sp00nznet/ps3recomp"},
+            {"title": "RecompLauncher", "url": "https://github.com/elripalda/RecompLauncher",
+             "summary": "Launch an installed port from open-net or use your existing game library."},
+            {"title": "Archipelago", "url": "https://github.com/ArchipelagoMW/Archipelago",
+             "summary": "Open a multiworld room or send the address to a compatible game client."},
+            {"title": "LibreRemotePlay", "url": "https://github.com/PiterWeb/LibreRemotePlay",
+             "summary": "Stream local co-op separately. The stream has its own connection and IP privacy settings."},
         ],
         "docs": [{"path": p, "title": t, "summary": s, "url": doc_url(p)} for p, t, s in DOCS],
     }
@@ -666,6 +672,11 @@ def render_page(data):
     w('<p><a href="docs/index.html">Search the docs</a>: the C API, every guide heading and the features list in one page.</p>\n<ul class="docs">\n')
     for d in data["docs"]:
         w(f'<li><a href="{esc(d["url"])}">{esc(d["title"])}</a> <span class="note">{esc(d["summary"])}</span></li>\n')
+    w('</ul>\n<h3>Companion projects</h3>\n<ul class="docs">\n')
+    for project in data["links"]:
+        if "summary" in project:
+            w(f'<li><a href="{esc(project["url"])}" rel="noreferrer">{esc(project["title"])}</a> '
+              f'<span class="note">{esc(project["summary"])}</span></li>\n')
     w(f'</ul>\n<p>Source and issues: <a href="{REPO_URL}">{esc(REPO_URL)}</a>.</p>\n</section>\n')
 
     w('<section id="credits">\n<h2>Credits and licence</h2>\n<ul>\n')

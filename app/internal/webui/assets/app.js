@@ -161,7 +161,8 @@
   function playStarts(game, values) {
     const vars = ['PSNR_SERVER=' + values.server].concat(values.title ? ['PSNR_TITLE=' + values.title] : [], values.room ? ['PSNR_ROOM=' + values.room] : []);
     const args = Array.isArray(game.args) && game.args.length ? ' with the arguments ' + game.args.map(a => '[' + a + ']').join(' ') : '';
-    return 'Play starts ' + game.program + args + ' and gives it ' + vars.join(', ') + '.';
+    return 'Play starts ' + game.program + args + ' and gives it ' + vars.join(', ') + '.' +
+      (savedLauncher(game) ? ' A running launcher may keep its own settings. Check the server and room in the game.' : '');
   }
   // The body of a Play request: the saved game by name and everything the page shows about what Play starts, so the app
   // can refuse when that changed (launch_key stands for the program and its arguments as shown). confirm is the token of the
@@ -536,7 +537,31 @@
       return {room: false, href: game ? 'archipelago://' + address + '?game=' + encodeURIComponent(game) : ''};
     } catch { return null; }
   }
-  const exported = {archipelagoTarget, recompOptions, homeCheckGate, noticeLine, filterRooms, buildWords, displayName, memberLabels, nowPlaying, nowPlayingWords, nowPlayingLine, copyAddressNote, copyAddressLabel, statusWord, hostWord, statusTone, pingWord, pingTone, gameLine, MAX_ARCHIVE, SESSION_KEY, personal, hosting, ageWords, historyLine, historySpark, historySparkLabel, historyAge, historyClearWords, setupSteps, roomsNote, failureHints, copyText, lanPortFrom, lanRows, lanNote, inviteKind, inviteLoopbackOnly, inviteWanted, statusUptime, statusSummary, statusRows, statusKey, readGuard, clean, fragmentToken, takeToken, openSession, windowKeyOf, windowOnlyNote, WINDOW_HEADER, WINDOW_ONLY_NOTE, catalogBody, base64, clientAddress, localBind, selectedRelay, responseBytes, makeAPI, serverFormBody, doctorWord, doctorSteps, doctorNote, addOfferFields, addOfferNote, addOfferElsewhere, LINK_REFUSED, joinOfferFields, joinOfferNote, joinLaunchNote, joinOfferElsewhere, linkedRoomWords, linkedRoomPendingWords, linkedRoomState, doctorGate, COLOUR_SLOTS, COLOUR_DERIVED, validColour, contrast, colourSet, colourWarnings, mixColour, colourVars, exportColours, importColours, joinPlayGames, joinPlayChoice, joinPlayProblem, joinPlayWait, playConfirmText, ALLOW_SHARED_OPTION, playStarts, playBody, playTitle, playRoom, gameFormBody};
+  // A catalog ID is one literal argument. Never turn a pasted link into an
+  // install/uninstall command, a path, extra switches or a server setting.
+  function catalogID(value) {
+    if (typeof value !== 'string') return '';
+    const match = /^(?:recomplauncher:\/\/(?:game|launch)\/)?([a-z0-9][a-z0-9-]{0,79})$/i.exec(value);
+    return match ? match[1] : '';
+  }
+  const flatpakID = 'com.recomplauncher.RecompLauncher';
+  function launcherArgs(id, flatpak) {
+    const game = catalogID(id);
+    if (!game) throw new Error('Enter a RecompLauncher catalog ID (1–80 letters, numbers or dashes, starting with a letter or number).');
+    return flatpak ? ['run', flatpakID, '--play', game] : ['--play', game];
+  }
+  // Presets use the normal checked program + argument list. Recognise only
+  // launcher-shaped entries. Preserve custom programs and extra arguments verbatim.
+  function savedLauncher(game) {
+    const args = game?.args, file = game?.program?.split(/[\\/]/).pop() || '';
+    if (!Array.isArray(args)) return null;
+    const flatpak = /^flatpak$/i.test(file) && args.length === 4 && args[0] === 'run' && args[1] === flatpakID;
+    if (!flatpak && !(args.length === 2 && /^recomp[-_ ]?launcher(?:[._ -].*)?$/i.test(file))) return null;
+    const id = args[args.length - 1];
+    if (args[args.length - 2] !== '--play' || !id || catalogID(id) !== id) return null;
+    return {mode: flatpak ? 'flatpak' : 'recomp', id};
+  }
+  const exported = {catalogID, launcherArgs, savedLauncher, archipelagoTarget, recompOptions, homeCheckGate, noticeLine, filterRooms, buildWords, displayName, memberLabels, nowPlaying, nowPlayingWords, nowPlayingLine, copyAddressNote, copyAddressLabel, statusWord, hostWord, statusTone, pingWord, pingTone, gameLine, MAX_ARCHIVE, SESSION_KEY, personal, hosting, ageWords, historyLine, historySpark, historySparkLabel, historyAge, historyClearWords, setupSteps, roomsNote, failureHints, copyText, lanPortFrom, lanRows, lanNote, inviteKind, inviteLoopbackOnly, inviteWanted, statusUptime, statusSummary, statusRows, statusKey, readGuard, clean, fragmentToken, takeToken, openSession, windowKeyOf, windowOnlyNote, WINDOW_HEADER, WINDOW_ONLY_NOTE, catalogBody, base64, clientAddress, localBind, selectedRelay, responseBytes, makeAPI, serverFormBody, doctorWord, doctorSteps, doctorNote, addOfferFields, addOfferNote, addOfferElsewhere, LINK_REFUSED, joinOfferFields, joinOfferNote, joinLaunchNote, joinOfferElsewhere, linkedRoomWords, linkedRoomPendingWords, linkedRoomState, doctorGate, COLOUR_SLOTS, COLOUR_DERIVED, validColour, contrast, colourSet, colourWarnings, mixColour, colourVars, exportColours, importColours, joinPlayGames, joinPlayChoice, joinPlayProblem, joinPlayWait, playConfirmText, ALLOW_SHARED_OPTION, playStarts, playBody, playTitle, playRoom, gameFormBody};
   if (typeof module !== 'undefined' && module.exports) module.exports = exported;
   if (typeof document === 'undefined') return;
 
@@ -833,7 +858,7 @@
   });
   search.addEventListener('input', filterSidebar);
   document.addEventListener('keydown', event => {
-    if ($('workspace').hidden || event.ctrlKey || event.metaKey || event.altKey || $('confirm-dialog').open || $('wizard').open || $('ap-dialog').open || $('rl-dialog').open) return;
+    if ($('workspace').hidden || event.ctrlKey || event.metaKey || event.altKey || $('confirm-dialog').open || $('wizard').open || $('projects-dialog').open || $('ap-dialog').open || $('rl-dialog').open) return;
     if (event.key === '/' && !event.target.matches('input, textarea, select, [contenteditable]')) {
       event.preventDefault();
       sidebarScreen(true);
@@ -1287,36 +1312,154 @@
     const result = await copyText(value, navigator.clipboard);
     if (!$(dialog).open || $(field).value !== value) return;
     if (result === 'copied') { text(note, 'Copied.'); return; }
-    $(field).focus(); $(field).select();
+    show(field, true); $(field).focus(); $(field).select();
     text(note, 'Press Ctrl+C (Cmd+C on a Mac) to copy the selected text.');
   }
-  let launcherServer = '';
+  // Only static project pages get links, and only while the chooser is open.
+  // Never append the player's server, name, game or session information.
+  const projectPages = ['rl', 'ap', 'lrp'].map(key => {
+    const page = $('projects-' + key + '-page'), url = page.getAttribute('data-project-url');
+    $('projects-' + key + '-copy').addEventListener('click', () => {
+      $('projects-link').value = url; show('projects-link', false);
+      text('projects-note', '');
+      copyPartnerField('projects-dialog', 'projects-link', 'projects-note');
+    });
+    return {page, url};
+  });
+  for (const id of ['wizard-projects', 'home-projects', 'play-projects']) {
+    $(id).addEventListener('click', () => {
+      for (const {page, url} of projectPages) page.setAttribute('href', url);
+      $('projects-dialog').showModal();
+    });
+  }
+  $('projects-rl').addEventListener('click', () => launcherOptions($('play-server').value));
+  $('projects-close').addEventListener('click', () => $('projects-dialog').close());
+  $('projects-dialog').addEventListener('close', () => {
+    for (const {page} of projectPages) page.removeAttribute('href');
+    $('projects-link').value = ''; show('projects-link', false); text('projects-note', '');
+  });
   function updateLauncherOptions() {
-    const line = recompOptions(launcherServer, $('rl-port').value === 'ps3');
+    const server = $('rl-server').value;
+    const line = recompOptions(server, $('rl-port').value === 'ps3');
     $('rl-line').value = line;
     $('rl-copy').disabled = !line;
-    text('rl-note', line ? '' : 'Enter a DNS name or IPv4 address and port on Play, then reopen these options.');
+    $('rl-server').setAttribute('aria-invalid', String(!!server && !line));
+    text('rl-note', !server || line ? '' : 'Enter a DNS name or IPv4 address and a port, such as play.example.org:36100.');
   }
-  function launcherOptions(server) {
-    launcherServer = server;
+  function updateLaunchLink() {
+    const raw = $('rl-catalog').value, id = catalogID(raw);
+    const link = id ? 'recomplauncher://launch/' + id : '';
+    if (link) $('rl-launch').setAttribute('href', link);
+    else $('rl-launch').removeAttribute('href');
+    $('rl-link').value = link;
+    show('rl-link', false); show('rl-target', !!link);
+    text('rl-link-note', '');
+    $('rl-catalog').setAttribute('aria-invalid', String(!!raw && !id));
+    text('rl-problem', raw && !id ? 'Use a catalog ID or a game link without extra parameters.' : '');
+  }
+  function currentLaunchLink() {
+    const id = catalogID($('rl-catalog').value);
+    if (id && $('rl-link').value === 'recomplauncher://launch/' + id &&
+        $('rl-launch').getAttribute('href') === $('rl-link').value) return true;
+    updateLaunchLink();
+    return false;
+  }
+  function launcherOptions(server, id = '') {
+    $('rl-server').value = server || '';
+    $('rl-catalog').value = id;
     $('rl-port').value = 'standard';
-    updateLauncherOptions();
+    updateLauncherOptions(); updateLaunchLink();
     $('rl-dialog').showModal();
   }
   $('play-rl').addEventListener('click', () => launcherOptions($('play-server').value));
-  $('game-rl').addEventListener('click', () => launcherOptions(gameServer(activeGame())?.server));
+  $('game-rl').addEventListener('click', () => {
+    const game = activeGame();
+    launcherOptions(gameServer(game)?.server, savedLauncher(game)?.id);
+  });
+  $('rl-catalog').addEventListener('input', updateLaunchLink);
+  $('rl-launch').addEventListener('click', event => { if (!currentLaunchLink()) event.preventDefault(); });
+  $('rl-link-copy').addEventListener('click', () => {
+    if (currentLaunchLink()) copyPartnerField('rl-dialog', 'rl-link', 'rl-link-note');
+  });
   $('rl-port').addEventListener('change', updateLauncherOptions);
-  $('rl-copy').addEventListener('click', () => copyPartnerField('rl-dialog', 'rl-line', 'rl-note'));
+  $('rl-server').addEventListener('input', updateLauncherOptions);
+  $('rl-copy').addEventListener('click', () => {
+    updateLauncherOptions();
+    if ($('rl-line').value) copyPartnerField('rl-dialog', 'rl-line', 'rl-note');
+  });
   $('rl-close').addEventListener('click', () => $('rl-dialog').close());
-  $('rl-dialog').addEventListener('close', () => { launcherServer = ''; $('rl-line').value = ''; });
+  $('rl-dialog').addEventListener('close', () => {
+    $('rl-server').value = ''; $('rl-catalog').value = '';
+    updateLauncherOptions(); updateLaunchLink();
+  });
 
+  // Both forms produce the same saved command. The Go controller checks the
+  // executable, obtains confirmation and runs the saved argv without a shell.
+  function launchFields(prefix) {
+    const field = key => $(prefix + '-' + key);
+    const mode = () => field('launch').value || 'direct';
+    const options = ['launcher', 'flatpak-path', 'catalog'];
+    function clearError() {
+      for (const key of options) field(key).removeAttribute('aria-invalid');
+      text(prefix + '-launch-error', '');
+    }
+    function invalid(key, error) {
+      field(key).setAttribute('aria-invalid', 'true');
+      text(prefix + '-launch-error', error.message);
+      field(key).focus();
+      throw error;
+    }
+    for (const key of options) field(key).addEventListener('input', clearError);
+    function display() {
+      clearError();
+      const direct = mode() === 'direct';
+      show(prefix + '-direct', direct); show(prefix + '-recomp', !direct);
+      show(prefix + '-native', mode() === 'recomp'); show(prefix + '-flatpak', mode() === 'flatpak');
+      if (prefix === 'game') show('game-args-box', direct);
+    }
+    function load(game) {
+      const preset = savedLauncher(game);
+      field('launch').value = preset?.mode || 'direct';
+      field('catalog').value = preset?.id || '';
+      field('program').value = !preset && game?.program || '';
+      field('launcher').value = preset?.mode === 'recomp' ? game.program : '';
+      field('flatpak-path').value = preset?.mode === 'flatpak' ? game.program : '/usr/bin/flatpak';
+      if (prefix === 'game') setArgBoxes(!preset && Array.isArray(game?.args) ? game.args : []);
+      display();
+    }
+    function read() {
+      if (mode() === 'direct') return {program: field('program').value, args: prefix === 'game' ? argValues() : []};
+      const flatpak = mode() === 'flatpak';
+      clearError();
+      const path = flatpak ? 'flatpak-path' : 'launcher';
+      const program = field(path).value.trim();
+      if (!/^(?:\/|[A-Za-z]:[\\/])/.test(program)) invalid(path, new Error('Enter the full path to the launcher executable.'));
+      try { return {program, args: launcherArgs(field('catalog').value, flatpak)}; }
+      catch (error) { invalid('catalog', error); }
+    }
+    field('launch').addEventListener('change', () => {
+      // Consent to a shared program belongs to that program alone.
+      if (prefix === 'game') $('game-allow-shared').checked = false;
+      display();
+    });
+    return {load, read, dirty: () => mode() !== 'direct' || !!field('launcher').value || !!field('catalog').value};
+  }
+  const gameLaunch = launchFields('game'), wizardLaunch = launchFields('wizard');
+
+  let reviewedAP;
   function resetAPReview() {
+    reviewedAP = null;
     $('ap-open').removeAttribute('href');
     show('ap-open', false); show('ap-review', false);
     for (const id of ['ap-note', 'ap-error', 'ap-info']) text(id, '');
   }
   const apTarget = () => archipelagoTarget($('ap-address').value, $('ap-game').value);
-  for (const id of ['wizard-ap', 'setup-ap', 'play-ap']) {
+  function currentAPReview() {
+    if (reviewedAP && reviewedAP.address === $('ap-address').value && reviewedAP.game === $('ap-game').value) return true;
+    resetAPReview();
+    return false;
+  }
+  for (const id of ['wizard-ap', 'setup-ap', 'play-ap', 'projects-ap']) {
     $(id).addEventListener('click', () => $('ap-dialog').showModal());
   }
   $('ap-form').addEventListener('input', resetAPReview);
@@ -1328,6 +1471,7 @@
       text('ap-error', 'Use host:port and the exact game name, or the full HTTPS room link from archipelago.gg with the game field empty. Leave out sign-in details.');
       return;
     }
+    reviewedAP = {address: $('ap-address').value, game: $('ap-game').value};
     text('ap-info', target.room
       ? 'Open the room in your browser and choose your slot. The room page has the current port.'
       : target.href ? 'Open the installed Archipelago launcher. If the link is blocked or opens Text Client, use the address in your game’s client.'
@@ -1342,10 +1486,10 @@
   });
   $('ap-open').addEventListener('click', event => {
     const href = apTarget()?.href;
-    if (!href || href !== $('ap-open').getAttribute('href')) { event.preventDefault(); resetAPReview(); }
+    if (!currentAPReview() || !href || href !== $('ap-open').getAttribute('href')) { event.preventDefault(); resetAPReview(); }
   });
   $('ap-copy').addEventListener('click', () => {
-    if (!apTarget() || $('ap-review').hidden) return;
+    if (!currentAPReview() || $('ap-review').hidden) return;
     copyPartnerField('ap-dialog', 'ap-address', 'ap-note');
   });
   $('ap-close').addEventListener('click', () => $('ap-dialog').close());
@@ -1391,6 +1535,7 @@
     wizardServer = wizardGame = null;
     $('wizard-mode').value = state.settings.mode || 'play';
     for (const id of ['wizard-server-name', 'wizard-address', 'wizard-url', 'wizard-game-name', 'wizard-program']) $(id).value = '';
+    wizardLaunch.load();
     $('wizard-game-server').value = ''; text('wizard-check-result', '');
     const bind = state.settings.host_address || '';
     $('wizard-scope').value = bind && !localBind(bind) ? 'network' : 'local';
@@ -1440,7 +1585,7 @@
     const server = savedServers().entries.find(s => JSON.stringify(ref(s)) === $('wizard-game-server').value);
     if (!server) throw new Error('Choose the saved server this game uses.');
     const fields = {name: $('wizard-game-name').value, server: server.server, statusURL: server.status_url || '',
-      player: '', title: '', program: $('wizard-program').value};
+      player: '', title: '', ...wizardLaunch.read()};
     if (!fields.name.trim()) throw new Error('The game name must be 1 to 64 characters.');
     if (!/^(?:\/|[A-Za-z]:[\\/])/.test(fields.program.trim())) throw new Error('Enter the full path of the program Play starts.');
     const draft = JSON.stringify(gameFormBody(fields));
@@ -1875,7 +2020,7 @@
   function setArgBoxes(values) { $('game-args').replaceChildren(...values.map(argBox)); show('game-args-none', !values.length); }
   const argValues = () => [...$('game-args').querySelectorAll('input.game-arg')].map(input => input.value);
   function resetGameForm() {
-    editingGame = null; $('games-form').reset(); setArgBoxes([]);
+    editingGame = null; $('games-form').reset(); gameLaunch.load();
     show('game-new-box', false);
     restoreGameForm();
     text('game-save', 'Add game'); show('game-edit-cancel', false);
@@ -1885,7 +2030,7 @@
     show('game-new-box', false);
     const entries = savedServers().entries || [], index = entries.findIndex(s => s.server === e.server && (s.status_url || '') === (e.status_url || ''));
     $('game-name').value = e.name; $('game-server').value = index >= 0 ? String(index) : ''; $('game-player').value = e.player_name || ''; $('game-title-id').value = e.title_id || '';
-    $('game-program').value = e.program || ''; setArgBoxes(Array.isArray(e.args) ? e.args : []); $('game-allow-shared').checked = e.allow_shared === true;
+    gameLaunch.load(e); $('game-allow-shared').checked = e.allow_shared === true;
     text('game-save', 'Save changes'); show('game-edit-cancel', true); $(program ? 'game-program' : 'game-name').focus();
     return null;
   }
@@ -1899,7 +2044,7 @@
       next = await api.post('/api/games/play', {...body, confirm: next.confirm});
       if (next && next.confirm) throw new Error('The program file changed while you were asked. Press Play again.');
     }
-    message('Started ' + e.name + '. ' + playStarts(e, values));
+    message((savedLauncher(e) ? 'Asked RecompLauncher to start ' : 'Started ') + e.name + '. ' + playStarts(e, values));
     return next;
   }
   function gameButton(label, entry, run) { const b = node('button', label); b.type = 'button'; b.dataset.mutates = ''; b.addEventListener('click', () => action(() => run(entry), null)); return b; }
@@ -1915,7 +2060,11 @@
       if (e.program) name.append(node('br'), node('small', 'Starts ' + e.program + (e.allow_shared ? ' (other users may be able to change it)' : ''), 'muted'));
       if (e.server_name) { server.append(node('br'), node('span', e.server, 'muted')); }
       const buttons = node('span', undefined, 'actions');
-      if (e.program) { const play = gameButton('Play', e, playGame); play.setAttribute('aria-label', 'Play ' + clean(e.name)); buttons.append(play); }
+      if (e.program) {
+        const via = savedLauncher(e) ? ' via RecompLauncher' : '';
+        const play = gameButton('Play' + via, e, playGame);
+        play.setAttribute('aria-label', 'Play ' + clean(e.name) + via); buttons.append(play);
+      }
       const edit = gameButton('Edit', e, editGame); edit.setAttribute('aria-label', 'Edit ' + clean(e.name));
       buttons.append(gameButton('Use', e, useGame), edit, gameButton('Remove', e, removeGame));
       return [name, server, e.player_name || 'App setting', buttons];
@@ -1979,7 +2128,7 @@
   // Edit the same form on either page. Leaving the game returns any draft to Play.
   async function editHere(program) {
     const game = activeGame();
-    if (editingGame !== game.name && (editingGame || $('game-name').value || $('game-program').value || $('game-server').value ||
+    if (editingGame !== game.name && (editingGame || gameLaunch.dirty() || $('game-name').value || $('game-program').value || $('game-server').value ||
         $('game-player').value || $('game-title-id').value || argValues().length || $('game-allow-shared').checked)) {
       if (!await confirm('Discard this edit?', 'Editing this game replaces the unfinished Games form on Play.', 'Discard edit')) return;
     }
@@ -2096,11 +2245,15 @@
     const game = activeGame(), server = gameServer(game), check = server?.check;
     text('game-heading-name', game.name);
     text('game-letter', (Array.from(clean(game.name))[0] || '?').toUpperCase());
-    text('game-play', game.program ? 'Play' : 'Set the program');
-    const label = (game.program ? 'Play ' : 'Set the program for ') + clean(game.name);
+    const launcher = savedLauncher(game);
+    text('game-play', launcher ? 'Play via RecompLauncher' : game.program ? 'Play' : 'Set the program');
+    text('game-launch-note', launcher ? 'Catalog ID ' + launcher.id + '. Check the server in the game. A running launcher may keep its previous settings.' : '');
+    show('game-launch-note', !!launcher);
+    const label = (game.program ? 'Play ' : 'Set the program for ') + clean(game.name) + (launcher ? ' via RecompLauncher' : '');
     if ($('game-play').getAttribute('aria-label') !== label) $('game-play').setAttribute('aria-label', label);
     const choices = savedServers().entries.map((s, i) => [String(i), serverChoiceLabel(s)]);
     fillChoices($('game-pick'), choices, 'Choose a saved server', server ? String(savedServers().entries.indexOf(server)) : '');
+    text('game-endpoint', server?.server || '');
     const status = check?.status, answers = status === 'reachable';
     text('game-status', !server ? '✕ Server removed. Choose a saved server.' : checkWords(status));
     $('game-status').className = server ? statusTone(status) : 'tone-alert';
@@ -2280,12 +2433,12 @@
     if (!next || !next.settings || !next.host || !next.play || !next.grant) throw new Error('Invalid local app response.');
     state = next; const mode = state.settings.mode;
     document.documentElement.dataset.theme = ['dark', 'light', 'system'].includes(state.settings.theme) ? state.settings.theme : 'dark';
-    text('version', 'v' + state.version + ' · optional client'); text('footer-version', state.version);
+    text('version', 'v' + state.version); text('footer-version', state.version);
     show('welcome', !mode); renderSetup();
     for (const e of document.querySelectorAll('[data-personal]')) e.hidden = !personal(mode);
     for (const e of document.querySelectorAll('[data-host]')) e.hidden = !hosting(mode);
     for (const b of document.querySelectorAll('[data-role]')) b.setAttribute('aria-pressed', String(b.dataset.role === mode));
-    text('workspace-label', mode === 'both' ? 'Player + operator workspace' : mode === 'host' ? 'Operator workspace' : 'Player workspace'); text('workspace-badge', mode === 'both' ? 'Both' : mode === 'host' ? 'Host' : 'Play / connect');
+    text('workspace-badge', mode === 'both' ? 'Both' : mode === 'host' ? 'Host' : 'Play / connect');
     text('overview-target', state.settings.server || 'No server selected');
     text('overview-host-tag', hostWord(state.host.running)); $('overview-host-tag').className = state.host.running ? 'tag tone-good' : 'tag'; text('overview-host-address', state.host.address || state.settings.host_address || 'Not configured');
     text('overview-host-note', state.host.message || 'No owned server is running.'); text('host-message', state.host.message || 'No host is running.');
@@ -2484,6 +2637,7 @@
     $(currentPage === 'server' ? 'server-edit' : 'server-name').focus();
   });
   submit('games-form', async () => {
+    const start = gameLaunch.read();
     const chosen = $('game-server').value;
     let e = chosen === '' ? null : savedServers().entries[Number(chosen)];
     if (chosen === 'new') {
@@ -2500,7 +2654,7 @@
       show('game-new-box', false);
     }
     if (!e) throw new Error('Choose one of your saved servers for this game.');
-    const body = gameFormBody({name: $('game-name').value, server: e.server, statusURL: e.status_url || '', player: $('game-player').value, title: $('game-title-id').value, program: $('game-program').value, args: argValues(), allowShared: $('game-allow-shared').checked}, editingGame);
+    const body = gameFormBody({name: $('game-name').value, server: e.server, statusURL: e.status_url || '', player: $('game-player').value, title: $('game-title-id').value, ...start, allowShared: $('game-allow-shared').checked}, editingGame);
     const prior = savedGames().entries.find(g => g.name === editingGame);
     if (prior?.trophy_id) body.trophy_id = prior.trophy_id;
     const next = await api.post('/api/games/add', body);

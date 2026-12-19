@@ -12,7 +12,7 @@
 <a id="skip" class="skip" href="#content">Skip to workspace</a>
 <div class="app-shell">
   <header class="app-header" id="app-header">
-    <a class="brand" href="/" aria-label="open-net home"><span class="brand-mark" aria-hidden="true">&gt;_</span><strong>open-net</strong><span class="brand-caption">your network</span></a>
+    <a class="brand" href="/" aria-label="open-net home"><svg class="brand-mark" aria-hidden="true" width="36" height="36" viewBox="0 0 36 36" fill="none"><rect width="36" height="36" rx="11" fill="currentColor"></rect><g fill="none" stroke="var(--page)" stroke-width="2.4" stroke-linejoin="round"><path d="M11 21 16.5 11M19.5 11 25 21M13 24H23"></path><circle cx="18" cy="9" r="3"></circle><circle cx="10" cy="24" r="3"></circle><circle cx="26" cy="24" r="3"></circle></g></svg><strong>open-net</strong><span class="brand-caption">Desktop</span></a>
     <span class="version" id="version">optional desktop client</span>
   </header>
 
@@ -45,13 +45,13 @@
       <button type="button" id="sidebar-toggle" aria-controls="sidebar" aria-expanded="false" hidden>≡ Menu</button>
       <div id="sidebar" class="sidebar">
         <label class="nav-search">Search games and servers
-          <input id="nav-search" type="search" autocomplete="off" placeholder="Search by name  /" aria-describedby="nav-matches">
+          <input id="nav-search" type="search" autocomplete="off" placeholder="Search by name" aria-keyshortcuts="/" aria-describedby="nav-matches">
         </label>
         <p id="nav-matches" class="muted" role="status"></p>
         <nav id="navigation" class="navigation" aria-label="Workspace sections">
           <h2 class="nav-label">Workspace</h2>
-          <div id="nav-home"><button type="button" data-page="home">Home</button></div>
-          <button type="button" data-page="play" data-personal>Play / connect</button>
+          <div id="nav-home"><button type="button" data-page="home"><svg class="icon" aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9"><path d="M3 10 12 3 21 10V21H15V14H9V21H3Z"></path></svg>Home</button></div>
+          <button type="button" data-page="play" data-personal><svg class="icon" aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9"><path d="M7 4 20 12 7 20Z"></path></svg>Play / connect</button>
           <div data-personal>
             <h2 class="nav-label" id="nav-games-title">Games</h2>
             <ul id="nav-games" aria-labelledby="nav-games-title"></ul>
@@ -60,33 +60,33 @@
             <ul id="nav-servers" aria-labelledby="nav-servers-title"></ul>
             <button type="button" id="add-server">+ Add server</button>
           </div>
-          <button type="button" data-page="host" data-host>Your server <span id="nav-host"></span></button>
+          <button type="button" data-page="host" data-host><svg class="icon" aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9"><path d="M3 4H21V10H3ZM3 14H21V20H3ZM7 7h1M7 17h1"></path></svg>Your server <span id="nav-host"></span></button>
           <h2 class="nav-label nav-rule">More</h2>
-          <button type="button" data-page="trophies" data-personal>Trophies <span id="nav-trophies" class="nav-count">0</span></button>
+          <button type="button" data-page="trophies" data-personal><svg class="icon" aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9"><path d="M6 3H18V9A6 6 0 0 1 6 9ZM6 5H2Q2 12 7 12M18 5H22Q22 12 17 12M12 15V21M7 21H17"></path></svg>Trophies <span id="nav-trophies" class="nav-count">0</span></button>
           <p id="nav-reporting" class="muted" data-personal></p>
-          <button type="button" data-page="friends" data-personal>Friends <span id="nav-friends" class="nav-count">0</span></button>
-          <button type="button" data-page="profile" data-personal>Profile &amp; backup</button>
-          <button type="button" data-page="settings">Settings</button>
+          <button type="button" data-page="friends" data-personal><svg class="icon" aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9"><path d="M2 20v-1a6 6 0 0 1 12 0v1M8 4a3 3 0 1 0 .01 0M16 4a3 3 0 0 1 0 6m0 3a6 6 0 0 1 6 6v1"></path></svg>Friends <span id="nav-friends" class="nav-count">0</span></button>
+          <button type="button" data-page="profile" data-personal><svg class="icon" aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9"><path d="M12 3a4 4 0 1 0 .01 0M4 21a8 8 0 0 1 16 0Z"></path></svg>Profile &amp; backup</button>
+          <button type="button" data-page="settings"><svg class="icon" aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9"><path d="M3 7H6M12 7H21M3 17H12M18 17H21M9 4a3 3 0 1 0 .01 0M15 14a3 3 0 1 0 .01 0"></path></svg>Settings</button>
         </nav>
       </div>
 
       <div class="pages" id="pages" tabindex="-1">
         <section id="page-home" class="page" aria-labelledby="home-title">
-          <div class="page-heading"><div><p class="eyebrow" id="workspace-label">Your workspace</p><h1 id="home-title">Your workspace.</h1></div><span class="badge" id="workspace-badge">Local</span></div>
-          <p class="lede">Your game connection, local host and personal extras each have their own controls.</p>
+          <div class="page-heading"><div><p class="eyebrow">Workspace · <span id="workspace-badge">Local</span></p><h1 id="home-title">Home</h1></div><button type="button" id="home-projects" data-personal>Companion projects</button></div>
+          <p class="lede" data-personal>Choose a saved game from the menu or check a server before you play.</p>
           <div class="overview-grid">
-            <article class="panel" data-personal><div class="panel-heading"><h2>Play / connect</h2><span class="tag" id="overview-play-tag">Not checked</span></div><p class="large-value break" id="overview-target">No server selected</p><p class="muted" id="overview-play-note">Choose a target and check it explicitly.</p><p class="muted" id="overview-now-playing">Not checked</p><div class="actions"><button type="button" data-page="play">Open Play →</button><button type="button" id="overview-check" data-mutates>Check</button></div></article>
-            <article class="panel" data-host><div class="panel-heading"><h2>Your host</h2><span class="tag" id="overview-host-tag">Stopped</span></div><p class="large-value break" id="overview-host-address">Not configured</p><p class="muted" id="overview-host-note">Only servers started by this app can be stopped here.</p><div class="actions"><button type="button" data-page="host">Open Host →</button><button type="button" id="overview-host-stop" data-mutates hidden>Stop host</button></div></article>
-            <article class="panel" data-personal><div class="panel-heading"><h2>Local trophies</h2><span class="tag">Player-reported</span></div><p class="large-value" id="overview-trophies">0 reported</p><p class="muted">Stored on this machine. No relay registration required.</p><button type="button" data-page="trophies">Open Trophies →</button></article>
-            <article class="panel" data-personal><div class="panel-heading"><h2>Friends</h2><span class="tag">Per relay</span></div><p class="large-value" id="overview-friends">No snapshot yet</p><p class="muted">Explicit registration and mutual consent. Cached lists are labeled.</p><button type="button" data-page="friends">Open Friends →</button></article>
+            <article class="panel" data-personal><div class="panel-heading"><h2>Play</h2><span class="tag" id="overview-play-tag">Not checked</span></div><p class="large-value break" id="overview-target">No server selected</p><p class="muted" id="overview-play-note">Choose a target and check it explicitly.</p><p class="muted" id="overview-now-playing">Not checked</p><div class="actions"><button type="button" data-page="play" class="primary">Open Play</button><button type="button" id="overview-check" data-mutates>Check</button></div></article>
+            <article class="panel" data-host><div class="panel-heading"><h2>Your server</h2><span class="tag" id="overview-host-tag">Stopped</span></div><p class="large-value break" id="overview-host-address">Not configured</p><p class="muted" id="overview-host-note">Only servers started by this app can be stopped here.</p><div class="actions"><button type="button" data-page="host">Open Host</button><button type="button" id="overview-host-stop" data-mutates hidden>Stop host</button></div></article>
+            <article class="panel" data-personal><div class="panel-heading"><h2>Local trophies</h2><span class="tag">Player-reported</span></div><p class="large-value" id="overview-trophies">0 reported</p><p class="muted">Stored on this machine. No relay registration required.</p><button type="button" data-page="trophies">Open Trophies</button></article>
+            <article class="panel" data-personal><div class="panel-heading"><h2>Friends</h2><span class="tag">Per relay</span></div><p class="large-value" id="overview-friends">No snapshot yet</p><p class="muted">You both need to accept before you appear as friends.</p><button type="button" data-page="friends">Open Friends</button></article>
           </div>
-          <aside class="callout"><strong>The client is optional.</strong> Ordinary game networking and standalone hosting work without it. This app adds local trophy management, authenticated friends and controls for its own host.</aside>
+          <aside class="callout"><strong>About this app</strong> Games can connect without it. You can also run a server separately.</aside>
         </section>
 
         <section id="page-play" class="page" aria-labelledby="play-title" hidden>
           <div class="page-heading"><div><p class="eyebrow">Player workspace</p><h1 id="play-title">Choose your connection.</h1></div><span class="badge" id="play-badge">Not checked</span></div>
-          <p class="lede">Check a remote server and browse its public snapshot. Your game uses its own connection settings.</p>
-          <div class="actions"><button type="button" id="play-ap">Use Archipelago</button><span class="muted">Open a multiworld separately from your game server.</span></div>
+          <p class="lede">Check a remote server and browse its public snapshot. Your game uses its own network settings.</p>
+          <div class="actions"><button type="button" id="play-ap">Use Archipelago</button><button type="button" id="play-projects">Companion projects</button></div>
           <p class="callout server-notice" id="play-server-notice" role="status" hidden></p>
           <div id="play-link-slot"><div class="panel" id="play-join" aria-labelledby="play-join-title" hidden><h2 id="play-join-title" tabindex="-1">Join a room from a link</h2>
             <p class="callout" id="play-join-note" role="status" aria-live="polite"></p>
@@ -104,7 +104,7 @@
             </div>
             <div class="form-grid"><label>Game server<input id="play-server" name="server" placeholder="play.example.org:36100" maxlength="255" autocomplete="off"></label><label>Optional status URL<input id="play-status-url" name="status_url" type="url" placeholder="https://relay.example.org/status" maxlength="2048" autocomplete="off"></label></div>
             <details id="play-filters"><summary>Protocol filters</summary><div class="form-grid"><label>Title communication ID<input id="play-title-id" maxlength="12" autocomplete="off" placeholder="SYNTHETIC"></label><label>Board ID<input id="play-board-id" type="number" min="0" max="4294967295" step="1" value="0"></label><label class="checkbox"><input id="play-boards" type="checkbox">Include leaderboard request</label></div></details>
-            <div class="actions"><button class="primary" type="submit" data-mutates>Save &amp; check server</button><button type="button" id="play-rl">RecompLauncher options</button><span class="muted" id="play-check-time">Nothing contacted yet.</span></div>
+            <div class="actions"><button class="primary" type="submit" data-mutates>Save &amp; check server</button><button type="button" id="play-rl">RecompLauncher</button><span class="muted" id="play-check-time">Nothing contacted yet.</span></div>
             <p class="muted" id="play-age">Not checked yet</p><p class="muted" id="play-next"></p><p class="muted" id="play-rooms-note" hidden></p>
           </form>
           <div id="play-copy" class="actions" hidden><label>Game server address<input id="play-copy-text" readonly maxlength="255" autocomplete="off"></label><button type="button" id="play-copy-btn">Copy address</button><span class="muted" id="play-copy-note" role="status"></span></div>
@@ -153,7 +153,19 @@
           <div class="panel table-panel" id="games-panel"><div class="panel-heading"><h2 id="games-title">Games</h2><span class="muted" id="games-count">0 of 64</span></div>
             <div class="panel-pad"><p class="section-note">Remember which saved server each of your games uses, and the online ID to use there. The list stays on this computer. Use fills the Play server and your online ID and contacts nothing, and shows the line to give the game. To have Play start a game, set its program: the full path of the game or of a launcher you trust, checked on this computer when you save. Play shows the program and its arguments and asks before it first starts them, and again if either changes or the file is replaced or written to. A link can never set a program or start anything.</p>
             <p class="callout" id="games-error" role="alert" hidden></p>
-            <form id="games-form"><div class="form-grid"><label>Game<input id="game-name" maxlength="64" autocomplete="off" placeholder="My game"></label><label>Saved server<select id="game-server"><option value="">Choose a saved server</option></select></label><label id="game-new-box" hidden>New server address (host and port)<input id="game-new-address" maxlength="255" autocomplete="off" placeholder="play.example.org:36100"></label><label>Optional online ID for this game<input id="game-player" maxlength="16" autocomplete="off" placeholder="3 to 16 letters, digits, - or _"></label><label>Optional title communication ID<input id="game-title-id" maxlength="12" autocomplete="off" placeholder="Such as NPWR00860_00"></label><label>Optional program Play starts (full path)<input id="game-program" maxlength="4096" autocomplete="off" spellcheck="false" placeholder="Such as /home/me/games/game or C:\Games\game.exe"></label></div>
+            <form id="games-form"><div class="form-grid"><label>Game<input id="game-name" maxlength="64" autocomplete="off" placeholder="My game"></label><label>Saved server<select id="game-server"><option value="">Choose a saved server</option></select></label><label id="game-new-box" hidden>New server address (host and port)<input id="game-new-address" maxlength="255" autocomplete="off" placeholder="play.example.org:36100"></label><label>Optional online ID for this game<input id="game-player" maxlength="16" autocomplete="off" placeholder="3 to 16 letters, digits, - or _"></label><label>Optional title communication ID<input id="game-title-id" maxlength="12" autocomplete="off" placeholder="Such as NPWR00860_00"></label><label>Launch through<select id="game-launch" autocomplete="off">
+                <option value="direct">Game or other program</option>
+                <option value="recomp">RecompLauncher</option>
+                <option value="flatpak">RecompLauncher (Linux Flatpak)</option>
+              </select></label><label id="game-direct">Program to start (optional full path)<input id="game-program" maxlength="4096" autocomplete="off" spellcheck="false" placeholder="Such as /opt/games/game or C:\Games\game.exe"></label></div>
+            <div id="game-recomp" class="recomp-fields" hidden>
+              <label id="game-native">RecompLauncher executable (full path)<input id="game-launcher" aria-describedby="game-launch-error" maxlength="4096" autocomplete="off" spellcheck="false" placeholder="RecompLauncher executable or AppImage"></label>
+              <label id="game-flatpak">Flatpak executable (full path)<input id="game-flatpak-path" aria-describedby="game-launch-error" value="/usr/bin/flatpak" maxlength="4096" autocomplete="off" spellcheck="false" placeholder="/usr/bin/flatpak"></label>
+              <label>RecompLauncher catalog ID<input id="game-catalog" autocomplete="off" spellcheck="false" placeholder="example-port" aria-describedby="game-catalog-help game-launch-error"></label>
+              <p class="launch-error" id="game-launch-error"></p>
+              <p class="muted" id="game-catalog-help">Use the ID after --play in the launcher shortcut or paste a recomplauncher://game/ link. A collection uses parent--game. This is separate from the online title ID.</p>
+              <p class="muted">Play asks the launcher to start the installed game. Set the server in the game or RecompLauncher’s Launch Options too if the launcher is already running.</p>
+            </div>
             <fieldset id="game-args-box"><legend>Optional arguments for the program, one per box, passed exactly as typed</legend><div id="game-args" class="actions"></div><p class="muted" id="game-args-none">No arguments.</p><div class="actions"><button type="button" id="game-args-add">Add an argument</button></div></fieldset>
             <label class="checkbox"><input id="game-allow-shared" type="checkbox" aria-describedby="game-allow-shared-note">Allow this program even though other users can change it or its folders</label><p class="muted" id="game-allow-shared-note">Only for a program the app refuses because others can change it, such as on a shared NTFS or exFAT drive, in a group-writable home folder or in /Applications on a Mac. Anyone who can change the program or its folders can then decide what Play runs. Windows has no such check, so there it lifts nothing; it is still saved, and turning it on or off asks you to confirm the program again.</p>
             <div class="actions"><button class="primary" type="submit" id="game-save" data-mutates>Add game</button><button type="button" id="game-edit-cancel" hidden>Cancel edit</button></div></form>
@@ -236,19 +248,26 @@
         <section id="page-game" class="page" aria-labelledby="game-heading" hidden>
           <div class="page-heading"><h1 id="game-heading" tabindex="-1"><span id="game-letter" class="nav-letter" aria-hidden="true"></span><span id="game-heading-name"></span></h1></div>
           <div id="game-link-slot"></div>
-          <div class="panel">
-            <button type="button" class="primary" id="game-play" data-mutates>Play</button>
-            <label>Server<select id="game-pick" aria-describedby="game-pick-note" data-mutates></select></label>
-            <p class="muted" id="game-pick-note">Choosing a server saves it for this game.</p>
-            <div class="actions game-status-row">
-              <span id="game-status" role="status" aria-live="polite"></span>
-              <span class="muted" id="game-age"></span>
-              <button type="button" id="game-check" data-mutates>Check server</button>
+          <div class="panel game-session">
+            <div class="game-start">
+              <button type="button" class="primary" id="game-play" data-mutates>Play</button>
+              <p id="game-launch-note" class="muted" hidden></p>
+            </div>
+            <div class="game-connection">
+              <div>
+                <label>Saved server<select id="game-pick" aria-describedby="game-pick-note" data-mutates></select></label>
+                <p class="muted" id="game-pick-note"><span id="game-endpoint"></span>Changes save automatically for this game.</p>
+              </div>
+              <div class="actions game-status-row">
+                <span id="game-status" role="status" aria-live="polite"></span>
+                <span class="muted" id="game-age"></span>
+                <button type="button" id="game-check" data-mutates>Check server</button>
+              </div>
             </div>
             <p id="game-notice" class="callout server-notice" role="status" hidden></p>
-            <p>Your name in this game · <strong id="game-online-name"></strong></p>
+            <p class="game-player-row">Your name in this game · <strong id="game-online-name"></strong></p>
             <button type="button" id="game-details-toggle" aria-controls="game-details" aria-expanded="false">Details</button>
-            <span class="muted">Program, game ID, connection doctor, edit or remove</span>
+            <span class="muted">Edit the game, troubleshoot or remove it</span>
             <div id="game-details" hidden>
               <p id="game-check-detail"></p>
               <p class="muted">A check is not a game session. Your online ID is not checked or protected by a password.</p>
@@ -266,14 +285,14 @@
                 <label>ps3recomp environment variables<input id="game-line" readonly></label>
                 <button type="button" id="game-copy">Copy line</button> <span class="muted" id="game-copy-note" role="status"></span>
               </div>
-              <button type="button" id="game-rl">RecompLauncher options</button>
+              <button type="button" id="game-rl">RecompLauncher</button>
+              <details id="game-advanced"><summary>Advanced connection filters</summary>
               <form id="game-filters">
-                <h2>Protocol filters</h2>
                 <div class="form-grid"><label>Board ID<input id="game-board-id" type="number" min="0" max="4294967295" step="1" value="0"></label>
                 <label class="checkbox"><input id="game-boards" type="checkbox">Include leaderboard request</label></div>
                 <p class="muted">Fill in this server, the saved title communication ID and these filters on Play. Press Save &amp; check server there to request rooms and scores.</p>
                 <button type="submit" id="game-fill-play">Fill in Play</button>
-              </form>
+              </form></details>
               <div id="game-doctor"></div>
             </div>
           </div>
@@ -408,6 +427,34 @@
   </main>
   <footer class="app-footer"><span>open-net <span id="footer-version"></span> · local client</span><span><span id="bridge-state" role="status">Opening private app session…</span> <span id="bridge-time" aria-hidden="true"></span></span><button type="button" class="quiet" id="refresh-state" aria-label="Refresh local view">Refresh</button></footer>
 </div>
+<dialog id="projects-dialog" aria-labelledby="projects-heading">
+  <div class="panel-heading"><h2 id="projects-heading" tabindex="-1" autofocus>Companion projects</h2><button type="button" id="projects-close">Close</button></div>
+  <p class="muted">These independent projects are optional. Project pages open on GitHub. If a page won’t open here, copy its link to a browser.</p>
+  <section aria-labelledby="projects-rl-name">
+    <h3 id="projects-rl-name">RecompLauncher</h3>
+    <p>Launch an installed game by catalog ID or prepare its server settings. To save a shortcut, choose RecompLauncher under Add game.</p>
+    <div class="actions"><button type="button" id="projects-rl">Launch or set options</button>
+      <a id="projects-rl-page" data-project-url="https://github.com/elripalda/RecompLauncher" target="_blank" rel="noopener noreferrer" aria-label="RecompLauncher on GitHub">Project page ↗</a>
+      <button type="button" id="projects-rl-copy" aria-label="Copy RecompLauncher project link">Copy link</button></div>
+  </section>
+  <section aria-labelledby="projects-ap-name">
+    <h3 id="projects-ap-name">Archipelago</h3>
+    <p>Join a randomized multiworld using its room page, launcher or an in-game client. No open-net server is required.</p>
+    <div class="actions"><button type="button" id="projects-ap">Use Archipelago</button>
+      <a id="projects-ap-page" data-project-url="https://github.com/ArchipelagoMW/Archipelago" target="_blank" rel="noopener noreferrer" aria-label="Archipelago on GitHub">Project page ↗</a>
+      <button type="button" id="projects-ap-copy" aria-label="Copy Archipelago project link">Copy link</button></div>
+  </section>
+  <section aria-labelledby="projects-lrp-name">
+    <h3 id="projects-lrp-name">LibreRemotePlay</h3>
+    <p>For games with local co-op, one host shares the game and guests send controller input. Set up streaming separately with people you trust.</p>
+    <p><strong>IP privacy</strong> · A direct WebRTC connection can reveal your IP address even in an open-net relay-only room. Keep stream codes private.</p>
+    <div class="actions">
+      <a id="projects-lrp-page" data-project-url="https://github.com/PiterWeb/LibreRemotePlay" target="_blank" rel="noopener noreferrer" aria-label="LibreRemotePlay on GitHub">Project page ↗</a>
+      <button type="button" id="projects-lrp-copy" aria-label="Copy LibreRemotePlay project link">Copy link</button></div>
+  </section>
+  <input id="projects-link" aria-label="Project link" readonly autocomplete="off" hidden>
+  <p class="muted" id="projects-note" role="status"></p>
+</dialog>
 <dialog id="ap-dialog" aria-labelledby="ap-title">
   <h2 id="ap-title">Archipelago multiworld</h2>
   <p>Use the current address from your host or the official room page. Enter your slot and any password only in your game or Archipelago client.</p>
@@ -424,13 +471,30 @@
   </div>
 </dialog>
 <dialog id="rl-dialog" aria-labelledby="rl-title">
-  <h2 id="rl-title">RecompLauncher options</h2>
-  <p>In RecompLauncher, open the game’s Manage tab and paste this into Launch Options. Keep existing arguments after a single %command%. Remove the added variables to undo.</p>
-  <label>Port support<select id="rl-port"><option value="standard">Reads PSNR_SERVER</option><option value="ps3">ps3recomp (also enables online play)</option></select></label>
-  <label>Launch options<input id="rl-line" readonly autocomplete="off"></label>
-  <p class="muted">Use a server you trust. This address stays in the launcher until you change it. No player name, room code or token is included.</p>
-  <p id="rl-note" role="status"></p>
-  <div class="actions"><button type="button" class="primary" id="rl-copy">Copy launch options</button><button type="button" id="rl-close">Close</button></div>
+  <div class="panel-heading"><h2 id="rl-title">RecompLauncher</h2><button type="button" id="rl-close">Close</button></div>
+  <div class="rl-sections">
+    <div>
+      <h3>Launch once</h3>
+      <label>Catalog ID or game link<input id="rl-catalog" autofocus autocomplete="off" spellcheck="false" placeholder="example-port" aria-describedby="rl-launch-help rl-problem"></label>
+      <p class="muted" id="rl-launch-help">Find the ID after <code>--play</code> in the game shortcut. The launcher receives only that ID and asks before starting the game.</p>
+      <p id="rl-problem" role="alert"></p>
+      <div id="rl-target" hidden>
+        <div class="actions"><a id="rl-launch" target="_blank" rel="noopener noreferrer">Launch through RecompLauncher</a><button type="button" id="rl-link-copy">Copy launch link</button></div>
+        <input id="rl-link" aria-label="RecompLauncher launch link" readonly autocomplete="off" hidden>
+        <p id="rl-link-note" role="status"></p>
+      </div>
+    </div>
+    <div>
+      <h3>Set the game server</h3>
+      <label>Server address<input id="rl-server" aria-describedby="rl-note" autocomplete="off" spellcheck="false" maxlength="260" placeholder="play.example.org:36100"></label>
+      <p>In RecompLauncher, paste these options into <strong>Manage → Launch Options</strong>. Keep existing arguments after one <code>%command%</code>.</p>
+      <label>Game integration<select id="rl-port"><option value="standard">Reads PSNR_SERVER</option><option value="ps3">ps3recomp (also enables online play)</option></select></label>
+      <label>Launch options<input id="rl-line" readonly autocomplete="off"></label>
+      <p class="muted">Use a server you trust. The launcher saves this address until you change it. These options omit player names, room codes and tokens.</p>
+      <p id="rl-note" role="status"></p>
+      <div class="actions"><button type="button" class="primary" id="rl-copy">Copy launch options</button></div>
+    </div>
+  </div>
 </dialog>
 <dialog id="wizard" aria-labelledby="wizard-title">
   <p class="eyebrow">Set up open-net</p>
@@ -441,7 +505,7 @@
     </select></label>
     <p>Next saves your choice. You can change it in Settings. Choosing starts nothing. Skip keeps your current workspace or uses Play on first run.</p>
     <p>Playing an Archipelago multiworld? You can open it without adding an open-net server.</p>
-    <button type="button" id="wizard-ap">Use Archipelago</button>
+    <div class="actions"><button type="button" id="wizard-ap">Use Archipelago</button><button type="button" id="wizard-projects">Companion projects</button></div>
   </div>
   <div id="wizard-server" hidden>
     <p>Next saves this server on this computer. It does not check the address.</p>
@@ -456,7 +520,20 @@
   <div id="wizard-game" hidden>
     <label>Server<select id="wizard-game-server"></select></label>
     <label>Game name<input id="wizard-game-name" maxlength="64" autocomplete="off"></label>
-    <label>Program (full path)<input id="wizard-program" maxlength="4096" autocomplete="off" spellcheck="false"></label>
+    <label>Launch through<select id="wizard-launch" autocomplete="off">
+                <option value="direct">Game or other program</option>
+                <option value="recomp">RecompLauncher</option>
+                <option value="flatpak">RecompLauncher (Linux Flatpak)</option>
+              </select></label>
+    <div id="wizard-recomp" class="recomp-fields" hidden>
+              <label id="wizard-native">RecompLauncher executable (full path)<input id="wizard-launcher" aria-describedby="wizard-launch-error" maxlength="4096" autocomplete="off" spellcheck="false" placeholder="RecompLauncher executable or AppImage"></label>
+              <label id="wizard-flatpak">Flatpak executable (full path)<input id="wizard-flatpak-path" aria-describedby="wizard-launch-error" maxlength="4096" autocomplete="off" spellcheck="false" placeholder="/usr/bin/flatpak"></label>
+              <label>RecompLauncher catalog ID<input id="wizard-catalog" autocomplete="off" spellcheck="false" placeholder="example-port" aria-describedby="wizard-catalog-help wizard-launch-error"></label>
+              <p class="launch-error" id="wizard-launch-error"></p>
+              <p class="muted" id="wizard-catalog-help">Use the ID after --play in the launcher shortcut or paste a recomplauncher://game/ link. A collection uses parent--game. This is separate from the online title ID.</p>
+              <p class="muted">Play asks the launcher to start the installed game. Set the server in the game or RecompLauncher’s Launch Options too if the launcher is already running.</p>
+            </div>
+    <label id="wizard-direct">Program (full path)<input id="wizard-program" maxlength="4096" autocomplete="off" spellcheck="false"></label>
     <p>Choose a program you trust. Next checks the file and saves your game. Play asks before the first start.</p>
   </div>
   <div id="wizard-ready" hidden><p id="wizard-summary"></p><p>Your games and servers are listed in the sidebar. Next opens your game. Press Play there when you’re ready.</p></div>

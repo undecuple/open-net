@@ -42,7 +42,7 @@ Upgrading an earlier install? Check [the migration guide](docs/renamed.md) for f
 
 ## Contents
 
-- [Play: for players](#play-for-players): [desktop app](#desktop-app), [install the app](#install-the-app), [join a server](#join-a-server)
+- [Play: for players](#play-for-players): [desktop app](#desktop-app), [companion projects](#companion-projects), [install the app](#install-the-app), [join a server](#join-a-server)
 - [Host: run a server](#host-run-a-server): [quick start](#quick-start-host-a-server), [install](#install), [configuration](#configuration), [security and privacy](#security-and-privacy)
 - [Build: for recomp and game developers](#build-for-recomp-and-game-developers): [start here](#start-here), [overview](#overview), [example](#example), [client libraries](#client-libraries)
 - [The project](#the-project): [why use open-net](#why-use-open-net), [what makes it different](#what-makes-it-different), [features](#features), [direction](#project-direction), [about](#about-this-project), [more](#more), [website](#website), [credits](#credits), [licence](#licence), [how AI was used](#how-ai-was-used)
@@ -55,14 +55,12 @@ Check that your game build supports open-net and that your group uses compatible
 
 ### Desktop app
 
-On `nightly` you can [keep using RecompLauncher or open an Archipelago multiworld](docs/integrations.md).
-The port must support the service you choose.
-
 The optional [Windows/Linux app](app/README.md) opens a local browser interface with `open-net-app` or
-`open-net-app ui`; the advanced terminal interface is `open-net-app tui`. Its colors, local monospace fonts and double
-frames follow [undecuple/me](https://undecuple.github.io/me/), with Light and System browser appearance options.
-With `open-net-window` beside it (app archives from v0.8.0 on hold it) the same interface opens in a window of its
-own instead of a browser tab ([the native window](docs/client-ui.md#the-native-window)).
+`open-net-app ui`. The `nightly` client groups saved games and servers in a searchable sidebar.
+Choose a game to check its server, browse rooms or launch it. Settings offers Dark, Light, System
+and custom colours. Run `open-net-app tui` for the terminal interface.
+App archives from v0.8.0 include `open-net-window`. Keep it beside `open-net-app` to open the interface in
+[its own window](docs/client-ui.md#the-native-window).
 
 *The screenshot shows an older layout. For a source build, see the [setup wizard](docs/client-ui.md#first-run-setup-wizard) and [sidebar](docs/client-ui.md#sidebar).*
 
@@ -83,6 +81,17 @@ integration details.
 Gameplay can work without the desktop app or a profile. Desktop accounts do not verify gameplay names.
 Protect the profile directory and use [encrypted recovery](docs/app-framework.md#portable-identity-and-encrypted-recovery)
 when moving to another computer.
+
+### Companion projects
+
+Open **Companion projects** in the `nightly` desktop client, including during first-run setup.
+Each tool is optional and installed separately.
+
+| Project | When to use it | Where to start |
+|---|---|---|
+| [RecompLauncher](https://github.com/elripalda/RecompLauncher) | Start installed games from open-net and keep the launcher's library and achievements. | [Choose Launch through](docs/integrations.md#recomplauncher) |
+| [Archipelago](https://github.com/ArchipelagoMW/Archipelago) | Join a multiworld with a compatible game or client. | [Open a room or client](docs/integrations.md#archipelago) |
+| [LibreRemotePlay](https://github.com/PiterWeb/LibreRemotePlay) | Stream a game with local co-op from one host. The stream has separate IP privacy settings. | [Review remote play](docs/alternatives.md#libreremoteplay-for-local-co-op) |
 
 ### Install the app
 

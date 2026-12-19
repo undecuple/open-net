@@ -66,6 +66,11 @@ try {
   await screenshot('readme-status.png');
   await writeFile(resolve(directory, 'readme-frame.json'), JSON.stringify(readmeFrame, null, 2)+'\n');
   await evaluate("document.querySelector('#overview-tab').focus()");
+  ok(await evaluate("document.getElementById('status-tabs').getAttribute('aria-orientation') === 'vertical'"), 'wide sidebar describes its orientation');
+  await c.key('ArrowDown');
+  ok(await evaluate("document.activeElement.id === 'rooms-tab' && !document.querySelector('#rooms-view').hidden"), 'Down selects Rooms');
+  await c.key('ArrowUp');
+  ok(await evaluate("document.activeElement.id === 'overview-tab'"), 'Up returns to Overview');
   await c.key('ArrowLeft');
   ok(await evaluate("document.activeElement.id === 'boards-tab' && !document.querySelector('#boards-view').hidden"), 'tab keys wrap from Overview to Leaderboards');
   await c.key('Home');
@@ -139,6 +144,7 @@ try {
   await screenshot('mobile-dark.png');
   await evaluate("document.querySelector('#appearance').open=true");
   await viewport(320, 740);
+  await c.waitFor("document.getElementById('status-tabs').getAttribute('aria-orientation') === 'horizontal'");
   ok(await fits(), '320px appearance controls fit');
   await evaluate("document.querySelector('#text-size').value='18';document.querySelector('#text-size').dispatchEvent(new Event('change'))");
   ok(await fits(), 'large text at 320px has no page overflow');

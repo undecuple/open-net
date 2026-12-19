@@ -740,7 +740,7 @@ test('Home is the first page, every nav button has its page, and the status word
   const sidebar = html.match(/<nav [^>]*aria-label="Workspace sections">([\s\S]*?)<\/nav>/)[1];
   assert.deepEqual([...sidebar.matchAll(/data-page="([a-z]+)"/g)].map(m => m[1]), ['home', 'play', 'servers', 'host', 'trophies', 'friends', 'profile', 'settings']);
   assert.doesNotMatch(html, /page-overview|overview-title/);
-  assert.match(html, /<button type="button" data-page="home">Home<\/button>/);
+  assert.match(html, /<button type="button" data-page="home"><svg [^>]*aria-hidden="true"[^>]*>.*?<\/svg>Home<\/button>/);
   assert.match(js, /currentPage = 'home'/);
   assert.doesNotMatch(js, /'overview'/);
   assert.equal(ui.statusWord('reachable'), '● Reachable');
@@ -1115,6 +1115,7 @@ test('game page server choice saves exactly an Edit and rolls back on refusal', 
   const {$, calls, game, app, state} = gameHarness();
   const pick = $('game-pick');
   assert.equal(pick.value, '0');
+  assert.equal($('game-endpoint').textContent, state.servers.entries[0].server);
   pick.value = '1'; pick.fire('change'); await settled();
   assert.deepEqual(calls, [['/api/games/add', {replace: game.name, name: game.name, server: state.servers.entries[1].server, status_url: '',
     title_id: game.title_id, player_name: 'Player', program: game.program, args: game.args, allow_shared: true}]]);
@@ -1122,6 +1123,7 @@ test('game page server choice saves exactly an Edit and rolls back on refusal', 
   app.api.post = async () => { throw new Error('Refused'); };
   pick.value = '2'; pick.fire('change'); await settled();
   assert.equal(pick.value, '1'); assert.equal($('error').textContent, 'Refused');
+  assert.equal($('game-endpoint').textContent, state.servers.entries[1].server);
 });
 
 test('game page Check server uses the saved pair and announces only the last saved check in plain words', async () => {
@@ -2671,4 +2673,203 @@ test('RecompLauncher exports only the selected endpoint, even from a game with a
   $('play-server').value = 'new.example.org:2'; $('play-rl').click();
   assert.equal($('rl-line').value, 'PSNR_SERVER=new.example.org:2 %command%');
   assert.deepEqual(calls, []);
+});
+
+test('RecompLauncher handles only literal catalog IDs and safe game links', () => {
+  const id = 'demo-recomp--game2';
+  for (const input of [id, 'recomplauncher://game/' + id, 'recomplauncher://launch/' + id]) {
+    assert.deepEqual(ui.launcherArgs(input, false), ['--play', id]);
+    assert.deepEqual(ui.launcherArgs(input, true), ['run', 'com.recomplauncher.RecompLauncher', '--play', id]);
+  }
+  assert.equal(ui.catalogID('a'.repeat(80)), 'a'.repeat(80));
+  for (const bad of ['', null, '--quit', '--play', 'a'.repeat(81), 'a b', 'game\n', 'a/1', 'a%2Fb', 'foo;bar',
+    'a\u202eb', '/path', '../foo', 'example.com', 'recomplauncher://install/item', 'recomplauncher://uninstall/item',
+    'recomplauncher://launch/x?server=foo', 'recomplauncher://game/x#fragment', 'https://example.org/y']) {
+    assert.equal(ui.catalogID(bad), '', String(bad));
+    assert.throws(() => ui.launcherArgs(bad, false), /catalog ID/);
+  }
+  assert.deepEqual(ui.savedLauncher({program: 'C:\\Games\\RecompLauncher.exe', args: ['--play', id]}), {mode: 'recomp', id});
+  for (const game of [{program: '/opt/other', args: ['--play', id]}, {program: '/opt/RecompLauncher', args: ['--play', id, '--extra']},
+    {program: '/opt/RecompLauncher', args: ['--play', '--quit']}, {program: '/usr/bin/flatpak', args: ['run', 'other', '--play', id]}]) {
+    assert.equal(ui.savedLauncher(game), null);
+  }
+});
+
+test('a one-off RecompLauncher launch is an explicit ID-only link with no server, credentials or API request', async () => {
+  const {$, page, click, copies, calls} = libraryHarness();
+  page('play').click();
+  $('play-server').value = 'private.example.org:1';
+  await click('play-rl');
+  assert.equal($('rl-launch').getAttribute('href'), null);
+  $('rl-catalog').value = 'recomplauncher://game/demo--one'; $('rl-catalog').fire('input');
+  const link = 'recomplauncher://launch/demo--one';
+  assert.equal($('rl-launch').getAttribute('href'), link);
+  assert.equal($('rl-launch').getAttribute('rel'), 'noopener noreferrer');
+  assert.equal($('rl-launch').fire('click'), false);
+  await click('rl-link-copy');
+  assert.deepEqual(copies, [link]);
+  $('rl-server').value = 'test.example.org:2'; $('rl-server').fire('input');
+  assert.equal($('rl-line').value, 'PSNR_SERVER=test.example.org:2 %command%');
+  assert.equal($('play-server').value, 'private.example.org:1');
+  assert.equal($('rl-catalog').getAttribute('aria-invalid'), 'false');
+  $('rl-catalog').value = 'recomplauncher://uninstall/demo--one';
+  assert.equal($('rl-launch').fire('click'), true);
+  assert.equal($('rl-catalog').getAttribute('aria-invalid'), 'true');
+  assert.equal($('rl-launch').getAttribute('href'), null);
+  await click('rl-link-copy'); assert.deepEqual(copies, [link]);
+  await click('rl-close');
+  assert.equal($('rl-catalog').value + $('rl-link').value + $('rl-server').value, '');
+  assert.equal($('rl-launch').getAttribute('href'), null);
+  assert.deepEqual(calls, []);
+});
+
+test('save, edit and play a RecompLauncher game through the checked Play route, including cancellation', async () => {
+  const h = libraryHarness(), {$, app, calls, page, state, click} = h;
+  page('play').click();
+  $('game-name').value = 'Launcher game'; $('game-server').value = '0';
+  $('game-program').value = '/example/direct'; $('game-allow-shared').checked = true;
+  $('game-launch').value = 'recomp'; $('game-launch').fire('change');
+  assert.equal($('game-args-box').hidden, true);
+  assert.equal($('game-allow-shared').checked, false);
+  $('game-launcher').value = '/example/Launcher Folder/RecompLauncher.AppImage';
+  $('game-catalog').value = 'catalog-id--edition';
+  $('game-title-id').value = 'GAME01';
+  $('games-form').fire('submit'); await settled();
+  assert.equal(calls.length, 1);
+  const [url, saved] = calls[0];
+  assert.equal(url, '/api/games/add');
+  assert.equal(saved.program, '/example/Launcher Folder/RecompLauncher.AppImage');
+  assert.deepEqual(saved.args, ['--play', 'catalog-id--edition']);
+  assert.equal(saved.title_id, 'GAME01');
+  assert.equal(saved.allow_shared, false);
+  assert.equal($('game-play').textContent, 'Play via RecompLauncher');
+  await click('game-rl');
+  assert.equal($('rl-launch').getAttribute('href'), 'recomplauncher://launch/catalog-id--edition');
+  await click('rl-close');
+  await click('game-edit');
+  assert.equal($('game-launch').value, 'recomp');
+  assert.equal($('game-catalog').value, 'catalog-id--edition');
+  assert.equal($('game-launcher').value, saved.program);
+  $('games-form').fire('submit'); await settled();
+  assert.deepEqual(calls[1][1].args, saved.args);
+  const game = state.games.entries.find(e => e.name === saved.name);
+  game.launch_key = 'checked'; app.render(state);
+  const plays = [];
+  app.api.post = (path, body) => {
+    assert.equal(path, '/api/games/play');
+    plays.push(body);
+    return body.confirm ? state : {confirm: 'start', program: game.program, args: game.args};
+  };
+  await click('game-play');
+  assert.match($('confirm-description').textContent, /--play\ncatalog-id--edition/);
+  $('confirm-dialog').querySelector('[value="cancel"]').click(); await settled();
+  assert.equal(plays.length, 1);
+  await click('game-play'); await click('confirm-accept');
+  assert.deepEqual(plays[2], {name: game.name, program: game.program, server: game.server, title: game.title_id,
+    room: '', link: false, confirm: 'start', launch_key: 'checked'});
+  assert.match($('notice').textContent, /Asked RecompLauncher/);
+  assert.match($('notice').textContent, /Check the server and room/);
+});
+
+test('wizard saves the Flatpak argv and refuses malformed ids without saving anything extra', async () => {
+  const h = libraryHarness(true), {$, calls, click} = h;
+  $('wizard-mode').value = 'play'; await reachWizard(h, 3);
+  $('wizard-game-name').value = 'Test port';
+  $('wizard-launch').value = 'flatpak'; $('wizard-launch').fire('change');
+  assert.equal($('wizard-flatpak-path').value, '/usr/bin/flatpak');
+  const before = calls.length;
+  $('wizard-catalog').value = '--quit'; await click('wizard-next');
+  assert.equal(calls.length, before);
+  assert.match($('wizard-error').textContent, /catalog ID/);
+  $('wizard-catalog').value = 'demo'; await click('wizard-next');
+  const body = calls.find(([path]) => path === '/api/games/add')[1];
+  assert.equal(body.program, '/usr/bin/flatpak');
+  assert.deepEqual(body.args, ['run', 'com.recomplauncher.RecompLauncher', '--play', 'demo']);
+  assert.deepEqual(ui.savedLauncher(body), {mode: 'flatpak', id: 'demo'});
+  await click('wizard-back');
+  assert.equal($('wizard-catalog').value, 'demo');
+  await click('wizard-next');
+  assert.equal(calls.filter(([path]) => path === '/api/games/add').length, 1);
+});
+
+test('a failed launcher setup leaves the direct program and arguments untouched and creates no server', async () => {
+  const {$, calls, page, document} = libraryHarness();
+  page('play').click();
+  $('game-name').value = 'Demo'; $('game-server').value = 'new'; $('game-new-address').value = 'games.example.org:1';
+  $('game-program').value = '/example/path'; $('game-args-add').click(); $('game-args').firstChild.value = 'two words';
+  $('game-launch').value = 'recomp'; $('game-launch').fire('change');
+  $('game-launcher').value = 'relative'; $('game-catalog').value = 'test';
+  $('games-form').fire('submit'); await settled(); assert.deepEqual(calls, []);
+  assert.equal(document.activeElement, $('game-launcher'));
+  assert.equal($('game-launcher').getAttribute('aria-invalid'), 'true');
+  assert.match($('game-launch-error').textContent, /full path/);
+  $('game-launcher').value = '/example/RecompLauncher'; $('game-launcher').fire('input');
+  assert.equal($('game-launch-error').textContent, '');
+  assert.equal($('game-launcher').getAttribute('aria-invalid'), null);
+  $('game-catalog').value = 'test --more';
+  $('games-form').fire('submit'); await settled(); assert.deepEqual(calls, []);
+  assert.equal(document.activeElement, $('game-catalog'));
+  assert.match($('game-launch-error').textContent, /catalog ID/);
+  assert.equal($('game-catalog').getAttribute('aria-invalid'), 'true');
+  $('game-launch').value = 'direct'; $('game-launch').fire('change');
+  assert.equal($('game-launch-error').textContent, '');
+  assert.equal($('game-catalog').getAttribute('aria-invalid'), null);
+  assert.equal($('game-args-box').hidden, false);
+  assert.equal($('game-program').value, '/example/path');
+  assert.equal($('game-args').firstChild.value, 'two words');
+});
+
+test('first-run companion projects are user-triggered, fixed project pages and never include session data', async () => {
+  const h = libraryHarness(true), {$, calls, copies, click, state} = h;
+  const before = JSON.stringify(state);
+  const projects = {rl: 'elripalda/RecompLauncher', ap: 'ArchipelagoMW/Archipelago', lrp: 'PiterWeb/LibreRemotePlay'};
+  for (const id in projects) assert.equal($('projects-' + id + '-page').getAttribute('href'), null);
+  await click('wizard-projects');
+  assert.equal($('projects-dialog').open, true);
+  for (const [id, path] of Object.entries(projects)) {
+    const link = $('projects-' + id + '-page');
+    assert.equal(link.getAttribute('href'), 'https://github.com/' + path);
+    assert.equal(link.getAttribute('target'), '_blank');
+    assert.equal(link.getAttribute('rel'), 'noopener noreferrer');
+    await click('projects-' + id + '-copy');
+  }
+  assert.deepEqual(copies, Object.values(projects).map(path => 'https://github.com/' + path));
+  await click('projects-rl');
+  assert.equal($('rl-dialog').open, true);
+  $('rl-catalog').value = 'example-game'; $('rl-catalog').fire('input');
+  assert.equal($('rl-launch').getAttribute('href'), 'recomplauncher://launch/example-game');
+  await click('rl-close');
+  await click('projects-ap');
+  assert.equal($('ap-dialog').open, true);
+  await click('ap-close');
+  await click('projects-close');
+  for (const id in projects) assert.equal($('projects-' + id + '-page').getAttribute('href'), null);
+  assert.equal($('projects-link').value, '');
+  wizardAt(h, 1, 'What do you want to do?');
+  assert.deepEqual(calls, []);
+  assert.equal(JSON.stringify(state), before);
+});
+
+test('Home and Play can open companion projects without contacting a server', async () => {
+  const {$, click, page, calls} = libraryHarness();
+  for (const where of ['home', 'play']) {
+    page(where).click();
+    await click(where + '-projects');
+    assert.equal($('projects-dialog').open, true);
+    $('projects-dialog').close();
+  }
+  assert.deepEqual(calls, []);
+});
+
+test('Archipelago copy without a game is bound to the reviewed address even when an input event is missed', async () => {
+  const {$, click, copies} = libraryHarness(true);
+  await click('wizard-ap');
+  $('ap-address').value = 'first.example.org:1'; $('ap-form').fire('submit');
+  $('ap-address').value = 'second.example.org:2';
+  await click('ap-copy');
+  assert.deepEqual(copies, []);
+  assert.equal($('ap-review').hidden, true);
+  $('ap-form').fire('submit');
+  await click('ap-copy');
+  assert.deepEqual(copies, ['second.example.org:2']);
 });

@@ -10,46 +10,52 @@
 </head>
 <body>
 <a class="skip" href="#main">Skip to status</a>
-<div class="terminal">
+<div class="status-shell">
   <header class="titlebar">
-    <h1><span class="prompt" aria-hidden="true">&gt;_</span> open-net <span class="muted">/ server status</span></h1>
+    <h1><svg class="brand-mark" aria-hidden="true" width="36" height="36" viewBox="0 0 36 36" fill="none"><rect width="36" height="36" rx="11" fill="currentColor"></rect><g fill="none" stroke="var(--page)" stroke-width="2.4" stroke-linejoin="round"><path d="M11 21 16.5 11M19.5 11 25 21M13 24H23"></path><circle cx="18" cy="9" r="3"></circle><circle cx="10" cy="24" r="3"></circle><circle cx="26" cy="24" r="3"></circle></g></svg> open-net <span class="muted">Server status</span></h1>
     <span class="version">v{{version}} · read-only</span>
-    <div id="role-controls" class="role-controls" role="group" aria-label="View intent" hidden>
-      <button type="button" data-role="play" aria-pressed="true">Play / connect</button>
-      <button type="button" data-role="host" aria-pressed="false">Host</button>
-      <button type="button" data-role="both" aria-pressed="false">Both</button>
-    </div>
     <div id="theme-controls" class="theme-controls" role="group" aria-label="Colour mode" hidden>
       <button type="button" data-theme="system" aria-pressed="true">System</button>
       <button type="button" data-theme="light" aria-pressed="false">Light</button>
       <button type="button" data-theme="dark" aria-pressed="false">Dark</button>
     </div>
   </header>
-  <div class="summary" aria-label="Server summary">
-    <p><span class="label">uptime</span> <strong id="uptime" aria-describedby="uptime-hint">{{.Uptime}}</strong><span class="hint" id="uptime-hint">How long this server has been running.</span></p>
-    <p><span class="label">connected</span> <strong id="clients" aria-describedby="clients-hint">{{.Clients}}</strong><span class="hint" id="clients-hint">Connections open right now, normally one per player.</span></p>
-    <p><span class="label">connections total</span> <strong id="connections" aria-describedby="connections-hint">{{.Connections}}</strong><span class="hint" id="connections-hint">Every connection accepted since the server started, including ones that have closed. Connections refused at a limit are not counted.</span></p>
-    <p><span class="label">unlisted rooms</span> <strong id="unlisted" aria-describedby="unlisted-hint">{{.Unlisted}}</strong><span class="hint" id="unlisted-hint">Invite-only rooms. They are counted here but never listed.</span></p>
-  </div>
+  <div class="status-layout">
   <div id="toolbar" class="toolbar" hidden>
+    <div class="view-picker">
+      <span class="group-title" aria-hidden="true">View</span>
+      <div id="role-controls" class="role-controls" role="group" aria-label="Show activity for" hidden>
+        <button type="button" data-role="play" aria-pressed="true">Play</button>
+        <button type="button" data-role="host" aria-pressed="false">Host</button>
+        <button type="button" data-role="both" aria-pressed="false">Both</button>
+      </div>
+    </div>
     <div id="status-tabs" role="tablist" aria-label="Status view">
-      <button id="overview-tab" role="tab" aria-selected="false" aria-controls="overview-view" tabindex="-1">Overview</button>
-      <button id="rooms-tab" role="tab" aria-selected="true" aria-controls="rooms-view" tabindex="0">Rooms <span id="rooms-count">{{len .Rooms}}</span></button>
-      <button id="boards-tab" role="tab" aria-selected="false" aria-controls="boards-view" tabindex="-1">Leaderboards <span id="boards-count">{{len .Boards}}</span></button>
+      <button id="overview-tab" role="tab" aria-selected="false" aria-controls="overview-view" tabindex="-1"><svg class="icon" aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9"><path d="M3 3H10V10H3ZM14 3H21V10H14ZM3 14H10V21H3ZM14 14H21V21H14Z"></path></svg>Overview</button>
+      <button id="rooms-tab" role="tab" aria-selected="true" aria-controls="rooms-view" tabindex="0"><svg class="icon" aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9"><path d="M5 20V4H19V20M2 20H22M14 12H15"></path></svg>Rooms <span id="rooms-count">{{len .Rooms}}</span></button>
+      <button id="boards-tab" role="tab" aria-selected="false" aria-controls="boards-view" tabindex="-1"><svg class="icon" aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9"><path d="M3 12H9V21H3ZM9 4H15V21H9ZM15 9H21V21H15Z"></path></svg>Leaderboards <span id="boards-count">{{len .Boards}}</span></button>
     </div>
     <div class="refresh-controls">
-      <button id="refresh" type="button">Refresh now</button>
+      <button id="refresh" type="button"><svg class="icon" aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9"><path d="M20 10a8 8 0 1 0-1 7M20 4V10H14"></path></svg>Refresh now</button>
       <button id="pause" type="button" aria-pressed="false">Pause refresh</button>
     </div>
+    <span id="refresh-state" role="status">Snapshot · refreshes every 5 seconds</span>
+  </div>
+  <div class="status-content">
+  <div class="summary" role="group" aria-label="Server summary">
+    <p><span class="label">uptime</span> <strong id="uptime" aria-describedby="uptime-hint">{{.Uptime}}</strong><span class="hint" id="uptime-hint">How long this server has been running.</span></p>
+    <p><span class="label">connected</span> <strong id="clients" aria-describedby="clients-hint">{{.Clients}}</strong><span class="hint" id="clients-hint">Connections open right now, normally one per player.</span></p>
+    <p><span class="label">connections total</span> <strong id="connections" aria-describedby="connections-hint">{{.Connections}}</strong><span class="hint" id="connections-hint">Every connection accepted since the server started, including ones that have closed.</span></p>
+    <p><span class="label">unlisted rooms</span> <strong id="unlisted" aria-describedby="unlisted-hint">{{.Unlisted}}</strong><span class="hint" id="unlisted-hint">Invite-only rooms. They are counted here but never listed.</span></p>
   </div>
   <main id="main">
-    <aside id="role-guidance" class="role-guidance" hidden><strong>Play / connect</strong><p>This is a read-only server snapshot. Your game connects directly; the optional local client adds trophies and friends.</p></aside>
+    <aside id="role-guidance" class="role-guidance" hidden><strong>How to join</strong> Open a game and enter this server’s address in its network settings. This page only shows activity.</aside>
     <section id="host-view" class="host-view" aria-labelledby="host-heading" hidden>
-      <div class="file-head"><h2 id="host-heading"><span aria-hidden="true">// </span>Host observation</h2><span>read-only · no administrative authority</span></div>
+      <div class="section-head"><h2 id="host-heading">Host activity</h2><span>read-only · no administrative authority</span></div>
       <p class="host-note">Selecting Host changes this browser's view only. Starting, stopping and configuring a server require its operator's local controls.</p>
       <dl id="host-metrics" class="host-metrics"><div><dt>Snapshot</dt><dd>Refresh to load host counters.</dd></div></dl>
       <div id="rules-panel" hidden>
-        <div class="file-head"><h2 id="rules-heading"><span aria-hidden="true">// </span>Game rules</h2><span id="rules-state"></span></div>
+        <div class="section-head"><h2 id="rules-heading">Game rules</h2><span id="rules-state"></span></div>
         <div class="table-scroll" role="region" aria-label="Game rules table" tabindex="0">
           <table><caption class="sr-only">Rules per game from the rules file</caption>
             <thead><tr><th scope="col">Game</th><th scope="col">Rooms</th><th scope="col">Room size</th><th scope="col">Per player</th><th scope="col">Peer</th><th scope="col">Relay</th><th scope="col">Players (not applied)</th></tr></thead>
@@ -60,16 +66,16 @@
     </section>
     <div id="overview-view" role="tabpanel" aria-labelledby="overview-tab" tabindex="0">
     <section id="rooms-panel" aria-labelledby="rooms-heading" tabindex="0">
-      <div class="file-head"><h2 id="rooms-heading"><span aria-hidden="true">// </span>Rooms</h2><span>public rooms</span></div>
+      <div class="section-head"><h2 id="rooms-heading">Rooms</h2><span>public rooms</span></div>
       <div class="table-scroll" role="region" aria-label="Rooms table" tabindex="0">
         <table><caption class="sr-only">Public rooms and their members</caption>
-          <thead><tr><th scope="col">ID</th><th scope="col">Title</th><th scope="col">Members (latency as reported by the player)</th><th scope="col">Age</th></tr></thead>
+          <thead><tr><th scope="col">ID</th><th scope="col">Title</th><th scope="col">Members <span class="column-note">(player-reported latency)</span></th><th scope="col">Age</th></tr></thead>
           <tbody id="rooms-body">{{range .Rooms}}{{$room := .}}<tr><td class="number">{{.ID}}</td><td class="identifier">{{if .Label}}{{.Label}}{{else}}{{.Title}}{{end}}{{with .CompatShort}} · build {{.}}{{end}}{{if .XLive}} · xlive{{end}}</td><td>{{len .Members}}/{{.Max}}{{if .Verified}} ({{.Verified}} verified){{end}} <span class="muted">{{range $i, $m := .Members}}{{if $i}}, {{end}}<span class="member">{{name $m}}{{if $room.Signed $i}} <span class="mark">✓</span>{{else}}{{with $room.Tag $i}} <span class="tag">·{{.}}</span>{{end}}{{end}}{{$room.MemberRTT $i}}</span>{{end}}</span></td><td>{{.Age}}</td></tr>{{else}}<tr><td colspan="4" class="empty">No public rooms. A room appears here when a player hosts one.</td></tr>{{end}}</tbody>
         </table>
       </div>
     </section>
     <section id="boards-panel" aria-labelledby="boards-heading" tabindex="0">
-      <div class="file-head"><h2 id="boards-heading"><span aria-hidden="true">// </span>Leaderboards</h2><span>recorded scores</span></div>
+      <div class="section-head"><h2 id="boards-heading">Leaderboards</h2><span>recorded scores</span></div>
       <div class="table-scroll" role="region" aria-label="Leaderboards table" tabindex="0">
         <table><caption class="sr-only">Leaderboards and leading scores</caption>
           <thead><tr><th scope="col">Title</th><th scope="col">Board</th><th scope="col">Entries</th><th scope="col">Leader</th></tr></thead>
@@ -82,7 +88,7 @@
     <div id="boards-view" role="tabpanel" aria-labelledby="boards-tab" tabindex="0" hidden></div>
   </main>
   <details id="appearance" hidden>
-    <summary>Appearance <span class="muted">/ undecuple · local to this browser</span></summary>
+    <summary>Appearance <span class="muted">Saved in this browser</span></summary>
     <div class="appearance-body">
       <div class="preferences">
         <label>Text size <select id="text-size"><option value="14">14 px</option><option value="16" selected>16 px</option><option value="18">18 px</option></select></label>
@@ -119,9 +125,10 @@
     </dl>
   </details>
   <footer class="statusbar">
-    <span id="refresh-state" role="status">Snapshot · refreshes every 5 seconds</span>
-    <span class="muted">Invite-only rooms are counted, never listed.</span>
+    <span>Invite-only rooms are counted, never listed.</span>
   </footer>
+  </div>
+  </div>
 </div>
 <noscript><p>JavaScript is off: both tables remain visible, the browser theme is followed, and this page reloads every 5 seconds.</p></noscript>
 <script>{{script}}</script>

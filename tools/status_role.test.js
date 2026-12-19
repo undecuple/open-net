@@ -30,3 +30,17 @@ test('game rules table shows the rules as written, only with a rules file, and n
   assert.deepEqual(t.rows[1], ['[Game]', '50', 'Server default', 'Server default', '✕ Off', '✓ On', '400']); assert.doesNotMatch(JSON.stringify(t), /secret/);
   assert.match(ruleTable({limits: {title_rules_state: 'reload_failed'}}).header, /✕ Reload failed/);
 });
+
+test('vertical status tabs support Up and Down without taking over page scrolling in the compact view', () => {
+  const {tabTarget} = require('../server/status.js');
+  assert.equal(tabTarget('ArrowUp', 0, 3, true), 2);
+  assert.equal(tabTarget('ArrowDown', 2, 3, true), 0);
+  assert.equal(tabTarget('ArrowDown', 1, 3, false), -1);
+  for (const vertical of [false, true]) {
+    assert.equal(tabTarget('ArrowRight', 0, 3, vertical), 1);
+    assert.equal(tabTarget('ArrowLeft', 0, 3, vertical), 2);
+    assert.equal(tabTarget('Home', 2, 3, vertical), 0);
+    assert.equal(tabTarget('End', 0, 3, vertical), 2);
+    assert.equal(tabTarget('Tab', 0, 3, vertical), -1);
+  }
+});

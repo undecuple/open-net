@@ -206,6 +206,7 @@ Each page was read on 2026-12-18.
 | Steamworks | [Multiplayer](https://partner.steamgames.com/doc/features/multiplayer), [Matchmaking and lobbies](https://partner.steamgames.com/doc/features/multiplayer/matchmaking), [Steam Datagram Relay](https://partner.steamgames.com/doc/features/multiplayer/steamdatagramrelay), [GameNetworkingSockets](https://github.com/ValveSoftware/GameNetworkingSockets) |
 | Remote Play Together | <https://store.steampowered.com/remoteplay> |
 | Parsec | <https://parsec.app/> |
+| LibreRemotePlay | [Project and supported devices](https://github.com/PiterWeb/LibreRemotePlay), [releases](https://github.com/PiterWeb/LibreRemotePlay/releases) |
 | Nakama | [Getting started](https://heroiclabs.com/docs/nakama/getting-started/), [heroiclabs/nakama](https://github.com/heroiclabs/nakama) (licence, database) |
 | Epic Online Services | [Licensing](https://onlineservices.epicgames.com/licensing), [Epic Online Services](https://onlineservices.epicgames.com/) |
 | PlayFab | [Multiplayer](https://learn.microsoft.com/en-us/gaming/playfab/multiplayer/), [Party](https://learn.microsoft.com/en-us/gaming/playfab/multiplayer/networking/) |

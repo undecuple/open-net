@@ -39,6 +39,14 @@
       num(r.max_rooms), num(r.max_room_size), num(r.max_player_rooms), sw(r.peer), sw(r.relay), num(r.max_players)]);
     return {header, rows};
   }
+  // Horizontal shortcuts work in both layouts. Leave Up/Down for scrolling on narrow screens.
+  function tabTarget(key, index, count, vertical) {
+    if (key === 'Home') return 0;
+    if (key === 'End') return count - 1;
+    if (key === 'ArrowLeft' || (vertical && key === 'ArrowUp')) return (index + count - 1) % count;
+    if (key === 'ArrowRight' || (vertical && key === 'ArrowDown')) return (index + 1) % count;
+    return -1;
+  }
   const slots = ['page', 'surface', 'text', 'muted', 'accent', 'good', 'warn', 'bad'];
   const hex = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
   function contrast(a, b) {
@@ -98,7 +106,7 @@
   }
   // A leaderboard's leader cell: the leader's name by the display rule and the best score.
   function leaderText(board) { return board.entries ? `${displayName(board.leader)} (${board.best})` : 'No scores yet'; }
-  if (typeof module !== 'undefined' && module.exports) module.exports = {contrast, colourError, settings, parseStats, statusRole, hostRows, ruleTable, displayName, memberParts, leaderText};
+  if (typeof module !== 'undefined' && module.exports) module.exports = {tabTarget, contrast, colourError, settings, parseStats, statusRole, hostRows, ruleTable, displayName, memberParts, leaderText};
   if (typeof document === 'undefined') return;
 
   const root = document.documentElement;
@@ -224,13 +232,19 @@
     }
     byID('rules-body').replaceChildren(body);
   }
+  const vertical = matchMedia('(min-width: 56rem)');
+  function orientTabs() {
+    byID('status-tabs').setAttribute('aria-orientation', vertical.matches ? 'vertical' : 'horizontal');
+  }
+  orientTabs();
+  vertical.addEventListener('change', orientTabs);
   tabs.forEach((tab, index) => {
     tab.addEventListener('click', () => selectTab(tab));
     tab.addEventListener('keydown', event => {
-      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key) || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const next = tabs[tabTarget(event.key, index, tabs.length, vertical.matches)];
+      if (!next) return;
       event.preventDefault();
-      const next = event.key === 'Home' ? tabs[0] : event.key === 'End' ? tabs[tabs.length - 1]
-        : tabs[(index + (event.key === 'ArrowLeft' ? tabs.length - 1 : 1)) % tabs.length];
       selectTab(next); next.focus();
     });
   });

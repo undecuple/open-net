@@ -67,7 +67,7 @@ Merged into main. Releases v0.2.0 to v0.17.0 are tagged. Some lines name the rel
 [Limits](docs/features.md#limits), [logging](docs/features.md#logging) and the [status page](docs/features.md#status-page)
 - [limits-requests] Limits on rooms, connections, request rate and room data size, each refusal logged.
 - [logs-levels] Log levels, text or JSON output, and an optional log file.
-- [status-page] A terminal-style status page and `/api/stats`, off unless `-http` is set, with an optional token. Main adds Rooms/Leaderboards tabs, System/Light/Dark and browser-local text size, spacing and custom colours; see docs/running.md.
+- [status-page] The [read-only status page](docs/running.md#status-page-appearance) and `/api/stats` are off unless `-http` is set. Nightly adds a responsive sidebar and keyboard navigation to the room and leaderboard views.
 - [metrics-endpoint] `/metrics` for Prometheus with `-metrics`, off by default, behind the status token, with aggregate counts only and no personal data. First in v0.15.0.
 - [status-games] `/api/stats` and the status page label rooms and leaderboards with the game's name and serials, from a small table embedded in the server; a game the table does not know keeps its communication ID. In v0.5.0.
 - [status-verified] Each public room reports how many members have a verified UDP probe, shown as `(N verified)`; this counts accepted probes, not who the players are. In v0.5.0.
@@ -148,8 +148,8 @@ These have shipped (v0.3.0 to v0.8.0) and work in synthetic local checks:
 - [client-desktop] Optional Windows/Linux client with independent Play/Host/Both workspaces, owned host start/stop,
   authenticated reopen and paired app/host archives. Ordinary gameplay and standalone hosting remain independent.
 - [client-gui] Embedded local browser interface, now the default launch; advanced `tui` remains available. The
-  undecuple/me colors/fonts/framing need no frontend dependencies. Browser close and explicit app shutdown have
-  different outcomes. The [launcher options and Archipelago links](docs/integrations.md) still need installed-client checks.
+  searchable sidebar, system fonts and grouped controls need no frontend dependencies. Browser close and explicit app shutdown have
+  different outcomes. The [RecompLauncher launch paths and Archipelago links](docs/integrations.md) still need installed-client checks. LibreRemotePlay runs separately.
 - [app-appearance] Browser Dark/Light/System, advanced terminal dark/light. Extra presets and terminal system-following remain.
 - [app-colours] Browser custom colours: eight #rrggbb slots for Dark and for Light, a written contrast warning below
   4.5:1, Reset, and export/import as text to paste; saved in the settings file. Not in the terminal UI. First in v0.15.0.

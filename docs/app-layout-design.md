@@ -5,12 +5,10 @@ The four-item lists in decision 9 are planned. The current sidebar lists every s
 Step d remains a proposal ([decisions](#8-decisions)). Sizes of work are ESTIMATEs. “Today” below describes
 the [desktop client](client-ui.md) before step a.
 
-The maintainers want the desktop client to feel more like a game library: a sidebar that lists your games, one page per
-game with one obvious main action, details tucked into the game, a clear empty state, search and a "+" to add. The model
-for that structure is [Bottles](https://usebottles.com/), the Linux Wine-prefix manager. What stays ours: the web
-interface that `open-net-app` serves (in the `open-net-window` window or a browser), the dark terminal look with local
-monospace fonts, the [undecuple/me](https://undecuple.github.io/me/) colours and [custom colours](client-ui.md#colours),
-and Windows support.
+[Bottles](https://usebottles.com/) inspired the searchable sidebar, grouped settings and primary action on
+each game page. The client still runs in `open-net-window` or a browser on Windows and Linux. It uses
+system fonts and the project palette, with [custom colours](client-ui.md#colours). The read-only
+[server page](running.md#status-page-appearance) uses the same layout conventions.
 
 ## Contents
 

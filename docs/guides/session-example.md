@@ -56,8 +56,8 @@ $ curl -s http://127.0.0.1:36101/api/stats
 
 ## Status page
 
-With `-http 127.0.0.1:36101`, http://127.0.0.1:36101/ shows a terminal-style status page. Overview shows both tables;
-Rooms and Leaderboards open either table separately. Below, alice is hosting a room and leads the leaderboard with 100.
+With `-http 127.0.0.1:36101`, http://127.0.0.1:36101/ shows a read-only status page. **Overview** shows both tables.
+Rooms and Leaderboards open either table separately. The screenshot below shows an earlier layout. The player `alice` hosts a room and leads with 100 points.
 The screenshot comes from a loopback server and protocol clients ([tools/art/capture-status.sh](../../tools/art/capture-status.sh) can capture another; it shows fixed example
 times, so two runs give the same image).
 System/Light/Dark, text size, spacing and custom colours are [browser-local appearance settings](../running.md#status-page-appearance).

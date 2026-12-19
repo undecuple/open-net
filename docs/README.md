@@ -14,7 +14,7 @@
 ## Play and connect
 
 - [Desktop app](client-ui.md) covers setup, saved games, invitations and the connection doctor.
-- [Launcher and multiworld guide](integrations.md) covers RecompLauncher options, Archipelago and achievements.
+- [Companion projects](integrations.md) covers launching through RecompLauncher, joining Archipelago, streaming local co-op and reporting achievements.
 - [Servers you can try](servers.md) lists addresses and who operates them.
 - [Connecting players](connecting.md) covers LANs, NAT, forwarding, VPNs and relays.
 - [Desktop profiles](app-framework.md) covers local trophies, friends, recovery and reporting grants.

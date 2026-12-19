@@ -149,7 +149,7 @@
    "id": "status-page",
    "area": "Status page",
    "feature": "Status page and /api/stats, with a token",
-   "detail": "A read-only page and JSON on a separate listener, off unless `-http` names an address (`127.0.0.1:36101` keeps it on localhost). `-http-token` requires a token (`Authorization: Bearer`, or `?token=`), and the server warns at start when the page is reachable from elsewhere without one. Since v0.4.0 the page uses the project palette (dark, with the gruvbox-material light mode), Rooms/Leaderboards tabs, System/Light/Dark and browser-local text size, spacing and contrast-checked custom colours. With `-public-rooms`, `/api/rooms` lists public rooms and member online IDs without a token.",
+   "detail": "A read-only page and JSON on a separate listener, off unless `-http` names an address (`127.0.0.1:36101` keeps it on localhost). `-http-token` requires a token (`Authorization: Bearer`, or `?token=`), and the server warns at start when the page is reachable from elsewhere without one. Since v0.4.0 the page uses the project palette (dark, with the gruvbox-material light mode), Rooms/Leaderboards tabs, System/Light/Dark and browser-local text size, spacing and contrast-checked custom colours. The nightly sidebar becomes a top bar on small screens. With `-public-rooms`, `/api/rooms` lists public rooms and member online IDs without a token.",
    "status": "available",
    "since": "0.2.0",
    "evidence": "server/api.go, TestStatusToken, TestReachable, TestStatusPageOff, TestStatusPageOn, docs/status.png, server/status_theme_test.go, TestStatusTerminalPage, TestStatusThemeAuthenticationAndHeaders, tools/status_browser_check.mjs, docs/running.md, TestPublicRoomsAccess, TestPublicRoomsFields",
@@ -557,7 +557,7 @@
    "id": "client-gui",
    "area": "Client",
    "feature": "Local browser interface",
-   "detail": "The optional app serves embedded HTML/CSS/JavaScript on literal loopback; no arguments or `ui` opens it. First-run Play/Host/Both cards lead to real host, check, profile, trophy, friend, backup and settings actions. Nightly can copy RecompLauncher options and hand a multiworld address to Archipelago.",
+   "detail": "The optional app serves embedded HTML/CSS/JavaScript on literal loopback; no arguments or `ui` opens it. First-run Play/Host/Both cards lead to real host, check, profile, trophy, friend, backup and settings actions. The nightly game page groups Play, saved server and last check. Nightly supports RecompLauncher launches from saved games or a catalog link, Archipelago handoffs and a LibreRemotePlay project link.",
    "status": "partial",
    "since": "0.7.0",
    "evidence": "app/internal/webui, app/internal/desktop/browser.go, tools/client_ui.test.js, tools/client_browser_check.mjs, docs/client-ui.md, docs/integrations.md",
@@ -2563,6 +2563,21 @@
   {
    "title": "ps3recomp",
    "url": "https://github.com/sp00nznet/ps3recomp"
+  },
+  {
+   "title": "RecompLauncher",
+   "url": "https://github.com/elripalda/RecompLauncher",
+   "summary": "Launch an installed port from open-net or use your existing game library."
+  },
+  {
+   "title": "Archipelago",
+   "url": "https://github.com/ArchipelagoMW/Archipelago",
+   "summary": "Open a multiworld room or send the address to a compatible game client."
+  },
+  {
+   "title": "LibreRemotePlay",
+   "url": "https://github.com/PiterWeb/LibreRemotePlay",
+   "summary": "Stream local co-op separately. The stream has its own connection and IP privacy settings."
   }
  ],
  "docs": [
@@ -2574,8 +2589,8 @@
   },
   {
    "path": "docs/integrations.md",
-   "title": "RecompLauncher and Archipelago",
-   "summary": "Launch options, multiworld clients and local trophies",
+   "title": "Companion projects",
+   "summary": "Launch through RecompLauncher, open Archipelago or stream local co-op with LibreRemotePlay",
    "url": "https://github.com/undecuple/open-net/blob/main/docs/integrations.md"
   },
   {
