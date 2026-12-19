@@ -866,7 +866,7 @@ being exactly these.
    of the later group: a byte too many is refused. The Go client's decoders (`app/internal/client/messages.go`) do the opposite and ignore bytes after the last
    field; that too was read from the source. A server that grows a reply therefore breaks the C client first.
 6. **Flags and bits.** Ignore the ones you do not know. HELLO_ACK bits 4 to 7, ROUTE bits 1 to 7, CAPS bits 15 and
-   up and GET_CAPS `want` bits 1 and up are reserved. CAPS bit 8 and SET_COMPAT_KEY came in 0.13.0, without a protocol
+   up and GET_CAPS `want` bits 2 and up are reserved. CAPS bit 8 and SET_COMPAT_KEY came in 0.13.0, without a protocol
    version change, as point 3 allows. CAPS bit 9 (notice) came in 0.14.0, and so did the GET_CAPS `want` field and
    the NOTICE push: a server from 0.13.0 or before ignores `want` and never sends NOTICE. CAPS bit 10 (the Matching2
    calls, [7.6](#76-matching2-calls)) came after 0.17.0; a server without it answers those requests with ERROR 1.
