@@ -1127,13 +1127,16 @@ test('game page server choice saves exactly an Edit and rolls back on refusal', 
 });
 
 test('game page Check server uses the saved pair and announces only the last saved check in plain words', async () => {
-  const {$, server, state, calls, app} = gameHarness();
+  const {$, game, server, state, calls, app} = gameHarness();
   server.check = {status: 'unchecked'}; app.render(state);
   assert.match($('game-status').textContent, /Not checked yet/);
   assert.equal($('game-status').getAttribute('aria-live'), 'polite');
   server.check = {status: 'reachable', checked_at: Date.now(), round_trip_ms: 18.4};
   $('game-check').click(); await settled();
-  assert.deepEqual(calls, [['/api/servers/check', {server: server.server, status_url: server.status_url}]]);
+  assert.deepEqual(calls, [['/api/servers/check', {server: server.server, status_url: server.status_url, title: game.title_id}]]);
+  game.title_id = ''; app.render(state);
+  $('game-check').click(); await settled();
+  assert.deepEqual(calls[1], ['/api/servers/check', {server: server.server, status_url: server.status_url}]);
   assert.match($('game-status').textContent, /Server answers/); assert.match($('game-age').textContent, /ago · 18 ms/);
   assert.equal($('game-check-detail').textContent, '✓ Server answers');
   server.check.status = 'unavailable'; app.render(state);
@@ -1205,6 +1208,88 @@ test('game page rooms use the exact title and server pair from the newest check 
   app.render(state); assert.deepEqual(rows(), ['Room 7 · 1 of 4 players']); assert.equal($('game-there').hidden, true);
   assert.match($('game-notice').textContent, /Sample/);
   game.title_id = ''; app.render(state); assert.deepEqual(rows(), []);
+});
+
+test('game room scope survives empty and unrelated checks on the same server', () => {
+  const {$, game, server, app, state} = gameHarness();
+  const pair = {server: server.server, status_url: server.status_url};
+  Object.assign(state.settings, pair);
+  const room = {title: game.title_id, id: '7', current: 1, max: 4};
+  const other = {...room, title: 'COOP', id: '8'};
+  const feed = {...pair, status: 'reachable', checked_at: 100, rooms: [room]};
+  const play = (title, rooms) => ({address: pair.server, status: 'reachable', source: 'game_connection',
+    titled: true, query_title: title, checked_at: 200, rooms});
+  const saved = (title, rows) => ({status: 'reachable', query_title: title, checked_at: 300,
+    rooms: rows.length, room_list: rows.length ? rows : undefined});
+  function expect(label, ids, check, latest, watched = feed) {
+    state.partners = []; app.render(state); // Each case starts with a new watched feed.
+    server.check = check || {status: 'unchecked'};
+    state.play = latest || {};
+    state.partners = [watched];
+    app.render(state);
+    assert.deepEqual($('game-rooms').children.map(r => r.textContent.split(' ')[1]), ids, label);
+  }
+  expect('watched', ['7']);
+  for (const rows of [[other], []]) {
+    expect('different Play title', ['7'], null, play(other.title, rows));
+    expect('different saved title', ['7'], saved(other.title, rows));
+  }
+  expect('unknown scope', ['7'], saved(undefined, []), play(undefined, []));
+  expect('matching Play title', [], null, play(game.title_id.toLowerCase(), []));
+  expect('matching saved title', [], saved(game.title_id, []));
+  expect('all titles', [], saved('', []));
+  expect('Play status page for all titles', [], null, {...play('', []), source: 'status_page', titled: false});
+  expect('hello only', ['7'], {...saved('', []), no_room_list: true});
+  const replacement = play(game.title_id, [{...room, id: '9'}]);
+  expect('newer Play result', ['9'], saved(other.title, []), replacement);
+  expect('newer watched result', ['7'], saved(game.title_id, []), replacement, {...feed, checked_at: 400});
+  expect('same timestamp', [], saved(game.title_id, []), {...replacement, checked_at: 300}, {...feed, checked_at: 300});
+  expect('different Play address', ['7'], null, {...replacement, address: 'other.example.org:1'});
+  state.settings.status_url = 'https://east.example.org/changed';
+  expect('different Play status URL', ['7'], null, replacement);
+  expect('different watched server', [], null, null, {...feed, server: 'other.example.org:1'});
+  expect('different watched status URL', [], null, null, {...feed, status_url: state.settings.status_url});
+});
+
+test('a different check cannot revive cleared rooms before the watched feed catches up', () => {
+  for (const scope of ['TEST00001_00', '']) {
+    const {$, game, server, app, state} = gameHarness();
+    const room = {title: game.title_id, id: '7', current: 1, max: 4};
+    const feed = {...server, status: 'reachable', checked_at: 100, rooms: [room]};
+    state.partners = [feed];
+    const visible = () => { app.render(state); return $('game-rooms').children.length; };
+    assert.equal(visible(), 1);
+    server.check = {status: 'reachable', checked_at: 200, query_title: scope, rooms: 0};
+    assert.equal(visible(), 0);
+    server.check = {status: 'reachable', checked_at: 300, query_title: 'COOP', rooms: 0};
+    assert.equal(visible(), 0);
+    feed.checked_at = 400;
+    assert.equal(visible(), 1);
+    Object.assign(state.settings, {server: server.server, status_url: server.status_url});
+    state.play = {address: server.server, status: 'reachable', source: 'status_page', checked_at: 500, query_title: scope, rooms: []};
+    assert.equal(visible(), 0);
+    state.play.query_title = 'COOP'; state.play.checked_at++;
+    assert.equal(visible(), 0);
+    server.check = {status: 'reachable', checked_at: 600, query_title: scope, rooms: 1, room_list: [room]};
+    assert.equal(visible(), 1);
+  }
+});
+
+test('late local state cannot revive a room cleared by an explicit check', async () => {
+  const {$, game, server, app, state} = gameHarness();
+  const room = {title: game.title_id, id: '7', current: 1, max: 4};
+  state.partners = [{...server, status: 'reachable', checked_at: 1, rooms: [room]}];
+  app.render(state);
+  assert.equal($('game-rooms').children.length, 1);
+  let reply;
+  const old = structuredClone(state);
+  app.api.state = () => new Promise(resolve => { reply = resolve; });
+  $('refresh-state').click();
+  server.check = {status: 'reachable', checked_at: 2, query_title: '', rooms: 0};
+  $('game-check').click(); await settled();
+  assert.equal($('game-rooms').children.length, 0);
+  reply(old); await settled();
+  assert.equal($('game-rooms').children.length, 0);
 });
 
 test('game page trophies match the title ID first and save a fallback list without changing the game ID', async () => {
@@ -1426,6 +1511,7 @@ function watchedServersHarness(partners, {title = '', games = [], settings} = {}
     cut('const ref =', 'let editingServer'),
     cut('function serverButton(', '// One line per server'),
     cut('const savedGames =', 'function gameButton'),
+    cut('const titleKey =', 'function coversTitle('),
     cut('let partnersKey', 'function renderPlay'),
     cut('async function useServer(', 'async function removeServer'),
     'return renderPartners;'
@@ -1860,17 +1946,18 @@ test('Dismiss puts the Play boxes back to the saved settings, so a later submit 
   assert.match(src, /\$\('play-join-dismiss'\)\.addEventListener\('click', dismissJoin\);/);
 });
 test('the link room waits for a check of the link server that finished after the link', () => {
-  const offer = {server: 'play.example.org:36100'}, since = 1000;
-  assert.equal(ui.linkedRoomState({address: 'play.example.org:36100', checked_at: 2000}, offer, '8', since), 'ready');
+  const offer = {server: 'play.example.org:36100', title: 'RACE'}, since = 1000;
+  const play = {address: offer.server, status: 'reachable', checked_at: 2000, query_title: 'race', titled: true};
+  assert.equal(ui.linkedRoomState(play, offer, '8', since), 'ready');
+  for (const change of [{status: 'unavailable'}, {query_title: 'COOP'}, {titled: false}, {checked_at: 500}, {address: 'other.example.org:36100'}]) {
+    assert.equal(ui.linkedRoomState({...play, ...change}, offer, '8', since), 'pending');
+  }
   assert.equal(ui.linkedRoomState({address: 'other.example.org:36100', checked_at: 2000}, offer, '8', since), 'pending', 'an earlier check of another server');
   assert.equal(ui.linkedRoomState({address: 'play.example.org:36100', checked_at: 500}, offer, '8', since), 'pending', 'a check from before the link');
   assert.equal(ui.linkedRoomState({status: 'unchecked'}, offer, '8', since), 'pending');
   assert.equal(ui.linkedRoomState({address: 'play.example.org:36100', checked_at: 2000}, offer, '', since), 'none');
   assert.equal(ui.linkedRoomState({address: 'play.example.org:36100', checked_at: 2000}, null, '8', since), 'none');
   assert.equal(ui.linkedRoomPendingWords('8'), 'Room 8 will be shown after Save & check server.');
-  // renderRooms shows no rows and the waiting line while the state is pending.
-  const src = fs.readFileSync(path.join(__dirname, '../app/internal/webui/assets/app.js'), 'utf8');
-  assert.match(src, /const shown = pending \? \[\] : filterRooms\(all, text_, free, linkedRoom\)/);
 });
 // The shared hostile names (server/testdata/hostile_names.json), decoded as JSON delivers them: each invalid UTF-8 byte becomes
 // U+FFFD, which the rule shows as one '?', as the byte itself would be.
@@ -2156,6 +2243,25 @@ test('server page checks the exact pair, runs its doctor and clears only that hi
   $('target-choice').value = $('target-choice').children[1].value;
   await click('target-use');
   assert.deepEqual(calls.at(-1), ['/api/servers/use', pair]);
+});
+
+test('a filtered server check wins a timestamp tie and a later room feed leaves scores intact', async () => {
+  const {$, app, state, servers, calls, pair, click} = libraryHarness();
+  const check = state.servers.entries[0].check;
+  const room = {id: '7', title: 'RACE', current: 1, max: 4};
+  const feed = {...pair, status: 'reachable', checked_at: 100, rooms: [room]};
+  state.partners = [feed];
+  servers()[0].click();
+  $('server-title-id').value = 'COOP';
+  Object.assign(check, {checked_at: 100, query_title: 'COOP', rooms: 0,
+    boards: [{id: 6, title: 'COOP', leader: 'One', entries: 1, best: '3'}]});
+  await click('server-check');
+  assert.deepEqual(calls, [['/api/servers/check', {...pair, title: 'COOP', board: 0, boards: false}]]);
+  assert.equal($('server-rooms').children.length, 0);
+  feed.checked_at++;
+  app.render(state);
+  assert.match($('server-rooms').firstChild.textContent, /^Room 7 · RACE/);
+  assert.match($('server-boards-list').firstChild.textContent, /^COOP · Board 6 .*One/);
 });
 
 test('server addresses copy independently and loopback is this computer on every picker', async () => {
@@ -2507,6 +2613,28 @@ test('wizard Choose who can join saves the relay choice with the listen address 
   assert.equal($('wizard-relay').checked, true, 'Back keeps the relay choice');
 });
 
+test('a room link never shows another game with the same ID or promises a missing room', () => {
+  const {app, state, pair, $, calls} = libraryHarness();
+  const title = 'TEST00001_00', room = '9007199254740991';
+  Object.assign(state.settings, pair);
+  app.applyJoinOffer({server: pair.server, title, room});
+  state.play = {status: 'reachable', source: 'status_page', address: pair.server, checked_at: Date.now() + 1000,
+    query_title: '', rooms: [{title: 'OTHER', id: room}, {title, id: room + '0'}]};
+  state.play.status = 'unavailable';
+  app.render(state);
+  assert.match($('rooms-linked-note').textContent, /after Save/);
+  assert.match($('rooms-body').firstChild.children[0].textContent, /after Save/);
+  state.play.status = 'reachable';
+  app.render(state);
+  assert.match($('rooms-linked-note').textContent, /not listed/);
+  assert.doesNotMatch($('rooms-body').textContent, /OTHER/);
+  state.play.rooms.push({title, id: room, current: 1, max: 2}); app.render(state);
+  assert.equal($('rooms-body').children.length, 1);
+  assert.equal($('rooms-body').firstChild.children[0].textContent, room);
+  assert.match($('rooms-linked-note').textContent, /Showing room/);
+  assert.deepEqual(calls, []);
+});
+
 test('linked server rooms wait for a new list and match both the exact room and title until cleared', () => {
   const {app, state, servers, pair, $, calls} = libraryHarness();
   const room = {id: '8', title: 'TEST00001_00', current: 1, max: 4};
@@ -2518,9 +2646,20 @@ test('linked server rooms wait for a new list and match both the exact room and 
   assert.equal($('server-rooms').children.length, 0);
   assert.match($('server-linked-note').textContent, /Check server/);
   check.checked_at = Date.now() + 1;
+  check.query_title = 'OTHER';
+  app.render(state);
+  assert.match($('server-linked-note').textContent, /Check server/);
+  check.query_title = '';
   app.render(state);
   assert.equal($('server-rooms').children.length, 1);
   assert.match($('server-rooms').firstChild.textContent, /^Room 8 · TEST/);
+  const rows = check.room_list;
+  check.rooms = 0; check.room_list = []; app.render(state);
+  assert.match($('server-linked-note').textContent, /not listed/);
+  check.rooms = 1; app.render(state);
+  assert.match($('server-linked-note').textContent, /partial list/);
+  assert.doesNotMatch($('server-rooms-note').textContent, /No matching/);
+  check.room_list = rows; check.rooms = rows.length; app.render(state);
   $('server-linked-clear').click();
   assert.equal($('server-rooms').children.length, 3);
   assert.equal($('server-linked').hidden, true);

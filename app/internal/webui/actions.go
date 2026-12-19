@@ -376,6 +376,15 @@ func (s *Server) playSnapshot(parent context.Context, q tui.Query) Play {
 
 func playView(q tui.Query, snapshot tui.Snapshot, err error) Play {
 	play := Play{Status: "reachable", CheckedAt: time.Now().UnixMilli(), Message: "Reachable at last check; the game connects independently", RoundTripMS: float64(snapshot.RTT) / float64(time.Millisecond), Rooms: []Room{}, Boards: []Board{}, Address: q.Server, Titled: q.Title != "", UsedStatusURL: q.StatusURL != "", Source: "game_connection"}
+	// Status pages report upper-case IDs. The desktop also accepts lower-case input.
+	title := q.Title
+	if validDoctorTitle(title) {
+		title = strings.ToUpper(title)
+	}
+	// Even an empty filtered reply belongs to the title that was checked.
+	if err == nil && (snapshot.HTTP != nil || q.Title != "") {
+		play.QueryTitle = &title
+	}
 	if err != nil {
 		play.Status = "unavailable"
 		play.Message = "Remote server unavailable; check its address and whether it is running"
@@ -384,7 +393,7 @@ func playView(q tui.Query, snapshot tui.Snapshot, err error) Play {
 		play.Source = "status_page"
 		play.Unlisted = snapshot.HTTP.Unlisted
 		for _, room := range snapshot.HTTP.Rooms {
-			if q.Title != "" && room.Title != q.Title {
+			if title != "" && room.Title != title {
 				continue
 			}
 			play.Rooms = append(play.Rooms, publicRoom(room))
@@ -393,7 +402,7 @@ func playView(q tui.Query, snapshot tui.Snapshot, err error) Play {
 			}
 		}
 		for _, board := range snapshot.HTTP.Boards {
-			if q.Title != "" && board.Title != q.Title {
+			if title != "" && board.Title != title {
 				continue
 			}
 			play.Boards = append(play.Boards, publicBoard(board))
@@ -405,10 +414,10 @@ func playView(q tui.Query, snapshot tui.Snapshot, err error) Play {
 		play.StatusFallback = snapshot.HTTPUnavailable
 		play.Notice = noticeOf(snapshot.Notice)
 		for _, room := range snapshot.Rooms.Rooms {
-			play.Rooms = append(play.Rooms, Room{ID: strconv.FormatUint(room.ID, 10), Title: q.Title, Current: int(room.Cur), Max: int(room.Max), Members: []string{room.Owner}})
+			play.Rooms = append(play.Rooms, Room{ID: strconv.FormatUint(room.ID, 10), Title: title, Current: int(room.Cur), Max: int(room.Max), Members: []string{room.Owner}})
 		}
 		for _, row := range snapshot.Ranking.Rows {
-			play.Boards = append(play.Boards, Board{q.Board, q.Title, row.OnlineID, strconv.FormatInt(row.Score, 10), int(snapshot.Ranking.Total)})
+			play.Boards = append(play.Boards, Board{q.Board, title, row.OnlineID, strconv.FormatInt(row.Score, 10), int(snapshot.Ranking.Total)})
 		}
 	}
 	return play

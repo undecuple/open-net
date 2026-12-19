@@ -64,7 +64,7 @@ const shotTo = async (name, selector, panel = false) => {
 };
 const page = async name => { await click(`.navigation [data-page="${name}"]`); await c.waitFor(`!document.querySelector('#page-${name}').hidden`); await idle(); };
 
-await pinPage(c, 1280, 1100);
+const pin = await pinPage(c, 1280, 1100);
 await c.call('Page.enable'); await c.call('Page.navigate', {url: link});
 await c.waitFor(`document.querySelector('#wizard')?.open && !document.querySelector('#wizard-choice').hidden`);
 await idle();
@@ -202,4 +202,46 @@ await shot('app-overview');
 await click('#home-games button');
 await c.waitFor("!document.querySelector('#page-game').hidden && document.querySelector('#game-heading-name').textContent === 'Network demo'");
 if (await c.evaluate("document.querySelector('#confirm-dialog').open")) throw new Error('Opening a game must never start it');
+// After the screenshots, use real room IDs and timestamps. Both checks below
+// go through the desktop's saved-server action and the same live loopback server.
+await c.call('Page.removeScriptToEvaluateOnNewDocument', pin);
+await c.call('Page.reload');
+await c.waitFor("document.querySelector('#nav-games button') && document.querySelector('#watched-servers-list .watched-rooms li')");
+await idle();
+await click('#nav-games button');
+await c.evaluate(`{const select = document.querySelector('#game-pick');
+  select.value = [...select.options].find(o => o.textContent.includes('Bob test server')).value;
+  select.dispatchEvent(new Event('change', {bubbles: true}));}`);
+await idle();
+await c.waitFor(`document.querySelector('#game-endpoint').textContent === ${JSON.stringify(watchAddr)} &&
+  document.querySelector('#game-rooms li')`);
+const room = await c.evaluate("document.querySelector('#game-rooms li').textContent.match(/^Room ([0-9]+)/)[1]");
+await page('servers');
+await c.evaluate(`[...document.querySelectorAll('#servers-list button')].find(b => b.textContent.includes('Bob test server')).click()`);
+await c.waitFor("!document.querySelector('#page-server').hidden");
+await c.evaluate("document.querySelector('#server-details').open = true");
+const checkTitle = async (title, count) => {
+  await fill('#server-title-id', title);
+  const start = c.events.length;
+  await checkByKeyboard('server-check');
+  const reply = c.events.slice(start).find(e => e.method === 'Network.responseReceived' &&
+    new URL(e.params.response.url).pathname === '/api/servers/check');
+  if (!reply) throw new Error('Missing saved-server check');
+  const {body} = await c.call('Network.getResponseBody', {requestId: reply.params.requestId});
+  const entry = JSON.parse(body).servers.entries.find(row => row.server === watchAddr);
+  if (entry?.check.status !== 'reachable' || entry.check.rooms !== count) {
+    throw new Error('Unexpected live room count for ' + title);
+  }
+  return entry.check.query_title;
+};
+const racing = await checkTitle('NPWR00001_00', 1);
+const coop = await checkTitle('NPWR00002_00', 0);
+await click('#nav-games button');
+await c.waitFor("!document.querySelector('#page-game').hidden");
+await idle();
+if (!await c.evaluate(`document.querySelector('#game-rooms li')?.textContent.startsWith(${JSON.stringify('Room ' + room + ' ')})`)) {
+  throw new Error('Checking a different title hid the watched room');
+}
+if (racing !== 'NPWR00001_00' || coop !== 'NPWR00002_00') throw new Error('Missing room query scope');
+console.log('Watched room survived an empty check for a different title on the same server.');
 process.exit(0);

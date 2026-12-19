@@ -80,9 +80,12 @@ name. Use **Menu** in a narrow window.
 | **Both** | Keep the remote Play target and local host independent. An explicit button can copy the local host address into the Play target. |
 
 On a game page, **Play** starts the saved program after the usual confirmation. **Set the program** opens the
-Games form in **Details**. Changing **Server** saves the game. **Check server** runs the saved-server check. The
-app keeps up to 200 complete public room rows per check in memory (32 KiB per server, omitted if the full view
-exceeds its limit). The game page filters rooms and trophies by title ID.
+Games form in **Details**. Changing **Server** saves the game. **Check server** includes the saved title ID when
+available, so even a server without a status page can return rooms for this game. The app keeps up to 200 complete public room rows per check in memory (32 KiB per server, omitted if the full view
+exceeds its limit). The game page filters rooms and trophies by title ID. It compares the last saved-server
+check, Play check and watched feed for the same game address and status URL. The newest list covering this
+title wins. Checking another title leaves matching watched rooms visible. An empty answer for this game or
+the whole server clears older rooms. Check history stores no title filter.
 
 The server page shows **Server answers**, **No answer at the last check** or **Not checked yet**, plus
 history, rooms, leaderboards and links to games. **Check server** posts the saved address pair to
@@ -308,9 +311,9 @@ same controls on Play / connect.
   note names it; if not, the note says it is not in your saved servers and **Fill in Add server** fills in the Add server
   form (the same step as an [add link](#add-server-links)), which you then save with **Add server**;
 - **Title communication ID** (under Protocol filters, opened) set to the title;
-- the Public rooms table set to show only the room with exactly that ID, once a check of the link's server that finished
-  after the link has listed rooms. Until then the table shows no rows and says "Room N will be shown after Save & check
-  server", so the previous server's rooms are never shown as the link's. Then a "Showing room N from a link" line has
+- the Public rooms table set to show only the exact title and room ID, once a successful check of the link's server
+  after the link has listed rooms for this title or the whole server. Until then the table shows no rows and says "Room N will be shown after Save & check
+  server", so the previous server's rooms are never shown as the link's. If the room is missing, the app says so. Use
   **Show all rooms** to go back to every room. The typed **Filter by game or room** box is left as it was;
 - a **Join a room from a link** panel that says what the link asks for and from which server, shows the room ID with
   **Copy room ID**, and **Dismiss**. Dismiss closes the panel, clears the room and puts the Game server, status URL and
