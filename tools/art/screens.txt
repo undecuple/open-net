@@ -1,0 +1,12 @@
+docs/status.png
+docs/img/app-welcome.png
+docs/img/app-overview.png
+docs/img/app-play.png
+docs/img/app-servers.png
+docs/img/app-server.png
+docs/img/app-host.png
+docs/img/app-game.png
+docs/img/app-game-narrow.png
+docs/img/app-profile.png
+docs/img/app-projects.png
+docs/img/app-launcher.png

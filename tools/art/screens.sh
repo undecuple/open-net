@@ -19,24 +19,21 @@ for pass in first second; do
   sh tools/art/capture-app.sh
 done
 count=0
-for name in status app-welcome app-overview app-play app-servers app-server app-host app-game app-game-narrow app-profile app-projects app-launcher; do
-  test -s "$scratch/first/$name.png"
-  cmp "$scratch/first/$name.png" "$scratch/second/$name.png" || {
-    echo "Non-repeatable screenshot: $name.png" >&2
+while IFS= read -r dst; do
+  name=${dst##*/}
+  test -s "$scratch/first/$name"
+  cmp "$scratch/first/$name" "$scratch/second/$name" || {
+    echo "Non-repeatable screenshot: $name" >&2
     exit 1
   }
   count=$((count+1))
-done
+done < tools/art/screens.txt
 for pass in first second; do
   set -- "$scratch/$pass/"*.png
-  test "$#" -eq "$count" || { echo 'Unexpected screenshot. Update the capture list.' >&2; exit 1; }
+  test "$#" -eq "$count" || { echo 'Unexpected screenshot. Update tools/art/screens.txt.' >&2; exit 1; }
 done
 echo "$count screenshots matched across two independent runs."
-for image in "$scratch/first/"*.png; do
-  name=$(basename "$image")
-  case "$name" in
-    status.png) dst=docs/status.png ;;
-    *) dst=docs/img/$name ;;
-  esac
+while IFS= read -r dst; do
+  image="$scratch/first/${dst##*/}"
   if [ "$mode" = --write ]; then cp "$image" "$dst"; else cmp "$image" "$dst"; fi
-done
+done < tools/art/screens.txt

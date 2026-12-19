@@ -44,6 +44,15 @@ AP=$!
 BP=$!
 sleep 1
 mkdir -p "$RUN/home" "$RUN/profile" "$RUN/shots"
+# Saved games require an executable even when we only show their settings. A private
+# inert file keeps documentation independent of installed programs. The separate
+# launcher integration test supplies its actual package and verifies the handoff.
+if [ -z "${ART_LAUNCHER:-}" ]; then
+  ART_LAUNCHER="$RUN/recomplauncher"
+  printf '%s\n' '#!/bin/sh' 'exit 1' > "$ART_LAUNCHER"
+  chmod 700 "$ART_LAUNCHER"
+  export ART_LAUNCHER
+fi
 GAME=127.0.0.1:37100
 HOME="$RUN/home" XDG_CONFIG_HOME="$RUN/home/.config" XDG_DATA_HOME="$RUN/home/.local/share" "$RUN/open-net-app" ui --no-open --url-file "$RUN/link.txt" --profile-dir "$RUN/profile/p" >"$RUN/app.log" 2>&1 &
 APP=$!
