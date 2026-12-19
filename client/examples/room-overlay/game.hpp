@@ -7,6 +7,7 @@
 #include <future>
 #include <memory>
 #include <stdexcept>
+#include <utility>
 
 namespace sample {
 
@@ -34,14 +35,17 @@ public:
 
     bool apply(const Command& cmd)
     {
-        if (cmd.session != snapshot.room.session || admission.valid()) return false;
-        if (cmd.action == Action::leave) {
+        if (cmd.session != snapshot.room.session) return false;
+        if (cmd.action == Action::leave || cmd.action == Action::cancel) {
+            const auto expected = cmd.action == Action::leave ? Phase::active : Phase::connecting;
+            if (snapshot.room.phase != expected) return false;
+            queued.reset();
             room.reset();
             linked = received = false;
             snapshot = {capture(nullptr, snapshot.room.session + 1), {}, {}};
             return true;
         }
-        if (snapshot.room.phase == Phase::active) return false;
+        if (snapshot.room.phase == Phase::active || snapshot.room.phase == Phase::connecting) return false;
         auto config = base;
         if (cmd.action != Action::host) {
             config.role = PSNR_ROOM_JOIN;
@@ -54,23 +58,25 @@ public:
         linked = received = false;
         snapshot = {capture(nullptr, snapshot.room.session + 1), {}, {}};
         snapshot.room.phase = Phase::connecting;
-        admission = std::async(std::launch::async, [config]() {
-            Room handle(psnr_room_start(&config), psnr_room_close);
-            if (handle) psnr_room_wait(handle.get(), config.timeout_ms);
-            return handle;
-        });
+        queued = config;
+        start_queued();
         return true;
     }
 
     void tick()
     {
+        // Drop a cancelled worker's handle before any retry can sign in.
         if (admission.valid() && admission.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
-            room = admission.get();
-            if (!room) {
-                snapshot.room.phase = Phase::failed;
-                snapshot.room.error = PSNR_ROOM_E_SYSTEM;
+            auto result = admission.get();
+            if (admission_session == snapshot.room.session) {
+                room = std::move(result);
+                if (!room) {
+                    snapshot.room.phase = Phase::failed;
+                    snapshot.room.error = PSNR_ROOM_E_SYSTEM;
+                }
             }
         }
+        start_queued();
         if (!room) return;
         if (psnr_room_state(room.get()) == PSNR_ROOM_CONNECTING_SERVER) psnr_room_step(room.get(), 0);
         // The game continues to handle its own packets and events while the menu is open.
@@ -94,7 +100,24 @@ public:
     bool received{}, linked{};
 
 private:
+    void start_queued()
+    {
+        // Replacing a running async future can block the UI and start a second
+        // login. Wait for tick() to retire it first, then start the latest retry.
+        if (admission.valid() || !queued) return;
+        admission_session = snapshot.room.session;
+        admission = std::async(std::launch::async, [config = *queued]() {
+            Room handle(psnr_room_start(&config), psnr_room_close);
+            // Only the first step can block. Complete the rest in tick().
+            if (handle) psnr_room_step(handle.get(), 0);
+            return handle;
+        });
+        queued.reset();
+    }
+
     psnr_room_config base{};
+    std::optional<psnr_room_config> queued;
+    std::uint64_t admission_session{};
     Room room{nullptr, psnr_room_close};
     std::future<Room> admission;
     State snapshot{};

@@ -59,6 +59,7 @@ RoomOverlay::RoomOverlay(Rml::Context& context, const string& path)
 
 RoomOverlay::~RoomOverlay()
 {
+    show(false);
     if (document) document->Close();
 }
 
@@ -79,19 +80,29 @@ void RoomOverlay::show(bool open)
 
 void RoomOverlay::reset_input()
 {
-    held.fill(false);
+    held.fill(0);
     show(false);
 }
 
-bool RoomOverlay::input(Button button, bool down)
+bool RoomOverlay::input(Button button, bool down, InputSource source)
 {
     const auto index = static_cast<unsigned>(button);
     if (!document || index >= held.size()) return false;
-    // Pair every consumed press with its release, even across modal dismissal.
-    if (!down) return std::exchange(held[index], false);
-    if (held[index]) return true;
+    // One logical press can span a key, a D-pad button and the stick. Only
+    // release it when all consumed sources let go, even after dismissal.
+    const auto bit = static_cast<unsigned>(source);
+    if (!down) {
+        const bool consumed = (held[index] & bit) != 0;
+        held[index] &= ~bit;
+        return consumed;
+    }
+    if (held[index]) {
+        held[index] |= bit;
+        return true;
+    }
     if (!shown && button != Button::toggle) return false;
-    held[index] = true;
+    held[index] = bit;
+    keyboard = source == InputSource::keyboard;
     if (button == Button::toggle) show(!shown);
     else {
         press(button);
@@ -175,7 +186,8 @@ int RoomOverlay::choices() const
 void RoomOverlay::press(Button b)
 {
     if (b == Button::back) {
-        if (page == Page::home && !revealed) show(false);
+        if (!pending && state.room.phase == Phase::connecting) submit(Action::cancel);
+        else if (page == Page::home && !revealed) show(false);
         else if (page == Page::review && !selected_room) {
             select(Page::code);
             typed.pop_back();
@@ -227,7 +239,8 @@ void RoomOverlay::press(Button b)
 void RoomOverlay::draw()
 {
     // Only fixed labels, numbers and alphabet-checked codes enter RML.
-    string title, detail, body, footer = "A   Select        B   Back";
+    const string select_hint = keyboard ? "Enter   Select        Esc   " : "A   Select        B   ";
+    string title, detail, body, footer = select_hint + "Back";
     auto item = [&](int index, const string& label, const string& kind = "option") {
         const bool focus = cursor == index;
         body += "<div class=\"" + kind + (focus ? " selected\" id=\"picked" : "") +
@@ -240,7 +253,8 @@ void RoomOverlay::draw()
     if (busy()) {
         title = pending ? "Please wait" : "Connecting";
         detail = "You can return to the game while you wait.";
-        footer = "B   Close";
+        if (pending) footer = keyboard ? "Esc   Close" : "B   Close";
+        else footer = keyboard ? "Esc   Cancel        Tab   Hide" : "B   Cancel        Start   Hide";
     } else if (page == Page::leave) {
         title = "Leave this room?";
         detail = "You will disconnect from the other players.";
@@ -248,22 +262,24 @@ void RoomOverlay::draw()
         item(1, "Leave room");
     } else if (page == Page::code) {
         title = "Enter invite";
-        detail = "Use the directional pad to pick each character.";
+        detail = keyboard ? "Use the arrow keys to pick each character." :
+            "Use the directional pad to pick each character.";
         code(typed);
         for (int i = 0; i < 32; ++i) item(i, string(1, alphabet[i]), "key");
-        footer = "A   Enter        X   Erase        B   Cancel";
+        footer = keyboard ? "Enter   Pick      Backspace   Erase      Esc   Cancel" :
+            "A   Enter        X   Erase        B   Cancel";
     } else if (page == Page::review) {
         title = "Join this room?";
         detail = selected_room ? "Public room " + to_string(selected_room) : "Check the invite before joining.";
         if (!selected_room) code(typed);
         item(0, "Join room");
         item(1, "Cancel");
-        if (!selected_room) footer = "A   Select        B   Edit invite";
+        if (!selected_room) footer = select_hint + "Edit invite";
     } else if (page == Page::rooms) {
         title = "Public rooms";
         detail = choices() ? to_string(cursor + 1) + " of " + to_string(choices()) + " available" :
             "No open rooms for this game.";
-        if (!choices()) footer = "B   Back";
+        if (!choices()) footer = keyboard ? "Esc   Back" : "B   Back";
         for (int i = cursor / rows * rows; i < std::min(choices(), (cursor / rows + 1) * rows); ++i) {
             const auto& r = (*state.public_rooms)[i];
             item(i, "Room " + to_string(r.id) + "<span>" + to_string(r.players) + " / " +
@@ -278,7 +294,7 @@ void RoomOverlay::draw()
             footer += "        Left / Right   Page";
         }
         if (revealed) detail = "Invite     " + group_code(state.invite);
-        else if (room.count < rows) footer = "A   Select        B   Close";
+        else if (room.count < rows) footer = select_hint + "Close";
         for (int i = roster_page * rows; i <= std::min(room.count, (roster_page + 1) * rows - 1); ++i) {
             string label = "You", path = "Local";
             bool owner = room.owner;
@@ -304,7 +320,7 @@ void RoomOverlay::draw()
         item(0, "Host a room");
         item(1, "Enter invite");
         if (state.public_rooms) item(2, "Browse public rooms");
-        footer = "A   Select        B   Close";
+        footer = select_hint + "Close";
     }
     string next = "<div class=\"title\">" + title + "</div><div class=\"detail\">" + detail +
         "</div><div class=\"content\">" + body + "</div><div class=\"footer\">" + footer + "</div>";
