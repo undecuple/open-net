@@ -1,4 +1,4 @@
-# CI for the fork. It checks formatting, vet, the Go tests with the race detector (on Linux this includes the C client
+# Check pull requests to nightly and main, and pushes to main. It checks formatting, vet, the Go tests with the race detector (on Linux this includes the C client
 # against the server), known vulnerabilities in the Go module and its standard library, secrets in the full history,
 # the NAT lab in Docker, that docs/features.md matches docs/features.tsv, that the README art in docs/img/ matches a
 # fresh render, and that site/ matches what tools/site.py builds and its script tests pass. The desktop app module in app/
@@ -9,7 +9,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, nightly]
 permissions:
   contents: read
 concurrency:
@@ -83,6 +83,9 @@ jobs:
       - name: install script tests (PowerShell)
         shell: pwsh
         run: ./scripts/test-install.ps1
+      - name: Server action with local release fixtures
+        if: runner.os == 'Linux'
+        run: bash .github/actions/server/test.sh
       # The features list: the generated page is current and the data is well formed (python3 is on the runner image).
       - name: features list
         if: runner.os == 'Linux'
@@ -113,9 +116,10 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/art"
           "$RUNNER_TEMP/art/bin/pip" install --quiet --only-binary=:all: pillow==13.0.0
+          "$RUNNER_TEMP/art/bin/python" tools/art/ui.py --check
           "$RUNNER_TEMP/art/bin/python" tools/art/make_art.py --fetch-fonts
           "$RUNNER_TEMP/art/bin/python" tools/art/make_art.py --check
-          "$RUNNER_TEMP/art/bin/python" -m unittest -v tools.art.test_make_art
+          "$RUNNER_TEMP/art/bin/python" -m unittest -v tools.art.test_make_art tools.art.test_ui
 
   # The desktop app: a separate Go module in app/ (Go 1.26) whose dependencies are the ones listed in app/README.md. The
   # conformance test builds ../server and runs it on loopback ports. A new dependency has to show up as a go.mod change
@@ -197,8 +201,6 @@ jobs:
             exit 1
           fi
 
-  # Known vulnerabilities (Go vulnerability database) in the code that is built and in the standard library it is
-  # built with. Runs on a current Go so a fixed standard library is the one that is checked.
   # The native window for the desktop app: a small Tauri program in app/shell/ that starts open-net-app and shows it in a
   # window. Rust 1.99.1 is installed with the runner's own rustup, and Cargo.lock is enforced with --locked, so a new or
   # changed dependency has to show up as a Cargo.lock change that a person reads. Linux also runs the window
@@ -255,6 +257,8 @@ jobs:
         if: runner.os == 'Linux'
         run: xvfb-run -a sh scripts/test-shell-window.sh "$RUNNER_TEMP/shell-test"
 
+  # Known vulnerabilities (Go vulnerability database) in the code that is built and in the standard library it is
+  # built with. Runs on a current Go so a fixed standard library is the one that is checked.
   govulncheck:
     runs-on: ubuntu-latest
     timeout-minutes: 10

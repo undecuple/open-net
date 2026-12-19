@@ -176,4 +176,4 @@ at once or never become healthy. It checks a good start and its outputs, `relay`
 that the job's `OPEN_NET_`/`RE_PSN_`/`PSNR_` variables do not reach the server, a checksum mismatch, a missing
 `SHA256SUMS` line, a wrong pin, a missing release, a port already in use, a server that exits, the health timeout, bad
 inputs, a macOS runner, and that an error message cannot carry a workflow command. It needs bash, curl, sha256sum, tar
-and, without a binary, Go; it starts servers on 127.0.0.1 only and stops them all before it exits. CI does not run it yet.
+and, without a binary, Go; it starts servers on 127.0.0.1 only and stops them all before it exits. The Linux test job runs this fixture in CI.

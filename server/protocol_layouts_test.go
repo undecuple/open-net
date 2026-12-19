@@ -378,7 +378,8 @@ func TestProtocolLayouts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	doc := string(raw)
+	// Windows checkouts can use CRLF. Match the same table rows on both platforms.
+	doc := strings.ReplaceAll(string(raw), "\r\n", "\n")
 	doc = doc[strings.Index(doc, "## 4. Message catalogue"):strings.Index(doc, "## 5. ")]
 	row := regexp.MustCompile(`^\| 0x[0-9A-F]{2} \| ([A-Z_]+) \|.*\| (\d+) \|$`)
 	seen := map[string]bool{"OK": true} // its row says "4 (8 for that AUTH)": the AUTH reply is read in pass_test.go
