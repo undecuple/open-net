@@ -28,6 +28,9 @@ string path_label(int link)
 string error_label(int error)
 {
     switch (error) {
+    case PSNR_ROOM_E_TIMEOUT: return "Joining timed out. Please retry.";
+    case PSNR_ROOM_E_SERVER: return "Lost contact with the server.";
+    case PSNR_ROOM_E_NO_RELAY: return "This server has no relay.";
     case PSNR_ROOM_E_FULL: return "That room is full.";
     case PSNR_ROOM_E_NOT_FOUND: return "Room not found. Check the invite.";
     case PSNR_ROOM_E_INCOMPATIBLE: return "Check your game version and settings.";
@@ -275,6 +278,7 @@ void RoomOverlay::draw()
             footer += "        Left / Right   Page";
         }
         if (revealed) detail = "Invite     " + group_code(state.invite);
+        else if (room.count < rows) footer = "A   Select        B   Close";
         for (int i = roster_page * rows; i <= std::min(room.count, (roster_page + 1) * rows - 1); ++i) {
             string label = "You", path = "Local";
             bool owner = room.owner;

@@ -1,4 +1,6 @@
 /* SPDX-License-Identifier: MIT */
+/* Hosts need no editor or browser default stylesheet. */
+body, div { display: block; }
 body {
     margin: 0;
     width: 100%;
@@ -77,6 +79,7 @@ body {
 }
 .key {
     display: inline-block;
+    vertical-align: top;
     width: 50dp;
     height: 48dp;
     line-height: 48dp;
@@ -94,7 +97,7 @@ body {
     white-space: pre;
     border-bottom: 1dp #383440;
 }
-span { position: absolute; right: 14dp; top: 0; }
+.member span, .option span { position: absolute; right: 14dp; top: 0; }
 .member span { color: #c7c4d1; }
 .gap { height: 12dp; }
 .footer {

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "host.hpp"
+#include <cmath>
 #include <cstdio>
 #include <vector>
 
@@ -72,8 +73,46 @@ std::string focused(Host& host)
 bool contains(Host& host, const std::string& label)
 {
     auto* focus = host.context.GetFocusElement();
-    auto* panel = focus ? focus->GetOwnerDocument()->GetElementById("panel") : nullptr;
+    auto* doc = focus ? focus->GetOwnerDocument() : nullptr;
+    auto* panel = doc ? doc->GetElementById("panel") : nullptr;
     return panel && panel->GetInnerRML().find(label) != std::string::npos;
+}
+
+// A rendered highlight alone cannot catch an inline roster or a shifted grid.
+// Check the positions calculated by RmlUi after layout, at each tested scale.
+void check_layout(Rml::Element& card)
+{
+    auto* content = card.QuerySelector(".content");
+    auto* footer = card.QuerySelector(".footer");
+    check(content && footer, "skin content and footer");
+    Rml::ElementList keys;
+    content->GetElementsByClassName(keys, "key");
+    check(keys.empty() || keys.size() == 32, "invite grid size");
+    float bottom = content->GetAbsoluteTop();
+    for (int i = 0; i < content->GetNumChildren(); ++i) {
+        auto* row = content->GetChild(i);
+        if (row->IsClassSet("key")) continue;
+        check(row->GetOffsetWidth() > 0.9f * content->GetOffsetWidth() &&
+            row->GetAbsoluteTop() >= bottom - 1, "menu rows overlap or wrap");
+        bottom = row->GetAbsoluteTop() + row->GetOffsetHeight();
+        if (auto* status = row->QuerySelector("span")) {
+            check(status->GetAbsoluteTop() >= row->GetAbsoluteTop() - 1 &&
+                status->GetAbsoluteTop() + status->GetOffsetHeight() <= bottom + 1,
+                "member status outside its row");
+        }
+    }
+    for (size_t i = 0; i < keys.size(); ++i) {
+        auto* key = keys[i];
+        check(key->GetAbsoluteTop() >= bottom - 1 &&
+            std::abs(key->GetAbsoluteTop() - keys[i / 8 * 8]->GetAbsoluteTop()) < 1 &&
+            std::abs(key->GetAbsoluteLeft() - keys[i % 8]->GetAbsoluteLeft()) < 1, "invite grid alignment");
+        if (i % 8) check(key->GetAbsoluteLeft() >= keys[i - 1]->GetAbsoluteLeft() +
+            keys[i - 1]->GetOffsetWidth(), "overlapping keys");
+        if (i >= 8) check(key->GetAbsoluteTop() >= keys[i - 8]->GetAbsoluteTop() +
+            keys[i - 8]->GetOffsetHeight(), "overlapping grid rows");
+    }
+    if (!keys.empty()) bottom = keys.back()->GetAbsoluteTop() + keys.back()->GetOffsetHeight();
+    check(bottom < footer->GetAbsoluteTop(), "controls overlap hints");
 }
 
 using Pixels = std::vector<unsigned char>;
@@ -96,6 +135,7 @@ Pixels capture_frame(Host& host, const char* file = nullptr)
         check(card && card->GetAbsoluteLeft() >= 0 && card->GetAbsoluteTop() >= 0 &&
             card->GetAbsoluteLeft() + card->GetOffsetWidth() <= w &&
             card->GetAbsoluteTop() + card->GetOffsetHeight() <= h, "overlay outside viewport");
+        check_layout(*card);
         int glyphs = 0, highlight = 0;
         for (int y = 0; y < h; ++y) for (int col = 0; col < w; ++col) {
             const auto* p = &pixels[(w * y + col) * 4];
@@ -148,6 +188,7 @@ void fixtures(Host& host, Pad& pad)
     capture_frame(host, "open-net-overlay-invite.png");
     for (int i = 0; i < 5; ++i) pad.tap(a);
     check(focused(host) == "Join room" && !menu.take_command(), "invite requires review");
+    capture_frame(host);
     pad.tap(b);
     pad.tap(a);
     pad.tap(a);
@@ -160,11 +201,13 @@ void fixtures(Host& host, Pad& pad)
     state.room.error = PSNR_ROOM_E_FULL;
     menu.publish(state);
     check(contains(host, "room is full"), "error state");
+    capture_frame(host);
     pad.tap(down);
     pad.tap(down);
     pad.tap(a);
     pad.tap(down);
     check(focused(host).find("37") != std::string::npos, "skip full public rooms");
+    capture_frame(host);
     pad.tap(a);
     state.public_rooms->pop_back();
     menu.publish(state);
@@ -208,11 +251,22 @@ void fixtures(Host& host, Pad& pad)
     pad.tap(SDL_CONTROLLER_BUTTON_DPAD_UP);
     pad.tap(a);
     check(focused(host) == "Stay in room", "safe leave default");
+    capture_frame(host);
     pad.tap(a);
     check(!menu.take_command(), "cancel leave");
     pad.tap(b);
     check(capture_frame(host) == background && host.context.GetFocusElement() == previous, "game focus or pixels not restored");
+    // A late state from an earlier attempt cannot revive its pending join.
+    State reconnect{};
+    reconnect.room.session = 3;
+    menu.publish(reconnect);
     pad.tap(start);
+    pad.tap(a);
+    reconnect.room.session = 4;
+    reconnect.room.phase = Phase::connecting;
+    menu.publish(reconnect);
+    menu.publish(state);
+    check(!menu.take_command() && contains(host, "Connecting"), "reconnect invalidates pending action");
     pad.detach();
     std::puts("PASS render, keyboard grid, public results, focus, resize, controller disconnect");
 }
