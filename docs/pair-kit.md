@@ -42,10 +42,10 @@ trip. Build it with the line in its header.
 
 ## Rooms and codes
 
-The host's room is **invite-only by default**: after CREATE_ROOM the kit sends SET_ROOM_ACCESS with mode 1, so the room is not in
-SEARCH_ROOMS or on the status page and cannot be joined by its numeric ID. The server gives it an 8-character code (the symbols
-`0123456789ABCDEFGHJKMNPQRSTVWXYZ`, random, valid only for as long as the room lives; see "Invite-only rooms" in
-[Protocol](api.md)). A code is short enough to read out or type.
+By default the host requests invite-only access with SET_ROOM_ACCESS after CREATE_ROOM. Once the server confirms
+the change, the room disappears from SEARCH_ROOMS and the status page. A numeric ID alone cannot admit a new
+guest. Share the eight-character code privately. It stops working when the room closes or becomes public.
+The code uses `0123456789ABCDEFGHJKMNPQRSTVWXYZ`. See [Rooms](api.md#rooms) for access rules.
 
 - **Showing it.** `psnr_pair_room_text(p, buf, size)` writes what the host shows the other player: the code if there is one,
   else the room's decimal ID. `psnr_pair_code(p)` is the code alone, or `""` without one. Both are empty until the room is set
@@ -61,8 +61,10 @@ SEARCH_ROOMS or on the status page and cannot be joined by its numeric ID. The s
   joined by ID, so a link from Play does not open one.
 - **`public_room`.** `cfg.public_room = 1` keeps the room public: it is listed, joined by its numeric ID, and
   `psnr_pair_code` is `""`. Use it when the game wants the session in the room list or reached from the desktop app's Play.
-- **Older servers.** A server that answers SET_ROOM_ACCESS with "bad request" has no invite-only rooms: the host stays in a
-  public room and shows its numeric ID, as with `public_room`.
+- **Older servers.** If the server answers SET_ROOM_ACCESS with “bad request”, the host stays in a public room.
+  Once `psnr_pair_room(p)` returns a nonzero ID, check `psnr_pair_code(p)` before showing an invite.
+  If the game requires an invite and the code is empty, call `psnr_pair_close` and explain that the server
+  did not provide an invite code. A numeric ID alone is a public-room fallback.
 
 The pair is not thread-safe and starts no threads: one thread drives it. `psnr_pair_recv` is also what reads the socket
 once the pair is READY, so call it every frame even when you expect nothing.
@@ -97,8 +99,12 @@ caller's time ran out first.
 | Mode (`cfg.relay`, `PSNR_PAIR_RELAY=`) | Use it when |
 |---|---|
 | `PSNR_PAIR_RELAY_FALLBACK` (`fallback`, the default) | Almost always. Punch directly; if nothing came back after `fallback_ms` (6 s) also send hellos through the relay. Whichever path first carries the peer's hello wins, and a direct path that opens later replaces a relay one. |
-| `PSNR_PAIR_RELAY_ONLY` (`only`) | The player or the game asks for it: a network where punching is known to fail, privacy of addresses, or testing the relay. Needs a server with `-relay`; without it the pair fails with `E_NO_RELAY`. |
+| `PSNR_PAIR_RELAY_ONLY` (`only`) | Use it to test the relay or when direct UDP fails. The server must offer relay service or the pair fails with `PSNR_PAIR_E_NO_RELAY`. |
 | `PSNR_PAIR_DIRECT_ONLY` (`direct`) | The game must not cost the server's bandwidth. After `fallback_ms` without a hello the pair fails with `E_PUNCH`; raise `fallback_ms` for slow NATs. |
+
+**Address visibility.** Room members can learn each other's IP addresses and ports even when both players
+select relay only. Explain this before they join. A relay indicator describes the route used by game packets.
+See [protocol limits](protocol.md#147-what-is-not-protected).
 
 Relayed traffic costs the host of the server bandwidth ([Protocol](api.md), "What the relay carries"), and adds the path to the
 server and back. `psnr_pair_path` tells the game which path it is on (`PSNR_PAIR_PATH_DIRECT` or `_RELAY`) so it can show it.

@@ -54,11 +54,16 @@ room at a time. The room allocates once, in `psnr_room_start` (about 200 KB); no
 
 ## Rooms and codes
 
-Hosting, codes and joining work as in the pair kit ([Rooms and codes](pair-kit.md#rooms-and-codes)): the room is invite-only
-by default, with an 8-character code (`psnr_room_text`, `psnr_room_code`; the kit never prints it), `public_room = 1` lists it
-and makes it joinable by ID, and `psnr_room_parse_text` reads what a player typed. `PSNR_ROOM` goes through the same parser and
-makes the role join. `max_members` (2 to 8, default 4; `PSNR_ROOM_MAX` in the environment, which is not the `PSNR_ROOM_MAX`
-C macro of `psnr.h`) is the capacity the host asks for, itself included.
+By default the host requests invite-only access as in the [pair kit](pair-kit.md#rooms-and-codes).
+An older server can leave the room public. After the host reaches `PSNR_ROOM_IN_ROOM`, check
+`psnr_room_code(r)` for an eight-character code before displaying an invitation. If an invite is required
+and the code is empty, call `psnr_room_close` and tell the player that the server did not provide one.
+`psnr_room_text` can return a decimal room ID for a public room. The kit never prints the code.
+
+Use `public_room = 1` to list a room and accept joins by ID. `psnr_room_parse_text` reads a code or
+a room number. Setting `PSNR_ROOM` uses that parser and selects the join role.
+`max_members` includes the host and ranges from 2 to 8, with a default of 4. The environment variable
+`PSNR_ROOM_MAX` sets this capacity independently of the C macro of the same name.
 
 ## Members and links
 
@@ -129,6 +134,10 @@ Set `cfg.relay` (or `PSNR_PAIR_RELAY=fallback|only|direct`, the pair kit's varia
 - **Relay only**: no punching; every datagram goes through the server. The room fails with `PSNR_ROOM_E_NO_RELAY` if the server
   offers no relay.
 - **Direct only**: the relay is never used.
+
+Members can see peer addresses even when the game uses relay only. Use `psnr_room_member_info`
+to show the actual route for each linked peer. A **Relay** label describes where the packets travel.
+See [protocol limits](protocol.md#147-what-is-not-protected).
 
 ## The compat key
 
