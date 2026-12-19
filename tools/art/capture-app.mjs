@@ -244,4 +244,50 @@ if (!await c.evaluate(`document.querySelector('#game-rooms li')?.textContent.sta
 }
 if (racing !== 'NPWR00001_00' || coop !== 'NPWR00002_00') throw new Error('Missing room query scope');
 console.log('Watched room survived an empty check for a different title on the same server.');
+
+// Exercise both recovery paths with the same game, first with a spare server and then without one.
+const postsSince = start => c.events.slice(start).filter(e => e.method === 'Network.requestWillBeSent' &&
+  e.params.request.method === 'POST').map(e => new URL(e.params.request.url).pathname);
+const recover = async id => {
+  await c.evaluate("document.querySelector('#game-recover').focus()");
+  await c.key('Enter');
+  await c.waitFor(`document.activeElement.id === '${id}' && !document.querySelector('#refresh-state').disabled`);
+};
+for (const [name, label] of [['Bob test server', 'Choose server'], ['Alice test server', 'Add server']]) {
+  await page('servers');
+  await c.evaluate(`[...document.querySelectorAll('#servers-list button')].find(b => b.textContent.includes('${name}')).click()`);
+  await c.waitFor("!document.querySelector('#page-server').hidden");
+  await c.evaluate("document.querySelector('#server-details').open = true");
+  await click('#server-remove');
+  await c.waitFor("document.querySelector('#confirm-dialog').open");
+  if (await c.evaluate("document.querySelector('#confirm-description').textContent.includes('One saved game')") !== (name === 'Bob test server')) {
+    throw new Error('Wrong affected game count');
+  }
+  await click('#confirm-accept');
+  await idle();
+  await click('#nav-games button');
+  await c.waitFor(`!document.querySelector('#page-game').hidden && document.querySelector('#game-recover').textContent === '${label}' &&
+    document.querySelector('#game-play').hidden && document.querySelector('#game-check').hidden`);
+  const start = c.events.length;
+  if (label === 'Choose server') {
+    await recover('game-pick');
+  } else {
+    await recover('game-new-address');
+    await fill('#game-new-address', playAddr);
+    await page('home');
+    await click('#nav-games button');
+    await recover('game-new-address');
+    if (await c.evaluate("document.querySelector('#game-new-address').value") !== playAddr) throw new Error('Lost address draft');
+    await click('#game-edit-cancel');
+    await c.waitFor("document.activeElement.id === 'game-recover'");
+    await recover('game-new-address');
+    await fill('#game-new-address', playAddr);
+    await click('#game-save');
+    await c.waitFor("!document.querySelector('#game-play').hidden && document.querySelector('#game-status').textContent.includes('Not checked yet')");
+    await idle();
+  }
+  const expected = label === 'Choose server' ? '' : '/api/servers/add,/api/games/add';
+  if (postsSince(start).join(',') !== expected) throw new Error('Unexpected request while recovering a game');
+}
+console.log('Keyboard server recovery kept drafts and saved without checking or starting the game.');
 process.exit(0);

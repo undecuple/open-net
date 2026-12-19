@@ -629,9 +629,9 @@
     $('overview-check').disabled = blocked;
     if (currentPage === 'game') {
       const game = activeGame(), missing = !gameServer(game);
-      $('game-play').disabled = blocked || (missing && !!game?.program);
+      $('game-play').disabled = blocked || missing;
       $('doctor-run').disabled = $('game-check').disabled = $('game-fill-play').disabled = blocked || missing;
-      $('game-pick').disabled = blocked || editingHere();
+      $('game-pick').disabled = blocked || editingHere() || !savedServers().entries.length || (missing && editingGame === game?.name);
       $('game-list').disabled = blocked || missing || editingHere();
     } else if (currentPage === 'server') {
       $('doctor-run').disabled = blocked || !activeServer();
@@ -748,10 +748,7 @@
     show('server-preview', add);
     if (!add) show('preview-result', false);
     show('server-edit-cancel', add || !!editingServer || !$('servers-link-note').hidden);
-    const joinGame = page === 'game' && joinOffer && activeGame().title_id === joinOffer.title;
-    // The link's Play is the only start button until Dismiss. It has its
-    // own delay, destination, room number and server validation.
-    show('game-play', !joinGame);
+    const joinGame = page === 'game' && gameHasInvite(activeGame());
     place('play-join', joinGame ? 'game-link-slot' : 'play-link-slot');
     placeLan();
   }
@@ -1812,7 +1809,8 @@
   // Dismiss puts the Play boxes back to the saved server and status URL, and the title box back to what it held before the
   // link, so no press of Enter afterwards saves or contacts the link's server once its panel is gone.
   function dismissJoin() {
-    joinOffer = null; linkedRoom = ''; renderJoinPlay(); show('game-play', true);
+    joinOffer = null; linkedRoom = ''; renderJoinPlay();
+    if (currentPage === 'game') renderGamePage();
     $('play-server').value = state.settings.server || ''; $('play-status-url').value = state.settings.status_url || ''; $('play-title-id').value = joinTitleBefore;
     playDirty = false; syncPicked(); renderRooms(); renderPartners(); renderJoin(); controls();
     focusPage();
@@ -2047,13 +2045,15 @@
     restoreGameForm();
     text('game-save', 'Add game'); show('game-edit-cancel', false);
   }
-  function editGame(e, program = false) {
+  function editGame(e, focus = true) {
     editingGame = e.name;
+    $('game-new-address').value = '';
     show('game-new-box', false);
     const entries = savedServers().entries || [], index = entries.findIndex(s => s.server === e.server && (s.status_url || '') === (e.status_url || ''));
     $('game-name').value = e.name; $('game-server').value = index >= 0 ? String(index) : ''; $('game-player').value = e.player_name || ''; $('game-title-id').value = e.title_id || '';
     gameLaunch.load(e); $('game-allow-shared').checked = e.allow_shared === true;
-    text('game-save', 'Save changes'); show('game-edit-cancel', true); $(program ? 'game-program' : 'game-name').focus();
+    text('game-save', 'Save changes'); show('game-edit-cancel', true);
+    if (focus) $('game-name').focus();
     return null;
   }
   // Play from the game page or the Games table: the game's own saved server and title ID, no room. The app shows the full program path and
@@ -2118,13 +2118,14 @@
       if (e.program) name.append(node('br'), node('small', 'Starts ' + e.program + (e.allow_shared ? ' (other users may be able to change it)' : ''), 'muted'));
       if (e.server_name) { server.append(node('br'), node('span', e.server, 'muted')); }
       const buttons = node('span', undefined, 'actions');
-      if (e.program) {
+      if (e.program && e.server_name) {
         const via = savedLauncher(e) ? ' via RecompLauncher' : '';
         const play = gameButton('Play' + via, e, playGame);
         play.setAttribute('aria-label', 'Play ' + clean(e.name) + via); buttons.append(play);
       }
       const edit = gameButton('Edit', e, editGame); edit.setAttribute('aria-label', 'Edit ' + clean(e.name));
-      buttons.append(gameButton('Use', e, useGame), edit, gameButton('Remove', e, removeGame));
+      if (e.server_name) buttons.append(gameButton('Use', e, useGame));
+      buttons.append(edit, gameButton('Remove', e, removeGame));
       return [name, server, e.player_name || 'App setting', buttons];
     });
     for (const [index, row] of [...$('games-body').rows].entries()) {
@@ -2154,6 +2155,7 @@
   // both addresses, even when two rows have the same name or game address.
   let gameName = '', gameTrophiesKey = '';
   const activeGame = () => savedGames().entries.find(g => g.name === gameName);
+  const gameHasInvite = game => joinOffer && game?.title_id === joinOffer.title;
   const gameServer = game => game && savedServers().entries.find(s => sameTarget(s, game.server, game.status_url || ''));
   const editingHere = () => $('game-editor').contains($('games-form'));
   function gameDetails(open) {
@@ -2184,17 +2186,25 @@
     navigate('game', true, button);
   }
   // Edit the same form on either page. Leaving the game returns any draft to Play.
-  async function editHere(program) {
+  async function editHere(focus = 'game-name') {
     const game = activeGame();
     if (editingGame !== game.name && (editingGame || gameLaunch.dirty() || $('game-name').value || $('game-program').value || $('game-server').value ||
-        $('game-player').value || $('game-title-id').value || argValues().length || $('game-allow-shared').checked)) {
+        $('game-new-address').value || $('game-player').value || $('game-title-id').value || argValues().length || $('game-allow-shared').checked)) {
       if (!await confirm('Discard this edit?', 'Editing this game replaces the unfinished Games form on Play.', 'Discard edit')) return;
     }
     gameDetails(true);
     show('game-saved-details', false);
-    $('game-editor').append($('games-form'));
-    if (editingGame !== game.name) editGame(game, program);
-    else $(program ? 'game-program' : 'game-name').focus();
+    place('games-form', 'game-editor');
+    if (editingGame !== game.name) editGame(game, false);
+    if (focus === 'game-server') {
+      const choice = $('game-server');
+      if (!savedServers().entries.length) choice.value = 'new';
+      if (choice.value === 'new') {
+        show('game-new-box', true);
+        focus = 'game-new-address';
+      }
+    }
+    $(focus).focus();
   }
   function fillChoices(select, choices, prompt, value) {
     const key = JSON.stringify([choices, prompt]);
@@ -2285,7 +2295,7 @@
     const boards = (recent?.boards || []).filter(b => !game || (id && titleKey(b.title) === id));
     const notice = noticeLine(recent?.notice, Date.now());
     text(page + '-notice', notice); show(page + '-notice', !!notice);
-    const hint = !server ? 'Choose a saved server to see rooms.' : game && !id ? 'Set the game ID in Details to match rooms.' :
+    const hint = !server ? 'No server selected for this game.' : game && !id ? 'Set the game ID in Details to match rooms.' :
       game && !list ? 'Check server to look for rooms for this game.' :
       !list ? (feed?.status === 'unavailable' ? 'Watched rooms unavailable. ' : '') + 'No room list yet. Use Protocol filters in Details to check for a game.' :
       (stale ? 'Out of date · ' : '') + 'Checked ' + stamp(list.checked_at) + (matching.length || list.more || linked ? '' : ' · No matching rooms listed.') + (list.more ? ' Only part of the list is shown.' : '');
@@ -2331,14 +2341,25 @@
     const game = activeGame(), server = gameServer(game), check = server?.check;
     text('game-heading-name', game.name);
     text('game-letter', (Array.from(clean(game.name))[0] || '?').toUpperCase());
-    const launcher = savedLauncher(game);
+    const launcher = savedLauncher(game), servers = savedServers().entries;
+    // Until Dismiss the invite owns the destination, server validation and launch delay.
+    const invite = gameHasInvite(game);
+    show('game-start', !invite);
+    show('game-play', !invite && !!server);
+    show('game-recover', !invite && !server);
+    const recovery = servers.length ? 'Choose server' : 'Add server';
+    text('game-recover', recovery);
+    const recoveryLabel = recovery + ' for ' + clean(game.name);
+    if ($('game-recover').getAttribute('aria-label') !== recoveryLabel) $('game-recover').setAttribute('aria-label', recoveryLabel);
+    show('game-connection', !!servers.length && (!invite || !!server));
+    place('game-status-row', servers.length ? 'game-connection' : 'game-start');
+    show('game-check', !!server);
     text('game-play', launcher ? 'Play via RecompLauncher' : game.program ? 'Play' : 'Set the program');
     text('game-launch-note', launcher ? 'Catalog ID ' + launcher.id + '. Check the saved server below before playing.' : '');
-    show('game-launch-note', !!launcher);
+    show('game-launch-note', !!launcher && !invite && !!server);
     const label = (game.program ? 'Play ' : 'Set the program for ') + clean(game.name) + (launcher ? ' via RecompLauncher' : '');
     if ($('game-play').getAttribute('aria-label') !== label) $('game-play').setAttribute('aria-label', label);
     // The full address stays below the picker. Distinguish duplicate labels before selection.
-    const servers = savedServers().entries;
     const names = new Set(), duplicates = new Set();
     for (const s of servers) {
       if (names.has(s.name)) duplicates.add(s.name);
@@ -2348,8 +2369,9 @@
       s.name + (addressTag(s) ? ' · ' + addressTag(s) : '')]);
     fillChoices($('game-pick'), choices, 'Choose a saved server', server ? String(servers.indexOf(server)) : '');
     text('game-endpoint', server?.server || '');
+    text('game-pick-help', server ? 'Saved automatically for this game.' : 'Your selection will be saved for this game.');
     const status = check?.status, answers = status === 'reachable';
-    text('game-status', !server ? '✕ Server removed. Choose a saved server.' : checkWords(status));
+    text('game-status', !server ? 'Server removed. Your game settings are saved.' : checkWords(status));
     $('game-status').className = server ? statusTone(status) : 'tone-alert';
     const ping = answers && pingWord(check.round_trip_ms);
     text('game-age', check?.checked_at ? 'Checked ' + ageWords(check.checked_at, Date.now()) + (ping ? ' · ' + ping : '') : '');
@@ -2371,6 +2393,7 @@
     const game = activeGame();
     if (!game) return;
     if (!server || editingHere()) { renderGamePage(); return; }
+    const pick = $('game-pick'), focused = document.activeElement === pick;
     const body = gameFormBody({name: game.name, server: server.server, statusURL: server.status_url, player: game.player_name || '',
       title: game.title_id || '', program: game.program || '', args: game.args, allowShared: game.allow_shared}, game.name);
     if (trophyID) body.trophy_id = trophyID;
@@ -2378,6 +2401,8 @@
       if (currentPage === 'game') {
         gameTrophiesKey = '';
         renderGamePage();
+        // Saving disables the picker briefly. Restore focus only if the browser dropped it.
+        if (focused && gameName === game.name && document.activeElement === document.body && !pick.disabled) pick.focus({preventScroll: true});
       }
     });
   }
@@ -2391,8 +2416,17 @@
   });
   $('game-list').addEventListener('change', () => changeGameChoice(gameServer(activeGame()), $('game-list').value));
   $('game-details-toggle').addEventListener('click', () => gameDetails($('game-details').hidden));
-  $('game-play').addEventListener('click', () => action(() => activeGame().program ? playGame(activeGame()) : editHere(true)));
-  $('game-edit').addEventListener('click', () => action(() => editHere(false)));
+  $('game-play').addEventListener('click', () => {
+    if (!$('game-play').hidden) action(() => activeGame().program ? playGame(activeGame()) : editHere('game-program'));
+  });
+  $('game-recover').addEventListener('click', () => {
+    const game = activeGame();
+    if (!game || gameHasInvite(game) || gameServer(game)) return;
+    // The picker saves immediately. Resume this game's draft instead if one exists.
+    if (savedServers().entries.length && editingGame !== game.name) $('game-pick').focus();
+    else checkInPlace('game-recover', () => editHere('game-server'));
+  });
+  $('game-edit').addEventListener('click', () => action(() => editHere()));
   $('game-remove').addEventListener('click', () => action(() => removeGame(activeGame())));
   $('game-check').addEventListener('click', () => checkInPlace('game-check', () => {
     const game = activeGame();
@@ -2459,7 +2493,10 @@
     message('Play target is now ' + e.name + '. Press Save & check server when you are ready to contact it.'); return next;
   }
   async function removeServer(e) {
-    if (!await confirm('Remove this server?', e.name + ' (' + e.server + ') is removed from your list. Nothing else changes.', 'Remove')) return null;
+    const count = savedGames().entries.filter(g => sameTarget(g, e.server, e.status_url || '')).length;
+    const impact = count === 1 ? ' One saved game will need another server to play.' :
+      count ? ' ' + count + ' saved games will need another server to play.' : '';
+    if (!await confirm('Remove this server?', e.name + ' (' + e.server + ') will be removed from your list.' + impact, 'Remove')) return null;
     copyNote('');
     afterRemove(await api.post('/api/servers/remove', ref(e)), $('nav-servers'), JSON.stringify(ref(e)), $('add-server'));
   }
@@ -2778,6 +2815,11 @@
   $('game-edit-cancel').addEventListener('click', () => {
     const here = editingHere();
     resetGameForm(); controls();
+    if (here && !$('game-recover').hidden) {
+      gameDetails(false);
+      $('game-recover').focus();
+      return;
+    }
     $(here ? 'game-edit' : 'game-name').focus();
   });
   $('game-args-add').addEventListener('click', () => {

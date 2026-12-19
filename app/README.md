@@ -87,6 +87,11 @@ check, Play check and watched feed for the same game address and status URL. The
 title wins. Checking another title leaves matching watched rooms visible. An empty answer for this game or
 the whole server clears older rooms. Check history stores no title filter.
 
+Removing a saved server leaves your games and their settings intact. The confirmation tells you how many
+games use that address and status URL. On an affected game, **Choose server** focuses the saved-server
+list. If the list is empty, **Add server** opens the address field in Details. Saving a replacement
+does not check the server or launch the game. Use **Check server** or **Play** when you are ready.
+
 The server page shows **Server answers**, **No answer at the last check** or **Not checked yet**, plus
 history, rooms, leaderboards and links to games. **Check server** posts the saved address pair to
 `/api/servers/check`. Protocol filters can add a title and board request. Leaderboards have their own

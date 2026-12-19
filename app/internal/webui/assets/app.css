@@ -1097,7 +1097,7 @@ th{
 #game-heading .nav-letter{width:2.6rem;height:2.6rem;font-size:1.25rem;border-radius:.9rem;background:var(--accent);color:var(--page)}
 .game-start,.game-connection{display:grid;align-items:center;gap:1.3rem}
 .game-start{grid-template-columns:minmax(0,max-content) minmax(0,1fr);padding-bottom:1.25rem}
-#game-play{min-height:3.2rem;min-width:min(10rem,100%);font-size:1rem;padding:.6rem 1.25rem}
+#game-play,#game-recover{min-height:3.2rem;min-width:min(10rem,100%);font-size:1rem;padding:.6rem 1.25rem}
 #game-play::before{content:"▶ ";font-size:.8em}
 #game-launch-note{margin:0;color:var(--text)}
 #game-pick{text-overflow:ellipsis}
@@ -1115,7 +1115,7 @@ th{
 .game-player-row strong{color:var(--strong)}
 @media(max-width:70rem){
   .game-start,.game-connection{grid-template-columns:minmax(0,1fr);gap:.8rem}
-  #game-play{justify-self:start}
+  #game-play,#game-recover{justify-self:start}
 }
 @media(max-width:28rem){
   .game-status-row{grid-template-columns:minmax(0,1fr)}
@@ -1130,7 +1130,7 @@ th{
 .game-values dd{margin:.2rem 0 .7rem;color:var(--strong);white-space:pre-wrap}
 #game-trophy-table{max-height:18rem}
 #games-body .game-open{max-width:100%;overflow-wrap:anywhere}
-@media(max-width:719px){#game-play{width:100%}}
+@media(max-width:719px){#game-play,#game-recover{width:100%}}
 
 #page-server,#page-servers,#page-addserver,#wizard{overflow-wrap:anywhere}
 #server-check{min-height:3.2rem;min-width:min(100%,10rem);font-size:1rem}
@@ -1164,7 +1164,7 @@ th{
 #wizard-choice button{background:transparent;border-color:transparent;color:var(--accent);padding-inline:.5rem}
 #wizard-choice button:hover{border-color:var(--frame)}
 #wizard>.actions:last-child{border-top:1px solid var(--line);padding-top:1rem}
-#game-play,#server-check{font-weight:700}
+#game-play,#game-recover,#server-check{font-weight:700}
 #game-boards-list,#server-boards-list{padding-left:1.2rem}
 #game-boards-list li,#server-boards-list li{font-variant-numeric:tabular-nums}
 #game-heading-name{min-width:0}
