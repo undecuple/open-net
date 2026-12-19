@@ -70,6 +70,7 @@ private:
 
     Rml::ElementDocument* document{};
     State state{};
+    bool connection_lost{};
     Page page{Page::home};
     int cursor{};
     int roster_page{};

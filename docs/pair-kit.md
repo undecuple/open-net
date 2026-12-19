@@ -69,6 +69,11 @@ once the pair is READY, so call it every frame even when you expect nothing.
 
 ## States
 
+For invite-only hosting, the kit checks `PSNR_CAP_ROOM_CODES` before creating a room. A missing
+capability or an unconfirmed access change gives `PSNR_PAIR_E_REFUSED`. A connection loss or timeout
+can also end setup. Close the failed pair and start a fresh attempt. Offer public hosting only as
+a separate choice. Creation and access confirmation still take two requests.
+
 `psnr_pair_step(p, timeout_ms)` does the timed work, reads the UDP socket for at most `timeout_ms` and returns the state;
 `psnr_pair_wait(p, timeout_ms)` is the blocking form that loops until READY, FAILED or the time is up.
 

@@ -43,7 +43,7 @@
 #define DEFAULT_TITLE "ROOM00000_00"
 
 /* PH_ACCESS: the host's room exists and SET_ROOM_ACCESS is out. PH_LIVE: in the room. */
-enum { PH_CONNECT, PH_PROBE, PH_ROOM, PH_ACCESS, PH_LIVE };
+enum { PH_CONNECT, PH_CAPS, PH_PROBE, PH_ROOM, PH_ACCESS, PH_LIVE };
 
 typedef struct {
     int used;
@@ -75,7 +75,6 @@ struct psnr_room_kit {
     uint16_t server_port;
     uint64_t room;
     char code[PSNR_ROOMKIT_CODE_LEN + 1];   /* the invite code, "" for none; only psnr_room_code and psnr_room_text give it out */
-    int id_tried;                           /* joiner: the room ID was tried after the code missed */
     uint32_t room_req;
     int probed;
     uint16_t my_id, owner_id;
@@ -259,6 +258,12 @@ static void fail(psnr_room_kit* r, int error)
     if (r->phase == PH_LIVE) push_event(r, PSNR_ROOM_EV_ROOM_CLOSED, 0, NULL, 0, error);
     r->state = PSNR_ROOM_FAILED;
     r->error = error;
+    /* A caller may keep the failed handle for diagnostics. End pending admission
+     * now, even if CREATE_ROOM succeeded but its reply or access change was lost. */
+    if (r->phase != PH_LIVE) {
+        psnr_close(r->c);
+        r->c = NULL;
+    }
 }
 
 static int relay_active(const psnr_room_kit* r, const member* m, uint64_t now)
@@ -468,20 +473,9 @@ static void send_access_request(psnr_room_kit* r, uint64_t now)
     r->t_phase = now;
 }
 
-/* ROOM_ACCESS: mode u8, code [8]. */
 static void on_access_reply(psnr_room_kit* r, const psnr_msg* m)
 {
-    if (m->type == PSNR_ERROR) {
-        uint32_t e = m->len >= 4 ? psnr_get32(m->data) : 0;
-        if (e == PSNR_E_BAD_REQUEST) { enter_live(r); return; }   /* a server without invite-only rooms: stay public */
-        fail(r, map_error(e));
-        return;
-    }
-    if (m->type != PSNR_ROOM_ACCESS || m->len != 1 + PSNR_ROOMKIT_CODE_LEN || m->data[0] != 1 ||
-        !psnr_peer_code_normalise((const char*)m->data + 1, PSNR_ROOMKIT_CODE_LEN, r->code)) {
-        fail(r, PSNR_ROOM_E_SERVER);
-        return;
-    }
+    if (!psnr_peer_confirm_invite(m, r->code)) { fail(r, PSNR_ROOM_E_REFUSED); return; }
     enter_live(r);
 }
 
@@ -490,8 +484,8 @@ static void on_room_reply(psnr_room_kit* r, const psnr_msg* m)
     psnr_room_joined rj;
     if (m->type == PSNR_ERROR) {
         uint32_t e = m->len >= 4 ? psnr_get32(m->data) : 0;
-        if (!r->host && r->cfg.code[0] && !r->id_tried && e == PSNR_E_NOT_FOUND && r->cfg.room != 0) {
-            r->id_tried = 1;   /* an 8-digit text can be a room ID rather than a code */
+        if (!r->host && r->code[0] && e == PSNR_E_NOT_FOUND && r->cfg.room != 0) {
+            r->code[0] = 0;   /* a numeric join does not confirm the attempted code */
             send_room_request(r, now_ms());
             return;
         }
@@ -502,7 +496,11 @@ static void on_room_reply(psnr_room_kit* r, const psnr_msg* m)
     r->room = rj.room_id;
     r->my_id = rj.my_member;
     r->owner_id = rj.owner;
-    if (r->host && !r->cfg.public_room) { send_access_request(r, now_ms()); return; }
+    if (r->host && !r->cfg.public_room) {
+        if (!psnr_peer_host_alone(&rj, r->user)) { fail(r, PSNR_ROOM_E_REFUSED); return; }
+        send_access_request(r, now_ms());
+        return;
+    }
     enter_live(r);
     {
         psnr_cursor cur = rj.members;
@@ -513,6 +511,11 @@ static void on_room_reply(psnr_room_kit* r, const psnr_msg* m)
 
 static void on_push(psnr_room_kit* r, const psnr_msg* m)
 {
+    /* A join before confirmation may belong to the initial public room. */
+    if (r->phase == PH_ACCESS && m->type == PSNR_MEMBER_JOINED && m->len >= 8 && psnr_get64(m->data) == r->room) {
+        fail(r, PSNR_ROOM_E_REFUSED);
+        return;
+    }
     if (r->phase != PH_LIVE && r->phase != PH_ACCESS) return;
     if (m->type == PSNR_MEMBER_JOINED && m->len > 8) {
         psnr_member mb;
@@ -551,7 +554,11 @@ static void pump(psnr_room_kit* r, uint64_t now)
             fail(r, PSNR_ROOM_E_SERVER);
             return;
         }
-        if (r->phase == PH_ROOM && m.req == r->room_req && m.req != 0) on_room_reply(r, &m);
+        if (r->phase == PH_CAPS && m.req == r->room_req && m.req != 0) {
+            psnr_caps caps;
+            if (!psnr_caps_parse(&m, &caps) || !(caps.bits & PSNR_CAP_ROOM_CODES)) fail(r, PSNR_ROOM_E_REFUSED);
+            else { r->phase = PH_PROBE; r->t_phase = now_ms(); }
+        } else if (r->phase == PH_ROOM && m.req == r->room_req && m.req != 0) on_room_reply(r, &m);
         else if (r->phase == PH_ACCESS && m.req == r->room_req && m.req != 0) on_access_reply(r, &m);
         else on_push(r, &m);
         psnr_msg_free(&m);
@@ -582,7 +589,13 @@ static void do_connect(psnr_room_kit* r, uint64_t now, int cap)
     r->relay_avail = psnr_relay_available(r->c) != 0;
     psnr_punch_packet(r->c, r->punch);
     if (r->cfg.relay == PSNR_ROOM_RELAY_ONLY && !r->relay_avail) { fail(r, PSNR_ROOM_E_NO_RELAY); return; }
-    r->phase = PH_PROBE;
+    /* Check on this connection before creating anything. Public hosts and
+     * joiners keep the original request sequence, including on old servers. */
+    if (r->host && !r->cfg.public_room) {
+        r->room_req = psnr_send(r->c, PSNR_GET_CAPS, NULL, 0);
+        if (!r->room_req) { fail(r, PSNR_ROOM_E_SERVER); return; }
+        r->phase = PH_CAPS;
+    } else r->phase = PH_PROBE;
     r->t_phase = now_ms();
     r->next_probe = 0;
 }
@@ -601,8 +614,8 @@ static void send_room_request(psnr_room_kit* r, uint64_t now)
     uint8_t type;
     memset(body, 0, sizeof(body));
     if (r->host) { body[0] = (uint8_t)r->cfg.max_members; len = 11; type = PSNR_CREATE_ROOM; }   /* flags 0, empty blobs */
-    else if (r->cfg.code[0] && !r->id_tried) {   /* code [8], empty member_data blob */
-        memcpy(body, r->cfg.code, PSNR_ROOMKIT_CODE_LEN);
+    else if (r->code[0]) {   /* code [8], empty member_data blob */
+        memcpy(body, r->code, PSNR_ROOMKIT_CODE_LEN);
         len = 10; type = PSNR_JOIN_BY_CODE;
     } else { psnr_put64(body, r->cfg.room); len = 10; type = PSNR_JOIN_ROOM; }   /* room_id u64, empty member_data blob */
     r->room_req = psnr_send(r->c, type, body, len);
@@ -663,6 +676,7 @@ static void advance(psnr_room_kit* r, int cap)
         if (since(now, r->t_phase) >= PHASE_WAIT_MS) { fail(r, PSNR_ROOM_E_SERVER); break; }
         if (now >= r->next_probe) { send_probe(r); r->next_probe = now + PROBE_RETRY_MS; }
         break;
+    case PH_CAPS:
     case PH_ROOM:
     case PH_ACCESS:
         if (since(now, r->t_phase) >= PHASE_WAIT_MS) fail(r, PSNR_ROOM_E_SERVER);
@@ -724,12 +738,14 @@ psnr_room_kit* psnr_room_start(const psnr_room_config* cfg)
     r->cfg.public_room = r->cfg.public_room != 0;
     for (i = 0; i < sizeof(r->cfg.name) - 1 && r->cfg.name[i]; i++) {}
     if (!r->host && r->cfg.code[0]) {
-        if (psnr_peer_code_normalise(r->cfg.code, strlen(r->cfg.code), r->cfg.code)) memcpy(r->code, r->cfg.code, sizeof(r->code));
-        else { r->cfg.code[0] = 0; r->cfg.room = 0; }   /* not a code: no room either, so the check below fails */
-        if (r->cfg.room > PSNR_ROOM_MAX) r->cfg.room = 0;   /* only a fallback after the code: ignore a bad one */
+        uint64_t numeric = 0;
+        /* Only the same eight digits can designate both a code and an ID.
+         * Never retry a failed invite against an unrelated or stale room. */
+        if (psnr_peer_parse_room(r->cfg.code, &numeric, r->code) != PSNR_PEER_ROOM_CODE || r->cfg.room != numeric)
+            r->cfg.room = 0;
     }
     if (!r->cfg.host[0] || i == 0 || r->cfg.max_members < 2 || r->cfg.max_members > PSNR_ROOMKIT_MAX_MEMBERS ||
-        (!r->host && !r->cfg.code[0] && (r->cfg.room == 0 || r->cfg.room > PSNR_ROOM_MAX))) {
+        (!r->host && !r->code[0] && (r->cfg.room == 0 || r->cfg.room > PSNR_ROOM_MAX))) {
         fail(r, PSNR_ROOM_E_ARG);
         return r;
     }
@@ -748,8 +764,8 @@ int psnr_room_wait(psnr_room_kit* r, int timeout_ms)
 }
 
 int psnr_room_state(const psnr_room_kit* r) { return r ? r->state : PSNR_ROOM_FAILED; }
-uint64_t psnr_room_id(const psnr_room_kit* r) { return r && r->phase == PH_LIVE ? r->room : 0; }
-const char* psnr_room_code(const psnr_room_kit* r) { return r && r->phase == PH_LIVE ? r->code : ""; }
+uint64_t psnr_room_id(const psnr_room_kit* r) { return r && r->state == PSNR_ROOM_IN_ROOM ? r->room : 0; }
+const char* psnr_room_code(const psnr_room_kit* r) { return r && r->state == PSNR_ROOM_IN_ROOM ? r->code : ""; }
 uint16_t psnr_room_my_id(const psnr_room_kit* r) { return r && r->phase == PH_LIVE ? r->my_id : 0; }
 uint16_t psnr_room_owner_id(const psnr_room_kit* r) { return r && r->phase == PH_LIVE ? r->owner_id : 0; }
 int psnr_room_is_owner(const psnr_room_kit* r) { return r && r->phase == PH_LIVE && r->owner_id == r->my_id; }

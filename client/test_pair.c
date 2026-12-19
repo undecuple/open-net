@@ -311,6 +311,12 @@ static void privacy(int port, int public_room)
     if (public_room) {
         CHECK(psnr_pair_code(host)[0] == 0 && strtoull(text, NULL, 10) == room);
         CHECK(listed(port, room) == 1);
+        /* A selected public ID left over from an earlier attempt must not
+         * turn an unsuccessful invite into a join of the public host. */
+        g = start_guest(port, "pair-stale", room, "ABCD2345");
+        CHECK(g && psnr_pair_wait(g, 4000) == PSNR_PAIR_FAILED && psnr_pair_error(g) == PSNR_PAIR_E_ROOM);
+        CHECK(!psnr_pair_room(g) && !psnr_pair_code(g)[0] && !psnr_pair_room_text(g, text, sizeof(text)));
+        psnr_pair_close(g);
         printf("public room: listed by SEARCH_ROOMS, no code\n");
     } else {
         CHECK(strlen(psnr_pair_code(host)) == PSNR_PAIR_CODE_LEN && strcmp(text, psnr_pair_code(host)) == 0);

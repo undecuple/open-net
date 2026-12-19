@@ -27,9 +27,10 @@ cd build/overlay
 SDL_RENDER_DRIVER=opengl ./room-overlay PlayerOne
 ```
 
-Choose **Host a room**, then **Show invite**. Run a second copy as `PlayerTwo` from the build
-directory. Select **Enter invite**, choose all eight characters and confirm. Both windows should
-show each other. The sample uses the development title on loopback and private rooms only.
+Choose **Host a room**. Wait for **Invite-only at entry**, then choose **Show invite**.
+Run a second copy as `PlayerTwo` from the build directory. Select **Enter invite**, choose
+all eight characters and confirm. Both windows should show each other. The sample uses
+the development title on loopback and requires confirmation of invite-only hosting.
 Close the window to exit. The optional second argument is a directory holding DejaVuSans.ttf and DejaVuSans-Bold.ttf.
 
 | Controller | Keyboard | Effect |
@@ -71,7 +72,7 @@ target_link_libraries(my_game PRIVATE psnr::psnr open_net::room_overlay)
 
 | Command | Game action |
 | --- | --- |
-| `host` | Start an invite-only host with the game's compatibility key and settings |
+| `host` | Request invite-only hosting with the game's compatibility key and settings |
 | `join_code` | Join using the reviewed eight-character `code` |
 | `join_public` | Recheck the chosen `room_id` against current discovery results, then join by ID |
 | `leave` | Close the handle, increment the session and publish an idle snapshot |
@@ -80,6 +81,28 @@ By default, the menu offers hosting and invite entry. To enable browsing, provid
 joinable public rooms from your game's own title-compatible search in `State::public_rooms`.
 An empty list displays an empty state. The kit has no discovery connection. Public listings
 in the automated UI test are fixtures.
+
+## Read the room state
+
+**Request pending** means the game has yet to acknowledge a command. **Connecting**
+means admission is in progress. If the server cannot confirm invite-only hosting,
+the attempt fails. A refusal reports `PSNR_ROOM_E_REFUSED`. The sample never retries as a public host. The server
+creates a public room before applying invite-only access, so it may briefly be listed.
+**Room request failed** lets you retry. **Connection lost** means this menu previously
+saw an active room in the same session.
+
+The title comes from `Snapshot::access`. **Invite-only at entry** and **Public at entry**
+describe admission only. The server does not report later changes. Joining by ID
+alone gives **Access unknown**, even when the room came from a public listing. For a
+public host, use `capture(room, session, config)` with the configuration that created this
+handle. The two-argument form leaves access unknown without a confirmed invite code.
+Only an active owner with confirmed invite-only admission and a valid code can use
+**Show invite**. Withdraw the code in `State::invite` when it should no longer be shared.
+
+Each remote player's row shows its current link. **Connecting** means no link yet,
+**Direct** sends game packets to the player and **Relay** sends them through the server.
+A relay link can switch to direct. Neither room access nor the path label guarantees
+that a player's network address stays hidden.
 
 See [game.hpp](../examples/room-overlay/game.hpp) for admission on a worker and single-owner
 handoff, [main.cpp](../examples/room-overlay/main.cpp) for SDL input and rendering, and

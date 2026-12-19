@@ -16,6 +16,7 @@ using open_net_demo::Snapshot;
 using Clock = std::chrono::steady_clock;
 using Room = std::unique_ptr<psnr_room_kit, decltype(&psnr_room_close)>;
 using Phase = Snapshot::Phase;
+using Access = Snapshot::Access;
 static_assert(std::is_trivially_copyable_v<Snapshot>);
 static_assert(std::is_same_v<Snapshot, open_net::rooms::Snapshot>);
 
@@ -75,6 +76,7 @@ static void exercise(std::uint16_t port, bool relay)
     const auto retained = capture(guest.get(), session);
     const auto owner = capture(host.get(), session);
     check(owner.phase == Phase::active && retained.phase == Phase::active, "active phase");
+    check(owner.access == Access::invite_only && retained.access == Access::invite_only, "invite admission");
     check(owner.owner && !retained.owner && retained.peers[0].owner && !owner.peers[0].owner, "ownership");
     check(owner.self && retained.self && owner.self != retained.self, "distinct IDs");
     psnr_room_member info{};
@@ -110,8 +112,43 @@ static void exercise(std::uint16_t port, bool relay)
     check(retained.count == 1 && retained.peers[0].id == owner.self && !retained.owner,
           "retained copy after shutdown");
     const auto empty = capture(nullptr, session + 1);
-    check(empty.phase == Phase::idle && empty.count == 0 && empty.session != retained.session, "reset");
+    check(empty.phase == Phase::idle && empty.access == Access::unknown &&
+          empty.count == 0 && empty.session != retained.session, "reset");
     std::puts(relay ? "relay snapshot passed" : "direct snapshot passed");
+}
+
+static void public_room(std::uint16_t port)
+{
+    psnr_room_config cfg{};
+    psnr_room_config_init(&cfg);
+    std::strcpy(cfg.host, "127.0.0.1");
+    std::strcpy(cfg.title, "ACCESS-TEST");
+    std::strcpy(cfg.name, "owner");
+    cfg.port = port;
+    cfg.public_room = 1;
+    Room host(psnr_room_start(&cfg), psnr_room_close);
+    check(capture(host.get(), 1, cfg).access == Access::unknown, "unconfirmed host");
+    check(psnr_room_wait(host.get(), 4000) == PSNR_ROOM_IN_ROOM &&
+          capture(host.get(), 1).access == Access::unknown &&
+          capture(host.get(), 1, cfg).access == Access::public_room, "explicit public host");
+
+    cfg.role = PSNR_ROOM_JOIN;
+    cfg.room = psnr_room_id(host.get());
+    std::strcpy(cfg.name, "guest");
+    std::strcpy(cfg.code, "ABCD2345");
+    Room failed(psnr_room_start(&cfg), psnr_room_close);
+    check(psnr_room_wait(failed.get(), 4000) == PSNR_ROOM_FAILED &&
+          psnr_room_error(failed.get()) == PSNR_ROOM_E_NOT_FOUND, "no retry with stale public ID");
+    const auto rejected = capture(failed.get(), 2);
+    check(rejected.phase == Phase::failed && rejected.access == Access::unknown &&
+          !psnr_room_id(failed.get()) && !psnr_room_code(failed.get())[0], "rejected invite cleared");
+
+    // A fresh, deliberate ID join can succeed. A one-use grant can also admit
+    // a player by ID, so the guest cannot infer visibility from that alone.
+    cfg.code[0] = 0;
+    Room guest(psnr_room_start(&cfg), psnr_room_close);
+    check(psnr_room_wait(guest.get(), 4000) == PSNR_ROOM_IN_ROOM &&
+          capture(guest.get(), 3, cfg).access == Access::unknown, "ID join leaves visibility unknown");
 }
 
 int main(int argc, char** argv) try {
@@ -125,6 +162,7 @@ int main(int argc, char** argv) try {
     check(s.phase == Phase::failed && s.error == PSNR_ROOM_E_ARG && s.count == 0, "invalid setup");
     exercise(static_cast<std::uint16_t>(port), false);
     exercise(static_cast<std::uint16_t>(port), true);
+    public_room(static_cast<std::uint16_t>(port));
     return 0;
 } catch (const std::exception& e) {
     std::fprintf(stderr, "FAIL %s\n", e.what());

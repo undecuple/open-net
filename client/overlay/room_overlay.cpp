@@ -7,6 +7,7 @@
 
 namespace open_net::overlay {
 
+using Access = Snapshot::Access;
 using Phase = Snapshot::Phase;
 using std::string;
 using std::to_string;
@@ -15,13 +16,24 @@ namespace {
 constexpr char alphabet[] = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 constexpr int rows = 4;
 
+string access_label(Access access)
+{
+    switch (access) {
+    case Access::invite_only: return "Invite-only at entry";
+    case Access::public_room: return "Public at entry";
+    default: return "Access unknown";
+    }
+}
+
 string path_label(int link)
 {
     switch (link) {
+    case PSNR_ROOM_LINK_CONNECTING: return "Connecting";
     case PSNR_ROOM_LINK_DIRECT: return "Direct";
     case PSNR_ROOM_LINK_RELAY: return "Relay";
     case PSNR_ROOM_LINK_INCOMPATIBLE: return "Wrong build";
-    default: return "Connecting";
+    case PSNR_ROOM_LINK_GONE: return "Left room";
+    default: return "Unknown";
     }
 }
 
@@ -29,15 +41,15 @@ string error_label(int error)
 {
     switch (error) {
     case PSNR_ROOM_E_TIMEOUT: return "Joining timed out. Please retry.";
-    case PSNR_ROOM_E_SERVER: return "Lost contact with the server.";
+    case PSNR_ROOM_E_SERVER: return "Check the server connection and retry.";
     case PSNR_ROOM_E_NO_RELAY: return "This server has no relay.";
     case PSNR_ROOM_E_FULL: return "That room is full.";
     case PSNR_ROOM_E_NOT_FOUND: return "Room not found. Check the invite.";
     case PSNR_ROOM_E_INCOMPATIBLE: return "Check your game version and settings.";
     case PSNR_ROOM_E_NAME_TAKEN: return "Choose a different player name.";
     case PSNR_ROOM_E_KICKED: return "The host removed you from the room.";
-    case PSNR_ROOM_E_REFUSED: return "The server refused the request.";
-    default: return "Connection failed. Check the server and retry.";
+    case PSNR_ROOM_E_REFUSED: return "Server refused access. Check room settings.";
+    default: return "Check the server and retry.";
     }
 }
 
@@ -107,7 +119,9 @@ void RoomOverlay::publish(State next)
 {
     if (next.room.session < state.room.session) return;
     next.room.count = std::clamp(next.room.count, 0, int(next.room.peers.size()));
-    if (next.invite.size() != PSNR_ROOMKIT_CODE_LEN ||
+    // A code alone says nothing about admission or permission to share.
+    if (next.room.phase != Phase::active || next.room.access != Access::invite_only ||
+        !next.room.owner || next.invite.size() != PSNR_ROOMKIT_CODE_LEN ||
         next.invite.find_first_not_of(alphabet) != string::npos)
         next.invite.clear();
 
@@ -119,11 +133,15 @@ void RoomOverlay::publish(State next)
         }), list.end());
     }
     if (next.room.session != state.room.session || next.room.phase != state.room.phase) {
+        // The same server error can mean failed admission or a lost session.
+        // Keep the distinction when the game republishes a failed snapshot.
+        connection_lost = next.room.session == state.room.session && active() &&
+            next.room.phase == Phase::failed;
         command.reset();
         pending = false;
         select(Page::home);
     }
-    if (next.invite != state.invite) revealed = false;
+    if (next.invite != state.invite || next.room.self != state.room.self) revealed = false;
     if (selected_room && (!next.public_rooms || std::none_of(next.public_rooms->begin(),
         next.public_rooms->end(), [&](const PublicRoom& r) { return r.id == selected_room; })))
         select(Page::home);
@@ -238,7 +256,7 @@ void RoomOverlay::draw()
     };
 
     if (busy()) {
-        title = pending ? "Please wait" : "Connecting";
+        title = pending ? "Request pending" : "Connecting";
         detail = "You can return to the game while you wait.";
         footer = "B   Close";
     } else if (page == Page::leave) {
@@ -271,7 +289,7 @@ void RoomOverlay::draw()
         }
     } else if (active()) {
         const auto& room = state.room;
-        title = "Your room";
+        title = access_label(room.access);
         detail = to_string(room.count + 1) + (room.count ? " players" : " player");
         if (room.count >= rows) {
             detail += "     /     Page " + to_string(roster_page + 1) + " of 2";
@@ -298,9 +316,14 @@ void RoomOverlay::draw()
         if (!state.invite.empty()) item(1, revealed ? "Hide invite" : "Show invite", "compact");
         item(choices() - 1, "Leave room", "compact");
     } else {
-        title = "Play together";
-        detail = state.room.phase == Phase::failed ? error_label(state.room.error) :
-            "Create a private room or join friends.";
+        if (state.room.phase == Phase::failed) {
+            if (state.room.error == PSNR_ROOM_E_KICKED) title = "Removed from room";
+            else title = connection_lost ? "Connection lost" : "Room request failed";
+            detail = error_label(state.room.error);
+        } else {
+            title = "Play together";
+            detail = "Host a room or join friends.";
+        }
         item(0, "Host a room");
         item(1, "Enter invite");
         if (state.public_rooms) item(2, "Browse public rooms");
