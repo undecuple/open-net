@@ -9,6 +9,7 @@ import (
 	"net"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -24,7 +25,7 @@ func TestCClientAdmission(t *testing.T) {
 		t.Fatalf("build admission client: %v\n%s", err, out)
 	}
 	for _, kit := range []string{"pair", "room"} {
-		for _, mode := range []string{"legacy", "no-codes", "bad-caps", "occupied", "denied", "wrong-mode", "bad-code", "member", "drop", "silent", "lost", "public"} {
+		for _, mode := range []string{"legacy", "no-codes", "bad-caps", "occupied", "denied", "wrong-mode", "bad-code", "member", "drop", "silent", "lost", "public", "digits-only", "digits-stale", "digits-mixed", "digits-full", "digits-admitted"} {
 			t.Run(kit+"/"+mode, func(t *testing.T) {
 				ln, pc, err := listenTestTCPUDP(randomTestPort, 100)
 				if err != nil {
@@ -55,7 +56,7 @@ func TestCClientAdmission(t *testing.T) {
 				}()
 				ln.(*net.TCPListener).SetDeadline(time.Now().Add(5 * time.Second))
 				serveHost(t, ln, s, host, mode)
-				if mode != "public" {
+				if mode != "public" && !strings.HasPrefix(mode, "digits-") {
 					serveHost(t, ln, s, host, "invite")
 				}
 			})
@@ -88,7 +89,7 @@ func serveHost(t *testing.T, ln net.Listener, s *Server, host *client, mode stri
 	disconnected := func() {
 		t.Helper()
 		if typ, _, err := readPacket(c); err != io.EOF {
-			t.Fatalf("%s: want host disconnect, got request %#x, %v", mode, typ, err)
+			t.Fatalf("%s: want client disconnect, got request %#x, %v", mode, typ, err)
 		}
 	}
 
@@ -97,6 +98,43 @@ func serveHost(t *testing.T, ln net.Listener, s *Server, host *client, mode stri
 		ack = ack[:16] // Older server without the optional HELLO_ACK flags.
 	}
 	send(msgHelloAck, ack)
+	if strings.HasPrefix(mode, "digits-") {
+		code := read(msgJoinByCode)
+		req := code.u32()
+		if string(code.take(8)) != "12345678" || code.u16() != 0 || code.err != nil || len(code.b) != 0 {
+			t.Fatal("expected eight invite digits and empty member data")
+		}
+		if mode == "digits-full" {
+			send(msgError, errReply(req, errRoomFull))
+		} else {
+			send(msgError, errReply(req, errNotFound))
+		}
+		if mode == "digits-mixed" || mode == "digits-admitted" {
+			join := read(msgJoinRoom)
+			id := join.u32()
+			if join.u64() != 12345678 || join.u16() != 0 || join.err != nil || len(join.b) != 0 {
+				t.Fatal("expected matching numeric ID and empty member data")
+			}
+			if mode == "digits-admitted" {
+				owner := &member{id: 2, c: &client{id: 2, onlineID: "owner", ip: [4]byte{127, 0, 0, 1}}}
+				guest := &member{id: 1, c: host}
+				r := &room{id: 12345678, owner: owner.id, members: []*member{owner, guest}, max: 2, srv: s}
+				s.mu.Lock()
+				joined := r.joinedReply(id, guest)
+				s.mu.Unlock()
+				send(msgRoomJoined, joined)
+				leave := read(msgLeaveRoom)
+				leave.u32()
+				if leave.u64() != r.id || leave.err != nil || len(leave.b) != 0 {
+					t.Fatal("expected leave for the admitted numeric room")
+				}
+			} else {
+				send(msgError, errReply(id, errRoomFull))
+			}
+		}
+		disconnected()
+		return
+	}
 	if mode != "public" {
 		req := read(msgGetCaps).u32()
 		if mode == "legacy" {

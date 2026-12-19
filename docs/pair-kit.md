@@ -73,8 +73,10 @@ once the pair is READY, so call it every frame even when you expect nothing.
 
 ## States
 
-For invite-only hosting, the kit checks `PSNR_CAP_ROOM_CODES` before creating a room. A missing
-capability or an unconfirmed access change gives `PSNR_PAIR_E_REFUSED`. A connection loss or timeout
+For invite-only hosting, the kit checks `PSNR_CAP_ROOM_CODES` before creating a room. Servers v0.2.0 through
+v0.5.0 do not advertise this bit. Earlier pair kits obtained invite codes on those releases, but the
+current kit refuses invite hosting there. Both kit versions obtained codes on v0.6.0 through v0.17.0.
+A missing advertisement or an unconfirmed access change gives `PSNR_PAIR_E_REFUSED`. A connection loss or timeout
 can also end setup. Close the failed pair and start a fresh attempt. Offer public hosting only as
 a separate choice. Creation and access confirmation still take two requests.
 
