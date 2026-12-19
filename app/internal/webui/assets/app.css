@@ -977,6 +977,12 @@ th{
 .tone-warn{color:var(--warn)}
 .tone-alert{color:var(--alert)}
 
+/* Keep short statuses and local addresses legible in the scrollable server list. */
+#servers-panel :is(th,td){padding-inline:.55rem}
+#servers-body td:nth-child(2){min-width:10rem}
+#servers-body td:nth-child(3){white-space:nowrap}
+#servers-body td:last-child{min-width:12rem}
+
 /* Check history in the Saved servers table: a text sparkline, then the same in words. */
 .history .spark{letter-spacing:.08em;white-space:nowrap}
 

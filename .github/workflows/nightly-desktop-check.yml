@@ -8,7 +8,7 @@ permissions:
   contents: read
 jobs:
   desktop:
-    if: github.event.before == 'a6d238c9d28820fc8c1e69ba427257e2445de27d'
+    if: github.event.before == 'fd9d454f398a0dbdcad3e0fc0f0a113eb1b59358'
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     steps:
@@ -200,6 +200,14 @@ jobs:
             exit 1
           }
           grep -E '^Actual-browser checks passed: [0-9]+' "$RUN/qa.log"
+      - name: Check desktop code and UI behavior
+        if: success() || failure()
+        run: |
+          node --test tools/*.test.js > "$RUNNER_TEMP/dashboard-tests.log" || { grep '^not ok' "$RUNNER_TEMP/dashboard-tests.log"; exit 1; }
+          tail -8 "$RUNNER_TEMP/dashboard-tests.log"
+          cd app
+          go vet -mod=readonly ./...
+          go test -mod=readonly -count=1 -race ./...
       - name: Save only the synthetic illustrations
         if: success() || failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -209,7 +217,7 @@ jobs:
           if-no-files-found: error
           retention-days: 1
   windows:
-    if: github.event.before == 'a6d238c9d28820fc8c1e69ba427257e2445de27d'
+    if: github.event.before == 'fd9d454f398a0dbdcad3e0fc0f0a113eb1b59358'
     runs-on: windows-2025
     timeout-minutes: 18
     steps:
@@ -332,3 +340,57 @@ jobs:
         if: success() || failure()
         working-directory: app
         run: go test -count=1 -mod=readonly ./internal/host ./internal/launch ./internal/webui
+  public-check:
+    if: github.event.before == 'fd9d454f398a0dbdcad3e0fc0f0a113eb1b59358'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version: '1.26'
+          cache: false
+      - name: Run one unsaved desktop check against the published game address
+        run: |
+          set -eu
+          RUN=$(mktemp -d)
+          go build -C app -mod=readonly -o "$RUN/open-net-app" ./cmd/open-net-app
+          python3 -m pip install 'pillow==12.2.0'
+          DEBUG_PORT=9423
+          export ART_SYSTEM_BROWSER=1
+          . tools/art/browser-env.sh
+          HOME="$RUN" XDG_CONFIG_HOME="$RUN/.config" XDG_DATA_HOME="$RUN/.local/share" "$RUN/open-net-app" ui --no-open --url-file "$RUN/link" --profile-dir "$RUN/profile" >"$RUN/app.log" 2>&1 &
+          ap=$!
+          trap 'kill "$CH" "$ap" 2>/dev/null || true' EXIT
+          for i in {1..100}; do test ! -s "$RUN/link" || break; sleep .2; done
+          test -s "$RUN/link"
+          cat > verify.mjs <<'JS'
+          import {connect} from './tools/site_browser_cdp.mjs';
+          import {readFile} from 'node:fs/promises';
+          const c = await connect(9423);
+          let stage = 'setup';
+          try {
+            const link = (await readFile(process.argv[2],'utf8')).trim();
+            await c.call('Page.navigate',{url:link});
+            await c.waitFor("document.querySelector('#wizard')?.open && !document.querySelector('#wizard-next').disabled");
+            await c.evaluate("document.querySelector('#wizard-next').click()");
+            await c.waitFor("!document.querySelector('#wizard-server').hidden && !document.querySelector('#wizard-check').disabled");
+            stage = 'one game server check';
+            await c.evaluate("document.querySelector('#wizard-address').value='play.undecuple.com:36100';document.querySelector('#wizard-address').dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('#wizard-check').click()");
+            await c.waitFor("!document.querySelector('#wizard-check').disabled && document.querySelector('#wizard-check-result').textContent.includes('play.undecuple.com:36100') && !document.querySelector('#wizard-check-result').textContent.includes('Checking')");
+            const result = await c.evaluate("document.querySelector('#wizard-check-result').textContent");
+            if (!result.includes('Server answers')) {
+              console.log('Desktop returned no answer.', ['timeout','timed out','refused','resolve','address','port','not found','name lookup','unreachable'].filter(s=>result.toLowerCase().includes(s)));
+              process.exit(1);
+            }
+            console.log('The published game endpoint answered the desktop check.');
+            await c.close();
+            process.exit(0);
+          } catch {
+            console.log('Could not finish', stage);
+            process.exit(1);
+          }
+          JS
+          node verify.mjs "$RUN/link"

@@ -2247,7 +2247,7 @@
     text('game-letter', (Array.from(clean(game.name))[0] || '?').toUpperCase());
     const launcher = savedLauncher(game);
     text('game-play', launcher ? 'Play via RecompLauncher' : game.program ? 'Play' : 'Set the program');
-    text('game-launch-note', launcher ? 'Catalog ID ' + launcher.id + '. Check the server in the game. A running launcher may keep its previous settings.' : '');
+    text('game-launch-note', launcher ? 'Catalog ID ' + launcher.id + '. Check the server in the game. If it’s wrong, quit RecompLauncher completely and try again. Check saved Launch Options too.' : '');
     show('game-launch-note', !!launcher);
     const label = (game.program ? 'Play ' : 'Set the program for ') + clean(game.name) + (launcher ? ' via RecompLauncher' : '');
     if ($('game-play').getAttribute('aria-label') !== label) $('game-play').setAttribute('aria-label', label);

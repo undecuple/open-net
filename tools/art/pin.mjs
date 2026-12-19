@@ -18,7 +18,7 @@ const source = `(() => {
     if (Array.isArray(v) && k === 'rtt_ms') return v.map(x => typeof x === 'number' ? 18 : x);
     if (Array.isArray(v) && k === 'tags') return v.map(x => typeof x === 'string' && x ? 'abcd' : x);
     // The status API returns a number. The desktop represents 64-bit IDs as strings.
-    if (Array.isArray(v) && k === 'rooms') return v.map(r => {
+    if (Array.isArray(v) && (k === 'rooms' || k === 'room_list')) return v.map(r => {
       if (typeof r?.id === 'number') return fixed({...r, id: 1234567890123456});
       if (typeof r?.id === 'string') return fixed({...r, id: '1234567890123456'});
       return fixed(r);

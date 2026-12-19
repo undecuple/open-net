@@ -21,11 +21,11 @@ const idle = () => c.waitFor(`!document.querySelector('#refresh-state').disabled
 const settle = async () => { await c.evaluate(`document.activeElement && document.activeElement.blur()`); await new Promise(r => setTimeout(r, 400)); };
 const shot = async name => { await settle(); await c.evaluate(`window.scrollTo(0, 0)`); await c.screenshot(resolve(outDir, name + '.png')); console.log('wrote', name + '.png'); };
 // One area of the page, from the top of the first element to the bottom of the last, full width of the content column.
-const shotOf = async (name, first, last) => {
+const shotOf = async (name, first, last = first) => {
   await settle();
   const box = await c.evaluate(`(() => { const a = document.querySelector(${JSON.stringify(first)}).getBoundingClientRect(),
-    b = document.querySelector(${JSON.stringify(last)}).getBoundingClientRect(), y = window.scrollY;
-    return {x: Math.floor(Math.min(a.left, b.left)) - 16, y: Math.floor(a.top + y) - 16, width: Math.ceil(Math.max(a.right, b.right) - Math.min(a.left, b.left)) + 32, height: Math.ceil(b.bottom - a.top) + 32}; })()`);
+    b = document.querySelector(${JSON.stringify(last)}).getBoundingClientRect(), y = window.scrollY, pad = ${first === last ? 3 : 16};
+    return {x: Math.floor(Math.min(a.left, b.left)) - pad, y: Math.floor(a.top + y) - pad, width: Math.ceil(Math.max(a.right, b.right) - Math.min(a.left, b.left)) + 2 * pad, height: Math.ceil(b.bottom - a.top) + 2 * pad}; })()`);
   const r = await c.call('Page.captureScreenshot', {format: 'png', captureBeyondViewport: true, clip: {...box, scale: 1}});
   await writeFile(resolve(outDir, name + '.png'), Buffer.from(r.data, 'base64'));
   console.log('wrote', name + '.png');
@@ -49,7 +49,7 @@ await pinPage(c, 1280, 1100);
 await c.call('Page.enable'); await c.call('Page.navigate', {url: link});
 await c.waitFor(`document.querySelector('#wizard')?.open && !document.querySelector('#wizard-choice').hidden`);
 await idle();
-await shotOf('app-welcome', '#wizard', '#wizard');
+await shotOf('app-welcome', '#wizard');
 
 await fill('#wizard-mode', 'both');
 await click('#wizard-next');
@@ -98,7 +98,9 @@ for (let i = 0; i < 3; i++) {
 }
 await c.waitFor(`!document.querySelector('#watched-servers').hidden && !!document.querySelector('#watched-servers-list .watched-rooms li')`);
 await idle();
+await resize(1440, 1100);
 await shotOf('app-servers', '#watched-servers', '#servers-panel');
+await resize(1280, 1100);
 
 await page('servers');
 await c.evaluate(`[...document.querySelectorAll('#servers-list button')].find(b => b.textContent.includes('Bob test server')).click()`);
@@ -116,13 +118,13 @@ await shotTo('app-profile', '#page-profile .backup-grid');
 await page('home');
 await click('#home-projects');
 await c.waitFor(`document.querySelector('#projects-dialog').open`);
-await shotOf('app-projects', '#projects-dialog', '#projects-dialog');
+await shotOf('app-projects', '#projects-dialog');
 await click('#projects-rl');
 await c.waitFor(`document.querySelector('#rl-dialog').open`);
 await fill('#rl-catalog', 'open-net-demo');
 await fill('#rl-server', playAddr);
 await c.waitFor(`document.querySelector('#rl-launch').getAttribute('href') === 'recomplauncher://launch/open-net-demo'`);
-await shotOf('app-launcher', '#rl-dialog', '#rl-dialog');
+await shotOf('app-launcher', '#rl-dialog');
 await click('#rl-close');
 if (await c.evaluate(`document.querySelector('#projects-dialog').open`)) await click('#projects-close');
 
@@ -150,7 +152,11 @@ if (!await c.evaluate(`document.documentElement.scrollWidth <= innerWidth + 1 &&
   throw new Error('Game page does not fit the narrow window');
 }
 await shot('app-game-narrow');
-await resize(1280, 840);
+// Reopen Home without the transient confirmation from Check server.
+await resize(1280, 1000);
+await c.call('Page.reload');
+await c.waitFor(`document.querySelector('#nav-games button') && document.querySelector('#host-badge').textContent === 'Running'`);
+await idle();
 await page('home');
 await shot('app-overview');
 process.exit(0);

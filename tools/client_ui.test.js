@@ -2743,6 +2743,8 @@ test('save, edit and play a RecompLauncher game through the checked Play route, 
   assert.equal(saved.title_id, 'GAME01');
   assert.equal(saved.allow_shared, false);
   assert.equal($('game-play').textContent, 'Play via RecompLauncher');
+  assert.match($('game-launch-note').textContent, /quit RecompLauncher completely/i);
+  assert.match($('game-launch-note').textContent, /Launch Options/);
   await click('game-rl');
   assert.equal($('rl-launch').getAttribute('href'), 'recomplauncher://launch/catalog-id--edition');
   await click('rl-close');
