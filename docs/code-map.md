@@ -360,6 +360,7 @@ Commands run from the repository root. [BUILDING.md](../BUILDING.md) and [testin
 | Known vulnerabilities | `govulncheck` for root and `app/` | `ci.yml` job `govulncheck` |
 | Secrets in history | `gitleaks git` with `.gitleaks.toml` and two historical invalid grant fixtures in `.gitleaksignore` | `ci.yml` job `secrets` |
 | NAT scenarios (cone, symmetric, symmetric-norelay, samelan) | `sh lab/run.sh` | `ci.yml` job `nat-lab` |
+| [Two-player match worksheet](../lab/pilot.md) | `lab/pilot-runs.csv`, `tools/check_pilot.py` | `tools/test_check_pilot.py` checks synthetic records in the Python suite. Gameplay requires manual review. |
 | Static analysis | CodeQL for Go and workflow files | `codeql.yml` |
 | Release assembly | `scripts/check-release.sh --tag`, `go vet`, `go test -race -count=1 ./...` (root module), vet and race tests for `app/`, `cargo test --locked` for the window, `scripts/release-build.sh` | `release.yml` job `build` |
 | Window crate licences | `tools/third_party.py` on `cargo metadata --locked`; its own tests are `python3 -m unittest` (`tools/test_third_party.py`) | `release.yml` job `licences` |

@@ -82,6 +82,9 @@ A loopback pass covers the listed client paths. For a port, continue with the
 [NAT lab](../lab/README.md). Record the direct and relay outcomes separately. A title claim needs
 [build and mode evidence](title-requests.md#what-to-send).
 
+For two people testing an actual game, the [match worksheet](../lab/pilot.md) records direct and automatic
+relay attempts separately. Its offline checks cover reported values only.
+
 ## Room delivery ordering
 
 Run the server suite, including its deterministic room-output checks:
