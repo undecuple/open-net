@@ -120,10 +120,12 @@ def assess(rows):
                          if row["redacted_evidence"])
     combinations = set()
     counts = {route: Counter() for route in ROUTES}
+    manual = Counter()
     details = []
     for case, row in rows.items():
         route, status = row["expected_route"], row["status"]
         if route not in ROUTES:
+            manual[status] += 1
             note = "Separate manual review"
         else:
             group = counts[route]
@@ -148,9 +150,16 @@ def assess(rows):
         for group in counts.values()
     )
     message = "Ready for human review" if ready else "Evidence incomplete or mixed"
-    lines = [f"# Direct and fallback matches — {message}", "",
-             "| Route | Attempted | Met criteria | Failed | Blocked | Unrun |",
-             "|---|---:|---:|---:|---:|---:|"]
+    lines = []
+    if manual["fail"]:
+        if ready:
+            message = "Route criteria met"
+        lines.extend(["**STOP — A manual check failed. Halt the affected trial and withhold its claims.**", ""])
+    lines.extend([f"# Direct and fallback matches — {message}", "",
+                  f"Manual checks recorded separately — {manual['fail']} failed, {manual['blocked']} blocked, "
+                  f"{manual['unrun']} unrun, {manual['pass']} marked pass.", "",
+                  "| Route | Attempted | Met criteria | Failed | Blocked | Unrun |",
+                  "|---|---:|---:|---:|---:|---:|"])
     for route, group in counts.items():
         lines.append(f"| {ROUTES[route]} | {group['pass'] + group['fail']} | {group['met']} | "
                      f"{group['fail']} | {group['blocked']} | {group['unrun']} |")
@@ -164,7 +173,8 @@ def assess(rows):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("worksheet", type=Path)
-    parser.add_argument("--require-ready", action="store_true", help="exit 1 for incomplete or mixed results")
+    parser.add_argument("--require-ready", action="store_true",
+                        help="exit 1 for incomplete or mixed direct and fallback results")
     args = parser.parse_args(argv)
     try:
         report, ready = assess(read_sheet(args.worksheet))
