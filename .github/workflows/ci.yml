@@ -257,7 +257,7 @@ jobs:
         if: runner.os == 'Linux'
         run: xvfb-run -a sh scripts/test-shell-window.sh "$RUNNER_TEMP/shell-test"
 
-  # Check the complete window lockfile against current RustSec advisories.
+  # Check the complete window lockfile against RustSec and reject yanked registry versions.
   # Keep audit binaries and configuration outside the pull request checkout.
   cargo-audit:
     runs-on: ubuntu-latest
@@ -278,7 +278,16 @@ jobs:
           tar -xzf audit.tgz "$archive/cargo-audit"
           git clone --quiet --depth=1 https://github.com/RustSec/advisory-db.git rustsec-db
           git -C rustsec-db rev-parse HEAD
-          "./$archive/cargo-audit" audit --db rustsec-db --no-fetch --no-yanked --file "$GITHUB_WORKSPACE/app/shell/Cargo.lock"
+          # cargo-audit reads the local registry index for withdrawals. Without
+          # the index it can skip those checks even with --deny yanked.
+          shell_dir="$GITHUB_WORKSPACE/app/shell"
+          cargo fetch --locked --manifest-path "$shell_dir/Cargo.toml" --target x86_64-unknown-linux-gnu
+          set -o pipefail
+          "./$archive/cargo-audit" audit --db rustsec-db --no-fetch --deny yanked --file "$shell_dir/Cargo.lock" 2>&1 | tee audit.log
+          if grep -q '^error:' audit.log; then
+            echo "::error::cargo-audit reported an incomplete check"
+            exit 1
+          fi
 
   # Known vulnerabilities (Go vulnerability database) in the code that is built and in the standard library it is
   # built with. Runs on a current Go so a fixed standard library is the one that is checked.
