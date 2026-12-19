@@ -336,6 +336,7 @@ Commands run from the repository root. [BUILDING.md](../BUILDING.md) and [testin
 | --- | --- | --- |
 | Server format, vet, unit and loopback tests | `gofmt -l server`, `go vet ./...`, `go test -race -json ./...` through `tools/check_conformance.py` (the tests passed as `--require` in `ci.yml`) | `ci.yml` job `test`, Linux |
 | Server tests without race | `go test -v ./...` | `ci.yml` job `test`, Windows |
+| Room chat example | `TestCClientRoomChat` in `server/client_room_chat_test.go` builds `client/examples/pair/room_chat.c` in strict C11 mode and checks a two-process exchange on loopback | Required by `ci.yml` job `test`, Linux |
 | C client (`test_psnr.c`, `test_stream.c`, `test_auth.c`, `test_connect_wait.c`, `test_call_deadline.c`, `test_queue_bounds.c`, `test_relay_pair.c`, `test_relay_wrap.c`, `test_call.c`, `test_env.c`, `minimal.c`) | Go tests in `server/` (`client_test.go`, `rtt_client_test.go`, `client_stream_test.go`, `client_auth_test.go`, `client_connect_wait_test.go`, `client_relay_pair_test.go`, `client_relay_wrap_test.go`, `client_call_test.go`, `client_env_test.go`, `client_call_deadline_test.go`) compile and run them; skipped without `cc`, `gcc` or `clang` | Linux CI inside `go test`; also `python3 tools/loopback.py` (`TestCClient` plus four app tests) |
 | C client on MSVC | compile and link of `psnr.c`, `minimal.c`, `psnr_app.c`, `app_trophy.c`; not run | `ci.yml` job `test`, Windows |
 | Python client | `python3 -m unittest discover -s client/python -v`; skips without `PSNR_SERVER` or Go | `ci.yml` job `test` |

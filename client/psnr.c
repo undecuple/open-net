@@ -4,6 +4,11 @@
  * reads whatever has arrived, cuts complete frames into a FIFO, and hands
  * them out one at a time.
  */
+/* glibc hides the interface flags used by psnr_discover in strict C mode.
+ * Request them here, before any header, without changing the public header. */
+#if defined(__linux__) && !defined(_DEFAULT_SOURCE)
+#  define _DEFAULT_SOURCE 1
+#endif
 #include "psnr.h"
 
 #include <stdio.h>
