@@ -7,9 +7,12 @@ address, the same as on real PSN P2P.
 
 ## What to know before you run it
 
-- **The game protocol has no authentication.** Anyone who can reach TCP 36100 can join, and can claim
-  any online ID. Run it for people you'd let onto your network: a LAN, a
-  tailnet, or friends.
+- **Game identity is unverified by default.** HELLO alone lets players choose a name. Keep the game
+  port on a trusted network. A host with a separate issuer can require [sign-in passes](docs/running.md#flags)
+  with `-require-pass connect` for play and `-require-pass relay` for relay use, or `connect,relay` for both.
+  open-net supplies no login service. The separate [xlive listener](docs/xlive.md#safety) has no pass check.
+- **Traffic is unencrypted.** A pass, invitation, compatibility key or peer key does not secure the transport.
+  Use a trusted private network for game traffic. Keep passes and room codes out of screenshots and logs.
 - **The status page** is off by default. It shows public-room members and leaderboard leaders.
   Keep it on `127.0.0.1:36101`. Current source requires a token for a non-loopback bind, including
   inside a bridged container. Use a private connection or TLS proxy to protect the token in transit.
@@ -26,8 +29,9 @@ address, the same as on real PSN P2P.
   than the status page shows, and `GET /admin/v1/bans` returns the banned addresses and sign-in IDs. Guard it like a
   password and do not share it with someone you would not show those addresses to
   ([docs/admin-api.md](docs/admin-api.md#what-an-operator-can-see)).
-- **What the game server stores on disk:** the log if you set `-log-file`; a ban file of banned addresses and sign-in
-  IDs, with their expiry, if you set `-admin-ban-file`; and a small runtime pidfile about the process (its ID, program path and listen
+- **Server storage.** Protect the optional log (`-log-file`), ban list with expiry (`-admin-ban-file`)
+  and persistent leaderboard (`-db file:PATH`), including backups. Scores can include online IDs, comments
+  and timestamps. The server also writes a small runtime pidfile about the process (its ID, program path and listen
   address, and on Linux its start time) in the per-user runtime directory, or a private folder under the temporary
   directory when there is none. See [runtime metadata](docs/running.md#stopping-and-replacing). The optional desktop
   [profile framework](docs/app-framework.md) separately stores a private signing seed, local trophy reports and
@@ -38,7 +42,7 @@ address, the same as on real PSN P2P.
   accepted only from the app's own loopback origin. When `open-net-window` started the app, every action also needs a
   window key that only that window holds, so a copied token cannot start a program; an app started in a browser keeps
   the token-only rules. Details: [docs/client-ui.md](docs/client-ui.md#window-key).
-- **Players behind one address share names.** Players who connect from the same public address (carrier-grade NAT, a
+- **Names on shared networks.** Under default sign-in settings, players who connect from the same public address (carrier-grade NAT, a
   household NAT, or a TCP proxy used without `-proxy-protocol`) can take over each other's online IDs: a HELLO with a name
   another connection holds from that address makes the server close the old connection and accept the new one
   ([docs/api.md](docs/api.md), HELLO). Behind such a proxy, `-max-conns-per-addr` counts every player together, so the
@@ -57,7 +61,7 @@ See [docs/running.md](docs/running.md) for the flags.
   bound relay bytes or protect a saturated network link; see [UDP guardrails](docs/udp-guardrails.md). A relay
   stream (TCP) is closed after `-relay-idle` seconds (default 600) with no bytes either way, and a write that a peer does
   not read is dropped after 30 seconds. Relay bytes are capped by `-relay-rate` (each stream direction and each player's
-  relayed datagrams, 1 MiB/s by default) and `-relay-rate-total` (the whole relay, off by default).
+  relayed datagrams, 1 MiB/s by default), `-relay-rate-room` (per room) and `-relay-rate-total` (the whole relay). The last two limits default to off.
 - `-http-token` protects the status page, `/api/stats`, `/metrics` (with `-metrics`) and `/healthz`. Only `-public-rooms` enables `/api/rooms` and that feed is public.
 - A UDP probe or relayed datagram must come from the player's TCP address, so a stolen token or a forged source can't
   point other players' traffic at a third party. It can't stop someone who sends from the player's own address, and it

@@ -3,6 +3,10 @@
 The index searches the five public C headers, headings in `docs/` and its immediate subfolders,
 and the validated feature list. The HTML works offline, including when opened from a file manager.
 
+For development, use the local catalog built from the same checkout as the headers. Published links
+point to `main`. The version label alone can span several commits. Check the
+[build comparison](README.md#which-build-to-use) and query GET_CAPS for optional protocol features.
+
 ## Browse by topic
 
 Choose **Guide topic** to see one entry per guide in a task, then type to search its section headings.

@@ -20,10 +20,10 @@ next to the recompiled game, with one of the two paths below. Nothing on this pa
 | The C client: one file, no dependencies, no threads | `client-c` in [Client](../features.md#client) | available |
 | Rooms, joined by an 8-character invite code | `rooms-basic`, `rooms-codes` in [Rooms and matchmaking](../features.md#rooms-and-matchmaking) | available |
 | UDP hole punching, and a relay when punching fails and the server runs with `-relay` | `net-punch`, `net-relay` in [Network](../features.md#network) | available |
-| Two players in a few calls: a room code, punching with relay fallback, a build check | [The pair kit](../pair-kit.md) | no feature row; its tests are listed in the [code map](../code-map.md#c-and-python-clients-client) |
-| Delay-based input lockstep for a deterministic game, with a desync report | [The lockstep kit](../lockstep-kit.md) | no feature row; delay mode only, rollback is declared, not implemented ([Limits](../lockstep-kit.md#limits)) |
-| Up to 8 players, unreliable datagrams to one member or all | [The room kit](../room-kit.md) | no feature row; see the [code map](../code-map.md#c-and-python-clients-client) |
-| A local server with no settings for testing a game twice on one PC | [The development server](../dev-server.md) | no feature row; `open-net dev` |
+| Two players in a few calls: a room code, punching with relay fallback, a build check | [The pair kit](../pair-kit.md) | [`client-pair`](../features.md#client) · source after v0.17.0 |
+| Delay-based input lockstep for a deterministic game, with a desync report | [The lockstep kit](../lockstep-kit.md) | [`client-lockstep`](../features.md#client) · delay mode only |
+| Up to 8 players, unreliable datagrams to one member or all | [The room kit](../room-kit.md) | [`client-room`](../features.md#client) · source after v0.17.0 |
+| A local server with no settings for testing a game twice on one PC | [The development server](../dev-server.md) | [`dev-local`](../features.md#testing-and-ci) · source after v0.17.0 |
 
 **The kit to use:**
 
@@ -42,10 +42,12 @@ page lists what it had to pin down to make a recompiled game deterministic, and 
 [Playing online](https://github.com/undecuple/OnlineShao/blob/517075061aac2d0c8b05c03d815fa3bdf903eed6/docs/PLAYING-ONLINE.md)
 page calls online play an early test.
 
-## Five steps to two players in a room (kits)
+## Five steps to two players in a room
 
-1. **Start a development server.** Run `open-net dev` (a [release](https://github.com/undecuple/open-net/releases), or
-   `go run . dev` in `server/` of a checkout) and leave it running. It listens on `127.0.0.1:36100` with the relay and the
+Keep the server running in its own terminal. Use separate terminals for the host and guest. In the guest terminal, set `ROOM_CODE` to the code printed by the current host before joining.
+
+1. **Start a development server.** From a [current checkout](../README.md#which-build-to-use), run
+   `go run ./server dev` at the repository root and leave it running. It listens on `127.0.0.1:36100` with the relay and the
    status page on, and accepts the `DEVL` development titles ([The development server](../dev-server.md#two-minute-start)).
 2. **Try the kit without the game.** From the repository root, build the pair kit's example and run it twice
    ([A minimal use](../pair-kit.md#a-minimal-use), [`pair_chat.c`](../../client/examples/pair/pair_chat.c); POSIX only). For
@@ -56,7 +58,7 @@ page calls online play an early test.
    cc -std=gnu11 -Wall -Wextra -Iclient client/examples/pair/pair_chat.c client/psnr.c client/psnr_peer.c \
       client/psnr_pair.c -o pair_chat
    PSNR_SERVER=127.0.0.1:36100 PSNR_TITLE=DEVL00001_00 ./pair_chat host        # prints an invite code
-   PSNR_SERVER=127.0.0.1:36100 PSNR_TITLE=DEVL00001_00 ./pair_chat join <room code>
+   PSNR_SERVER=127.0.0.1:36100 PSNR_TITLE=DEVL00001_00 ./pair_chat join "$ROOM_CODE"
    ```
 
 3. **Add the kit to the port's build.** Compile `psnr.c`, `psnr_peer.c` and `psnr_pair.c` (and `psnr_lockstep.c`, or
@@ -75,7 +77,7 @@ page calls online play an early test.
 
    ```sh
    PSNR_SERVER=127.0.0.1:36100 PSNR_TITLE=DEVL00001_00 ./your-port
-   PSNR_SERVER=127.0.0.1:36100 PSNR_TITLE=DEVL00001_00 PSNR_ROOM=<room code> ./your-port
+   PSNR_SERVER=127.0.0.1:36100 PSNR_TITLE=DEVL00001_00 PSNR_ROOM="$ROOM_CODE" ./your-port
    ```
 
    The status page at `http://127.0.0.1:36101/` shows the two players; the kit's room is invite-only, so it is counted but

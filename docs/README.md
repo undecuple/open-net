@@ -11,6 +11,19 @@
 
 [Project overview](../README.md) · [Glossary](sdk-guide.md#18-glossary) · [Feature status](features.md) · [Search offline](docs-index.md)
 
+## Which build to use
+
+| You have | What you can rely on |
+|---|---|
+| [v0.17.0 packages](renamed.md#what-does-not-change) | Use that tag’s executable names, installer and checksums. It predates the rename, session kits, `dev` command and library wizard. |
+| [main](https://github.com/undecuple/open-net/tree/main) | Current source names, the pair, room and lockstep kits, `open-net dev`, Matching2 member updates and lookups, the optional xlive listener and a per-room relay budget. |
+| [nightly](https://github.com/undecuple/open-net/tree/nightly) | Development builds also include online invites, filtered room search, latest scores, room IDs in lookups, `netem`, the searchable desktop library, launcher handoff and an optional RmlUi room menu. Build the server and clients from the same checkout for these examples. |
+| A design note | Check [feature status](features.md) and [title evidence](title-requests.md#what-tested-means) before planning an integration. Shared discovery across hosts is a [proposal](hubs.md). |
+
+For a network feature, ask the server with [GET_CAPS](protocol.md#63-get_caps-0x04) after sign-in.
+A source build can report the last release number while offering more capabilities. A host can also
+disable a feature for a title. Record the commit, adapter, title, game build and mode with test results.
+
 ## Play and connect
 
 - [Desktop app](client-ui.md) covers setup, saved games, invitations and the connection doctor.
@@ -42,7 +55,7 @@ See [deployment examples](../deploy/README.md) and the [Caddy example](../deploy
 - [Client quick start](sdk.md) gets the C or Python client running.
 - [SDK guide](sdk-guide.md) walks through the client API and examples.
 - [Pair kit](pair-kit.md) connects two players.
-- [Room kit](room-kit.md) tracks membership and room events.
+- [Room kit](room-kit.md) tracks membership and room events. Add the optional [RmlUi menu](../client/overlay/README.md) for controller input.
 - [Lockstep kit](lockstep-kit.md) exchanges synchronized inputs for deterministic games.
 - [Side service](side-service.md) keeps a game's existing server in the loop.
 - [xlive listener](xlive.md) describes the supported subset of Xbox 360 sessions.

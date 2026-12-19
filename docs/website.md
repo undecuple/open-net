@@ -1,8 +1,12 @@
 # Project website and terminal view
 
-The [project website](https://undecuple.github.io/open-net/) presents the same features, settings, installation guidance and
-documentation links as this repository. It works as a normal document without JavaScript. Phones start in that plain
-view; choose **terminal view** to use the menu and command line. **plain view** returns to the document at any time.
+The [project website](https://undecuple.github.io/open-net/) presents the feature list, settings,
+installation guidance and docs from the deployed revision. The [Pages workflow](../.github/workflows/pages.yml)
+runs on `site/` changes pushed to `main` or by manual dispatch. Deployment requires `PAGES_ENABLED=true`.
+For `nightly` work, use the [guides in your checkout](README.md#which-build-to-use) and the local index.
+
+The plain document works without JavaScript. Phones start in this view. Choose **terminal view** to use
+the menu and command line, or **plain view** to return.
 
 ## Numbered output
 
@@ -39,7 +43,7 @@ on the repository's files. The price: changing a header in `client/`, a heading 
 
 `tools/site.py` generates `site/index.html`, `site/action.html`, `site/discuss.html`, `site/data.json`, the footer's Discord badge, `site/discord-badge.svg`
 (drawn from the dark palette; the invite address is `DISCORD_URL` in the script), and the [docs search](#docs-search) in `site/docs/`. Edit their repository sources, then regenerate;
-`site/style.css`, `site/terminal.js`, `site/action.js`, `site/discuss.js`, `site/nav.js` and `site/favicon.svg` are maintained directly. Each page loads its own script, with no dependencies;
+`site/style.css`, `site/terminal.js`, `site/action.js`, `site/discuss.js`, and `site/nav.js` are maintained directly. The generator also writes `site/favicon.svg`. Each page loads its own script, with no dependencies;
 `action.html`, `discuss.html` and `docs/index.html` also load the shared `nav.js`. Data comes only from the same origin. The one outside
 script is the giscus embed on the discussion page, which `discuss.js` loads only after the visitor presses
 **Load the discussion**.

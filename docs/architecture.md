@@ -11,7 +11,7 @@ session discovery only. The [hub proposal](hubs.md) describes how independent co
 - [The parts](#the-parts)
 - [Planned title-profile-specific Medius frontend](#planned-title-profile-specific-medius-frontend)
   - [Logical sessions across service sockets](#logical-sessions-across-service-sockets)
-- [Why the server doesn't carry game traffic](#why-the-server-doesnt-carry-game-traffic)
+- [Direct and relayed game traffic](#direct-and-relayed-game-traffic)
   - [A relayed connection](#a-relayed-connection)
 - [Why rooms and leaderboards first](#why-rooms-and-leaderboards-first)
   - [Rooms today](#rooms-today)
@@ -38,8 +38,8 @@ flowchart LR
   sa <-. "UDP, peer to peer" .-> sb
 ```
 
-In the psnr path, rooms, leaderboards and the address hand-out go through the server over TCP. Game traffic goes peer to
-peer over UDP, and through the server's relay only when two players cannot reach each other directly (`-relay`).
+The diagram shows a direct connection. The server handles rooms, leaderboards and peer addresses over TCP.
+The port owns the gameplay protocol. A host can also enable [relayed streams and datagrams](#a-relayed-connection).
 
 Behind a reverse proxy (optional, off by default; see [running.md](running.md#behind-a-reverse-proxy)), the game's TCP connection passes through
 the proxy, which tells the server the player's real address with PROXY protocol. UDP is published straight to the server:
@@ -110,23 +110,22 @@ Medius worlds, parties and memberships are not assumed to be equivalent to psnr 
 relay or a DME data path is promised: the required data plane and its authorization must first be established for the
 profile. The [Medius scope and profile](medius-scope.md) separates source observations from assumptions and unknowns.
 
-## Why the server doesn't carry game traffic
+## Direct and relayed game traffic
 
-The psnr path follows xlive's model: the relay handles discovery, and the game traffic
-itself goes peer to peer.
+With the main protocol a member learns peer addresses and advertised ports through the room.
+A port can use its own sockets or start with the [pair kit](pair-kit.md) for two players or the
+[room kit](room-kit.md) for up to eight. The [lockstep kit](lockstep-kit.md) adds input synchronization
+for two deterministic simulations. The xlive listener is separate and handles session discovery only.
 
-- Each room member entry carries the peer's address as the server sees it,
-  plus the P2P port the peer announced in HELLO.
-- The title's signaling layer connects to that address directly over
-  `sys_net` sockets.
+A UDP probe tells the server the observed endpoint. Both players try to establish a direct path from
+their game sockets. A probe alone cannot tell whether the other player can reach that endpoint. NATs
+that choose a different mapping per destination can prevent a direct connection.
 
-A relay for game traffic adds a hop of latency to every packet, and it needs a server large enough to carry all of it. So the server
-relays only when asked to (`-relay`) and only for players who cannot reach each other any other way.
-
-The cost is NAT. Players behind routers first try to reach each other directly: each sends UDP PROBEs to the server so it learns the router's public
-address and port, then both sides send PUNCH packets to open their routers (see "UDP" in [api.md](api.md)). A player behind a router that picks a new
-port for every destination (symmetric NAT) cannot be reached that way. With `-relay` the server then carries that player's traffic; without it
-the players need port forwarding or a shared VPN (Tailscale works).
+With `-relay` enabled the server can forward UDP datagrams and TCP streams for eligible peers in the
+same room. A port must implement that path. `-relay-force` directs streams through the relay for testing.
+Budget for the extra hop and bandwidth, including [per-room and aggregate limits](running.md#flags).
+Without a usable direct path or relay, players need a different network arrangement such as a shared VPN.
+See [connection evidence](connecting.md) for what has been tested.
 
 ### A relayed connection
 

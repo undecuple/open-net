@@ -8,6 +8,10 @@ The main game protocol offers rooms, matchmaking, leaderboards and optional rela
 
 The desktop app can [save and check individual servers](servers.md). Operators can choose to publish a public room feed. The app has no federated directory. No title gains cross-play just because two versions are listed together.
 
+For an existing community, [add a server](servers.md) using the game address the operator provides.
+The optional `/api/rooms` feed publishes public-room member names. A proposal for shared listings should
+let operators choose what gets redistributed and let players see which host supplied each listing.
+
 ## How a shared browser could work
 
 1. **Pick a home.** A new player could start at the project hub at [play.undecuple.com](https://play.undecuple.com/), choose a community hub or add a server by address. “Project hub” identifies a service run by the open-net maintainers. It carries no console-vendor affiliation.

@@ -131,7 +131,7 @@ Who owns what:
 
 ## Connecting
 
-**Settings.** The C client reads no environment variables and no files: the adapter passes everything to
+**Settings.** The low-level connection call takes explicit values. The adapter may use the environment helpers before calling
 `psnr_connect_timeout`. Read the settings once, at startup, before the game asks to go online.
 
 - **Server.** Read `PSNR_SERVER` as `host[:port]`, with port 36100 when none is given. That is the form
@@ -141,7 +141,9 @@ Who owns what:
   from 1 to 9007199254740991, only from a join link). Read them with `psnr_env_title` and `psnr_env_room64` (a
   `uint64_t`; `psnr_env_room` stops at 4294967295 and refuses real rooms): connect with the title, join the room after
   the setup below, and stay in the lobby quietly when the room is unset, invalid or gone. `adapter.c` does this; the
-  [SDK guide](sdk-guide.md#started-by-the-desktop-app) has the rules.
+  [SDK guide](sdk-guide.md#started-by-the-desktop-app) has the rules. For a player-entered invite code,
+  use `psnr_pair_parse_room` or `psnr_room_parse_text` in the corresponding kit. The numeric room helper
+  does not decode invitation codes.
 - **Name.** The desktop app's line also sets `PS3_NET_ONLINE=1` and `PS3_NP_ONLINE_ID=name`. Those are the names
   ps3recomp's bridge reads. If you want that line to work unchanged, read the name from `PS3_NP_ONLINE_ID`; otherwise use
   your port's own setting. Never fall back to the OS user name: it can be the player's real name. For a name the player
@@ -182,16 +184,20 @@ Most lobby APIs have the same few operations. The C client has no request builde
 | Game operation | Request | Success reply | Read it with | Notes |
 |---|---|---|---|---|
 | Create a room | `PSNR_CREATE_ROOM` | ROOM_JOINED | `psnr_room_joined_parse` | The creator is the owner. External, internal and member data are opaque blobs of at most 4096 bytes each. |
-| Search rooms | `PSNR_SEARCH_ROOMS` | ROOM_LIST | `psnr_room_list_parse`, `psnr_room_next` | Lists open rooms of the title, oldest first: not full, not invite-only, same compatibility key. One reply holds what fits; ask again with `start` = rooms read so far while fewer than `total` and the last page was not empty. No server-side filters: filter on external data and flags yourself. |
+| Search rooms | `PSNR_SEARCH_ROOMS` | ROOM_LIST | `psnr_room_list_parse`, `psnr_room_next` | Lists open rooms of the title, oldest first: not full, not invite-only, same compatibility key. One reply holds what fits; ask again with `start` = rooms read so far while fewer than `total` and the last page was not empty. Bit 12 enables a server-side flags mask. Inspect external blobs locally. |
 | Join a room | `PSNR_JOIN_ROOM` | ROOM_JOINED | `psnr_room_joined_parse`, `psnr_member_next` | The room can fill or close between search and join. Joining a room you are in returns it again. |
 | Leave a room | `PSNR_LEAVE_ROOM` | OK | | The room closes when the last member leaves or disconnects. |
 | Set room data or flags | `PSNR_SET_ROOM_DATA` | OK | | Owner only. `which` 0 external, 1 internal, 2 flags (4 bytes). Others get ROOM_DATA. |
 | Send a room message | `PSNR_ROOM_MESSAGE` | OK | | `to` 0 is every member but the sender. Others get ROOM_MSG. |
 | Kick a member | `PSNR_KICK_MEMBER` | OK | | Owner only. The kicked member gets KICKED and can join again. |
 | Invite code | `PSNR_SET_ROOM_ACCESS`, `PSNR_JOIN_BY_CODE`, `PSNR_GET_ROOM_ACCESS` | ROOM_ACCESS, ROOM_JOINED | | An invite-only room is left out of searches. |
-| Record a score | `PSNR_RECORD_SCORE` | SCORE_RECORDED | `psnr_get32` (the rank) | The first record on a board sets its order; send the order the game expects. |
+| Update your member data | `PSNR_SET_MEMBER_DATA` | OK | `psnr_member_data_parse` on other clients | Bit 10. Only the caller’s record changes. |
+| Look up external room data | `PSNR_GET_ROOMS_EXTERNAL` | ROOMS_EXTERNAL | `psnr_rooms_external_parse`, `psnr_room_external_next` | Bit 10. Up to 20 ids per request, subject to visibility. |
+| Look up visible users | `PSNR_GET_USERS` | USERS | `psnr_users_parse` or `psnr_users_room_parse` | Bit 10. Up to 20 names. Bit 14 allows the optional room id. |
+| Invite an online player | `PSNR_SEND_INVITE` | OK | `psnr_invite_parse` at the recipient | Bit 11. The recipient must opt in. OK does not confirm delivery. |
+| Record a score | `PSNR_RECORD_SCORE` | SCORE_RECORDED | `psnr_score_recorded_parse` | The first record sets direction. Orders 0 and 1 keep the best result. With bit 13 use 2 and 3 respectively for latest on each write. |
 | Read rankings | `PSNR_GET_RANKING`, `PSNR_GET_RANKING_BY_ID` | RANKING | `psnr_ranking_parse`, `psnr_rank_next` | `start` is a 1-based rank; at most 100 rows or ids. |
-| Room events | pushes MEMBER_JOINED, MEMBER_LEFT, ROOM_DATA, ROOM_MSG, KICKED | | `psnr_member_parse` for MEMBER_JOINED (after the 8-byte room id); the rest by hand | `req` is 0. MEMBER_LEFT carries the owner after the leave: it is the only place an owner change shows. |
+| Room events | pushes MEMBER_JOINED, MEMBER_LEFT, ROOM_DATA, ROOM_MSG, KICKED | | `psnr_member_joined_parse`, `psnr_member_left_parse`, `psnr_room_data_parse`, `psnr_room_msg_parse`, `psnr_kicked_parse` | `req` is 0. MEMBER_LEFT carries the owner after the leave: it is the only place an owner change shows. |
 
 Things to keep straight:
 
@@ -200,10 +206,11 @@ Things to keep straight:
   first anyway, so you can tell an ERROR from a damaged reply.
 - A push can arrive before the reply it races with. Apply it to your room state anyway; [the SDK guide](sdk-guide.md#7-server-pushes-and-how-a-client-reads-them)
   has a state struct that follows the pushes.
-- There is no owner-change push, no change of your own member data after joining, no search filter and no room state
-  without joining. A lobby API that has these needs an answer of its own, or must not claim them.
-- `psnr_util.h` in the same folder has a builder for every request above. It uses `psnr_call`, which is right for
-  tools and tests; in an adapter, build the same body and send it with `psnr_send`.
+- Follow ownership through MEMBER_LEFT. A lookup by id does not return the full roster or internal data.
+- Check [the capability table](protocol.md#63-get_caps-0x04) after authentication. Older servers may ignore
+  optional trailing fields. Decode the shorter layout unless both sides agreed to an extension.
+- The [SDK examples](sdk-guide.md) use blocking calls in tools and tests. For an adapter, build the same
+  payloads and use `psnr_send` with a pending request map so the game loop stays responsive.
 
 For a PS3 title, [Mapping the NP calls](integrating.md#mapping-the-np-calls) gives the same mapping by NP API family and
 lists what is [not covered](integrating.md#not-covered).

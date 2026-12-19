@@ -357,13 +357,13 @@ These are modelled on sceNpMatching2 rooms.
 - **ROOM_MESSAGE:** `to` is a member id, or 0 for every member except the
   sender. A `to` that is not in the room, or is the sender, gets OK and delivers nothing.
 - **KICK_MEMBER:** only the owner may call it.
-- **SEARCH_ROOMS:** lists rooms of the caller's title that are not full,
+- **SEARCH_ROOMS:** lists public rooms of the caller’s title and compatibility key with space,
   oldest first. `start` is a 0-based offset into that list. With GET_CAPS bit 12 the request may end with `flag_mask u32` and
   `flag_value u32` (8 bytes exactly): only rooms whose `flags` AND mask equal value are listed, and `start`, `max` and `total`
   count those. The server does not know what a flag means; a title picks the bits (for example, a bit it sets for a closed or a
   hidden room, left out with a mask of that bit and a value of 0). A value with a bit outside the mask is ERROR 1.
 - **Invite-only rooms (0.4 on):** the owner calls SET_ROOM_ACCESS with mode 1; the room gets an 8-character code, is left out of
-  SEARCH_ROOMS and the status page, and cannot be joined by room ID (error 2) except by a member who is already in it. Mode 0 lists it
+  SEARCH_ROOMS and the status page, and cannot be joined by room ID (error 2) except by an existing member or the recipient of an unused [invite grant](#invites). Mode 0 lists it
   again and the code stops working; the code also ends with the room. The code uses the symbols
   `0123456789ABCDEFGHJKMNPQRSTVWXYZ` (40 bits from `crypto/rand`, no I, L, O or U) and is sent as 8 bytes; the server reads it
   case-insensitively and takes `O` as 0 and `I` or `L` as 1. Any member may read it with GET_ROOM_ACCESS, so anyone in the room can
@@ -393,7 +393,7 @@ These are modelled on sceNpMatching2 rooms.
 | 0x97 | ROOM_ACCESS | `mode u8` `code [8]` (NUL bytes unless mode is 1) |
 | 0x91 | ROOM_LIST | `total u16` `count u16`, then `count` × (`room_id u64` `owner online_id [16]` `cur u8` `max u8` `flags u32` `external blob`) |
 | 0x98 | ROOMS_EXTERNAL | `count u8`, then per requested id, in order: `room_id u64` `found u8` and, when `found` is 1, `owner online_id [16]` `cur u8` `max u8` `flags u32` `external blob` |
-| 0x99 | USERS | per requested name, in order, with no count: `online_id [16]` `online u8` `in_room_count u8` |
+| 0x99 | USERS | per requested name, in order, with no count: `online_id [16]` `online u8` `in_room_count u8`, then `room_id u64` if requested with bit 14 |
 
 **Pushes.** These go to every member except the one who acted, unless noted. Two exceptions: a ROOM_MSG with `to` set goes to that member only, and the owner who kicks a member is told by MEMBER_LEFT, like the rest.
 
@@ -441,7 +441,11 @@ A server from before them answers ERROR 1.
   and `online` is 1 exactly when it is not 0. Everything else is `online` 0, `in_room_count` 0: a player of another
   title, a player who is only a member of rooms the caller is not in (member names stay private) or who owns only
   invite-only, full or differently keyed rooms, a player connected and in no room, and a name nobody uses. These cannot be
-  told apart. Names compare without regard to case, as in HELLO. The reply has no user id, address or room id.
+  told apart. Names compare without regard to case, as in HELLO. The default reply has no user id, address or room id.
+  With GET_CAPS bit 14 the request may end with one more byte (exactly one after the names) whose bit 0 is set: each entry is
+  then 26 bytes, the 18 above and `room_id u64`, the lowest id of the rooms behind `in_room_count`, 0 when none. It is a room
+  the caller shares with the player or one SEARCH_ROOMS lists to it, so a friends search can JOIN_ROOM it. A server from before
+  the bit ignores the byte and answers 18-byte entries.
 
 ### Invites
 
@@ -459,7 +463,7 @@ before it answers ERROR 1. The full rules are in [protocol.md](protocol.md#77-in
 - **Invite-only rooms:** an invite that names one lets the player JOIN_ROOM it once within 10 minutes without the code.
   The other join checks still apply. A room holds at most 32 open grants (ERROR 6 beyond that).
 - **Not stored:** an invite to a player who is not there is lost. No friends list, presence or block list goes with it.
-- **Clients (draft, with the carrier):** the C client has `psnr_send_invite` and `psnr_invite_parse` (`PSNR_SEND_INVITE`,
+- **Clients on nightly (bit 11).** the C client has `psnr_send_invite` and `psnr_invite_parse` (`PSNR_SEND_INVITE`,
   `PSNR_INVITE`, `PSNR_CAP_INVITES`, `PSNR_WANT_INVITE`, `PSNR_INVITE_SUBJECT_MAX`/`_BODY_MAX`/`_DATA_MAX`); the desktop app's Go
   client has `Conn.SendInvite(ctx, client.OutInvite{...})`, the `*Invite` push, `client.CapInvites` and `client.WantInvite`. Both
   check the limits before sending. Ask for the push with `want` bit 1 (`PSNR_WANT_NOTICE | PSNR_WANT_INVITE` for both pushes).
@@ -472,10 +476,6 @@ desyncs. A title that cares sends a compatibility key once per connection, after
 1 to 64 bytes of printable ASCII without the space (0x21 to 0x7E), for example a hex hash of the build id and the sorted
 mod ids; [integrating.md](integrating.md#compatibility-keys) says how to build it. The server compares it as bytes.
 
-  With GET_CAPS bit 14 the request may end with one more byte (exactly one after the names) whose bit 0 is set: each entry is
-  then 26 bytes, the 18 above and `room_id u64`, the lowest id of the rooms behind `in_room_count`, 0 when none. It is a room
-  the caller shares with the player or one SEARCH_ROOMS lists to it, so a friends search can JOIN_ROOM it. A server from before
-  the bit ignores the byte and answers 18-byte entries.
 - CREATE_ROOM: the room takes the creator's key (or none) for its whole life.
 - SEARCH_ROOMS: lists only rooms with the caller's key, and `total` counts only those. A player without a key sees only
   rooms without one, so modded and unmodded players never meet.
@@ -506,8 +506,8 @@ Game datagrams between players who connect directly never pass through the serve
 These are modelled on sceNpScore.
 
 - A board is keyed by (title, `board u32`).
-- Each player keeps their best score only, unless the board is written with order 2 or 3 (GET_CAPS bit 13): then each player's
-  latest score stands, a worse score replacing a better one.
+- Each player has one entry per board. Writes with `order` 0 or 1 keep the best result. With GET_CAPS bit 13,
+  a write with 2 or 3 replaces the entry and timestamp even if the result is equal or worse.
 - Ties go to whoever set the score first.
 
 | Type | Name | Request (after `req`) | Reply |
@@ -517,10 +517,9 @@ These are modelled on sceNpScore.
 | 0x22 | GET_RANKING_BY_ID | `board u32` `n u16` (≤ 100) `online_id [16] × n` | RANKING |
 
 **Details:**
-- **`order`:** 0 = higher is better, 1 = lower is better (lap times); any other value acts as 0. The
-  first RECORD_SCORE on a board sets it. On PSN this is server-side board
-  config that the title never sends, so the client passes the order it knows
-  from the title.
+- The first record sets the board direction. Higher wins for 0 or 2 and lower wins for 1 or 3.
+  Later writes choose best or latest independently without changing direction. Other values act as 0.
+  Servers without bit 13 also treat 2 and 3 as 0.
 - **GET_RANKING `start`:** a 1-based rank; 0 is ERROR 1. A `start` past the end, or a `count` of 0, gets zero rows, not an error.
 - **Names on a board** are matched exactly, capital letters included, although HELLO compares names case-insensitively.
 - **GET_RANKING_BY_ID** returns one row per requested id, in request order.

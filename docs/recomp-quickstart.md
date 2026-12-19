@@ -152,7 +152,10 @@ and status page on. The bridge sends the game's own ID (see above), which that s
 development IDs matter for a game that picks its own, such as one using the [pair kit](pair-kit.md). The rest of this
 section starts a server by hand, for the settings you choose.
 
-Start a server on one machine. With a release (Linux):
+Start a server on one machine. The commands use current source names. For a packaged build through
+v0.17.0 use the executable from that archive ([migration guide](renamed.md#what-does-not-change)).
+
+On Linux:
 
 ```sh
 ./open-net -addr 127.0.0.1:36100 -v
