@@ -178,6 +178,8 @@ sits behind one mutex (`Server.mu`, `server/server.go:90`); the score store has 
 | --- | --- |
 | CI for PRs to `nightly` and `main`, pushes to `main` | `.github/workflows/ci.yml`: jobs `test`, `app`, `shell`, `govulncheck`, `cargo-audit`, `secrets`, `nat-lab` |
 | Static analysis | `.github/workflows/codeql.yml` |
+| Desktop and status page | `nightly-ui.yml` compares independent renders and checked-in art. `nightly-desktop-check.yml` exercises browser and launcher paths on relevant changes |
+| In-game overlay | `room-overlay.yml` tests the optional C++ menu, virtual controller and local peer traffic on relevant changes |
 | Review workflow checks | `tools/test_review_workflows.py` checks PR targets and deployment boundaries |
 | Release draft | `.github/workflows/release.yml` (tag push; creates a draft pre-release, never publishes; a manual run is a build-only dry run) |
 | After publish | `.github/workflows/release-check.yml`, `release-notify.yml`, `container.yml` |
@@ -348,7 +350,7 @@ Commands run from the repository root. [BUILDING.md](../BUILDING.md) and [testin
 | Site and status scripts | `node --test` on `terminal`, `status`, `status_role`, `action`, `discuss`, `nav`, `docs_index` tests in `tools/` | `ci.yml` job `test` |
 | Desktop and status UI | `python3 tools/art/ui.py --check`, `sh tools/art/screens.sh --check` | `nightly-ui.yml` for the nightly branch |
 | README art | `make_art.py --fetch-fonts`, `--check`, `python3 -m unittest -v tools.art.test_make_art` in a pinned Pillow venv | `ci.yml` job `test` |
-| Native window advisories | `cargo audit --no-yanked --file app/shell/Cargo.lock` with a current RustSec database | `ci.yml` job `cargo-audit` |
+| Native window dependencies | [Fetch the locked registry entries and check withdrawals and RustSec advisories](../CONTRIBUTING.md#testing) | `ci.yml` job `cargo-audit` |
 | Install scripts | `scripts/test-install.sh` (dash and bash), `scripts/test-install.ps1` | `ci.yml` job `test` |
 | Server action | `bash .github/actions/server/test.sh` (stub curl, a server built from the checkout) | `ci.yml` Linux test job |
 | App module | `gofmt`, `go mod verify`, `go vet -mod=readonly`, `go test -mod=readonly -race -json ./...` (14 required on Linux, 12 without `-race` on Windows) | `ci.yml` job `app` |
@@ -364,7 +366,7 @@ Commands run from the repository root. [BUILDING.md](../BUILDING.md) and [testin
 | Go licences | `tools/third_party_go.py` on `go list -deps -json`; its own tests are `python3 -m unittest` (`tools/test_third_party_go.py`) | `release.yml` job `build` |
 | Published release | tag shape, asset list, `sha256sum -c`, installer scripts equal the tag | `release-check.yml` |
 | Container image | amd64 smoke test (version in log, uid 10001), then push | `container.yml` |
-| fail2ban filter | `python3 tools/check_fail2ban.py --out FRESHDIR` (needs `fail2ban-regex` and `fail2ban-client`) | by hand; not seen in the CI file |
+| fail2ban filter | `python3 tools/check_fail2ban.py --out FRESHDIR` (needs `fail2ban-regex` and `fail2ban-client`) | manual offline test |
 | Native client and app loopback | `python3 tools/loopback.py` | by hand; see [testing.md](testing.md) |
 | Browser acceptance | `tools/site_browser_check.mjs` (with `site_browser_cdp.mjs`), `status_browser_check.mjs`, `client_browser_check.mjs`, `launcher_browser_check.mjs` | Site checks run manually. The nightly desktop workflow runs the other checks on relevant pull requests. |
 

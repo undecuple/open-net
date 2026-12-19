@@ -13,7 +13,7 @@ All notable changes to this project are documented here. The format follows
 - The optional [RmlUi room menu](client/overlay/README.md) ships as source with a controller-driven
   reference host. It uses a copy of the existing room roster.
 - The desktop window uses patched versions of `serde_json` (1.0.157) and `url` (2.5.9).
-  CI now checks the window lockfile against RustSec. [Known warnings](KNOWN_ISSUES.md#dependency-advisories)
+  CI now checks the window lockfile against RustSec and the registry for withdrawn versions. [Known warnings](KNOWN_ISSUES.md#dependency-advisories)
   remain visible.
 - Development pull requests to `nightly` now run CI and CodeQL. Manual release rehearsals stay dry even
   on tag refs. Published-asset checks use the original archive names through v0.17.0.

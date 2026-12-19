@@ -2,7 +2,8 @@
 
 This is a scope and evidence record, not an implementation or a compatibility claim. The first candidate is **Killzone
 3 US `BCUS98234`, update `1.14`, Medius application ID `23044`**. Compatibility is **not tested and not supported**.
-No Medius profile is implemented or supported in open-net.
+The optional [listener](running.md#medius-listener-limits) has address and port controls. It does not
+implement Medius messages or a playable profile. Opening a socket is insufficient evidence of compatibility.
 
 A second candidate, **Killzone 2 US `BCUS98116`, update `1.29`**, is recorded below at a lower evidence level. Neither
 candidate is tested, implemented or supported.

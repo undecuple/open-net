@@ -689,7 +689,7 @@
    "id": "release-process",
    "area": "Release",
    "feature": "Release process",
-   "detail": "Written steps for cutting a release (tag, notes from CHANGELOG.md, checking the draft, publishing), a check that the version in the code and in CHANGELOG.md agree, and a dry run of the release workflow before the first tag.",
+   "detail": "Written steps for cutting a release (tag, notes from CHANGELOG.md, checking the draft, publishing), a check that the version in the code and in CHANGELOG.md agree, and a manual rehearsal that cannot create a release draft.",
    "status": "available",
    "since": "0.2.0",
    "evidence": "VERSION, scripts/bump-version.sh, scripts/release-notes.sh, docs/releasing.md, TestVersionAgrees",

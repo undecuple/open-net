@@ -13,7 +13,7 @@ checked on the way. Pre-releases come often and on no schedule, whenever there i
 
 - [Versions and tags](#versions-and-tags)
 - [Cut a pre-release](#cut-a-pre-release)
-- [Before the first tag: the dry run](#before-the-first-tag-the-dry-run)
+- [Rehearse a release](#rehearse-a-release)
 - [The AppImage](#the-appimage)
 - [The container image](#the-container-image)
 - [Checked automatically](#checked-automatically)
@@ -43,7 +43,7 @@ old check still validates the asset count, checksums and, when present, the scri
 
 ## Cut a pre-release
 
-1. Start from a current `main` with CI green. Everything to ship is merged and listed under `## [Unreleased]` in
+1. Promote reviewed work from `nightly` separately. Start from a current `main` with CI green. Everything to ship is merged and listed under `## [Unreleased]` in
    CHANGELOG.md.
 2. On a new branch with a clean working tree, look at the bump, then make it:
 
@@ -113,25 +113,26 @@ tagged source.
    newest release and its image are updated in one pull request: the "newest" line and the container paragraph in `README.md`, and the
    image tag in `docker/README.md` (`docker pull`, and "the current image"). Check that the image exists first (the container run
    passed, and the manifest answers without a login).
-   The same pull request sets `since` in `docs/features.tsv` from `main` to the new version for every row that the tag contains:
-   list the candidates with `awk -F'\t' '$6=="main"{print $1}' docs/features.tsv`, check each against the tagged tree (`git grep` at
-   the tag, and the version's CHANGELOG section), leave a row whose feature is not in the tag at `main`, then run
-   `python3 tools/features.py` and `python3 tools/site.py`. The bump script does not touch this column. The README's
-   "Project Facts" label and the site were already regenerated with the bump (step 3).
+   Review source-only feature labels before regenerating the website. List candidates with
+   `awk -F'\t' '$6=="main" || $6=="nightly" {print $1}' docs/features.tsv`. Compare each feature’s
+   implementation and tests with the tag and its changelog section. Set `since` to the release number
+   only for features present in that tag. Keep unshipped rows on the branch that actually carries them.
+   Refresh [the build comparison](README.md#which-build-to-use), run `python3 tools/features.py` and
+   `python3 tools/site.py`, then check the generated diff. The bump script leaves `since` alone.
 
 > [!NOTE]
 > One bump is one commit, made by the maintainer. A fix found after the tag goes into the next pre-release, never into a
 > moved tag.
 
-## Before the first tag: the dry run
+## Rehearse a release
 
 Run the release workflow by hand (Actions, release, Run workflow). A manual run builds the archives and the AppImage for
 `v0.0.0`, copies the install scripts, checks the ten assets with `scripts/check-release.sh --assets`, and keeps them,
 with `notes.md`, as a run artifact. Even if the selected ref is a tag, a manual run skips the release tag
 check and cannot create a draft. Only the isolated attestation job can write provenance. The build still runs
-`scripts/check-release.sh` through `scripts/release-build.sh` and uses `VERSION` for the notes. Before the first tag, check that artifact by hand: the sizes, the checksums
-against `SHA256SUMS`, and that the Linux archive unpacks in an empty directory and the server inside starts without Go or
-build tools. The Windows and arm64 archives are cross-built; say in the notes which ones were not run.
+`scripts/check-release.sh` through `scripts/release-build.sh` and uses `VERSION` for the notes. Before tagging, check the artifact sizes and verify `SHA256SUMS`.
+Unpack the Linux archive in an empty directory and start the server without Go or build tools. Record
+which cross-built packages were run and on which platforms.
 
 `scripts/release-build.sh v0.0.0` builds the same archives and copies the install scripts locally into `dist/` (ignored by
 git); without the AppImage that is nine files, so the ten-asset check runs only with it. To build the AppImage too:
