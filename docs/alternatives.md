@@ -49,7 +49,7 @@ even when game traffic uses a relay. Read [Security and privacy](../README.md#se
 | [Virtual LAN or VPN overlay](#virtual-lans-and-vpn-overlays) | the game has LAN or direct-IP play and everyone can join one network | works alongside: run open-net on that network |
 | [Port forwarding, direct IP](#port-forwarding-and-direct-ip) | the game lets players type an address and the host can forward ports | works alongside: the open-net host forwards one port pair |
 | [Steamworks](#steamworks) | you ship a game on Steam | open-net needs no store release and no Steam account; Steam's relay hides addresses, open-net does not |
-| [Remote Play Together, Parsec](#streaming-the-game-remote-play-together-and-parsec) | the game has local multiplayer and only the host owns it | different: each open-net player runs their own copy |
+| [Remote Play Together, Parsec](#streaming-the-game-remote-play-together-and-parsec), [LibreRemotePlay](#libreremoteplay-for-local-co-op) | the game has local multiplayer and only the host owns it | different: each open-net player runs their own copy |
 | [Nakama, EOS, PlayFab](#game-backends-nakama-epic-online-services-and-playfab) | you write a new game and want a full backend | open-net offers a smaller self-hosted set of multiplayer services for game ports |
 | [GGPO](#rollback-libraries-ggpo) | a game needs rollback netcode | works alongside: GGPO times inputs, open-net finds the other players |
 | [Dolphin or RetroArch netplay](#emulator-netplay-dolphin-and-retroarch) | you play those systems in those emulators | different layer: open-net serves a port's own online mode |
@@ -115,15 +115,30 @@ other's IP address and P2P port. A relay-only room that keeps them hidden is pla
 
 ## Streaming the game: Remote Play Together and Parsec
 
-**What they are.** [Steam Remote Play Together](https://store.steampowered.com/remoteplay) lets one player who owns and runs a
-Steam game stream its local multiplayer to friends, each with their own controller. [Parsec](https://parsec.app/) streams a
-computer's screen to other devices, for remote play or for friends joining a local co-op game; it is free for consumer use.
+If the game supports split-screen or couch co-op, one player can run the game while friends watch and send
+controller input. [Steam Remote Play Together](https://store.steampowered.com/remoteplay) and
+[Parsec](https://parsec.app/) are two options. With native online play, each player runs a compatible build
+and the game can use open-net for rooms, scores and connections.
 
-**When they are the better choice.** For a game with split-screen or couch co-op and no online mode, or when only one person
-has the game, streaming is the simple answer.
+### LibreRemotePlay for local co-op
 
-**What open-net does differently.** Nothing is streamed. Each player runs their own copy of the port, and the game's own
-online mode (rooms, leaderboards) works through open-net.
+[LibreRemotePlay](https://github.com/PiterWeb/LibreRemotePlay) is an experimental open-source option for
+Windows and Linux hosts. Guests can use a browser. The host can start the port from RecompLauncher, then
+share the game through LibreRemotePlay. Check the [current release](https://github.com/PiterWeb/LibreRemotePlay/releases/latest)
+and [host requirements](https://github.com/PiterWeb/LibreRemotePlay/blob/main/docs/LINUX.md)
+before inviting a friend. Test that the game sees two independent controllers.
+
+**Keep invitations private.** Share only the intended game window, grant only the input access needed and
+stop sharing after the session. Keep connection codes out of public room names, status feeds and logs.
+
+**The stream has its own network path.** LibreRemotePlay uses WebRTC for media and controls.
+A direct connection can reveal a peer's IP address. An open-net relay-only room cannot enforce privacy
+on this separate connection. Configuring a TURN server alone does not guarantee relay-only transport.
+See [WebRTC IP address handling](https://www.rfc-editor.org/rfc/rfc8828) and
+[WebRTC transport policy](https://www.w3.org/TR/webrtc/#dom-rtcicetransportpolicy).
+
+open-net does not start LibreRemotePlay, handle its invitations or carry the stream. No open-net server is
+needed for a local co-op session. If the game has no local multiplayer, screen sharing alone cannot add it.
 
 ## Game backends: Nakama, Epic Online Services and PlayFab
 

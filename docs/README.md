@@ -18,7 +18,7 @@
 - [Servers you can try](servers.md) lists addresses and who operates them.
 - [Connecting players](connecting.md) covers LANs, NAT, forwarding, VPNs and relays.
 - [Desktop profiles](app-framework.md) covers local trophies, friends, recovery and reporting grants.
-- [Alternatives](alternatives.md) compares networking models and the problems each one solves.
+- [Alternatives](alternatives.md) compares networking models, including [LibreRemotePlay for local co-op](alternatives.md#libreremoteplay-for-local-co-op).
 
 ## Host a server
 

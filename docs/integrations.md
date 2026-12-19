@@ -8,6 +8,7 @@ An entry in a launcher or a working server check alone cannot add multiplayer to
 | Keep my usual library and Play button | [RecompLauncher](#recomplauncher) | Copy the server setting once per port. RecompLauncher starts and updates the game. |
 | Find other players, check a host or use a relay | [open-net](client-ui.md#play-and-read-only-snapshots) | Choose a compatible server and title. Join through the game. |
 | Join a randomized multiworld | [Archipelago](#archipelago) | The game or its client handles locations, items and reconnects. No open-net server is required. |
+| Play couch co-op remotely | [LibreRemotePlay and other streaming tools](alternatives.md#libreremoteplay-for-local-co-op) | One host runs the game. Screen sharing and controller access stay separate from open-net. |
 | Report a trophy from a port | [Achievements](#achievements-and-local-trophies) | Pick one owner for each unlock and notification. |
 
 ## RecompLauncher
