@@ -23,4 +23,23 @@ await prepareStatusScreenshot({
 });
 await new Promise(r => setTimeout(r, 400));
 await c.screenshot(out);
+// Check paint, not just ARIA state. A transparent selection can hide the
+// label against the same background colour as the surrounding group.
+for (const mode of ['light', 'dark']) {
+  for (const role of ['host', 'both', 'play']) {
+    const visible = await c.evaluate(`(() => {
+      document.querySelector('button[data-theme="${mode}"]').click();
+      document.querySelector('button[data-role="${role}"]').click();
+      return ['#theme-controls', '#role-controls'].every(selector => {
+        const group = document.querySelector(selector);
+        const buttons = group.querySelectorAll('button[aria-pressed="true"]');
+        if (buttons.length !== 1) return false;
+        const button = buttons[0], style = getComputedStyle(button);
+        return button.offsetHeight >= 44 && style.backgroundColor !== 'rgba(0, 0, 0, 0)' &&
+          style.backgroundColor !== getComputedStyle(group).backgroundColor && style.color !== style.backgroundColor;
+      });
+    })()`);
+    if (!visible) throw new Error('Invisible selected control in ' + mode + ' / ' + role);
+  }
+}
 process.exit(0);

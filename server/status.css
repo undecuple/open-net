@@ -182,7 +182,7 @@ h1 .muted { font-size: .95rem; font-weight: 500; margin-left: 1rem; }
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: .2rem;
   background: var(--page); border-radius: .8rem; gap: .2rem;
 }
-.theme-controls button, .role-controls button, [role="tab"] { border-color: transparent; background: transparent; }
+:where(.theme-controls, .role-controls) button, [role="tab"] { border-color: transparent; background: transparent; }
 .theme-controls button, .role-controls button { min-height: var(--control-height); padding: .25rem .55rem; }
 .theme-controls button:hover, .role-controls button:hover, [role="tab"]:hover { border-color: var(--frame); }
 button[aria-selected="true"], button[aria-selected="true"]:hover:not(:disabled) {

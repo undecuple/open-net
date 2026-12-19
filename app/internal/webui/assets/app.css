@@ -222,7 +222,7 @@ button.quiet{
   border-radius:.8rem;
   background:var(--page)
 }
-.role-switch button:not([aria-pressed="true"]){border-color:transparent;background:transparent}
+:where(.role-switch) button{border-color:transparent;background:transparent}
 .role-switch button{
   flex:1;
   min-width:5.5rem

@@ -1377,7 +1377,7 @@ test('Home has a Check button and a Stop host button that reuse the Play and Hos
   assert.match(html, /<button type="button" id="overview-host-stop" data-mutates hidden>Stop host<\/button>/);
   assert.match(js, /submit\('play-form', playCheck\);/);
   const handler = js.slice(js.indexOf("$('overview-check').addEventListener"));
-  assert.match(handler, /homeCheckGate\(playDirty, \$\('play-form'\)\.checkValidity\(\)\) === 'check'\) \{ action\(playCheck\)/);
+  assert.match(handler, /homeCheckGate\(playDirty, \$\('play-form'\)\.checkValidity\(\)\) === 'check'\) \{ checkInPlace\('overview-check', playCheck\)/);
   assert.match(handler.slice(0, 500), /navigate\('play'\); message\('The Play page has unsaved or incomplete edits\. Press Save & check server there\.'\)/);
   assert.match(js, /\$\('host-stop'\)\.addEventListener\('click', \(\) => action\(stopOwnedHost\)\)/);
   assert.match(js, /\$\('overview-host-stop'\)\.addEventListener\('click', \(\) => action\(stopOwnedHost\)\)/);
@@ -2895,9 +2895,20 @@ test('server check updates the game in place and keeps keyboard focus on the act
   server.check = {status: 'unavailable', checked_at: Date.now()};
   $('game-check').focus();
   $('game-check').click();
+  assert.ok($('game-check').disabled);
+  document.activeElement = document.body; // A browser blurs disabled controls.
   await settled();
   assert.equal(document.activeElement, $('game-check'));
   assert.match($('game-status').textContent, /No answer/);
   assert.equal($('game-status').getAttribute('role'), 'status');
   assert.equal($('notice').hidden, true);
+});
+
+test('a response never steals focus back from the next control', async () => {
+  const {$, document} = gameHarness();
+  $('game-check').focus();
+  $('game-check').click();
+  $('game-details-toggle').focus();
+  await settled();
+  assert.equal(document.activeElement, $('game-details-toggle'));
 });

@@ -18,6 +18,13 @@ const link = (await readFile(linkFile, 'utf8')).trim();
 const click = selector => c.evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
 const fill = (selector, value) => c.evaluate(`{const x=document.querySelector(${JSON.stringify(selector)});x.value=${JSON.stringify(value)};x.dispatchEvent(new Event('input',{bubbles:true}));}`);
 const idle = () => c.waitFor(`!document.querySelector('#refresh-state').disabled && document.querySelector('#error').hidden`);
+const checkByKeyboard = async id => {
+  const button = 'document.getElementById(' + JSON.stringify(id) + ')';
+  await c.evaluate(button + '.focus()');
+  await c.key('Enter');
+  await idle();
+  if (!await c.evaluate('document.activeElement === ' + button)) throw new Error('Lost focus after ' + id);
+};
 const settle = async () => {
   await c.evaluate(`document.activeElement?.blur(); document.fonts.ready.then(() =>
     new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(true)))))`);
@@ -112,6 +119,7 @@ await page('servers');
 await c.evaluate(`[...document.querySelectorAll('#servers-list button')].find(b => b.textContent.includes('Bob test server')).click()`);
 await c.waitFor(`!document.querySelector('#page-server').hidden && document.querySelector('#server-result').textContent.includes('Server answers')`);
 await idle();
+await checkByKeyboard('server-check');
 await shotTo('app-server', '#server-boards-list', true);
 
 await page('profile');
@@ -149,8 +157,7 @@ await fill('#game-catalog', 'open-net-demo');
 await c.evaluate(`document.querySelector('#games-form').requestSubmit()`);
 await c.waitFor(`!document.querySelector('#page-game').hidden && document.querySelector('#game-play').textContent === 'Play via RecompLauncher'`);
 await idle();
-await click('#game-check');
-await idle();
+await checkByKeyboard('game-check');
 await c.waitFor(`document.querySelector('#game-status').textContent.includes('Server answers')`);
 await shotTo('app-game', '#game-scores', true);
 await resize(390, 844);
@@ -179,5 +186,6 @@ await c.call('Page.reload');
 await c.waitFor(`document.querySelector('#nav-games button') && document.querySelector('#host-badge').textContent === 'Running'`);
 await idle();
 await page('home');
+await resize(1280, 840);
 await shot('app-overview');
 process.exit(0);

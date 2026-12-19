@@ -1978,13 +1978,22 @@
       if (editingServer && sameTarget(e, editingServer.server, editingServer.status_url)) $('server-watch-rooms').checked = !!gameServer(e)?.partner;
     });
   });
+  // Browsers blur a focused button when controls() disables it during a request.
+  // Restore it only if the user has not moved on while waiting for the result.
+  async function checkInPlace(id, check) {
+    const button = $(id), focused = document.activeElement === button, page = currentPage;
+    await action(check);
+    if (focused && page === currentPage && document.activeElement === document.body && !button.disabled) {
+      button.focus({preventScroll: true});
+    }
+  }
   function checkCurrentServer() {
     const title = $('server-title-id').value.trim(), board = Number($('server-board-id').value || 0), boards = $('server-boards').checked;
     return checkServer(activeServer(), title || board || boards ? {title, board, boards} : {});
   }
   submit('server-filters', checkCurrentServer);
   $('server-check').addEventListener('click', () => {
-    if ($('server-filters').checkValidity()) action(checkCurrentServer);
+    if ($('server-filters').checkValidity()) checkInPlace('server-check', checkCurrentServer);
     else { $('server-details').open = true; $('server-filters').reportValidity(); }
   });
   $('target-use').addEventListener('click', () => action(() => {
@@ -2309,7 +2318,7 @@
   $('game-play').addEventListener('click', () => action(() => activeGame().program ? playGame(activeGame()) : editHere(true)));
   $('game-edit').addEventListener('click', () => action(() => editHere(false)));
   $('game-remove').addEventListener('click', () => action(() => removeGame(activeGame())));
-  $('game-check').addEventListener('click', () => action(() => checkServer(gameServer(activeGame()))));
+  $('game-check').addEventListener('click', () => checkInPlace('game-check', () => checkServer(gameServer(activeGame()))));
   $('game-there').addEventListener('click', () => action(() => useServer(gameServer(activeGame()))));
   $('game-copy').addEventListener('click', async () => {
     const field = $('game-line'), result = await copyText(field.value, navigator.clipboard);
@@ -2613,7 +2622,7 @@
   $('overview-host-stop').addEventListener('click', () => action(stopOwnedHost));
   $('overview-check').addEventListener('click', () => {
     if (busy || !authenticated || stopped || !state) return;
-    if (homeCheckGate(playDirty, $('play-form').checkValidity()) === 'check') { action(playCheck); return; }
+    if (homeCheckGate(playDirty, $('play-form').checkValidity()) === 'check') { checkInPlace('overview-check', playCheck); return; }
     navigate('play'); message('The Play page has unsaved or incomplete edits. Press Save & check server there.');
   });
   $('use-host').addEventListener('click', () => action(() => saveSettings({...state.settings, server: clientAddress(state.host.address)}, true), 'Play target now uses your local host. Check it explicitly from Play.'));

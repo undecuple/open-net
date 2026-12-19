@@ -7,8 +7,24 @@ on:
 permissions:
   contents: read
 jobs:
+  server:
+    if: github.event.before == '585a9841d99eb97a5d6948684c0b6516da272abe'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version: '1.26'
+          cache: false
+      - name: Check the server and native clients with the default sanitizers
+        run: |
+          go vet ./...
+          go test -count=1 -race ./...
   desktop:
-    if: github.event.before == '090f1da86ccbe89998f0fa91396958bbff7ff0c2'
+    if: github.event.before == '585a9841d99eb97a5d6948684c0b6516da272abe'
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     steps:
@@ -217,7 +233,7 @@ jobs:
           if-no-files-found: error
           retention-days: 1
   windows:
-    if: github.event.before == '090f1da86ccbe89998f0fa91396958bbff7ff0c2'
+    if: github.event.before == '585a9841d99eb97a5d6948684c0b6516da272abe'
     runs-on: windows-2025
     timeout-minutes: 18
     steps:
