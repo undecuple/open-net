@@ -4,7 +4,8 @@
 // fixed example values, so two runs give the same bytes; status-frame.js frames the page as the README shows it.
 import {createRequire} from 'node:module';
 import {connect} from '../site_browser_cdp.mjs';
-import {pinPage} from './pin.mjs';
+import {writeFile} from 'node:fs/promises';
+import {pinPage, stablePNG} from './pin.mjs';
 
 const [port, url, out] = process.argv.slice(2);
 const {prepareStatusScreenshot} = createRequire(import.meta.url)('./status-frame.js');
@@ -21,8 +22,7 @@ await prepareStatusScreenshot({
   evaluate: expression => c.evaluate(expression),
   viewport: (width, height) => c.call('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: 1, mobile: false}),
 });
-await new Promise(r => setTimeout(r, 400));
-await c.screenshot(out);
+await writeFile(out, await stablePNG(c, 'status'));
 // Check paint, not just ARIA state. A transparent selection can hide the
 // label against the same background colour as the surrounding group.
 for (const mode of ['light', 'dark']) {

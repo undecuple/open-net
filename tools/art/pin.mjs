@@ -50,3 +50,23 @@ export async function pinPage(c, width, height) {
   await c.call('Emulation.setEmulatedMedia', {features: [{name: 'prefers-color-scheme', value: 'dark'}, {name: 'prefers-reduced-motion', value: 'reduce'}]});
   await c.call('Page.addScriptToEvaluateOnNewDocument', {source});
 }
+
+// A layout read and document.fonts.ready can finish before Chromium paints
+// the final frame. Require adjacent identical captures, including for modal
+// crops. Never read the reference image to choose a frame.
+export async function stablePNG(c, name, clip) {
+  const options = {format: 'png', captureBeyondViewport: !!clip};
+  if (clip) options.clip = clip;
+  let previous;
+  for (let sample = 0; sample < 6; sample++) {
+    await c.evaluate(`document.fonts.ready.then(() =>
+      new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(true)))))`);
+    const {data} = await c.call('Page.captureScreenshot', options);
+    if (data && data === previous) {
+      if (sample > 1) console.log(name + ' settled after ' + (sample + 1) + ' frames');
+      return Buffer.from(data, 'base64');
+    }
+    previous = data;
+  }
+  throw new Error(name + ' did not produce two consecutive identical frames');
+}
