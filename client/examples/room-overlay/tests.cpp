@@ -18,7 +18,9 @@ struct Pad {
     int index;
     SDL_Joystick* stick;
 
-    explicit Pad(Host& h) : host(h)
+    explicit Pad(Host& h) : host(h) { attach(); }
+
+    void attach()
     {
         index = SDL_JoystickAttachVirtual(SDL_JOYSTICK_TYPE_GAMECONTROLLER,
             SDL_CONTROLLER_AXIS_MAX, SDL_CONTROLLER_BUTTON_MAX, 0);
@@ -151,8 +153,52 @@ Pixels capture_frame(Host& host, const char* file = nullptr)
     return pixels;
 }
 
-// Exercise the same adapter as interactive mode. No fabricated SDL events or
-// direct menu input calls. Export only deterministic, synthetic room states.
+// Keyboard events are injected into SDL's queue. The controller instead
+// uses SDL's virtual joystick API. Both go through the interactive adapter.
+void tap_key(Host& host, SDL_Keycode key)
+{
+    const int presses = host.key_presses, releases = host.key_releases;
+    for (int i = 0; i < 3; ++i) {
+        SDL_Event event{};
+        event.type = i == 2 ? SDL_KEYUP : SDL_KEYDOWN;
+        event.key.windowID = SDL_GetWindowID(host.window);
+        event.key.state = i == 2 ? SDL_RELEASED : SDL_PRESSED;
+        event.key.repeat = i == 1;
+        event.key.keysym.sym = key;
+        check(SDL_PushEvent(&event) == 1, "queue keyboard event");
+    }
+    host.poll();
+    check(host.key_presses == presses + 1 && host.key_releases == releases + 1,
+        "keyboard repeat or release routed incorrectly");
+}
+
+void keyboard(Host& host)
+{
+    const auto background = capture_frame(host);
+    auto* game = host.context.GetFocusElement();
+    Pixels first;
+    for (int i = 0; i < 3; ++i) {
+        tap_key(host, SDLK_TAB);
+        tap_key(host, SDLK_DOWN);
+        tap_key(host, SDLK_RETURN);
+        tap_key(host, SDLK_RIGHT);
+        tap_key(host, SDLK_RETURN);
+        tap_key(host, SDLK_BACKSPACE);
+        tap_key(host, SDLK_LEFT);
+        tap_key(host, SDLK_UP);
+        check(focused(host) == "R" && contains(host, "Backspace") && !contains(host, "1___"),
+            "keyboard grid controls or hints");
+        if (!i) first = capture_frame(host, "open-net-overlay-keyboard.png");
+        else check(first == capture_frame(host), "keyboard reopen changed pixels");
+        tap_key(host, SDLK_ESCAPE);
+        check(focused(host) == "Host a room" && !host.overlay.take_command(), "cancel invite");
+        tap_key(host, i == 1 ? SDLK_TAB : SDLK_ESCAPE);
+        check(!host.overlay.visible() && background == capture_frame(host) &&
+            host.context.GetFocusElement() == game, "keyboard close did not restore game");
+    }
+    std::puts("PASS injected SDL keyboard, repeat suppression, reopen and focus return");
+}
+
 void fixtures(Host& host, Pad& pad)
 {
     auto& menu = host.overlay;
@@ -169,6 +215,13 @@ void fixtures(Host& host, Pad& pad)
     auto open = capture_frame(host, "open-net-overlay-home.png");
     check(open != background && open == capture_frame(host) && focused(host) == "Host a room",
         "deterministic open frame");
+    // A keyboard tap must not release a controller direction still held.
+    const int releases = host.releases;
+    pad.edge(down, true);
+    tap_key(host, SDLK_DOWN);
+    pad.edge(down, false);
+    check(focused(host) == "Enter invite" && host.releases == releases + 1, "overlapping input releases");
+    pad.tap(SDL_CONTROLLER_BUTTON_DPAD_UP);
     pad.axis(6000);
     pad.axis(23000);
     pad.axis(12000);
@@ -293,7 +346,7 @@ void live(Host& host, Pad& pad, bool relay)
 {
     // Separate simulated games. Each menu drives its game's sole room handle.
     const int mode = relay ? PSNR_ROOM_RELAY_ONLY : PSNR_ROOM_DIRECT_ONLY;
-    const std::uint64_t session = relay ? 5 : 0;
+    const std::uint64_t session = relay ? 7 : 0;
     Game owner(relay ? "RelayHost" : "DirectHost", mode, session);
     Game guest(relay ? "RelayGuest" : "DirectGuest", mode, session + 2);
     auto& menu = host.overlay;
@@ -326,6 +379,23 @@ void live(Host& host, Pad& pad, bool relay)
     menu.publish(guest.state());
     enter_invite(pad, owner.state().invite);
     apply(guest, Action::join_code);
+    // Before tick accepts the admission result, lose the controller. Reopen
+    // by keyboard and cancel. The retry must retire the old worker first.
+    const State joining = guest.state();
+    menu.publish(joining);
+    host.frame();
+    check(contains(host, "Connecting"), "join progress");
+    pad.detach();
+    tap_key(host, SDLK_TAB);
+    check(contains(host, "Cancel") && contains(host, "Esc"), "keyboard fallback on disconnect");
+    tap_key(host, SDLK_ESCAPE);
+    apply(guest, Action::cancel);
+    menu.publish(guest.state());
+    menu.publish(joining);
+    check(focused(host) == "Host a room", "late admission revived a cancelled attempt");
+    pad.attach();
+    enter_invite(pad, owner.state().invite);
+    apply(guest, Action::join_code);
     wait(guest, [&] { return owner.linked && guest.linked; });
     check(menu.visible() && contains(host, relay ? "Relay" : "Direct") && contains(host, "Host"), "live roster");
     capture_frame(host); // Check actual roster pixels without exporting a live frame.
@@ -345,7 +415,7 @@ void live(Host& host, Pad& pad, bool relay)
     wait(guest, [&] { return owner.state().room.count == 0; });
     check(focused(host) == "Host a room", "live leave");
     pad.tap(b);
-    std::printf("PASS %s loopback host, controller invite join, roster, visible and hidden game packets, confirmed leave\n",
+    std::printf("PASS %s cancel during join, reconnect, roster, visible and hidden game packets, confirmed leave\n",
         relay ? "relay" : "direct");
 }
 
@@ -356,15 +426,27 @@ void test(Host& host)
     SDL_RendererInfo info{};
     SDL_GetRendererInfo(host.renderer, &info);
     std::printf("SDL renderer %s, virtual game controller\n", info.name);
+    keyboard(host);
     Pad pad(host);
     fixtures(host, pad);
-    RoomOverlay fresh(host.context, "room.rml");
-    Host playing{host.window, host.renderer, host.backend, host.context, fresh};
-    Pad live_pad(playing);
-    live(playing, live_pad, false);
-    live(playing, live_pad, true);
-    live_pad.detach();
-    std::printf("SDL consumed %d presses, %d releases, %d stick movements\n",
-        host.presses + playing.presses, host.releases + playing.releases, host.axes + playing.axes);
+    const auto background = capture_frame(host);
+    auto* game = host.context.GetFocusElement();
+    const auto documents = host.context.GetNumDocuments();
+    {
+        RoomOverlay fresh(host.context, "room.rml");
+        Host playing{host.window, host.renderer, host.backend, host.context, fresh};
+        Pad live_pad(playing);
+        live(playing, live_pad, false);
+        live(playing, live_pad, true);
+        live_pad.detach();
+        tap_key(playing, SDLK_TAB);
+        capture_frame(playing); // Destroy a visible modal while the game stays alive.
+        std::printf("Controller %d presses, %d releases, %d stick movements. Keyboard %d presses, %d releases.\n",
+            host.presses + playing.presses, host.releases + playing.releases, host.axes + playing.axes,
+            host.key_presses + playing.key_presses, host.key_releases + playing.key_releases);
+    }
+    check(background == capture_frame(host) && host.context.GetFocusElement() == game &&
+        host.context.GetNumDocuments() == documents, "modal teardown changed game document or focus");
+    std::puts("PASS visible modal teardown");
 }
 } // namespace sample
