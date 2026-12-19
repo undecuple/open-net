@@ -84,6 +84,7 @@ func gameBody(name, program string, args []string) map[string]any {
 }
 
 type playAnswer struct {
+	Restart string   `json:"restart"`
 	Confirm string   `json:"confirm"`
 	Program string   `json:"program"`
 	Args    []string `json:"args"`

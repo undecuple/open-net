@@ -178,7 +178,7 @@
               <label>RecompLauncher catalog ID<input id="game-catalog" autocomplete="off" spellcheck="false" placeholder="example-port" aria-describedby="game-catalog-help game-launch-error"></label>
               <p class="launch-error" id="game-launch-error"></p>
               <p class="muted" id="game-catalog-help">Use the ID after --play in the launcher shortcut or paste a recomplauncher://game/ link. A collection uses parent--game. This is separate from the online title ID.</p>
-              <p class="muted">Play asks the launcher to start the installed game. Set the server in the game or RecompLauncher’s Launch Options too if the launcher is already running.</p>
+              <p class="muted">On Linux, Play asks before restarting an open RecompLauncher. Saved Launch Options can override the game server.</p>
             </div>
             <fieldset id="game-args-box"><legend>Optional arguments for the program, one per box, passed exactly as typed</legend><div id="game-args" class="actions"></div><p class="muted" id="game-args-none">No arguments.</p><div class="actions"><button type="button" id="game-args-add">Add an argument</button></div></fieldset>
             <label class="checkbox"><input id="game-allow-shared" type="checkbox" aria-describedby="game-allow-shared-note">Allow this program even though other users can change it or its folders</label><p class="muted" id="game-allow-shared-note">Only for a program the app refuses because others can change it, such as on a shared NTFS or exFAT drive, in a group-writable home folder or in /Applications on a Mac. Anyone who can change the program or its folders can then decide what Play runs. Windows has no such check, so there it lifts nothing; it is still saved, and turning it on or off asks you to confirm the program again.</p>
@@ -544,7 +544,7 @@
               <label>RecompLauncher catalog ID<input id="wizard-catalog" autocomplete="off" spellcheck="false" placeholder="example-port" aria-describedby="wizard-catalog-help wizard-launch-error"></label>
               <p class="launch-error" id="wizard-launch-error"></p>
               <p class="muted" id="wizard-catalog-help">Use the ID after --play in the launcher shortcut or paste a recomplauncher://game/ link. A collection uses parent--game. This is separate from the online title ID.</p>
-              <p class="muted">Play asks the launcher to start the installed game. Set the server in the game or RecompLauncher’s Launch Options too if the launcher is already running.</p>
+              <p class="muted">On Linux, Play asks before restarting an open RecompLauncher. Saved Launch Options can override the game server.</p>
             </div>
     <label id="wizard-direct">Program (full path)<input id="wizard-program" maxlength="4096" autocomplete="off" spellcheck="false"></label>
     <p>Choose a program you trust. Next checks the file and saves your game. Play asks before the first start.</p>

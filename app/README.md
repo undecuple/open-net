@@ -65,9 +65,9 @@ The app is its own Go 1.26 module, `github.com/undecuple/open-net/app`. The game
 The [first-run setup wizard](../docs/client-ui.md#first-run-setup-wizard) saves your workspace, a server
 and a game. Type the full program path. Ready opens the game with Play focused and starts nothing.
 Host alone offers **Start server** explicitly before showing addresses for friends. Next never starts it.
-Skip opens Getting started. Reopen the wizard from Settings or below the glossary. To switch later use **Play**, **Host** or **Both** at the top of
-**Settings**. After setup the app opens on **Home**. The [sidebar](../docs/client-ui.md#sidebar) replaces the tabs.
-Search filters saved names locally. Choose a game in the sidebar or Games table for its [game page](../docs/client-ui.md#game-page).
+Skip opens Getting started. Reopen the wizard from Settings or below the glossary. To switch later choose
+**Play only**, **Host only** or **Play and host** in **Settings → Workspace**. After setup the app opens on **Home**. The [sidebar](../docs/client-ui.md#sidebar) replaces the tabs.
+Search filters saved names locally. Choose a game on Home, in the sidebar or in the Games table for its [game page](../docs/client-ui.md#game-page).
 **+ Add game** can save a new server first and opens the game after saving. Choose a server for its
 [server page](../docs/client-ui.md#server-page), **Servers** for list actions, or **+ Add server** for a
 new entry, a one-time check or confirmed network discovery. **Your server** opens Host. In Host alone, **Home** is beside the app

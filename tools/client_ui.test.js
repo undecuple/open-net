@@ -2922,3 +2922,25 @@ test('Home opens a saved game without checking or launching it, and hides hostin
   assert.ok(!$('page-game').hidden);
   assert.deepEqual(calls, []);
 });
+
+test('restart is a separate choice, cancellation sends nothing and acceptance stays on the selected game', async () => {
+  const {$, app, state, game, click} = gameHarness();
+  game.program = '/games/RecompLauncher'; game.args = ['--play', 'demo'];
+  app.render(state);
+  const requests = [];
+  app.api.post = (url, body) => {
+    assert.equal(url, '/api/games/play');
+    requests.push(body);
+    return body.restart ? state : {restart: 'one-use'};
+  };
+  $('game-play').click(); await settled();
+  assert.equal($('confirm-accept').textContent, 'Restart and play');
+  assert.ok($('confirm-description').textContent.includes(game.server));
+  $('confirm-dialog').querySelector('[value="cancel"]').click(); await settled();
+  assert.equal(requests.length, 1);
+  $('game-play').click(); await settled();
+  $('confirm-accept').click(); await settled();
+  assert.equal(requests.length, 3);
+  assert.deepEqual(requests[2], {...requests[1], restart: 'one-use'});
+  assert.equal($('page-game').hidden, false);
+});

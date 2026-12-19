@@ -32,8 +32,7 @@ not need a remote server. Role-appropriate controls stay separate; a successful 
 live game session. The app does not change a recomp's networking files. It starts a game only when you press **Play** on a
 saved game that has a program (see [Games](#games)), and it does not join rooms itself.
 
-To change workspace later, open **Settings** and press **Play**, **Host** or **Both** at the top. The buttons moved
-here from the header. They switch workspace straight away. The app asks before discarding unsaved Settings edits
+In **Settings → Workspace**, choose **Play only**, **Host only** or **Play and host**. The change takes effect immediately. The app asks before discarding unsaved Settings edits
 or stopping a running host when switching to Play.
 
 ### First-run setup wizard
@@ -366,8 +365,9 @@ Press **Tab** for **Play**. If you see **Set the program**, press it to open **D
 program you trust and press **Save changes**. To use RecompLauncher, choose it under **Launch through**
 and enter the launcher executable and catalog ID. **Play via RecompLauncher** uses the same program
 checks as **Play**. The first launch asks for confirmation of the executable and its arguments.
-If the game opens on a previous server, quit RecompLauncher completely or check the game's
-[Launch Options](integrations.md#set-the-game-server).
+On Linux, if RecompLauncher is already open, save any active games first. **Restart and play** closes
+the launcher and starts it again with the selected connection. **Cancel** leaves it open and skips this launch.
+If the game still uses an old server, check its [Launch Options](integrations.md#set-the-game-server).
 
 ![A saved game showing Play via RecompLauncher, the selected server, open room and leaderboard](img/app-game.png)
 
@@ -710,13 +710,12 @@ stops or kills a process for you. A separately installed `open-net` is preserved
 
 ## Platform evidence
 
-The [nightly integration run](https://github.com/undecuple/open-net/actions/runs/50433730236) used a
-local test game and RecompLauncher `0.95.0-beta.2`. On Linux and Windows, **Cancel** kept the game closed
-and confirming **Play** started it with the selected server. The Linux client also verified the title ID and
-completed a game connection to a running server. With the Linux launcher already running, the new server and
-title were absent until [per-game Launch Options](integrations.md#set-the-game-server) supplied them.
-These checks used the native executables from the packages and a disposable library. Flatpak permissions,
-system link registration and individual game ports need their own checks.
+The [original Linux test](https://github.com/undecuple/open-net/actions/runs/50433730236) reproduced a
+problem with RecompLauncher `0.95.0-beta.2`. An open launcher kept its old server and title.
+The [desktop checks](../.github/workflows/nightly-desktop-check.yml) exercise the native Linux package
+both closed and already running with a stale server, title and room. A local SDK game checks the values and
+connects to a loopback server. On Windows the check covers a closed launcher. Both use disposable libraries.
+Flatpak permissions, system link registration and individual game ports need their own checks.
 
 The [public server check](https://github.com/undecuple/open-net/actions/runs/50427080067) received an answer
 from `play.undecuple.com:36100` through the setup wizard. It stopped before saving the address or joining a room.

@@ -2054,6 +2054,14 @@
       next = await api.post('/api/games/play', {...body, confirm: next.confirm});
       if (next && next.confirm) throw new Error('The program file changed while you were asked. Press Play again.');
     }
+    if (next?.restart) {
+      const target = values.server + (values.room ? ' · room ' + values.room : '');
+      const reason = 'RecompLauncher is already open. Restart it to use ' + target + ' for ' + clean(e.name) +
+        '. Finish active games and save your work first. Cancel leaves the launcher open.';
+      if (!await confirm('Restart RecompLauncher?', reason, 'Restart and play')) return null;
+      next = await api.post('/api/games/play', {...body, restart: next.restart});
+      if (next?.confirm || next?.restart) throw new Error('The launcher changed. Review the game and press Play again.');
+    }
     message((savedLauncher(e) ? 'Asked RecompLauncher to start ' : 'Started ') + e.name + '. ' + playStarts(e, values));
     return next;
   }
