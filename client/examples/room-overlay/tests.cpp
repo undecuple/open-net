@@ -121,6 +121,7 @@ void check_layout(Rml::Element& card)
 }
 
 using Pixels = std::vector<unsigned char>;
+void enter_invite(Pad& pad, const std::string& code);
 void invite_changes(Host& host, Pad& pad, State state);
 void recovery(Host& host, Pad& pad, State state, const Pixels& roster);
 
@@ -417,6 +418,25 @@ void recovery(Host& host, Pad& pad, State state, const Pixels& roster)
     check(contains(host, "Room request failed") && !contains(host, "Connection lost"),
         "new admission inherited a lost connection");
     capture_frame(host);
+
+    // All eight digits are still an invite here. A public ID requires its own selection.
+    enter_invite(pad, "12345678");
+    auto digits = menu.take_command();
+    check(digits && digits->session == state.room.session && digits->action == Action::join_code &&
+        digits->code == "12345678" && !digits->room_id, "numeric invite leaked into public join");
+    psnr_room_config config{};
+    config.room = 12345678;
+    check(configure_join(config, *digits) && config.role == PSNR_ROOM_JOIN && config.room == 0 &&
+        std::string(config.code) == "12345678", "dedicated invite armed numeric fallback");
+    Command listed{Action::join_public, digits->session, {}, 12345678};
+    check(configure_join(config, listed) && config.room == 12345678 && !config.code[0],
+        "public selection retained an invite");
+    state.room.session++;
+    state.room.error = PSNR_ROOM_E_NOT_FOUND;
+    menu.publish(state);
+    check(focused(host) == "Host a room" && !menu.take_command(), "invite miss retried without input");
+    pad.tap(b);
+    std::puts("PASS numeric invite stayed code-only after recovery");
 }
 
 void enter_invite(Pad& pad, const std::string& code)
@@ -483,12 +503,27 @@ void live(Host& host, Pad& pad, bool relay)
     pad.detach();
     tap_key(host, SDLK_TAB);
     check(contains(host, "Cancel") && contains(host, "Esc"), "keyboard fallback on disconnect");
-    tap_key(host, SDLK_ESCAPE);
-    apply(guest, Action::cancel);
+    if (relay) {
+        // A replacement controller can overlap the keyboard fallback.
+        pad.attach();
+        pad.edge(b, true);
+        apply(guest, Action::cancel);
+        tap_key(host, SDLK_ESCAPE);
+        pad.edge(b, false);
+        check(menu.visible() && !menu.take_command(), "held B and Escape cancelled twice");
+    } else {
+        tap_key(host, SDLK_ESCAPE);
+        apply(guest, Action::cancel);
+        pad.attach();
+    }
     menu.publish(guest.state());
     menu.publish(joining);
-    check(focused(host) == "Host a room", "late admission revived a cancelled attempt");
-    pad.attach();
+    State late = joining;
+    late.room.phase = Phase::active;
+    late.room.access = Access::invite_only;
+    menu.publish(late);
+    check(focused(host) == "Host a room" && !menu.take_command(),
+        "late admission revived a cancelled attempt");
     enter_invite(pad, owner.state().invite);
     apply(guest, Action::join_code);
     wait(guest, [&] { return owner.linked && guest.linked; });

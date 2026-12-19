@@ -15,6 +15,19 @@ using namespace open_net::overlay;
 using Room = std::unique_ptr<psnr_room_kit, decltype(&psnr_room_close)>;
 using Phase = Snapshot::Phase;
 
+// A dedicated invite never inherits an ID from a previous public selection.
+inline bool configure_join(psnr_room_config& config, const Command& cmd)
+{
+    config.role = PSNR_ROOM_JOIN;
+    config.room = 0;
+    config.code[0] = 0;
+    if (cmd.action == Action::join_code)
+        return psnr_room_parse_text(cmd.code.c_str(), nullptr, config.code) == PSNR_ROOM_TEXT_CODE;
+    if (cmd.action != Action::join_public || !cmd.room_id || cmd.room_id > PSNR_ROOM_MAX) return false;
+    config.room = cmd.room_id;
+    return true;
+}
+
 // The sample game owns the network connection. Only admission moves to a
 // worker, since the first step can block. The future transfers sole ownership.
 class Game {
@@ -47,13 +60,7 @@ public:
         }
         if (snapshot.room.phase == Phase::active || snapshot.room.phase == Phase::connecting) return false;
         auto config = base;
-        if (cmd.action != Action::host) {
-            config.role = PSNR_ROOM_JOIN;
-            if (cmd.action == Action::join_code) {
-                if (psnr_room_parse_text(cmd.code.c_str(), nullptr, config.code) != PSNR_ROOM_TEXT_CODE)
-                    return false;
-            } else config.room = cmd.room_id;
-        }
+        if (cmd.action != Action::host && !configure_join(config, cmd)) return false;
         room.reset();
         linked = received = false;
         snapshot = {capture(nullptr, snapshot.room.session + 1), {}, {}};

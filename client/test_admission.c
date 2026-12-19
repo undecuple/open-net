@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT */
-/* Host admission against server/client_admission_test.go. Keep a failed handle until a fresh one succeeds. */
+/* Host and guest admission against server/client_admission_test.go. Keep a failed handle until a fresh one succeeds. */
 #include "psnr_pair.h"
 #include "psnr_room.h"
 
@@ -76,10 +76,52 @@ static psnr_room_kit* room_host(uint16_t port, int mode)
     return r;
 }
 
+/* A full-room response marks the numeric request in the mixed case. The
+ * dedicated and stale cases must stop after the first code miss. */
+static void numeric_guest(uint16_t port, const char* kit, const char* mode)
+{
+    uint64_t id = !strcmp(mode, "digits-only") ? 0 : !strcmp(mode, "digits-stale") ? 87654321 : 12345678;
+    int admitted = !strcmp(mode, "digits-admitted");
+    int full = !strcmp(mode, "digits-mixed") || !strcmp(mode, "digits-full");
+    if (!strcmp(kit, "pair")) {
+        psnr_pair_config cfg = {.host = "127.0.0.1", .port = port, .role = PSNR_PAIR_GUEST,
+            .name = "guest", .code = "12345678", .room = id};
+        psnr_pair* p = psnr_pair_start(&cfg);
+        CHECK(p);
+        int state;
+        do { state = psnr_pair_step(p, 10); } while (state == PSNR_PAIR_CONNECTING_SERVER);
+        if (admitted) {
+            CHECK(state == PSNR_PAIR_PUNCHING && psnr_pair_room(p) == 12345678 && !psnr_pair_code(p)[0]);
+        } else {
+            CHECK(state == PSNR_PAIR_FAILED && psnr_pair_error(p) == (full ? PSNR_PAIR_E_ROOM_FULL : PSNR_PAIR_E_ROOM));
+            CHECK(!psnr_pair_room(p) && !psnr_pair_code(p)[0]);
+        }
+        psnr_pair_close(p);
+    } else {
+        psnr_room_config cfg = {.host = "127.0.0.1", .port = port, .role = PSNR_ROOM_JOIN,
+            .name = "guest", .code = "12345678", .room = id};
+        psnr_room_kit* r = psnr_room_start(&cfg);
+        CHECK(r);
+        int state;
+        do { state = psnr_room_step(r, 10); } while (state == PSNR_ROOM_CONNECTING_SERVER);
+        if (admitted) {
+            CHECK(state == PSNR_ROOM_IN_ROOM && psnr_room_id(r) == 12345678 && !psnr_room_code(r)[0]);
+        } else {
+            CHECK(state == PSNR_ROOM_FAILED && psnr_room_error(r) == (full ? PSNR_ROOM_E_FULL : PSNR_ROOM_E_NOT_FOUND));
+            CHECK(!psnr_room_id(r) && !psnr_room_code(r)[0]);
+        }
+        psnr_room_close(r);
+    }
+}
+
 int main(int argc, char** argv)
 {
     CHECK(argc == 4);
     uint16_t port = (uint16_t)atoi(argv[1]);
+    if (!strncmp(argv[3], "digits-", 7)) {
+        numeric_guest(port, argv[2], argv[3]);
+        return 0;
+    }
     int mode = !strcmp(argv[3], "public") ? PUBLIC : !strcmp(argv[3], "drop") ? DROPPED :
         !strcmp(argv[3], "silent") ? SILENT : !strcmp(argv[3], "lost") ? LOST : DENIED;
     if (!strcmp(argv[2], "pair")) {
