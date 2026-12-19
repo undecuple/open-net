@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/undecuple/open-net/app/internal/addlink"
 	"github.com/undecuple/open-net/app/internal/games"
 	"github.com/undecuple/open-net/app/internal/launch"
 )
@@ -23,7 +25,7 @@ func TestLauncherRestartThroughPlay(t *testing.T) {
 		if name != "com.recomplauncher.app.SingleInstance" {
 			return "", errors.New("wrong service")
 		}
-		if rec.count() == 1 {
+		if rec.count()%2 == 1 {
 			return "", nil
 		}
 		return owner.Load().(string), nil
@@ -62,6 +64,24 @@ func TestLauncherRestartThroughPlay(t *testing.T) {
 	pressPlay(t, f, body, 400)
 	if rec.count() != 2 {
 		t.Fatal("replayed the restart response")
+	}
+	// A fresh invitation is only passed to the new instance. The command
+	// asking the previous launcher to exit has no need for the room number.
+	j := addlink.Join{Server: "play.example.org:36100", Title: "NPWR00860_00", Room: "73"}
+	f.server.mu.Lock()
+	f.server.preselect = &j
+	f.server.mu.Unlock()
+	delete(body, "restart")
+	body["link"], body["room"] = true, j.Room
+	body["restart"] = pressPlay(t, f, body, 200).Restart
+	pressPlay(t, f, body, 200)
+	if rec.count() != 4 || !slices.Contains(rec.last().Env, "PSNR_ROOM=73") {
+		t.Fatal("the restarted game did not receive the selected room")
+	}
+	for _, kv := range rec.runs[2].Env {
+		if strings.HasPrefix(kv, "PSNR_") {
+			t.Fatal("the quit command received connection settings")
+		}
 	}
 }
 

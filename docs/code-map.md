@@ -350,7 +350,7 @@ Commands run from the repository root. [BUILDING.md](../BUILDING.md) and [testin
 | App cross-build | `GOOS=windows` and `GOOS=darwin` builds; guard that root `go.mod` has no `require` | `ci.yml` job `app` |
 | Native window | `cargo fmt --check`, `clippy -D warnings`, `cargo test`, `cargo build`; Linux window test `scripts/test-shell-window.sh` under xvfb | `ci.yml` job `shell` |
 | Known vulnerabilities | `govulncheck` for root and `app/` | `ci.yml` job `govulncheck` |
-| Secrets in history | `gitleaks git` with `.gitleaks.toml` | `ci.yml` job `secrets` |
+| Secrets in history | `gitleaks git` with `.gitleaks.toml` and two historical invalid grant fixtures in `.gitleaksignore` | `ci.yml` job `secrets` |
 | NAT scenarios (cone, symmetric, symmetric-norelay, samelan) | `sh lab/run.sh` | `ci.yml` job `nat-lab` |
 | Static analysis | CodeQL for Go and workflow files | `codeql.yml` |
 | Release assembly | `scripts/check-release.sh --tag`, `go vet`, `go test -race -count=1 ./...` (root module), vet and race tests for `app/`, `cargo test --locked` for the window, `scripts/release-build.sh` | `release.yml` job `build` |

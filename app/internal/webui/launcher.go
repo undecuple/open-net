@@ -56,6 +56,7 @@ func (s *Server) prepareLauncher(ctx context.Context, q playRequest, stamp games
 	}
 	// Keep the Flatpak prefix, if present. Never mutate the saved argument list.
 	cmd.Args = append(append([]string(nil), cmd.Args[:len(cmd.Args)-2]...), "--quit")
+	cmd.Env = launch.WithoutPSNR(cmd.Env)
 	if err := s.start(cmd); err != nil {
 		return "", errors.New("RecompLauncher could not be asked to close. Quit it from the tray and try again")
 	}

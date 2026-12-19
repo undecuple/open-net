@@ -1,0 +1,5 @@
+# These two bad_grant fixtures in the C trophy SDK test are
+# intentionally invalid. One is 63 digits long and the other begins with g.
+# Restrict each finding to the introducing commit, rule, file and line.
+4d9971c5188ec640173745f8595438d464d2572f:client/test_app.c:generic-api-key:160
+4d9971c5188ec640173745f8595438d464d2572f:client/test_app.c:generic-api-key:163
