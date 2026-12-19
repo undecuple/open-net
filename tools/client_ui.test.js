@@ -1092,6 +1092,30 @@ test('game page Play waits for the existing confirmation and repeats only the or
   assert.deepEqual(calls.slice(1), [['/api/games/play', request], ['/api/games/play', {...request, confirm: 'yes'}]]);
 });
 
+test('game page Play restores keyboard focus after a dialog closes without stealing it from another target', async () => {
+  for (const target of ['body', 'closed dialog', 'details', 'other game', 'pointer']) {
+    const {$, app, document, games, state} = gameHarness();
+    const play = $('game-play'), details = $('game-details-toggle');
+    let finish;
+    app.api.post = () => new Promise(resolve => { finish = resolve; });
+    if (target !== 'pointer') play.focus();
+    play.click();
+    assert.ok(play.disabled);
+    document.activeElement = document.body;
+    if (target === 'closed dialog') document.activeElement = $('confirm-accept');
+    if (target === 'details') details.focus();
+    if (target === 'other game') {
+      games()[1].click();
+      assert.equal($('game-heading-name').textContent, 'Blue');
+      document.activeElement = document.body;
+    }
+    finish(state);
+    await settled();
+    const expected = target === 'details' ? details : ['body', 'closed dialog'].includes(target) ? play : document.body;
+    assert.ok(document.activeElement === expected, target);
+  }
+});
+
 test('game page Set the program opens Details and focuses the editable program box', async () => {
   const {$, games, document, state, app, calls} = gameHarness();
   games()[1].click();
