@@ -389,10 +389,11 @@ Room watching contacts only saved servers with **Show this server's rooms** chec
 reads each watched server's status page about every 30 seconds, with up to 5 seconds of jitter. It waits 60 seconds after
 two identical answers and up to 5 minutes after repeated failures. Each request is a GET from your address with no player
 name or access token. Entries that share a status page share its requests and answers. Polling pauses after 15 seconds without
-a state read. Results stay in memory. Play shows them under **Other servers you saved**, with status, room and player counts,
-and expandable member names. When a watched room with players matches a title communication ID in Play or your Games list
-(letter case does not matter), and that server is not already your Play target, **Play there**
-sets the saved server as your Play target for the next time you press **Save & check server**.
+a state read. Results stay in memory. **Other servers you saved** shows the public rooms listed and the server's connected
+clients. Each room shows its player count even when only some names are available. One player can occupy a slot in several
+rooms. The app marks partial lists and out-of-date results. When an occupied room matches a title ID in Play or your Games
+list (ignoring letter case), **Set as default server** lets you change the default for Play. This also works on a game
+page. It leaves each game's saved server unchanged and starts no game.
 
 ## Check history file
 
