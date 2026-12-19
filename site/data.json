@@ -737,10 +737,10 @@
    "id": "docs-markdown",
    "area": "Documentation",
    "feature": "Docs in Markdown",
-   "detail": "Every doc in Markdown with one layout, including the deploy and Docker READMEs with diagrams.",
+   "detail": "Markdown guides grouped by task, with topic filters in the local and website search. The deploy and Docker READMEs include diagrams.",
    "status": "available",
    "since": "0.2.0",
-   "evidence": "deploy/README.md, docker/README.md, docs/running.md, #20",
+   "evidence": "docs/README.md, tools/docs_index.py, tools/docs_index.test.js, deploy/README.md, docker/README.md, docs/running.md, #20",
    "note": "The offline repo-check guard validates tracked local Markdown links and anchors in CI.",
    "status_label": "available",
    "status_class": "ok"
@@ -764,8 +764,8 @@
    "detail": "A README that says what open-net is, with a quick start, the available features linking to this page, installation, configuration and credit to upstream.",
    "status": "available",
    "since": "0.2.0",
-   "evidence": "README.md",
-   "note": "Example output comes from real local runs; the settings table was checked against the server flags. The banner comes from the art generator (docs-art).",
+   "evidence": "README.md, docs/guides/session-example.md, tools/test_site.py",
+   "note": "The two-player example comes from local runs. Tests compare the settings table with the server flags and deployment example. The banner comes from the art generator (docs-art).",
    "status_label": "available",
    "status_class": "ok"
   },
@@ -1320,19 +1320,19 @@
    "flag": "-metrics",
    "variable": "OPEN_NET_METRICS",
    "default": "off",
-   "description": "Serve /metrics in the Prometheus text format, behind -http-token like /api/stats: aggregate counts only, no names, addresses, rooms or tokens. Requires -http; not in v0.14.0"
+   "description": "Serve /metrics in the Prometheus text format, behind -http-token like /api/stats: aggregate counts only, no names, addresses, rooms or tokens. Requires -http"
   },
   {
    "flag": "-admin",
    "variable": "OPEN_NET_ADMIN",
    "default": "none (off)",
-   "description": "**Experimental.** An admin API on its own address; needs -admin-read-token-file, and an address that is not loopback also needs -admin-tls-cert and -admin-tls-key ([admin-api.md](docs/admin-api.md)); not in v0.5.0"
+   "description": "**Experimental.** An admin API on its own address; needs -admin-read-token-file, and an address that is not loopback also needs -admin-tls-cert and -admin-tls-key ([admin-api.md](docs/admin-api.md))"
   },
   {
    "flag": "-admin-read-token-file",
    "variable": "OPEN_NET_ADMIN_READ_TOKEN_FILE",
    "default": "none",
-   "description": "File holding the admin read token (at least 32 characters, mode 0600), read again on SIGHUP; not in v0.5.0"
+   "description": "File holding the admin read token (at least 32 characters, mode 0600), read again on SIGHUP"
   },
   {
    "flag": "-admin-write-token-file",
@@ -1350,13 +1350,13 @@
    "flag": "-admin-tls-cert",
    "variable": "OPEN_NET_ADMIN_TLS_CERT",
    "default": "none",
-   "description": "Certificate file for the admin listener (TLS 1.2 or newer); not in v0.5.0"
+   "description": "Certificate file for the admin listener (TLS 1.2 or newer)"
   },
   {
    "flag": "-admin-tls-key",
    "variable": "OPEN_NET_ADMIN_TLS_KEY",
    "default": "none",
-   "description": "Private key file for the admin listener; not in v0.5.0"
+   "description": "Private key file for the admin listener"
   },
   {
    "flag": "-max-rooms",
@@ -1374,7 +1374,7 @@
    "flag": "-max-conns",
    "variable": "OPEN_NET_MAX_CONNS",
    "default": "4096",
-   "description": "Open TCP connections in total, players and relay legs (0: no limit); not in v0.5.0"
+   "description": "Open TCP connections in total, players and relay legs (0: no limit)"
   },
   {
    "flag": "-max-conns-per-addr",
@@ -1452,19 +1452,25 @@
    "flag": "-relay-idle",
    "variable": "OPEN_NET_RELAY_IDLE",
    "default": "600",
-   "description": "With -relay, close a relay stream after this many seconds with no bytes in either direction (0: never); not in v0.5.0"
+   "description": "With -relay, close a relay stream after this many seconds with no bytes in either direction (0: never)"
   },
   {
    "flag": "-relay-rate",
    "variable": "OPEN_NET_RELAY_RATE",
    "default": "1048576",
-   "description": "With -relay, bytes per second each way through one relay stream, and through the relay from one player's datagrams; over it a stream is slowed and a datagram dropped (0: no limit); not in v0.12.0"
+   "description": "With -relay, bytes per second each way through one relay stream, and through the relay from one player's datagrams; over it a stream is slowed and a datagram dropped (0: no limit)"
   },
   {
    "flag": "-relay-rate-total",
    "variable": "OPEN_NET_RELAY_RATE_TOTAL",
    "default": "0",
-   "description": "With -relay, bytes per second through the relay in total, streams and datagrams together (0: no limit); not in v0.12.0"
+   "description": "With -relay, bytes per second through the relay in total, streams and datagrams together (0: no limit)"
+  },
+  {
+   "flag": "-relay-rate-room",
+   "variable": "OPEN_NET_RELAY_RATE_ROOM",
+   "default": "0",
+   "description": "Bytes per second per room across relay streams and datagrams. Zero means unlimited."
   },
   {
    "flag": "-dev-titles",
@@ -1482,13 +1488,13 @@
    "flag": "-no-peer-titles",
    "variable": "OPEN_NET_NO_PEER_TITLES",
    "default": "none",
-   "description": "Comma-separated communication IDs of titles that use no peer traffic. For their players the server answers no UDP probe, relays nothing and routes nothing, and HELLO_ACK says the relay is off; rooms and scores work as usual. Other titles are unaffected; not in v0.5.0"
+   "description": "Comma-separated communication IDs of titles that use no peer traffic. For their players the server answers no UDP probe, relays nothing and routes nothing, and HELLO_ACK says the relay is off; rooms and scores work as usual. Other titles are unaffected"
   },
   {
    "flag": "-title-rules",
    "variable": "OPEN_NET_TITLE_RULES",
    "default": "none",
-   "description": "File of per-title rules (JSON, version 1, mode 0600, read again on SIGHUP). peer and relay false turn those off for a title (never on); max_rooms, max_room_size and max_player_rooms apply, never above the server's own limits; max_players is shown only, not applied. See [running.md](docs/running.md)"
+   "description": "File of per-title rules (JSON, version 1, mode 0600, read again on SIGHUP). peer and relay false turn those off for a title (never on); max_rooms, max_room_size and max_player_rooms apply, never above the server's own limits; max_players is shown only, not applied. See [title rules](docs/running.md#title-rules-and-development-builds)"
   },
   {
    "flag": "-pass-key-file",
@@ -1560,19 +1566,19 @@
    "flag": "-medius",
    "variable": "OPEN_NET_MEDIUS",
    "default": "off",
-   "description": "Medius compatibility switch. **No Medius protocol is implemented** ([scope](docs/medius-scope.md)): it opens the -medius-port listener, which closes every connection; not in v0.5.0"
+   "description": "Medius compatibility switch. **No Medius protocol is implemented** ([scope](docs/medius-scope.md)): it opens the -medius-port listener, which closes every connection"
   },
   {
    "flag": "-medius-port",
    "variable": "OPEN_NET_MEDIUS_PORT",
    "default": "10071",
-   "description": "TCP port of the Medius listener; a value other than the default needs -medius; not in v0.5.0"
+   "description": "TCP port of the Medius listener; a value other than the default needs -medius"
   },
   {
    "flag": "-medius-addr",
    "variable": "OPEN_NET_MEDIUS_ADDR",
    "default": "127.0.0.1",
-   "description": "Address of the Medius listener: a loopback, private or link-local IP address, or 0.0.0.0 / :: in a container (which also needs -medius-allow-wide); a value other than the default needs -medius; not in v0.5.0"
+   "description": "Address of the Medius listener: a loopback, private or link-local IP address, or 0.0.0.0 / :: in a container (which also needs -medius-allow-wide); a value other than the default needs -medius"
   },
   {
    "flag": "-medius-allow-wide",
@@ -2560,6 +2566,24 @@
   }
  ],
  "docs": [
+  {
+   "path": "docs/README.md",
+   "title": "Guides by task",
+   "summary": "Play, host, add online play to a port, operate or contribute",
+   "url": "https://github.com/undecuple/open-net/blob/main/docs/README.md"
+  },
+  {
+   "path": "docs/integrations.md",
+   "title": "RecompLauncher and Archipelago",
+   "summary": "Launch options, multiworld clients and local trophies",
+   "url": "https://github.com/undecuple/open-net/blob/main/docs/integrations.md"
+  },
+  {
+   "path": "docs/code-map.md",
+   "title": "Code map",
+   "summary": "Find an entry point and the tests for a change",
+   "url": "https://github.com/undecuple/open-net/blob/main/docs/code-map.md"
+  },
   {
    "path": "docs/website.md",
    "title": "Website controls",

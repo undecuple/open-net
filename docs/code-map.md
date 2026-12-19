@@ -6,6 +6,16 @@ It is a pointer, not a description of behaviour: for the parts and the design re
 for the wire format see [protocol.md](protocol.md), and for the contributor workflow see [developers.md](developers.md).
 Line numbers are for the 0.17.0 sources and drift; the symbol names are the stable handle.
 
+## Find a change by task
+
+| Task | Source to edit | How to check it |
+|---|---|---|
+| Add a server setting | [Flags](../server/main.go), [environment lookup](../server/config.go), [example](../deploy/open-net.env.example), [settings table](running.md#flags) | `python3 tools/site.py` and `python3 -m unittest tools.test_site` |
+| Change a game adapter | [C client](../client/psnr.h) and [runtime contract](runtime-adapter.md) | [Loopback checks](testing.md) and [NAT lab](../lab/README.md) |
+| Change the desktop handoffs | [UI assets](../app/internal/webui/assets) and [integration guide](integrations.md) | `node --test tools/client_ui.test.js` |
+| Add a guide | [Task index](README.md) and [search generator](../tools/docs_index.py) | [Rebuild and test search](docs-index.md#tests) |
+| Change feature status | [Feature list](features.tsv) and [roadmap](../ROADMAP.md) | `python3 tools/features.py` then `python3 tools/site.py` |
+
 ## Contents
 
 - [Layers](#layers)
@@ -300,7 +310,7 @@ step that changes the version in `VERSION`, `server/main.go`, `app/cmd/open-net-
 
 ```mermaid
 flowchart LR
-  src["docs/features.tsv, docs/art/palette.json,<br/>VERSION, README.md, CHANGELOG.md, go.mod"] --> site["tools/site.py"]
+  src["docs/features.tsv, docs/art/palette.json,<br/>VERSION, docs/running.md, CHANGELOG.md, go.mod"] --> site["tools/site.py"]
   dsrc["client/psnr*.h, tracked docs/*.md"] --> di["tools/docs_index.py"] --> site
   site --> out["site/index.html, data.json,<br/>action.html, discuss.html,<br/>discord-badge.svg, docs/"]
   out --> js["site/terminal.js, action.js<br/>fetch data.json"]

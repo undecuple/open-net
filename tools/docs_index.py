@@ -46,6 +46,23 @@ def tracked_docs(root):
     return set(result.stdout.decode("utf-8").split("\0")[:-1])
 
 
+def guide_topics(index):
+    """Read the primary guide links under the task headings in docs/README.md."""
+    topics = {"docs/README.md": "Where to start"}
+    topic = ""
+    for line in index.splitlines():
+        if line.startswith("## "):
+            topic = line[3:].strip()
+        match = re.match(r"^- \[[^]]+\]\(([\w/-]+\.md)\)", line)
+        if not match:
+            continue
+        path = "docs/" + match[1]
+        if path in topics or not topic:
+            raise ValueError(f"docs/README.md: expected one topic for {path}")
+        topics[path] = topic
+    return topics
+
+
 def documents(root, proposals, tracked=None):
     # Untracked files in docs/ may be private drafts; only an explicit --proposal adds one.
     drafts = {p.resolve() for p in proposals}
@@ -53,6 +70,8 @@ def documents(root, proposals, tracked=None):
     guides = {p for pattern in ("*.md", "*/*.md") for p in docs.glob(pattern)
               if p.resolve() not in drafts
               and (tracked is None or p.relative_to(root).as_posix() in tracked)}
+    index = docs / "README.md"
+    topics = guide_topics(index.read_text(encoding="utf-8")) if index in guides else {}
     for path in sorted(guides | drafts):
         proposal = path in drafts
         if path.suffix.lower() != ".md":
@@ -66,6 +85,8 @@ def documents(root, proposals, tracked=None):
                           title=title, heading=heading or title, anchor=anchor)
             if i == 0:
                 record["sections"] = len(headings) - 1
+                if not proposal and rel in topics:
+                    record["topic"] = topics[rel]
             if proposal:
                 record["label"] = PROPOSAL
             yield record
@@ -180,7 +201,13 @@ FILTERS = (("all", "All"), ("api", "API"), ("guide", "Guides"), ("feature", "Fea
 def search_html(catalog_text):
     """The search box, the filters, the result list and the embedded catalog: the part of a page that the script
     drives. The local page and the website (tools/site.py) both use it. A filter is offered only for a kind present."""
-    kinds = {r["kind"] for r in json.loads(catalog_text)["records"]}
+    records = json.loads(catalog_text)["records"]
+    kinds = {r["kind"] for r in records}
+    topics = sorted({r["topic"] for r in records if r.get("topic")}, key=str.casefold)
+    options = "".join(f'<option>{html.escape(topic)}</option>' for topic in topics)
+    selector = ('  <label for="topic">Guide topic</label>\n'
+                '  <select id="topic" aria-controls="results"><option value="">All topics</option>'
+                f'{options}</select>\n') if topics else ""
     buttons = "".join(f'    <button value="{value}" type="button" aria-pressed="{str(value == "all").lower()}">{label}</button>\n'
                       for value, label in FILTERS if value == "all" or value in kinds)
     # Keep literal closing script tags in source text out of the HTML parser.
@@ -194,6 +221,7 @@ def search_html(catalog_text):
             '  <div class="filters" role="group" aria-label="Filter results">\n'
             f'{buttons}'
             '  </div>\n'
+            f'{selector}'
             '  <p id="count" role="status" aria-live="polite"></p>\n'
             '  <ul id="results" role="list" aria-label="Results"></ul>\n'
             f'<script id="catalog" type="application/json">{embedded}</script>\n'

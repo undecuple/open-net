@@ -55,7 +55,7 @@ which test covers what.
 1. **Say what it is.** Open a feature request, or find the row in [ROADMAP.md](../ROADMAP.md). Ask first if the change adds a flag, a message or a dependency, or touches more than one area; the answer comes on that issue. Small fixes need no ask.
 2. **Write the server code** in `server/` and a test beside it. The test goes in the same commit.
 3. **If the wire format changes,** follow [protocol.md section 13](protocol.md#13-versioning-and-compatibility): there is no protocol version number on the wire, so a change must stay compatible or come with a new capability bit or message type. Update [protocol.md](protocol.md) (the reference) and [api.md](api.md) in the same commit, then the C client (`client/`) and the Go client in `app/` so they still match.
-4. **If you add a flag,** add its `OPEN_NET_` variable, a line in `deploy/open-net.env.example`, a row in [running.md](running.md) and a row in the README settings table. Never log a setting's value.
+4. **If you add a flag,** add its `OPEN_NET_` variable, a line in `deploy/open-net.env.example`, a single row in the [server settings table](running.md#flags). Never log a setting's value.
 5. **Record the status.** Add or edit the row in `docs/features.tsv`. A row may say `available` only with evidence: a path, a test name or a pull request. Tag the item in `ROADMAP.md`.
 6. **Regenerate** the generated files (next section) and commit them with the change.
 7. **Add a line** under Unreleased in [CHANGELOG.md](../CHANGELOG.md).
@@ -70,7 +70,7 @@ difference; CI runs it.
 |---|---|---|
 | `docs/features.tsv` (and `ROADMAP.md` tags) | `python3 tools/features.py` | `docs/features.md` |
 | `docs/features.tsv` | `python3 tools/badges.py` | `docs/img/badges/*.svg`, status badges |
-| features, `VERSION`, the README settings table, `CHANGELOG.md`, `go.mod` | `python3 tools/site.py` | `site/index.html`, `site/action.html`, `site/discuss.html`, `site/data.json`, `site/discord-badge.svg` |
+| features, `VERSION`, the server settings table in `docs/running.md`, `CHANGELOG.md`, `go.mod` | `python3 tools/site.py` | `site/index.html`, `site/action.html`, `site/discuss.html`, `site/data.json`, `site/discord-badge.svg` |
 | the public C headers, headings of the tracked guides in `docs/`, features, `VERSION` | `python3 tools/site.py` | `site/docs/index.html`, `site/docs/catalog.json`, `site/docs/search.js` (the [docs search](docs-index.md#on-the-website)) |
 | `docs/art/palette.json`, `VERSION` | `python3 tools/project_facts.py` | `docs/project-facts.svg`, the README's Project Facts label |
 | `docs/art/palette.json`, `docs/art/transcripts/` | `python3 tools/art/make_art.py` | `docs/img/banner.svg`, `banner.png`, `social.png`, `term-*.png`, `tools/art/art.json` |

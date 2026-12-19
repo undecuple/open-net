@@ -6,6 +6,9 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+- The [guide index](docs/README.md) groups documentation by task. Local and website search can narrow results by topic.
+- The [server reference](docs/running.md#flags) now supplies the website settings, including `-relay-rate-room`.
+
 - Desktop app players can [copy RecompLauncher options or open an Archipelago multiworld](docs/integrations.md). Neither action requires saving a game.
 
 - Docs: a first-run check of docs/integrating.md, docs/sdk.md and the SDK guide, from a fresh export of the repository: the server, the minimal example by hand, by pkg-config and by CMake (install and FetchContent), the single header, the guide's `first.c`, `lobby.c`, the trophy SDK demo, the Python scripts and the conformance and loopback checks all ran. Fixed what did not match: the guide's `first` output and capability bits (it stopped at bit 9 and printed `0x1f`; a current server answers `0x7f1f`), and what `make install` builds and installs (the pair, lockstep and room kits as well).

@@ -119,7 +119,7 @@ Merged into main. Releases v0.2.0 to v0.17.0 are tagged. Some lines name the rel
 - [install-script] Install scripts for Linux and Windows that check SHA256SUMS; partial: release assets since v0.4.0 (the published v0.4.0 `install.sh` ran on Linux amd64 into a temporary directory), PowerShell fake-release tests passed on Linux and Windows CI under PowerShell 7, and PowerShell 5.1 remains untested.
 - [docs-features] This features list, generated from one data file and checked in CI.
 - [docs-diagrams] Architecture and NAT lab diagrams in Mermaid.
-- [docs-markdown] Every doc in Markdown with one layout, and diagrams for deploy and Docker.
+- [docs-markdown] Markdown guides by task with searchable topics, plus diagrams for deploy and Docker.
 - [docs-integration] A recomp integration guide covering ps3recomp and direct C integration, a required-tested minimal example, ownership/lifecycle and peer-transport checks; in v0.4.0.
 - [repo-check] An offline CI guard for tracked root/top-level layout, local Markdown links/anchors and static workflow/Dependabot input paths; available in v0.4.0.
 - [docs-connecting] A page on the ways players connect, with Tailscale and ZeroTier links; neither overlay has been run.

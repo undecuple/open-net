@@ -474,9 +474,9 @@ html.tui-on:not(.plain) body { padding-bottom: 16px; }
 .dsearch label { color: var(--strong); }
 .dsearch small { color: var(--muted); font-size: 1em; }
 .dsearch kbd { font: inherit; color: var(--c-key); background: var(--raised); border: 1px solid var(--line); padding: 0 0.5ch; }
-.dsearch input { font: inherit; width: 100%; margin: 0.4em 0 0.75em; padding: 0.4em 1ch; color: var(--strong); background: var(--panel); border: 1px solid var(--line); }
-.dsearch input:focus-visible { outline: 2px solid var(--strong); outline-offset: 2px; }
-.dsearch .filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.dsearch input, .dsearch select { font: inherit; width: 100%; margin: 0.4em 0 0.75em; padding: 0.4em 1ch; color: var(--strong); background: var(--panel); border: 1px solid var(--line); }
+.dsearch input:focus-visible, .dsearch select:focus-visible { outline: 2px solid var(--strong); outline-offset: 2px; }
+.dsearch .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: .75em; }
 .dsearch .filters button { font: inherit; color: var(--strong); background: none; border: 1px solid var(--line); padding: 0 1.5ch; cursor: pointer; }
 .dsearch .filters button:hover { background: var(--hover); }
 .dsearch .filters button[aria-pressed="true"] { color: var(--page); background: var(--strong); border-color: var(--strong); }

@@ -163,3 +163,28 @@ test('the website page: the same script from a file, no proposals, links only to
   const catalog = JSON.parse(fs.readFileSync(path.join(site, 'catalog.json'), 'utf8'));
   assert.equal(catalog.revision, fs.readFileSync(path.join(__dirname, '..', 'VERSION'), 'utf8').trim());
 });
+
+test('browse gives one result per guide and selecting a topic finds its sections', () => {
+  const ui = load();
+  const guides = ui.filter('Guides');
+  const paths = guides.map(row => row.find('span').textContent.split('#')[0]);
+  assert.equal(new Set(paths).size, paths.length);
+  assert.ok(paths.includes('docs/integrations.md') && paths.includes('docs/guides/pc-ports.md'));
+  ui.filter('Features');
+  ui.topic.value = 'Play and connect';
+  ui.topic.events.change();
+  assert.equal(ui.buttons.find(b => b.value === 'guide').attrs['aria-pressed'], 'true');
+  const rows = ui.results.children;
+  assert.ok(rows.length && rows.length < guides.length);
+  assert.ok(rows.every(r => r.className === 'guide' && r.textContent.includes('Play and connect')));
+  assert.ok(ui.search('Archipelago').some(r => r.textContent.includes('docs/integrations.md#archipelago')));
+  ui.topic.value = 'Designs and research';
+  ui.topic.events.change();
+  assert.equal(ui.results.children.length, 0);
+  assert.equal(ui.key('Escape', ui.topic), false);
+  ui.search('');
+  assert.ok(ui.results.children.some(r => r.textContent.includes('docs/hubs.md')));
+  ui.filter('API');
+  assert.equal(ui.topic.value, '');
+  assert.equal(ui.search('psnr_app_unlock')[0].className, 'api');
+});

@@ -32,7 +32,7 @@ ROWS = [
     "rooms-private\tRooms\tPrivate rooms\tPasswords.\tplanned\t\t\t",
     "net-relay\tNetwork\tRelay\tThrough the server.\tunverified\tmain\tserver/relay.go\t",
 ]
-README = """# t
+SETTINGS = """# t
 
 | Flag | Variable | Default | What it does |
 |---|---|---|---|
@@ -76,7 +76,7 @@ class Fixture:
         (self.root / "server" / "relay.go").write_text("package main\n")
         (self.root / features.DATA).write_text("\n".join([HEAD] + ROWS) + "\n", encoding="utf-8")
         (self.root / "VERSION").write_text("0.1.0\n")
-        (self.root / "README.md").write_text(README)
+        (self.root / "docs/running.md").write_text(SETTINGS)
         (self.root / "CHANGELOG.md").write_text(CHANGELOG)
         (self.root / "go.mod").write_text("module x\n\ngo 1.22\n")
         (self.root / "docs/art/palette.json").write_text(json.dumps(PALETTE))
@@ -246,8 +246,26 @@ class SiteTest(unittest.TestCase):
         self.assertIn("'AI'", err)
         self.assertFalse((self.f.root / "site/index.html").exists())
 
+    def test_each_server_flag_has_one_reference_row_and_example(self):
+        # The server registers string flags directly and int/bool flags via num and toggle.
+        source = (ROOT / "server/main.go").read_text(encoding="utf-8")
+        flags = re.findall(r'\b(?:flag\.\w+|num|toggle)\("([\w-]+)"', source)
+        self.assertTrue(flags)
+        settings = sitegen.read_settings(ROOT)
+        self.assertCountEqual(["-" + name for name in flags], [row["flag"] for row in settings])
+        for row in settings:
+            self.assertEqual(row["variable"], "OPEN_NET_" + row["flag"][1:].upper().replace("-", "_"))
+        example = (ROOT / "deploy/open-net.env.example").read_text(encoding="utf-8")
+        self.assertCountEqual(re.findall(r"^#?(OPEN_NET_[A-Z0-9_]+)=", example, re.M),
+                              [row["variable"] for row in settings])
+
+    def test_settings_links_resolve_from_repository_root(self):
+        rows = {row["flag"]: row["description"] for row in sitegen.read_settings(ROOT)}
+        self.assertIn("](docs/xlive.md)", rows["-xlive"])
+        self.assertIn("](docs/api.md#sign-in-passes)", rows["-pass-key-file"])
+
     def test_missing_settings_table(self):
-        (self.f.root / "README.md").write_text("# t\n")
+        (self.f.root / "docs/running.md").write_text("# t\n")
         code, _, err = self.f.run()
         self.assertEqual(code, 1)
         self.assertIn("no settings table", err)
@@ -733,7 +751,7 @@ class DocsPageTest(unittest.TestCase):
 
     def test_stylesheet_has_the_search_rules(self):
         css = (ROOT / "site/style.css").read_text(encoding="utf-8")
-        for sel in (".dsearch input {", ".dsearch .filters button {", '.dsearch .filters button[aria-pressed="true"] {',
+        for sel in (".dsearch input, .dsearch select {", ".dsearch .filters button {", '.dsearch .filters button[aria-pressed="true"] {',
                     ".dsearch #results li {"):
             self.assertIn(sel, css)
         button = css.split(".dsearch .filters button {", 1)[1].split("}", 1)[0]

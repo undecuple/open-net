@@ -19,8 +19,9 @@ removed.
 
 ## Docs search
 
-`site/docs/index.html` searches the C client's API, the headings of the guides in `docs/` and the features list. The main
-page links it from its link box (**docs search**) and its Docs section, the other pages from their link boxes, and the
+`site/docs/index.html` searches the C client's API, the headings of the guides in `docs/` and the features list.
+Browse one result per guide or choose a [guide topic](README.md). Typing searches the section headings.
+The main page links it from its link box (**docs search**) and its Docs section, the other pages from their link boxes, and the
 terminal view's `docs` command lists it first. Each result links to its file on GitHub (`blob/main`, as the site's other
 repository links do). The page has the site's content policy: its script is the file `site/docs/search.js` beside it, the
 catalog is embedded in the page as data and also written as `site/docs/catalog.json`, and nothing is requested from

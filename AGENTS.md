@@ -33,7 +33,7 @@ covers what. Start there; search by symbol name, since line numbers drift. Quick
 | A protocol message (TCP) | `server/proto.go` (constants, framing), the handler in `server/server.go` `handle`, then the feature file (`rooms.go`, `scores.go`, `relay.go`, `caps.go`, `pass.go`, `peerkey.go`, `notice.go`); the C side in `client/psnr.c`; the app side in `app/internal/client/messages.go` and `requests.go`; documented in `docs/protocol.md` and `docs/api.md` |
 | UDP (probe, punch, relay datagrams, LAN discovery) | `server/udp.go`, `server/udp_guard.go`, `server/discover.go`; `client/psnr.c` |
 | Relay streams and caps | `server/relay.go`, `server/relay_rate.go`; title rules in `server/title_rules.go` |
-| A server flag or setting | `server/main.go` (flags), `server/config.go` (`OPEN_NET_` variables), `deploy/open-net.env.example`, `docs/running.md`, the README settings table |
+| A server flag or setting | `server/main.go` (flags), `server/config.go` (`OPEN_NET_` variables), `deploy/open-net.env.example`, the table in `docs/running.md` |
 | Status page, `/api/*`, `/metrics` | `server/api.go`, `server/status.go` (+ `status.html`, `status.css`, `status.js`), `server/metrics.go`, `server/tags.go`, `server/titles.go` + `titles.tsv` |
 | Admin API, bans | `server/admin.go`, `server/moderation.go`; `docs/admin-api.md` |
 | Leaderboard storage | `server/store/store.go` (`Open`), `memory.go`, `file.go`; contract in `storetest/storetest.go` |
@@ -63,7 +63,7 @@ Do not edit these by hand; change the source and run the generator, then commit 
 | File | Source | Command |
 |---|---|---|
 | `docs/features.md` | `docs/features.tsv`, `ROADMAP.md` | `python3 tools/features.py` |
-| `site/index.html`, `data.json`, `action.html`, `discuss.html`, `discord-badge.svg` | features list, `VERSION`, README settings table, `CHANGELOG.md`, `docs/art/palette.json` | `python3 tools/site.py` |
+| `site/index.html`, `data.json`, `action.html`, `discuss.html`, `discord-badge.svg` | features list, `VERSION`, `docs/running.md` settings table, `CHANGELOG.md`, `docs/art/palette.json` | `python3 tools/site.py` |
 | `site/docs/index.html`, `catalog.json`, `search.js` | the public C headers in `client/`, headings of the tracked `docs/*.md` and `docs/*/*.md`, features list, `VERSION`, `tools/docs_index.js` | `python3 tools/site.py` |
 | `docs/img/badges/` | `tools/badges.py` | `python3 tools/badges.py` |
 | `docs/project-facts.svg` | `tools/project_facts.py` | `python3 tools/project_facts.py` |
@@ -106,7 +106,7 @@ in a new folder must be allowed in `tools/repo_layout.json`.
   [docs/running.md](docs/running.md). Never log a setting's value, only its name.
 - **Features list:** edit `docs/features.tsv` and `ROADMAP.md`, then run `python3 tools/features.py` to regenerate
   `docs/features.md`. Do not edit the generated file by hand.
-- **Website:** `site/index.html`, `site/data.json` and the docs search in `site/docs/` are generated; run `python3 tools/site.py` after changing the features list, `VERSION`, the README settings table, `CHANGELOG.md`, a header in `client/` or a heading in `docs/` (or adding a page there), and commit the result. Plain script files in `site/`, each with no dependencies and a `node --test` file in `tools/` (CI runs them all), and nothing loaded from another site; no inline script or style, no `innerHTML`.
+- **Website:** `site/index.html`, `site/data.json` and the docs search in `site/docs/` are generated; run `python3 tools/site.py` after changing the features list, `VERSION`, the settings table in `docs/running.md`, `CHANGELOG.md`, a header in `client/` or a heading in `docs/` (or adding a page there), and commit the result. Plain script files in `site/`, each with no dependencies and a `node --test` file in `tools/` (CI runs them all), and nothing loaded from another site; no inline script or style, no `innerHTML`.
 - **Docs:** Markdown, one layout, diagrams in Mermaid. Update them in the same change as the behaviour, and
   [docs/code-map.md](docs/code-map.md) when a file is added, moved or removed.
 - **Licence:** new files outside `client/` are AGPL-3.0-or-later; new files in `client/` are MIT. Code taken from another

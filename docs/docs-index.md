@@ -1,7 +1,18 @@
 # Local documentation index
 
-This prototype searches the five public C headers, headings in `docs/` and its immediate subfolders,
+The index searches the five public C headers, headings in `docs/` and its immediate subfolders,
 and the validated feature list. The HTML works offline, including when opened from a file manager.
+
+## Browse by topic
+
+Choose **Guide topic** to see one entry per guide in a task, then type to search its section headings.
+Choosing All, API, Features or Proposals clears the topic. Use **/** to focus search and **Esc** to clear
+the query. A design note describes a proposal or work in progress. Check the feature list for release status.
+
+For a new guide, add a single primary bullet such as `- [Room kit](room-kit.md)` below the right
+second-level heading in [the task index](README.md). Extra links in tables and paragraphs are fine.
+Stage both files before generating the website. The catalog stores the topic on the guide title and
+the search uses it for every section. Tests check for duplicate entries and missing tracked guides.
 
 ## Build
 

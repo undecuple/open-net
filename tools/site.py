@@ -9,7 +9,7 @@ Sources, one for each kind of content, so no number or status is copied by hand:
 
     docs/features.tsv   the features list, the status counts and the roadmap summary
     VERSION             the version, and the release and container names in the install steps
-    README.md           the settings table (the one that starts with | Flag | Variable | Default |)
+    docs/running.md     the settings table (the one that starts with | Flag | Variable | Default |)
     CHANGELOG.md        the Unreleased section and the latest release
     go.mod              the Go version named in the build steps
     client/psnr*.h, the tracked docs/*.md and docs/*/*.md, docs/features.tsv
@@ -240,6 +240,9 @@ LICENCE = ("AGPL-3.0-or-later, see [LICENSE](LICENSE), except the C client in [`
            "which games the server is for.")
 # (path, title, what is in it); each path must exist
 DOCS = (
+    ("docs/README.md", "Guides by task", "Play, host, add online play to a port, operate or contribute"),
+    ("docs/integrations.md", "RecompLauncher and Archipelago", "Launch options, multiworld clients and local trophies"),
+    ("docs/code-map.md", "Code map", "Find an entry point and the tests for a change"),
     ("docs/website.md", "Website controls", "Numbered terminal output, keyboard controls and contributor checks"),
     ("docs/architecture.md", "Architecture", "The parts, the threadless client, why game traffic is peer to peer, the relay"),
     ("docs/api.md", "Protocol", "Framing, session, rooms, leaderboards, UDP, relay, HTTP"),
@@ -295,10 +298,10 @@ def read_features(root):
 
 
 def read_settings(root):
-    """The README settings table as a list of dicts (backticks removed)."""
+    """The server settings table as a list of dicts (backticks removed)."""
     rows = []
     inside = False
-    for line in read(root, "README.md").splitlines():
+    for line in read(root, "docs/running.md").splitlines():
         if not inside:
             inside = bool(SETTINGS_HEAD.match(line))
             continue
@@ -308,11 +311,13 @@ def read_settings(root):
             break
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
         if len(cells) != 4:
-            raise SourceError(f"README.md: settings row has {len(cells)} cells: {line[:60]}")
+            raise SourceError(f"docs/running.md: settings row has {len(cells)} cells: {line[:60]}")
         flag, var, default, what = (c.replace("`", "") for c in cells)
+        # The table lives in docs/. Both website views resolve links from the repository root.
+        what = re.sub(r"\]\(([a-z0-9-]+\.md(?:#[a-z0-9-]+)?)\)", r"](docs/\1)", what)
         rows.append({"flag": flag, "variable": var, "default": default, "description": what})
     if not rows:
-        raise SourceError("README.md: no settings table (| Flag | Variable | Default | What it does |)")
+        raise SourceError("docs/running.md: no settings table (| Flag | Variable | Default | What it does |)")
     return rows
 
 

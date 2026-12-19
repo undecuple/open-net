@@ -23,6 +23,39 @@ class DocsIndexTest(unittest.TestCase):
         self.tmp = Path(directory.name)
         self.out = self.tmp / "out"
 
+    def test_task_index_covers_all_tracked_guides_once(self):
+        topics = index.guide_topics((ROOT / "docs/README.md").read_text(encoding="utf-8"))
+        tracked = index.tracked_docs(ROOT)
+        if tracked is None:
+            self.skipTest("requires a git checkout")
+        self.assertEqual(set(topics), {p for p in tracked if p.endswith(".md")})
+        guides = [r for r in index.documents(ROOT, [], tracked) if "sections" in r]
+        self.assertEqual({r["path"]: r.get("topic") for r in guides}, topics)
+        self.assertEqual(topics["docs/integrations.md"], "Play and connect")
+        self.assertEqual(topics["docs/guides/pc-ports.md"], "Add online play to a port")
+        self.assertEqual(topics["docs/hubs.md"], "Designs and research")
+
+    def test_repeated_primary_guide_or_missing_topic_is_an_error(self):
+        link = "- [One](one.md)"
+        for data in (link, "## Play\n" + link + "\n## More\n" + link):
+            with self.assertRaisesRegex(ValueError, "one topic"):
+                index.guide_topics(data)
+
+    def test_topic_labels_are_escaped_and_untracked_guides_stay_private(self):
+        docs = self.tmp / "docs"
+        docs.mkdir()
+        (docs / "README.md").write_text("## A & <B>\n- [One](one.md)\n## Hidden\n- [Two](two.md)")
+        (docs / "one.md").write_text("# One\n## Detail")
+        (docs / "two.md").write_text("# Two")
+        records = list(index.documents(self.tmp, [], {"docs/README.md", "docs/one.md"}))
+        markup = index.search_html(json.dumps({"records": records}))
+        self.assertIn("<option>A &amp; &lt;B&gt;</option>", markup)
+        self.assertNotIn("<option>Hidden</option>", markup)  # The heading itself belongs to the tracked README.
+        self.assertNotIn("two.md", markup)
+        self.assertNotIn("topic", next(r for r in records if r["heading"] == "Detail"))
+        private_index = list(index.documents(self.tmp, [], {"docs/one.md"}))
+        self.assertFalse(any("topic" in r for r in private_index))
+
     def test_xml_config(self):
         config = (ROOT / "docs/Doxyfile.xml").read_text(encoding="utf-8")
         settings = dict(re.findall(r"^(@?\w+)\s*=\s*(.+)$", config, re.M))

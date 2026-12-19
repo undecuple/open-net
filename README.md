@@ -55,6 +55,9 @@ Check that your game build supports open-net and that your group uses compatible
 
 ### Desktop app
 
+On `nightly` you can [keep using RecompLauncher or open an Archipelago multiworld](docs/integrations.md).
+The port must support the service you choose.
+
 The optional [Windows/Linux app](app/README.md) opens a local browser interface with `open-net-app` or
 `open-net-app ui`; the advanced terminal interface is `open-net-app tui`. Its colors, local monospace fonts and double
 frames follow [undecuple/me](https://undecuple.github.io/me/), with Light and System browser appearance options.
@@ -211,130 +214,32 @@ executable with `chmod +x` before running it. See [installation details](docs/in
 
 ### Configuration
 
-open-net runs with no settings at all. [docs/running.md](docs/running.md) has the full text, and
-[deploy/open-net.env.example](deploy/open-net.env.example) lists every variable with a comment.
+For a first run you can leave settings at their defaults. See [Running the server](docs/running.md)
+for [every flag and default](docs/running.md#flags) and the [sample settings file](deploy/open-net.env.example)
+for the matching environment variables.
 
 #### Settings
 
-Each of the 52 flags can also be set as a `OPEN_NET_<FLAG>` variable. A flag on the command line wins, then the variable; a value
-that does not parse stops the server at start.
-
-<details>
-<summary>Every flag, its variable and its default</summary>
-
-Variables are upper case, with dashes as underscores. Defaults are those of `./open-net -h`.
-
-| Flag | Variable | Default | What it does |
-|---|---|---|---|
-| `-addr` | `OPEN_NET_ADDR` | `:36100` | TCP and UDP address for game clients |
-| `-tcp-addr` | `OPEN_NET_TCP_ADDR` | `-addr` | TCP address for game clients, if different |
-| `-udp-addr` | `OPEN_NET_UDP_ADDR` | `-addr` | UDP address for game clients, if different |
-| `-xlive` | `OPEN_NET_XLIVE` | none (off) | TCP address of the optional xlive session listener for Xbox 360 recomps, for example `:36000`; sessions count as rooms, no game traffic is carried ([docs/xlive.md](docs/xlive.md)) |
-| `-http` | `OPEN_NET_HTTP` | none (off) | Status page, `/api/stats`, `/api/rooms` (with `-public-rooms`), `/metrics` (with `-metrics`) and `/healthz` on this address, for example `127.0.0.1:36101` |
-| `-http-token` | `OPEN_NET_HTTP_TOKEN` | none | Token the status page requires (`Authorization: Bearer`, or `?token=`) |
-| `-public-rooms` | `OPEN_NET_PUBLIC_ROOMS` | off | Serve `/api/rooms` without a token, including public-room members' online IDs. Requires `-http`. |
-| `-metrics` | `OPEN_NET_METRICS` | off | Serve `/metrics` in the Prometheus text format, behind `-http-token` like `/api/stats`: aggregate counts only, no names, addresses, rooms or tokens. Requires `-http`; not in v0.14.0 |
-| `-admin` | `OPEN_NET_ADMIN` | none (off) | **Experimental.** An admin API on its own address; needs `-admin-read-token-file`, and an address that is not loopback also needs `-admin-tls-cert` and `-admin-tls-key` ([admin-api.md](docs/admin-api.md)); not in v0.5.0 |
-| `-admin-read-token-file` | `OPEN_NET_ADMIN_READ_TOKEN_FILE` | none | File holding the admin read token (at least 32 characters, mode 0600), read again on SIGHUP; not in v0.5.0 |
-| `-admin-write-token-file` | `OPEN_NET_ADMIN_WRITE_TOKEN_FILE` | none (actions off) | Separate token file for moderation (mode 0600). Needs `-admin-ban-file`. Read again on SIGHUP. |
-| `-admin-ban-file` | `OPEN_NET_ADMIN_BAN_FILE` | none | Persistent moderation ban file (mode 0600). Needs `-admin-write-token-file`. Read again on SIGHUP. |
-| `-admin-tls-cert` | `OPEN_NET_ADMIN_TLS_CERT` | none | Certificate file for the admin listener (TLS 1.2 or newer); not in v0.5.0 |
-| `-admin-tls-key` | `OPEN_NET_ADMIN_TLS_KEY` | none | Private key file for the admin listener; not in v0.5.0 |
-| `-max-rooms` | `OPEN_NET_MAX_ROOMS` | `1000` | Rooms across all titles |
-| `-max-player-rooms` | `OPEN_NET_MAX_PLAYER_ROOMS` | `8` | Rooms one player may be in at once (0: no limit) |
-| `-max-conns` | `OPEN_NET_MAX_CONNS` | `4096` | Open TCP connections in total, players and relay legs (0: no limit); not in v0.5.0 |
-| `-max-conns-per-addr` | `OPEN_NET_MAX_CONNS_PER_ADDR` | `32` | Open connections per remote address; an IPv6 address counts as its /64 (0: no limit) |
-| `-max-req-rate` | `OPEN_NET_MAX_REQ_RATE` | `200` | Requests per second per connection before it is closed (0: no limit) |
-| `-max-udp-rate` | `OPEN_NET_MAX_UDP_RATE` | `1000` | UDP packets per second per source (IPv4 address or IPv6 /64), shared by probes and relay traffic; same-size burst (0: no limit); since v0.4.0 |
-| `-v` | `OPEN_NET_V` | off | Same as `-log-level debug` |
-| `-log-level` | `OPEN_NET_LOG_LEVEL` | `info` | `debug` (room events), `info`, `warn` or `error` |
-| `-log-format` | `OPEN_NET_LOG_FORMAT` | `text` | `text` or `json` |
-| `-log-file` | `OPEN_NET_LOG_FILE` | none | Also append the log to this file (mode 0600) |
-| `-trusted-proxies` | `OPEN_NET_TRUSTED_PROXIES` | none | Reverse proxies allowed to name the real client (CIDRs or addresses) |
-| `-trust-cf-connecting-ip` | `OPEN_NET_TRUST_CF_CONNECTING_IP` | off | Prefer `CF-Connecting-IP` from a trusted proxy in status-page logs. Enable with Cloudflare's ranges in `-trusted-proxies`. Leave off behind other proxies. |
-| `-proxy-protocol` | `OPEN_NET_PROXY_PROTOCOL` | off | Require a PROXY v1/v2 header from a trusted proxy on the game TCP port |
-| `-udp-any-source` | `OPEN_NET_UDP_ANY_SOURCE` | off | Accept UDP probes and relay packets from another address than the player's TCP one |
-| `-relay` | `OPEN_NET_RELAY` | off | Carry traffic for players who cannot reach each other (uses the host's bandwidth) |
-| `-relay-idle` | `OPEN_NET_RELAY_IDLE` | `600` | With `-relay`, close a relay stream after this many seconds with no bytes in either direction (0: never); not in v0.5.0 |
-| `-relay-rate` | `OPEN_NET_RELAY_RATE` | `1048576` | With `-relay`, bytes per second each way through one relay stream, and through the relay from one player's datagrams; over it a stream is slowed and a datagram dropped (0: no limit); not in v0.12.0 |
-| `-relay-rate-total` | `OPEN_NET_RELAY_RATE_TOTAL` | `0` | With `-relay`, bytes per second through the relay in total, streams and datagrams together (0: no limit); not in v0.12.0 |
-| `-dev-titles` | `OPEN_NET_DEV_TITLES` | off | Accept development titles (`DEVL00001_00`) in HELLO, for a throwaway test server; `open-net dev` turns it on ([docs/dev-server.md](docs/dev-server.md)) |
-| `-relay-force` | `OPEN_NET_RELAY_FORCE` | off | With `-relay`, send every stream through the relay, even between players who could connect directly. For testing the relay from one network; uses the host's bandwidth |
-| `-no-peer-titles` | `OPEN_NET_NO_PEER_TITLES` | none | Comma-separated communication IDs of titles that use no peer traffic. For their players the server answers no UDP probe, relays nothing and routes nothing, and HELLO_ACK says the relay is off; rooms and scores work as usual. Other titles are unaffected; not in v0.5.0 |
-| `-title-rules` | `OPEN_NET_TITLE_RULES` | none | File of per-title rules (JSON, version 1, mode 0600, read again on SIGHUP). `peer` and `relay` false turn those off for a title (never on); `max_rooms`, `max_room_size` and `max_player_rooms` apply, never above the server's own limits; `max_players` is shown only, not applied. See [running.md](docs/running.md) |
-| `-pass-key-file` | `OPEN_NET_PASS_KEY_FILE` | none | File of public keys that sign-in passes are checked against (one `<kid> <base64url key>` per line, mode 0600, read again on SIGHUP); needs `-pass-issuer` and `-pass-audience`. See [Sign-in passes](docs/api.md#sign-in-passes) |
-| `-pass-issuer` | `OPEN_NET_PASS_ISSUER` | none | The issuer a pass must carry exactly (needs `-pass-key-file`) |
-| `-pass-audience` | `OPEN_NET_PASS_AUDIENCE` | none | The audience a pass must carry exactly, so a pass made for another server is refused (needs `-pass-key-file`) |
-| `-require-pass` | `OPEN_NET_REQUIRE_PASS` | none | What needs a pass, comma-separated: `relay` (the relay carries traffic only between players who both hold an unexpired pass with the `relay` scope) and `connect` (after HELLO nothing but AUTH, HEARTBEAT and the pass bit of GET_CAPS works until a pass with the `connect` scope is accepted; a client that never sends AUTH gets ERROR 10 and is closed after 30 s) |
-| `-pass-revoked-file` | `OPEN_NET_PASS_REVOKED_FILE` | none | File of accounts to refuse, one `github:<number>` or `discord:<number>` per line; read again on SIGHUP |
-| `-pass-max-conns-per-sub` | `OPEN_NET_PASS_MAX_CONNS_PER_SUB` | `2` | Connections one signed-in account may hold (0: no limit) |
-| `-pass-max-unauth-conns` | `OPEN_NET_PASS_MAX_UNAUTH_CONNS` | `64` | With `-require-pass connect`: connections that have not signed in yet, in total (0: no limit); a further one is closed at once |
-| `-pass-max-unauth-per-addr` | `OPEN_NET_PASS_MAX_UNAUTH_PER_ADDR` | `4` | With `-require-pass connect`: connections that have not signed in yet from one remote address (an IPv6 address counts as its /64; 0: no limit) |
-| `-discover` | `OPEN_NET_DISCOVER` | off | Answer LAN discovery broadcasts on the game UDP port, from private-network senders only ([connecting.md](docs/connecting.md#finding-a-server-on-the-lan)) |
-| `-name` | `OPEN_NET_NAME` | none | Server name shown in LAN discovery: at most 24 printable ASCII bytes; shown only with `-discover` |
-| `-lan-public-addr` | `OPEN_NET_LAN_PUBLIC_ADDR` | none | IPv4 address given to players outside the LAN as the address of players who connected over a private, carrier-grade NAT or link-local address; the host must forward each such player's P2P port |
-| `-medius` | `OPEN_NET_MEDIUS` | off | Medius compatibility switch. **No Medius protocol is implemented** ([scope](docs/medius-scope.md)): it opens the `-medius-port` listener, which closes every connection; not in v0.5.0 |
-| `-medius-port` | `OPEN_NET_MEDIUS_PORT` | `10071` | TCP port of the Medius listener; a value other than the default needs `-medius`; not in v0.5.0 |
-| `-medius-addr` | `OPEN_NET_MEDIUS_ADDR` | `127.0.0.1` | Address of the Medius listener: a loopback, private or link-local IP address, or `0.0.0.0` / `::` in a container (which also needs `-medius-allow-wide`); a value other than the default needs `-medius`; not in v0.5.0 |
-| `-medius-allow-wide` | `OPEN_NET_MEDIUS_ALLOW_WIDE` | `false` | Confirms that the Medius listener may bind every interface (`-medius-addr 0.0.0.0` or `::`). Checked at start only; refused when this computer has an address that may be reachable from outside, including `100.64.0.0/10`, and it cannot see how a container's port is published (publish it to `127.0.0.1` or a private address only). Needs `-medius` |
-| `-db` | `OPEN_NET_DB` | `off` | Score storage: `off` or `memory` (in memory only), or `file:PATH` (a JSON file at that absolute path, kept across restarts) |
-| `-db-file` | `OPEN_NET_DB_FILE` | none | Read the `-db` setting from this file instead |
-| `-replace` | `OPEN_NET_REPLACE` | off | If an earlier open-net of this user holds the game port, stop it (SIGTERM) and start in its place (Linux only) |
-
-</details>
+A command-line flag takes priority over its `OPEN_NET_` variable. For example, use `-max-rooms 50`
+or `OPEN_NET_MAX_ROOMS=50`. An invalid number prevents startup.
 
 #### Coming from PSNR_ settings or the psnr binary
 
-Nothing breaks: the old `PSNR_<FLAG>` names still work, with a warning at start, and the binary is now `open-net`.
-
-<details>
-<summary>The old names, the binary, the service unit and the image</summary>
-
-Nothing breaks. The old `PSNR_<FLAG>` names are still read after `OPEN_NET_<FLAG>`; when one is used, the server logs a warning at
-start naming the old and the new variable, never the value. If both are set and differ, `OPEN_NET_<FLAG>` wins, with a warning.
-Captured from a local run on loopback:
-
-```text
-$ PSNR_MAX_ROOMS=50 ./open-net
-time=2026-11-05T22:37:03.659Z level=WARN msg="old variable name; it still works, rename it when convenient" old=PSNR_MAX_ROOMS new=OPEN_NET_MAX_ROOMS
-```
-
-The binary is now `open-net` (`open-net.exe`); no `psnr` copy is built. The unit `open-net.service` reads `/etc/psnr/psnr.env`, then the settings
-file of the name between (see [Renamed from re-psn](docs/renamed.md)), then `/etc/open-net/open-net.env` (run `systemctl disable --now psnr` first); the image and compose service are `open-net` (use
-`--remove-orphans` once). The Go module path, the C client's `psnr_*` API and the wire format keep upstream's names.
-
-</details>
+The server executable is `open-net`. See the [migration guide](docs/renamed.md) for services and
+containers and the [variable lookup order](docs/running.md#environment-variables) for older settings.
+Ports still use the `psnr_*` client API and `PSNR_SERVER`.
 
 #### Ports
 
-| Port | Protocol | Open to |
-|---|---|---|
-| 36100 | TCP and UDP | Every player: game connection and address probes |
-| 36101 | TCP | You only, when `-http` turns the status page on: it lists every online ID |
-| each player's P2P port (3658 unless the game's `PS3_NET_P2P_PORT` says otherwise) | UDP and TCP | The other players; the game opens it |
-
-Players on one LAN or VPN need nothing forwarded. Firewall commands are in [docs/running.md](docs/running.md#firewall).
+Allow TCP and UDP on 36100 for players. The optional status page lists player names. Keep it
+on loopback with `-http 127.0.0.1:36101`. See [ports and firewall rules](docs/running.md#ports)
+for player connections and other listeners.
 
 #### Reverse proxy, status page, limits and storage
 
-What to set before the server goes behind a proxy or on the internet.
-
-<details>
-<summary>Reverse proxy, the status page token, limits and storage</summary>
-
-- **Reverse proxy:** off by default. With `-trusted-proxies` and `-proxy-protocol`, the real player address counts for the limits,
-  the name rule and the address other players receive. UDP is never proxied: publish it straight to the host. See
-  [docs/running.md](docs/running.md#behind-a-reverse-proxy) and [deploy/README.md](deploy/README.md) (Traefik tested; nginx and
-  HAProxy not yet run).
-- **Status page:** off by default; `-http 127.0.0.1:36101` turns it on. Set `-http-token` whenever `-http` is not on localhost;
-  the server warns at start if it is reachable without one.
-- **Limits:** room data is capped at 4096 bytes; the `-max-*` settings above also bound rooms, connections and request rates.
-  UDP admission uses a bounded per-source-IP packet allowance, shared by players behind one NAT; see
-  [UDP guardrails](docs/udp-guardrails.md). UDP drops are counted in `/api/stats` without per-packet refusal logs.
-- **Storage:** `-db` takes `off` (the default), `memory` or `file:PATH`. `off` and `memory` keep scores in memory, so a
-  restart empties every board; `file:PATH` keeps them in a file across restarts. Database backends are planned ([docs/features.md](docs/features.md#storage)); a database setting stops the server at start.
-
-</details>
+Before opening a server to the internet, review [public settings](docs/public-server.md),
+[trusted proxies](docs/running.md#behind-a-reverse-proxy), [UDP limits](docs/udp-guardrails.md)
+and [persistent scores](docs/running.md#storage).
 
 ### Security and privacy
 
@@ -426,79 +331,12 @@ Leaderboards use the control connection. See [architecture](docs/architecture.md
 | A runtime or PC port | [Write an adapter](docs/runtime-adapter.md) or evaluate the [pair](docs/pair-kit.md) and [room](docs/room-kit.md) kits. |
 | A PS3 port built with ps3recomp | Use [the existing NP bridge](docs/recomp-quickstart.md). The upstream bridge needs [ps3recomp#200](https://github.com/sp00nznet/ps3recomp/pull/200) or a compatible build. Its settings include `PS3_NET_ONLINE=1` and `PSNR_SERVER=host[:port]`. |
 | An Xbox 360 port using xlive | Check the [session listener and its limits](docs/xlive.md) before planning gameplay tests. |
-| Local achievements | Integrate the [local trophy SDK](docs/app-framework.md#recomp-developer-contract) separately. |
+| Achievements | [Choose a reporter](docs/integrations.md#achievements-and-local-trophies) or integrate the [local trophy SDK](docs/app-framework.md#recomp-developer-contract) separately. |
 
 ### Example
 
-Two test players meet in a room and connect directly, and the C client's test leaves a score; all captured from real local runs.
-
-<details>
-<summary>The transcripts: the server, two players, the status page and the C client test</summary>
-
-Two test players meet in a room and connect directly. They are `lab/natcheck.c`, the NAT lab's player, which does what the
-runtime does for a game (HELLO, probe, room, punch, ping, a stream) without one. Built from a fresh clone with the commands shown.
-
-Captured from a local run on loopback with an early build (the `version=` field shows 0.2.0; the current release is 0.17.0): start the server with the defaults.
-
-```text
-$ ./open-net
-time=2026-11-06T01:44:42.396Z level=INFO msg=storage backend=memory
-time=2026-11-06T01:44:42.396Z level=INFO msg=started version=0.2.0 clients=[::]:36100 udp=[::]:36100 relay=false
-```
-
-The status page is off by default. The rest comes from a second run of the same build, started as
-`./open-net -v -http 127.0.0.1:36101` (debug log, status page on).
-
-Captured from a local run on loopback: build the test player, and let alice host a room in one terminal.
-
-```text
-$ gcc -std=gnu11 -o natcheck client/psnr.c lab/natcheck.c
-$ ./natcheck 127.0.0.1 alice host 3658
-alice: P2P socket seen at 127.0.0.1:3658
-alice: the other player is at 127.0.0.1:3659
-PASS alice: "PONG bob" direct
-PASS alice: stream direct, got "ACK from bob"
-```
-
-Captured from a local run on loopback: in a second terminal, while alice waits, the status page shows her room; then bob joins.
-
-```text
-$ curl -s http://127.0.0.1:36101/api/stats
-{"uptime":"2s","clients":1,"connections_total":1,"rooms":[{"id":1,"title":"NPWR00001_00","members":["alice"],"max":2,"age":"1s"}],"unlisted_rooms":0,"boards":[]}
-$ ./natcheck 127.0.0.1 bob join 3659
-bob: P2P socket seen at 127.0.0.1:3659
-bob: the other player is at 127.0.0.1:3658
-PASS bob: "PONG alice" direct
-PASS bob: stream direct, got "SETUP from alice"
-```
-
-Captured from a local run on loopback: the C client's own test (`client/test_psnr.c`: HELLO, a room joined by a second client,
-a room message, a score), then the leaderboard it left on the status page.
-
-```text
-$ gcc -std=gnu11 -o test_psnr client/psnr.c client/test_psnr.c
-$ ./test_psnr 127.0.0.1 36100
-test_psnr: all passed
-$ curl -s http://127.0.0.1:36101/api/stats
-{"uptime":"6s","clients":0,"connections_total":4,"rooms":[],"unlisted_rooms":0,"boards":[{"title":"NPWR00001_00","board":1,"entries":1,"leader":"alice","best":100}]}
-```
-
-</details>
-
-With `-http 127.0.0.1:36101`, http://127.0.0.1:36101/ shows a terminal-style status page. Overview shows both tables;
-Rooms and Leaderboards open either table separately. Below, alice is hosting a room and leads the leaderboard with 100.
-The screenshot uses the old image's 1000 px width, with enough height to show both tables, and comes from a real loopback server
-and protocol clients ([tools/art/capture-status.sh](tools/art/capture-status.sh) can capture another; it shows fixed example
-times, so two runs give the same image).
-System/Light/Dark, text size, spacing and custom colours are [browser-local appearance settings](docs/running.md#status-page-appearance).
-Routers and the relay are tested in Docker by the
-[NAT lab](lab/README.md).
-
-![Terminal-style server status in dark mode: alice's room and her leaderboard score of 100, shown together in Overview](docs/status.png)
-
-"connections total" counts every connection since the server started, including the ones the C client's test suite makes
-on purpose to be refused, so it is higher than the one player shown. The room ID, alice's tag, the uptime, the round trips
-and the times are fixed example values (tools/art/pin.mjs), so the screenshot comes out the same on every capture.
+In the [two-player walkthrough](docs/guides/session-example.md), Alice hosts a room and Bob joins.
+Compare your logs with the server and client output, then check the room and score on the status page.
 
 ### Client libraries
 
@@ -575,42 +413,20 @@ the relay from one network, LAN discovery (`-discover`), the server half of opt-
 
 ### More
 
-[ROADMAP.md](ROADMAP.md) lists what is done, what is planned (database storage, room passwords and private slots, a standby server and more) and what
-is out of scope. open-net is for groups running their own server, not a public PSN replacement. Issues and pull requests are
-welcome; [CONTRIBUTING.md](CONTRIBUTING.md) has the ground rules and the tests to run. The [documentation index](docs/README.md) lists every page in `docs/`.
+Use the [documentation index](docs/README.md) to find a guide by task, or the [code map](docs/code-map.md)
+to find the implementation and tests. For project status, see the [roadmap](ROADMAP.md),
+[known issues](KNOWN_ISSUES.md) and [changelog](CHANGELOG.md).
+
+[Build from source](BUILDING.md) · [Contribute](CONTRIBUTING.md) · [Report a bug](https://github.com/undecuple/open-net/issues) · [Third-party notices](NOTICE.md)
 
 [![Discord](https://img.shields.io/badge/Discord-join-8288a0?logo=discord&logoColor=e1ffe5&labelColor=2b2733&style=flat-square)](https://discord.gg/W8fMT78Q7k)
 
-There is also a Discord server with a forum for open-net players and hosts: [join it](https://discord.gg/W8fMT78Q7k). It is unofficial fan work and
-not affiliated with Sony. Bug reports still belong in [issues](https://github.com/undecuple/open-net/issues).
-
-| Document | What is in it |
-|---|---|
-| [docs/client-ui.md](docs/client-ui.md) | Optional browser client, Play/Host/Both, reopen, local trophies/friends, updates and platform evidence |
-| [docs/servers.md](docs/servers.md) | Servers that operators list for players to add by hand |
-| [docs/app-framework.md](docs/app-framework.md) | Local C/C++ trophy SDK, portable profile recovery and authenticated friend companion |
-| [docs/recomp-quickstart.md](docs/recomp-quickstart.md) | Adding open-net to a ps3recomp port: launcher settings, title ID, local run, bridge limits |
-| [docs/integrating.md](docs/integrating.md) | Developer integration paths, a tested C example, callback ownership, peer transport and acceptance checks |
-| [docs/runtime-adapter.md](docs/runtime-adapter.md) | Writing your own runtime adapter for a port without ps3recomp's NP modules, with a tested threaded example |
-| [docs/architecture.md](docs/architecture.md) | The parts, the threadless client, why game traffic is peer to peer, the relay |
-| [docs/api.md](docs/api.md) | The protocol: framing, session, rooms, leaderboards, UDP, relay, HTTP |
-| [docs/running.md](docs/running.md) | Flags, variables, UDP source check, reverse proxy, logging, ports, firewall, storage |
-| [docs/operating.md](docs/operating.md) | Day-to-day room watching, moderation, logs and restarts for a public server |
-| [docs/fail2ban.md](docs/fail2ban.md) | Optional status-token jail, JSON journal logging, firewall placement, tests and recovery; host enforcement unverified |
-| [docs/features.md](docs/features.md) | Every feature with its status and evidence (generated from [docs/features.tsv](docs/features.tsv)) |
-| [docs/connecting.md](docs/connecting.md) | Ways players connect: LAN, port forwarding, a public server, Tailscale or ZeroTier |
-| [docs/alternatives.md](docs/alternatives.md) | RPCN, VPNs, Steam, game backends, streaming, rollback and emulator netplay: when each fits better, and where they combine with open-net |
-| [docs/releasing.md](docs/releasing.md) | The version, the bump and cutting a pre-release (for maintainers) |
-| [deploy/README.md](deploy/README.md) | Settings file, systemd unit, Traefik, nginx and HAProxy examples |
-| [docker/README.md](docker/README.md) | Building and running the container with Docker or Podman |
-| [lab/README.md](lab/README.md) | The NAT lab: players behind routers in Docker |
-| [BUILDING.md](BUILDING.md) | Where to find how to build and test each part |
-| [KNOWN_ISSUES.md](KNOWN_ISSUES.md) | What is known not to work or not to have been checked |
-| [CHANGELOG.md](CHANGELOG.md), [NOTICE.md](NOTICE.md) | What changed; third-party components and credits |
+The [community forum on Discord](https://discord.gg/W8fMT78Q7k) is for players and hosts.
+It is an unofficial fan community with no affiliation to Sony.
 
 ### Website
 
-The project page is built from `site/` by [tools/site.py](tools/site.py) out of the features list, `VERSION`, the settings table above and
+The project page is built from `site/` by [tools/site.py](tools/site.py) out of the features list, `VERSION`, the [server settings table](docs/running.md#flags) and
 [CHANGELOG.md](CHANGELOG.md). It works without script; `site/terminal.js` (no dependencies) adds a terminal-style interface with commands such as `features`, `settings` and `install`, and the `plain view` link switches it off. Nothing is loaded from another site, and the only request is for `data.json` on the same site. It is published at <https://undecuple.github.io/open-net/>.
 
 Command output has a file header, line-number gutter and syntax-style colours. See [docs/website.md](docs/website.md) for controls and contributor browser checks.

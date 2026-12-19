@@ -5,6 +5,9 @@
 const byId = id => document.getElementById(id);
 const catalog = JSON.parse(byId('catalog').textContent);
 const query = byId('query');
+const topic = byId('topic');
+// Category metadata is stored once per guide, including its nested sections.
+const topics = new Map(catalog.records.filter(r => r.kind === 'guide' && r.topic).map(r => [r.path, r.topic]));
 const buttons = document.querySelectorAll('.filters button');
 let filter = 'all';
 
@@ -31,7 +34,8 @@ function element(tag, text, className = '') {
 function result(row) {
   const item = element('li', '', row.kind);
   const heading = element('h2', '');
-  const label = row.symbol ? 'API · ' + row.symbol : row.label || row.kind;
+  const group = row.kind === 'guide' && topics.get(row.path);
+  const label = row.symbol ? 'API · ' + row.symbol : row.label || group || row.kind;
   heading.append(element('span', label, 'kind'), ' ', row.name || row.heading || row.title);
   item.append(heading);
   if (row.kind === 'feature') {
@@ -62,6 +66,9 @@ function render() {
   const groups = [[], [], [], [], [], []];
   for (const row of catalog.records) {
     if (filter !== 'all' && row.kind !== filter) continue;
+    if (topic?.value && (row.kind !== 'guide' || topics.get(row.path) !== topic.value)) continue;
+    // Browse one entry per guide. Search still matches individual headings.
+    if (!term && row.kind === 'guide' && row.sections === undefined) continue;
     const score = rank(row, spelling, term);
     if (score >= 0) groups[score].push(result(row));
   }
@@ -72,15 +79,16 @@ function render() {
 }
 
 query.addEventListener('input', render);
-for (const button of buttons) {
-  button.addEventListener('click', () => {
-    filter = button.value;
-    for (const other of buttons) other.setAttribute('aria-pressed', String(button === other));
-    render();
-  });
+function chooseFilter(kind) {
+  filter = kind;
+  if (topic && kind !== 'guide') topic.value = '';
+  for (const button of buttons) button.setAttribute('aria-pressed', String(button.value === kind));
+  render();
 }
+for (const button of buttons) button.addEventListener('click', () => chooseFilter(button.value));
+topic?.addEventListener('change', () => chooseFilter('guide'));
 document.addEventListener('keydown', event => {
-  if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
+  if (event.target === topic || event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
   if (event.key === '/' && event.target !== query) {
     event.preventDefault();
     query.focus();
