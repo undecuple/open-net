@@ -33,14 +33,14 @@ try {
  await c.waitFor(`!document.querySelector('#wizard-host').hidden`);await idle();
  await click('#wizard-skip');await c.waitFor(`!document.querySelector('#wizard').open && !document.querySelector('#setup').hidden`);await idle();
  ok(await c.evaluate(`document.querySelector('#workspace').hidden`),'first run shows the checklist, not the workspace');
- await click('#setup-skip');await c.waitFor(`!document.querySelector('#workspace').hidden && document.querySelector('#workspace-badge').textContent==='Host'`);
+ await click('#setup-skip');await c.waitFor(`!document.querySelector('#workspace').hidden && document.querySelector('#workspace-badge').textContent==='Host only'`);
  ok(await c.evaluate(`[...document.querySelectorAll('nav [data-personal], .sidebar [data-personal]')].every(x=>x.hidden)`),'Host intent hides personal navigation');
  await click('button[data-page="host"]');await fill('#host-bind',hostAddress);await submit('host-form');
  await c.waitFor(`document.querySelector('#host-badge').textContent==='Running'`);
  ok(await c.evaluate(`!document.querySelector('#host-stop').disabled`),'real host can be stopped');
  await c.screenshot(rootDir+'/screenshots/host.png');
  const started=await c.evaluate(`document.querySelector('#host-started').textContent`);
- await click('.navigation [data-page="settings"]');await click('#page-settings [data-role="both"]');await c.waitFor(`document.querySelector('#workspace-badge').textContent==='Both'`);
+ await click('.navigation [data-page="settings"]');await click('#page-settings [data-role="both"]');await c.waitFor(`document.querySelector('#workspace-badge').textContent==='Play and host'`);
  await click('button[data-page="play"]');await fill('#play-server',playAddress);await submit('play-form');
  await c.waitFor(`document.querySelector('#play-badge').textContent==='Reachable'`);
  eq(await c.evaluate(`document.querySelector('#host-bind').value`),hostAddress,'Both keeps separate host bind');

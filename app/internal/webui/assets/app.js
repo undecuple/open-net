@@ -162,7 +162,7 @@
     const vars = ['PSNR_SERVER=' + values.server].concat(values.title ? ['PSNR_TITLE=' + values.title] : [], values.room ? ['PSNR_ROOM=' + values.room] : []);
     const args = Array.isArray(game.args) && game.args.length ? ' with the arguments ' + game.args.map(a => '[' + a + ']').join(' ') : '';
     return 'Play starts ' + game.program + args + ' and gives it ' + vars.join(', ') + '.' +
-      (savedLauncher(game) ? ' A running launcher may keep its own settings. Check the server and room in the game.' : '');
+      (savedLauncher(game) ? ' Check the server and room in the game. Saved Launch Options can override these settings.' : '');
   }
   // The body of a Play request: the saved game by name and everything the page shows about what Play starts, so the app
   // can refuse when that changed (launch_key stands for the program and its arguments as shown). confirm is the token of the
@@ -2058,8 +2058,36 @@
     return next;
   }
   function gameButton(label, entry, run) { const b = node('button', label); b.type = 'button'; b.dataset.mutates = ''; b.addEventListener('click', () => action(() => run(entry), null)); return b; }
+  $('home-add-game').addEventListener('click', () => $('add-game').click());
+  $('home-all-games').addEventListener('click', () => {
+    navigate('play');
+    $('games-title').tabIndex = -1;
+    $('games-title').focus();
+  });
+  // Home opens the same saved game as the sidebar. Never launch from a list click.
+  function renderHomeGames(entries) {
+    const list = $('home-games'), limit = 3;
+    const focus = list.contains(document.activeElement) ? document.activeElement.dataset.item : null;
+    show('home-empty', !entries.length);
+    $('home-add-game').className = entries.length ? '' : 'primary';
+    show('home-all-games', entries.length > limit);
+    list.replaceChildren(...entries.slice(0, limit).map(game => {
+      const row = node('button', undefined, 'home-game'), name = clean(game.name);
+      row.type = 'button'; row.dataset.item = game.name;
+      const letter = node('span', (Array.from(name)[0] || '?').toUpperCase(), 'nav-letter');
+      letter.setAttribute('aria-hidden', 'true');
+      const label = node('span');
+      label.append(node('strong', name), node('small', game.server_name ?
+        clean(game.server_name) + ' · ' + game.server : 'Choose a new server'));
+      row.append(letter, label, node('span', 'Open game ›', 'open-game'));
+      row.addEventListener('click', () => openGame(game.name));
+      return row;
+    }));
+    if (focus) ([...list.children].find(button => button.dataset.item === focus) || $('home-add-game')).focus();
+  }
   function renderGames() {
     const list = savedGames(), key = JSON.stringify(list); if (key === gamesKey) return; gamesKey = key;
+    renderHomeGames(list.entries);
     text('games-count', list.entries.length + ' of ' + list.max); text('games-error', list.error); show('games-error', !!list.error);
     tableRows('games-body', list.entries, 4, 'No games yet. Add one above.', e => {
       const open = node('button', e.name, 'game-open'); open.type = 'button';
@@ -2257,7 +2285,7 @@
     text('game-letter', (Array.from(clean(game.name))[0] || '?').toUpperCase());
     const launcher = savedLauncher(game);
     text('game-play', launcher ? 'Play via RecompLauncher' : game.program ? 'Play' : 'Set the program');
-    text('game-launch-note', launcher ? 'Catalog ID ' + launcher.id + '. Wrong server? Check Launch Options, then quit RecompLauncher completely and try again.' : '');
+    text('game-launch-note', launcher ? 'Catalog ID ' + launcher.id + '. Check the saved server below before playing.' : '');
     show('game-launch-note', !!launcher);
     const label = (game.program ? 'Play ' : 'Set the program for ') + clean(game.name) + (launcher ? ' via RecompLauncher' : '');
     if ($('game-play').getAttribute('aria-label') !== label) $('game-play').setAttribute('aria-label', label);
@@ -2462,7 +2490,7 @@
     for (const e of document.querySelectorAll('[data-personal]')) e.hidden = !personal(mode);
     for (const e of document.querySelectorAll('[data-host]')) e.hidden = !hosting(mode);
     for (const b of document.querySelectorAll('[data-role]')) b.setAttribute('aria-pressed', String(b.dataset.role === mode));
-    text('workspace-badge', mode === 'both' ? 'Both' : mode === 'host' ? 'Host' : 'Play / connect');
+    text('workspace-badge', mode === 'both' ? 'Play and host' : mode === 'host' ? 'Host only' : 'Play only');
     text('overview-target', state.settings.server || 'No server selected');
     text('overview-host-tag', hostWord(state.host.running)); $('overview-host-tag').className = state.host.running ? 'tag tone-good' : 'tag'; text('overview-host-address', state.host.address || state.settings.host_address || 'Not configured');
     text('overview-host-note', state.host.message || 'Start a server here to host a game for friends.'); text('host-message', state.host.message || 'No host is running.');

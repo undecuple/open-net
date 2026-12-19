@@ -22,18 +22,11 @@
   </header>
   <div class="status-layout">
   <div id="toolbar" class="toolbar" hidden>
-    <div class="view-picker">
-      <span class="group-title" aria-hidden="true">View</span>
-      <div id="role-controls" class="role-controls" role="group" aria-label="Show activity for" hidden>
-        <button type="button" data-role="play" aria-pressed="true">Play</button>
-        <button type="button" data-role="host" aria-pressed="false">Host</button>
-        <button type="button" data-role="both" aria-pressed="false">Both</button>
-      </div>
-    </div>
     <div id="status-tabs" role="tablist" aria-label="Status view">
-      <button id="overview-tab" role="tab" aria-selected="false" aria-controls="overview-view" tabindex="-1"><svg class="icon" data-icon="overview" aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9"><path d="M3 3H10V10H3ZM14 3H21V10H14ZM3 14H10V21H3ZM14 14H21V21H14Z"></path></svg>Overview</button>
-      <button id="rooms-tab" role="tab" aria-selected="true" aria-controls="rooms-view" tabindex="0"><svg class="icon" data-icon="rooms" aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9"><path d="M5 20V4H19V20M2 20H22M14 12H15"></path></svg>Rooms <span id="rooms-count">{{len .Rooms}}</span></button>
+      <button id="overview-tab" role="tab" aria-selected="true" aria-controls="overview-view" tabindex="0"><svg class="icon" data-icon="overview" aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9"><path d="M3 3H10V10H3ZM14 3H21V10H14ZM3 14H10V21H3ZM14 14H21V21H14Z"></path></svg>Overview</button>
+      <button id="rooms-tab" role="tab" aria-selected="false" aria-controls="rooms-view" tabindex="-1"><svg class="icon" data-icon="rooms" aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9"><path d="M5 20V4H19V20M2 20H22M14 12H15"></path></svg>Rooms <span id="rooms-count">{{len .Rooms}}</span></button>
       <button id="boards-tab" role="tab" aria-selected="false" aria-controls="boards-view" tabindex="-1"><svg class="icon" data-icon="boards" aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9"><path d="M3 12H9V21H3ZM9 4H15V21H9ZM15 9H21V21H15Z"></path></svg>Leaderboards <span id="boards-count">{{len .Boards}}</span></button>
+      <button id="details-tab" role="tab" aria-selected="false" aria-controls="details-view" tabindex="-1"><svg class="icon" data-icon="metrics" aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9"><path d="M3 4H21V10H3ZM3 14H21V20H3ZM7 7h1M7 17h1"></path></svg>Server details</button>
     </div>
     <div class="refresh-controls">
       <button id="refresh" type="button"><svg class="icon" data-icon="refresh" aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9"><path d="M20 10a8 8 0 1 0-1 7M20 4V10H14"></path></svg>Refresh now</button>
@@ -49,11 +42,9 @@
     <p><span class="label">unlisted rooms</span> <strong id="unlisted" aria-describedby="unlisted-hint">{{.Unlisted}}</strong><span class="hint" id="unlisted-hint">Invite-only rooms. They are counted here but never listed.</span></p>
   </div>
   <main id="main">
-    <aside id="role-guidance" class="role-guidance" hidden><strong>How to join</strong> Open a game and enter this server’s address in its network settings. This page only shows activity.</aside>
-    <section id="host-view" class="host-view" aria-labelledby="host-heading" hidden>
-      <div class="section-head"><h2 id="host-heading">Host activity</h2><span>read-only · no administrative authority</span></div>
-      <p class="host-note">Selecting Host changes this browser's view only. Starting, stopping and configuring a server require its operator's local controls.</p>
-      <dl id="host-metrics" class="host-metrics"><div><dt>Snapshot</dt><dd>Refresh to load host counters.</dd></div></dl>
+    <section id="details-view" role="tabpanel" aria-labelledby="details-tab" tabindex="0" hidden>
+      <div class="section-head"><h2>Server details</h2><span>Read-only</span></div>
+      <dl id="host-metrics" class="host-metrics"><div><dt>Snapshot</dt><dd>Refresh to load server counters.</dd></div></dl>
       <div id="rules-panel" hidden>
         <div class="section-head"><h2 id="rules-heading">Game rules</h2><span id="rules-state"></span></div>
         <div class="table-scroll" role="region" aria-label="Game rules table" tabindex="0">
@@ -65,6 +56,7 @@
       </div>
     </section>
     <div id="overview-view" role="tabpanel" aria-labelledby="overview-tab" tabindex="0">
+      <p class="join-help">To join a room, enter the server address in your game’s network settings.</p>
     <section id="rooms-panel" aria-labelledby="rooms-heading" tabindex="0">
       <div class="section-head"><h2 id="rooms-heading">Rooms</h2><span>public rooms</span></div>
       <div class="table-scroll" role="region" aria-label="Rooms table" tabindex="0">

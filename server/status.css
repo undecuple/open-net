@@ -176,15 +176,15 @@ html { scrollbar-color: var(--frame) var(--page); }
 }
 h1 { font-size: 1.25rem; display: flex; flex-wrap: wrap; align-items: center; margin: 0 auto 0 0; }
 h1 .muted { font-size: .95rem; font-weight: 500; margin-left: 1rem; }
-.version, .group-title { color: var(--muted); font-size: .85rem; }
+.version { color: var(--muted); font-size: .85rem; }
 .version { margin-right: 1rem; }
-.theme-controls, .role-controls {
+.theme-controls {
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: .2rem;
   background: var(--page); border-radius: .8rem; gap: .2rem;
 }
-:where(.theme-controls, .role-controls) button, [role="tab"] { border-color: transparent; background: transparent; }
-.theme-controls button, .role-controls button { min-height: var(--control-height); padding: .25rem .55rem; }
-.theme-controls button:hover, .role-controls button:hover, [role="tab"]:hover { border-color: var(--frame); }
+:where(.theme-controls) button, [role="tab"] { border-color: transparent; background: transparent; }
+.theme-controls button { min-height: var(--control-height); padding: .25rem .55rem; }
+.theme-controls button:hover, [role="tab"]:hover { border-color: var(--frame); }
 button[aria-selected="true"], button[aria-selected="true"]:hover:not(:disabled) {
   background: var(--page); box-shadow: inset 4px 0 var(--accent); color: var(--accent); font-weight: 700;
 }
@@ -192,7 +192,6 @@ button[aria-selected="true"], button[aria-selected="true"]:hover:not(:disabled) 
   display: grid; align-content: start; padding: 1rem; gap: .8rem;
   background: var(--surface); border-bottom: 1px solid var(--line);
 }
-.group-title { display: block; font-weight: 600; margin: .25rem .25rem .55rem; }
 [role="tablist"], .refresh-controls, .actions { display: flex; flex-wrap: wrap; }
 [role="tab"] { display: flex; align-items: center; text-align: left; padding: .65rem .8rem; }
 [role="tab"] span { margin-left: .6rem; font-weight: 500; padding: .05rem .45rem; border-radius: 1rem; background: var(--page); }
@@ -220,9 +219,7 @@ button[aria-selected="true"], button[aria-selected="true"]:hover:not(:disabled) 
 #clients { color: var(--good); }
 .hint { display: block; color: var(--text); font-size: .84rem; }
 main { margin: 1rem 0; }
-.role-guidance, .host-note { color: var(--muted); font-size: .9rem; margin: 1.25rem .15rem; }
-.role-guidance strong { color: var(--accent); margin-right: .4rem; }
-.host-note { padding: 0 1rem; margin: .25rem 0 .85rem; }
+.join-help { color: var(--text); font-size: .9rem; margin: 1.25rem .15rem; }
 .host-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr)); gap: 1rem; margin: 0; padding: 1.1rem; }
 .host-metrics dt { color: var(--muted); font-size: .85rem; }
 .host-metrics dd { margin: .25rem 0 0; color: var(--strong); }
@@ -280,13 +277,12 @@ legend { color: var(--accent); max-width: 100%; }
   .summary p:nth-child(n+3) { border-top: 1px solid var(--line); }
 }
 @media (max-width: 55.999rem) {
-  .toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; }
-  .group-title { display: none; }
-  [role="tablist"] { grid-column: 1/-1; grid-row: 2; }
+  .toolbar { grid-template-columns: minmax(0, 1fr); }
+  [role="tablist"] { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .25rem; }
   [role="tab"] { flex: 1 1 auto; justify-content: center; }
   button[aria-selected="true"] { box-shadow: inset 0 -3px var(--accent); }
   #refresh-state { grid-column: 1/-1; }
-  .refresh-controls { justify-content: flex-end; }
+  .refresh-controls { justify-content: flex-start; }
 }
 @media (max-width: 46rem) {
   .titlebar, .toolbar { padding: .8rem; }
@@ -297,6 +293,7 @@ legend { color: var(--accent); max-width: 100%; }
   .refresh-controls { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; }
   .refresh-controls button { margin: 0; padding: .35rem; }
   .refresh-controls .icon, [role="tab"] .icon, .section-head > span { display: none; }
+  [role="tablist"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   [role="tab"] { font-size: .85rem; padding: .4rem; }
   [role="tab"] span { margin-left: .2rem; padding: .05rem .25rem; }
   .summary p { padding: .7rem; }

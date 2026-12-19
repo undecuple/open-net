@@ -26,20 +26,19 @@ await c.screenshot(out);
 // Check paint, not just ARIA state. A transparent selection can hide the
 // label against the same background colour as the surrounding group.
 for (const mode of ['light', 'dark']) {
-  for (const role of ['host', 'both', 'play']) {
-    const visible = await c.evaluate(`(() => {
-      document.querySelector('button[data-theme="${mode}"]').click();
-      document.querySelector('button[data-role="${role}"]').click();
-      return ['#theme-controls', '#role-controls'].every(selector => {
-        const group = document.querySelector(selector);
-        const buttons = group.querySelectorAll('button[aria-pressed="true"]');
-        if (buttons.length !== 1) return false;
-        const button = buttons[0], style = getComputedStyle(button);
-        return button.offsetHeight >= 44 && style.backgroundColor !== 'rgba(0, 0, 0, 0)' &&
-          style.backgroundColor !== getComputedStyle(group).backgroundColor && style.color !== style.backgroundColor;
+  const visible = await c.evaluate(`(() => {
+    document.querySelector('button[data-theme="${mode}"]').click();
+    const group = document.querySelector('#theme-controls');
+    const button = group.querySelector('button[aria-pressed="true"]');
+    const style = getComputedStyle(button);
+    return button.dataset.theme === '${mode}' && button.offsetHeight >= 44 &&
+      style.backgroundColor !== 'rgba(0, 0, 0, 0)' && style.backgroundColor !== getComputedStyle(group).backgroundColor &&
+      style.color !== style.backgroundColor && [...document.querySelectorAll('[role="tab"]')].every(tab => {
+        tab.click();
+        return tab.offsetHeight >= 44 && tab.getAttribute('aria-selected') === 'true' &&
+          document.getElementById(tab.getAttribute('aria-controls')).offsetHeight > 0;
       });
-    })()`);
-    if (!visible) throw new Error('Invisible selected control in ' + mode + ' / ' + role);
-  }
+  })()`);
+  if (!visible) throw new Error('Invisible selected control or status tab in ' + mode);
 }
 process.exit(0);

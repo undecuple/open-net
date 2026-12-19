@@ -186,11 +186,11 @@ Each row pairs a command-line flag with its environment variable. See
 
 ## Status page appearance
 
-With `-http 127.0.0.1:36101`, open `http://127.0.0.1:36101/`. The read-only status page starts on **Rooms**.
-Choose **Overview** for rooms and leaderboards together, or **Leaderboards** for scores. The sidebar becomes a
+With `-http 127.0.0.1:36101`, open `http://127.0.0.1:36101/`. The read-only status page opens on **Overview**.
+Choose **Rooms** for players or **Leaderboards** for scores. The sidebar becomes a
 top bar in a narrow window. With a tab focused, press Left or Right to switch tabs. Up and Down also work in
-the sidebar. Home and End select the first and last tabs. **Host** shows server counters, and **Both** adds
-them to the player view. These controls change only this browser's view. Invite-only rooms stay unlisted.
+the sidebar. Home and End select the first and last tabs. **Server details** shows connection limits,
+relay counters and published game rules. The tabs change only what this browser shows. Invite-only rooms stay unlisted.
 The numbers on the page and in `/api/stats` are built at most once a second and shared by every request, so a busy or hostile
 status address costs the game one snapshot a second however often it is asked; a change shows within a second. Building a
 snapshot takes the lock every game request takes, for about 0.2 ms at 1,000 players and 1.2 ms at 5,000.
@@ -632,10 +632,9 @@ the second cannot bind; `./open-net-vX.Y.Z-x86_64.AppImage -replace` stops the f
 
 ## Status-page views
 
-The server's opt-in status page offers Play, Host and Both views. Play focuses on published rooms, Host on server
-counters and limits, and Both shows both groups. These are local viewing preferences, not authentication roles or
-server permissions. The page stays read-only: choosing Host does not start a listener or grant administration.
-In **Play**, select **Overview** to see rooms and leaderboards together. A narrow browser moves the tabs
+The status page is read-only. **Overview** shows rooms and scores together. **Server details** shows
+the running server’s limits, relay activity and published game rules. Join a room from the game or manage
+a server from the computer running it. A narrow browser moves the tabs
 above the tables. You can [change text size, spacing and colours](#status-page-appearance) in this browser.
 
 ![The read-only Overview shows room occupancy and leaderboard scores below the server counters](status.png)

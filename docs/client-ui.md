@@ -21,10 +21,12 @@ timings are examples. To play with friends, use the game address their host give
 
 | Workspace | What it does |
 |---|---|
-| **Play / connect** | Select/check a remote game server, inspect public snapshots and use optional local trophies/friends. |
-| **Host** | Configure a local game bind/relay and explicitly start or stop the server owned by this app. No player identity is required. |
-| **Both** | Keep those two configurations independent. An explicit action can set the Play target to your local host. |
+| **Play only** (default) | Choose a game, check a server and use local trophies or friends. Hosting controls stay hidden. |
+| **Host only** | Run a server on this computer. No player profile is required. |
+| **Play and host** | Manage a local server while playing. The game address and local listening address stay separate. |
 
+On first run, choose **Play games online** to join an existing server. To host later, open **Settings → Workspace**.
+Throughout this guide, Play, Host and Both refer to the three choices above.
 Selecting a workspace or saving settings starts no host, trophy broker or registration. Local-only trophy setup does
 not need a remote server. Role-appropriate controls stay separate; a successful check is labeled reachability, not a
 live game session. The app does not change a recomp's networking files. It starts a game only when you press **Play** on a
@@ -80,7 +82,11 @@ In Play or Both, open **Home** for the overview or **Play / connect** for the wh
 a [game page](#game-page), choose the game’s name in the sidebar. Choosing a server opens its [server page](#server-page). The **Servers** heading opens the whole list.
 **+ Add game** and **+ Add server** take you to the first box of the matching form. These shortcuts start nothing.
 
-![Home with separate Play and Your server panels, saved servers and the Network demo game in the sidebar](img/app-overview.png)
+**My games** on Home lists up to three saved games. **Open game** takes you to its server and launch controls.
+**View all games** opens the full list when you have more. **Server check** tests a separate address.
+Changing that address leaves your saved games alone.
+
+![Home with My games above separate server check and hosting controls](img/app-overview.png)
 
 - **Games** shows a letter from the name and **▶ ready** (a program and saved server are set), **! no program**
   or **✕ server removed**. Ready says nothing about whether the server answers.

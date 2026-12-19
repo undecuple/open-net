@@ -2,8 +2,6 @@
 (() => {
   'use strict';
   const key = 'open-net-status-appearance-v1';
-  const roleKey = 'open-net-status-role-v1';
-  const statusRole = value => ['play', 'host', 'both'].includes(value) ? value : 'play';
   function hostRows(data) {
     const count = value => (typeof value === 'number' && Number.isFinite(value) || typeof value === 'string' && /^\d+$/.test(value)) ? String(value) : 'Not reported';
     const limit = value => value === 0 ? 'Unlimited' : count(value);
@@ -106,7 +104,7 @@
   }
   // A leaderboard's leader cell: the leader's name by the display rule and the best score.
   function leaderText(board) { return board.entries ? `${displayName(board.leader)} (${board.best})` : 'No scores yet'; }
-  if (typeof module !== 'undefined' && module.exports) module.exports = {tabTarget, contrast, colourError, settings, parseStats, statusRole, hostRows, ruleTable, displayName, memberParts, leaderText};
+  if (typeof module !== 'undefined' && module.exports) module.exports = {tabTarget, contrast, colourError, settings, parseStats, hostRows, ruleTable, displayName, memberParts, leaderText};
   if (typeof document === 'undefined') return;
 
   const root = document.documentElement;
@@ -179,13 +177,9 @@
     apply(); message('Appearance reset to the default colours.'); save();
   });
 
-  const tabs = [byID('overview-tab'), byID('rooms-tab'), byID('boards-tab')];
+  const tabs = [...byID('status-tabs').querySelectorAll('[role="tab"]')];
   const sections = [byID('rooms-panel'), byID('boards-panel')];
-  let role;
-  try { role = statusRole(localStorage.getItem(roleKey)); } catch { role = 'play'; }
-  let selectedTab = byID('rooms-tab');
   function selectTab(tab) {
-    selectedTab = tab;
     for (const item of tabs) {
       const selected = item === tab;
       item.setAttribute('aria-selected', String(selected));
@@ -200,20 +194,12 @@
       byID(selected ? tab.getAttribute('aria-controls') : 'overview-view').append(section);
     }
   }
-  function applyRole() {
-    selectTab(selectedTab);
-    const player = role !== 'host';
-    byID('status-tabs').hidden = !player;
-    byID('role-guidance').hidden = !player;
-    byID('host-view').hidden = role === 'play';
-    if (!player) for (const tab of tabs) byID(tab.getAttribute('aria-controls')).hidden = true;
-    for (const button of document.querySelectorAll('button[data-role]')) button.setAttribute('aria-pressed', String(button.dataset.role === role));
-  }
-  for (const button of document.querySelectorAll('button[data-role]')) button.addEventListener('click', () => {
-    role = statusRole(button.dataset.role); applyRole();
-    try { localStorage.setItem(roleKey, role); } catch { /* Current view still works. */ }
-  });
+  // The initial HTML carries both tables. Load the counters on first request,
+  // then let the ordinary refresh cycle keep all views on the same snapshot.
+  let haveCounters = false;
+  byID('details-tab').addEventListener('click', () => { if (!haveCounters && !paused) refresh(); });
   function updateHost(data) {
+    haveCounters = true;
     const fragment = document.createDocumentFragment();
     for (const [label, value] of hostRows(data)) {
       const row = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd');
@@ -245,7 +231,7 @@
       const next = tabs[tabTarget(event.key, index, tabs.length, vertical.matches)];
       if (!next) return;
       event.preventDefault();
-      selectTab(next); next.focus();
+      next.click(); next.focus();
     });
   });
   const cell = (value, className = '') => {
@@ -320,8 +306,8 @@
     if (!state.hasAttribute('data-error')) state.textContent = paused ? 'Automatic refresh paused · snapshot retained' : 'Automatic refresh · every 5 seconds';
     if (!paused) refresh();
   });
-  apply(); applyRole();
-  for (const id of ['theme-controls', 'role-controls', 'toolbar', 'appearance']) byID(id).hidden = false;
+  apply(); selectTab(byID('overview-tab'));
+  for (const id of ['theme-controls', 'toolbar', 'appearance']) byID(id).hidden = false;
   setInterval(() => { if (!paused && !document.hidden) refresh(); }, 5000);
   addEventListener('pagehide', () => { if (activeRequest) activeRequest.abort(); });
 })();
