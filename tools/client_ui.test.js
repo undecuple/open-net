@@ -1112,7 +1112,7 @@ test('game page Set the program opens Details and focuses the editable program b
 });
 
 test('game page server choice saves exactly an Edit and rolls back on refusal', async () => {
-  const {$, calls, game, app, state} = gameHarness();
+  const {$, calls, game, app, state, document} = gameHarness();
   const pick = $('game-pick');
   assert.equal(pick.value, '0');
   assert.equal($('game-endpoint').textContent, state.servers.entries[0].server);
@@ -1121,7 +1121,8 @@ test('game page server choice saves exactly an Edit and rolls back on refusal', 
     title_id: game.title_id, player_name: 'Player', program: game.program, args: game.args, allow_shared: true}]]);
   assert.equal(pick.value, '1');
   app.api.post = async () => { throw new Error('Refused'); };
-  pick.value = '2'; pick.fire('change'); await settled();
+  pick.focus(); pick.value = '2'; pick.fire('change'); $('game-details-toggle').focus(); await settled();
+  assert.equal(document.activeElement, $('game-details-toggle'));
   assert.equal(pick.value, '1'); assert.equal($('error').textContent, 'Refused');
   assert.equal($('game-endpoint').textContent, state.servers.entries[1].server);
 });
@@ -1141,9 +1142,120 @@ test('game page Check server uses the saved pair and announces only the last sav
   assert.equal($('game-check-detail').textContent, '✓ Server answers');
   server.check.status = 'unavailable'; app.render(state);
   assert.match($('game-status').textContent, /No answer/); assert.doesNotMatch($('game-age').textContent, /ms/);
+  assert.ok($('game-recover').hidden && !$('game-play').hidden && !$('game-check').disabled);
   state.servers.entries.shift(); app.render(state);
   assert.match($('game-status').textContent, /removed/);
   for (const id of ['game-check', 'doctor-run', 'game-play']) assert.equal($(id).disabled, true);
+});
+
+test('Choose server focuses the picker without checking or playing, then saves only the new pair', async () => {
+  const {$, app, state, game, server, calls, document} = gameHarness();
+  game.trophy_id = 'trophies';
+  server.check.room_list = [{title: game.title_id, id: '7', current: 1, max: 2, members: ['Player']}];
+  app.render(state);
+  assert.match($('game-pick-help').textContent, /Saved automatically/);
+  assert.equal($('game-rooms').children.length, 1);
+  state.servers.entries.shift(); game.server_name = '';
+  const other = state.servers.entries[0];
+  Object.assign(other, {server: server.server, status_url: 'https://other.example.org/status'});
+  app.render(state);
+  const recover = $('game-recover'), pick = $('game-pick');
+  assert.ok(!recover.hidden && !recover.disabled && $('game-play').hidden && $('game-check').hidden);
+  assert.equal(recover.textContent, 'Choose server');
+  assert.match($('game-pick-help').textContent, /selection will be saved/);
+  assert.equal(recover.getAttribute('aria-label'), 'Choose server for Amber');
+  assert.equal(recover.getAttribute('aria-describedby'), 'game-status');
+  assert.equal(pick.value, '');
+  assert.equal($('game-rooms').children.length, 0);
+  assert.equal($('game-age').textContent, '');
+  assert.deepEqual($('games-body').rows[0].querySelectorAll('button').map(b => b.textContent), ['Amber', 'Edit', 'Remove']);
+  recover.focus(); recover.fire('keydown', 'Enter'); await settled();
+  app.render(state); assert.equal(document.activeElement, pick);
+  assert.deepEqual(calls, []);
+  pick.value = '0'; pick.fire('change');
+  assert.ok(pick.disabled);
+  document.activeElement = document.body; // Chromium drops focus when a control becomes disabled.
+  await settled();
+  assert.equal(document.activeElement, pick);
+  assert.deepEqual(calls, [['/api/games/add', {replace: game.name, name: game.name, server: other.server, status_url: other.status_url,
+    player_name: game.player_name, title_id: game.title_id, program: game.program, args: game.args, allow_shared: true, trophy_id: game.trophy_id}]]);
+  assert.ok(recover.hidden && !$('game-play').hidden && !$('game-check').disabled);
+  assert.match($('game-status').textContent, /No answer/);
+});
+
+test('Add server reuses the game editor, survives polling and navigation, and only saves on submit', async () => {
+  const {$, app, state, document, games, page, calls} = libraryHarness();
+  const game = state.games.entries[0];
+  Object.assign(game, {server_name: '', program: '/example/RecompLauncher', args: ['--play', 'amber'], trophy_id: 'list'});
+  state.servers.entries = []; app.render(state); games()[0].click();
+  const recover = $('game-recover'), address = $('game-new-address');
+  assert.equal(recover.textContent, 'Add server');
+  assert.equal(recover.getAttribute('aria-label'), 'Add server for Amber');
+  assert.ok(!recover.hidden && !$('game-status').closest('[hidden]'));
+  assert.ok($('game-launch-note').hidden && $('game-pick').closest('[hidden]') && $('game-pick').disabled);
+  assert.doesNotMatch($('game-rooms-note').textContent, /Choose a saved server/);
+  const edit = async () => {
+    recover.focus(); recover.fire('keydown', 'Enter'); await settled();
+    assert.equal($('game-details-toggle').getAttribute('aria-expanded'), 'true');
+    assert.equal($('game-server').value, 'new');
+    assert.equal(document.activeElement, address);
+  };
+  await edit();
+  address.value = 'New.example.org:5'; app.render(state); assert.equal(document.activeElement, address);
+  page('home').click(); games()[0].click(); await edit();
+  assert.equal(address.value, 'New.example.org:5');
+  $('game-edit-cancel').fire('keydown', 'Enter');
+  assert.equal(document.activeElement, recover); assert.ok($('game-details').hidden);
+  await edit(); assert.equal(address.value, '');
+  assert.equal($('game-launcher').value, game.program); assert.equal($('game-catalog').value, 'amber');
+  assert.deepEqual(calls, []);
+  address.value = 'New.example.org:5'; $('games-form').fire('submit'); await settled();
+  assert.deepEqual(calls.map(c => c[0]), ['/api/servers/add', '/api/games/add']);
+  assert.deepEqual(calls[0][1], {name: 'New.example.org:5', server: 'New.example.org:5', status_url: '', partner: false});
+  assert.equal(calls[1][1].replace, game.name); assert.equal(calls[1][1].server, 'new.example.org:5');
+  assert.deepEqual(calls[1][1].args, game.args); assert.equal(calls[1][1].trophy_id, game.trophy_id);
+  assert.equal(document.activeElement, $('game-heading'));
+  assert.ok(recover.hidden && !$('game-play').hidden && !$('game-launch-note').hidden);
+  assert.match($('game-status').textContent, /Not checked yet/);
+});
+
+test('server recovery preserves another draft on cancel and ignores an active invite', async () => {
+  const {$, app, state, game, page, games, calls, document} = gameHarness();
+  state.servers.entries = []; game.server_name = ''; app.render(state);
+  page('play').click(); $('game-name').value = 'Draft'; $('game-new-address').value = 'draft.example.org:7';
+  games()[0].click(); $('game-recover').click(); await settled();
+  assert.ok($('confirm-dialog').open);
+  $('confirm-dialog').querySelector('[value="cancel"]').click(); await settled();
+  assert.equal($('game-name').value, 'Draft'); assert.equal($('game-new-address').value, 'draft.example.org:7');
+  assert.ok($('page-play').contains($('games-form')));
+  app.applyJoinOffer({server: 'invite.example.org:5', room: '9', title: game.title_id});
+  assert.ok($('game-recover').hidden && $('game-play').hidden && !$('play-join-add').hidden);
+  $('game-recover').click(); $('game-play').click(); await settled();
+  assert.ok(!$('confirm-dialog').open && $('game-details').hidden);
+  $('play-join-dismiss').click();
+  assert.ok(!$('game-recover').hidden && $('game-play').hidden);
+  assert.equal(document.activeElement, $('game-heading'));
+  $('game-recover').click(); $('confirm-accept').click(); await settled();
+  assert.equal(document.activeElement, $('game-new-address'));
+  assert.equal($('game-new-address').value, ''); assert.equal($('game-name').value, game.name);
+  assert.deepEqual(calls, []);
+});
+
+test('Remove server warns about only the games using this exact address and status URL', async () => {
+  const {$, app, state, servers, calls, pair, click} = libraryHarness();
+  servers()[0].click(); $('server-details').open = true;
+  for (const count of [1, 2, 0]) {
+    // Both games have the same game address. Only one initially uses this status URL.
+    if (count === 2) state.games.entries[1].status_url = pair.status_url;
+    if (!count) state.games.entries = [];
+    app.render(state); await click('server-remove');
+    const note = $('confirm-description').textContent;
+    assert.doesNotMatch(note, /Nothing else changes/);
+    if (count) assert.match(note, count === 1 ? /One saved game will need another server/ : /2 saved games will need another server/);
+    else assert.doesNotMatch(note, /saved game/);
+    $('confirm-dialog').querySelector('[value="cancel"]').click(); await settled();
+    assert.deepEqual(calls, []);
+  }
 });
 
 test('game page Details starts closed, keeps focus and edits the saved values in place', async () => {
@@ -1840,7 +1952,7 @@ function joinOfferHarness(mode, servers = [], gamesList = []) {
   const state = {settings: {mode, server: 'saved.example.org:36100', status_url: 'https://saved.example.org/status'}, games: {entries: gamesList}, servers: {entries: servers}};
   const check = src.match(/  const playCheck = async \(\) => \{[^\n]*\};\n/);
   assert.ok(check, 'playCheck not found');
-  const body = 'let setupLeft = false, playDirty = false;\n' + src.slice(start, end) + check[0] + '\nreturn {applyJoinOffer, renderJoin, clearLinkedRoom, dismissJoin, playCheck, setupLeft: () => setupLeft, playDirty: () => playDirty, setDirty: v => { playDirty = v; }, joinOffer: () => joinOffer, linkedRoom: () => linkedRoom};';
+  const body = 'let currentPage = "play", setupLeft = false, playDirty = false;\n' + src.slice(start, end) + check[0] + '\nreturn {applyJoinOffer, renderJoin, clearLinkedRoom, dismissJoin, playCheck, setupLeft: () => setupLeft, playDirty: () => playDirty, setDirty: v => { playDirty = v; }, joinOffer: () => joinOffer, linkedRoom: () => linkedRoom};';
   const sent = [];
   const saveSettings = async next => { sent.push(['settings', {server: next.server, status_url: next.status_url}]); return null; };
   const run = new Function('$', 'text', 'show', 'state', 'personal', 'joinOfferNote', 'joinLaunchNote', 'joinOfferElsewhere', 'savedServers', 'syncPicked', 'renderRooms', 'renderPartners', 'controls', 'render', 'navigate', 'message', 'api', 'fetch', 'saveSettings', 'joinPlayGames', 'renderJoinPlay', 'openGame', 'focusPage', body)(
