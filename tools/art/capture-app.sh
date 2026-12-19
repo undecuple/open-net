@@ -36,13 +36,15 @@ SP=$!
 # The watched server: its public rooms (bob hosting) are open to read at /api/rooms.
 "$RUN/open-net" -addr 127.0.0.2:36100 -http 127.0.0.2:36101 -public-rooms >"$RUN/watch-server.log" 2>&1 &
 WP=$!
-sleep 1
+wait_for_capture_fixture "$SP" 127.0.0.1
+wait_for_capture_fixture "$WP" 127.0.0.2
 "$RUN/test_psnr" 127.0.0.1 36100 >/dev/null
 "$RUN/natcheck" 127.0.0.1 alice host 3658 >/dev/null 2>&1 &
 AP=$!
 "$RUN/natcheck" 127.0.0.2 bob host 3659 >/dev/null 2>&1 &
 BP=$!
-sleep 1
+wait_for_capture_fixture "$AP" 127.0.0.1 alice
+wait_for_capture_fixture "$BP" 127.0.0.2 bob
 mkdir -p "$RUN/home" "$RUN/profile" "$RUN/shots"
 # Saved games require an executable even when we only show their settings. A private
 # inert file keeps documentation independent of installed programs. The separate
