@@ -10,9 +10,10 @@ address, the same as on real PSN P2P.
 - **The game protocol has no authentication.** Anyone who can reach TCP 36100 can join, and can claim
   any online ID. Run it for people you'd let onto your network: a LAN, a
   tailnet, or friends.
-- **The status page** (`-http`, off by default; `127.0.0.1:36101` is the usual address) lists every
-  connected player's online ID. Don't expose it publicly. If you bind it
-  beyond localhost, set `-http-token`; the server warns when you don't.
+- **The status page** is off by default. It shows public-room members and leaderboard leaders.
+  Keep it on `127.0.0.1:36101`. Current source requires a token for a non-loopback bind, including
+  inside a bridged container. Use a private connection or TLS proxy to protect the token in transit.
+  Older builds may only warn. Set `OPEN_NET_HTTP_TOKEN` before upgrading.
 - **Public rooms** (`-public-rooms`, off by default) make `/api/rooms` answer without the token, even when
   `-http-token` is set: anyone who can reach the status listener sees the server version, the connected-client count
   and the online ID of every member of a public room. The server logs a warning at start when the listener is reachable
@@ -57,7 +58,7 @@ See [docs/running.md](docs/running.md) for the flags.
   stream (TCP) is closed after `-relay-idle` seconds (default 600) with no bytes either way, and a write that a peer does
   not read is dropped after 30 seconds. Relay bytes are capped by `-relay-rate` (each stream direction and each player's
   relayed datagrams, 1 MiB/s by default) and `-relay-rate-total` (the whole relay, off by default).
-- `-http-token` protects the status page, `/api/stats`, `/metrics` (with `-metrics`) and `/healthz`, and `/api/rooms` unless `-public-rooms` is on.
+- `-http-token` protects the status page, `/api/stats`, `/metrics` (with `-metrics`) and `/healthz`. Only `-public-rooms` enables `/api/rooms` and that feed is public.
 - A UDP probe or relayed datagram must come from the player's TCP address, so a stolen token or a forged source can't
   point other players' traffic at a third party. It can't stop someone who sends from the player's own address, and it
   refuses players whose UDP leaves from another address; `-udp-any-source` turns it off. See [docs/running.md](docs/running.md#udp-source-address).

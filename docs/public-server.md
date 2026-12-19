@@ -49,8 +49,8 @@ OPEN_NET_LOG_FILE=/var/lib/psnr/open-net.log
 | Setting | Recommended | Why |
 |---|---|---|
 | `-addr` | `:36100` (or an address on one interface) | The only port players need. TCP and UDP both. |
-| `-http` | off, or `127.0.0.1:36101` | The status page lists every online ID. Never bind it to a public address. |
-| `-http-token` | set it whenever `-http` is on | Even on localhost it keeps another local user out. Set it whenever you bind a non-local address; the server only warns when it is missing, it does not refuse to start. Keep it set with `-public-rooms` too: that opens only `/api/rooms`. |
+| `-http` | off, or `127.0.0.1:36101` | The page identifies public-room members and leaderboard leaders. Never bind it to a public address. |
+| `-http-token` | set it whenever `-http` is on | Even on localhost it keeps another local user out. Current source refuses non-loopback binds without it. Configure the token before upgrading. Keep it set with `-public-rooms` too: that opens only `/api/rooms`. |
 | `-admin` | off | Experimental. If you use it, keep it on loopback with `-admin-read-token-file` (a different token from the status page); a non-loopback address needs TLS. It is read-only unless `-admin-write-token-file` and `-admin-ban-file` are also set, which enable kick and ban. |
 | `-max-conns` | keep `4096`, or lower it to what your machine can carry | Counts players and relay legs together. Keep the file-descriptor limit above twice this value (the systemd unit sets 16384). |
 | `-max-conns-per-addr` | keep `32` | Households and mobile carriers put many players behind one address; a low value locks them out. Behind a proxy without PROXY protocol every player looks like the proxy and this trips for everyone, so set up the proxy as described below. |

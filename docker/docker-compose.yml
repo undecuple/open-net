@@ -14,7 +14,7 @@ services:
     environment:
       # Any flag is OPEN_NET_<FLAG> (the old PSNR_<FLAG> still works); see docs/running.md. Change a port here and in `ports`.
       OPEN_NET_ADDR: ":36100"
-      # The status page is off unless OPEN_NET_HTTP is set. It lists every online ID. To reach it
+      # The status page is off unless OPEN_NET_HTTP is set. It shows public-room members and leaderboard leaders. To reach it
       # from the host, bind it inside the container and set a token, then publish it below (kept
       # on this machine):
       #   OPEN_NET_HTTP: "0.0.0.0:36101"

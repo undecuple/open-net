@@ -224,3 +224,28 @@ func TestReachable(t *testing.T) {
 		}
 	}
 }
+
+func TestStatusBindPolicy(t *testing.T) {
+	for _, c := range []struct {
+		addr, token, want string
+		refuse            bool
+	}{
+		{"", "", "", false},
+		{"localhost:36101", "", "127.0.0.1:36101", false},
+		{"127.0.0.2:0", "", "127.0.0.2:0", false},
+		{"[::1]:0", "", "[::1]:0", false},
+		{":36101", "", "", true},
+		{"0.0.0.0:0", "", "", true},
+		{"[::]:0", "", "", true},
+		{"192.0.2.1:36101", "", "", true},
+		{"status.example:0", "", "", true},
+		{"0.0.0.0:0", " \t ", "", true},
+		{"[::]:0", "fixture", "[::]:0", false},
+		{"status.example:0", "fixture", "status.example:0", false},
+	} {
+		got, err := checkedStatusAddr(c.addr, c.token)
+		if (err != nil) != c.refuse || got != c.want {
+			t.Errorf("bind %q: got %q, %v, want %q, refuse %v", c.addr, got, err, c.want, c.refuse)
+		}
+	}
+}

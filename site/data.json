@@ -149,10 +149,10 @@
    "id": "status-page",
    "area": "Status page",
    "feature": "Status page and /api/stats, with a token",
-   "detail": "A read-only page and JSON on a separate listener, off unless `-http` names an address (`127.0.0.1:36101` keeps it on localhost). `-http-token` requires a token (`Authorization: Bearer`, or `?token=`), and the server warns at start when the page is reachable from elsewhere without one. Since v0.4.0 the page uses the project palette (dark, with the gruvbox-material light mode), Rooms/Leaderboards tabs, System/Light/Dark and browser-local text size, spacing and contrast-checked custom colours. The nightly sidebar becomes a top bar on small screens. With `-public-rooms`, `/api/rooms` lists public rooms and member online IDs without a token.",
+   "detail": "A read-only page and JSON on a separate listener, off unless `-http` names an address (`127.0.0.1:36101` keeps it on localhost). `-http-token` requires a token (`Authorization: Bearer`, or `?token=`), and current source refuses a non-loopback status listener without one. Earlier builds only warn. Since v0.4.0 the page uses the project palette (dark, with the gruvbox-material light mode), Rooms/Leaderboards tabs, System/Light/Dark and browser-local text size, spacing and contrast-checked custom colours. The nightly sidebar becomes a top bar on small screens. With `-public-rooms`, `/api/rooms` lists public rooms and member online IDs without a token.",
    "status": "available",
    "since": "0.2.0",
-   "evidence": "server/api.go, TestStatusToken, TestReachable, TestStatusPageOff, TestStatusPageOn, docs/status.png, server/status_theme_test.go, TestStatusTerminalPage, TestStatusThemeAuthenticationAndHeaders, tools/status_browser_check.mjs, docs/running.md, TestPublicRoomsAccess, TestPublicRoomsFields",
+   "evidence": "server/api.go, TestStatusToken, TestReachable, TestStatusBindPolicy, TestStatusRequiresTokenBeforeStartup, TestStatusPageOff, TestStatusPageOn, docs/status.png, server/status_theme_test.go, TestStatusTerminalPage, TestStatusThemeAuthenticationAndHeaders, tools/status_browser_check.mjs, docs/running.md, TestPublicRoomsAccess, TestPublicRoomsFields",
    "note": "The page and /api/stats are upstream work (0.1.0); the token is the fork's.",
    "status_label": "available",
    "status_class": "ok"
@@ -1308,7 +1308,7 @@
    "flag": "-http-token",
    "variable": "OPEN_NET_HTTP_TOKEN",
    "default": "none",
-   "description": "Token the status page requires (Authorization: Bearer, or ?token=)"
+   "description": "Required outside loopback. Send Authorization: Bearer or ?token="
   },
   {
    "flag": "-public-rooms",
@@ -1650,7 +1650,7 @@
   "intro": "Use the game address supplied by the host. A port may support direct connections, a game relay or both. A server check alone cannot confirm a working game session.",
   "points": [
    "Game connection and address probes: `:36100`, TCP and UDP, open to every player.",
-   "Status page: `none (off)`, for the host only; it lists every online ID.",
+   "Status page: `none (off)`, for the host only; it shows public-room members and leaderboard leaders.",
    "Each player's P2P port (UDP and TCP) must be reachable by the other players; the game opens it."
   ],
   "client": "Choose the [integration](docs/integrating.md) for your runtime. See [Connecting players](docs/connecting.md) for network setup."

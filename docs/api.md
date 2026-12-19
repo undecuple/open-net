@@ -685,7 +685,9 @@ host's status page. It says nothing about the path between two players; a sessio
 ## HTTP
 
 This is a separate listener, off unless `-http` names an address (for example
-`127.0.0.1:36101`). It is read-only and has no authentication unless `-http-token` is set.
+`127.0.0.1:36101`). The status listener is read-only. Current source requires `-http-token` for
+non-loopback binds. A loopback listener without a token trusts every process that can reach it,
+including a reverse proxy. See [listener setup](running.md#game-and-status-listeners).
 
 | Path | Returns |
 |---|---|

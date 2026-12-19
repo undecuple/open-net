@@ -123,10 +123,10 @@ podman run -d --name open-net --restart=on-failure \
 ```
 
 Add `-e OPEN_NET_<FLAG>=value` for any setting, or `--env-file open-net.env` (copy `deploy/open-net.env.example` from the release archive's `examples/`, or from
-this repository, and keep `open-net.env` private; the old `PSNR_<FLAG>` names still work). Status page, from this machine only:
+this repository, and keep `open-net.env` private; the old `PSNR_<FLAG>` names still work). For status access from this machine only, set a random `OPEN_NET_HTTP_TOKEN` in that private file. The wildcard bind inside the container requires it. Add these options before the image name, leaving `OPEN_NET_HTTP` out of the file.
 
 ```sh
--e OPEN_NET_HTTP=0.0.0.0:36101 -e OPEN_NET_HTTP_TOKEN=<a long random string> -p 127.0.0.1:36101:36101
+-e OPEN_NET_HTTP=0.0.0.0:36101 --env-file open-net.env -p 127.0.0.1:36101:36101
 ```
 
 `podman logs open-net` shows the log; `podman rm -f open-net` stops and removes it.
@@ -244,7 +244,7 @@ file shows `OPEN_NET_ADDR`. If you change a port, change the published port and 
 
 ### The status page
 
-The status page lists every online ID, so it is off by default. To reach it, bind it inside the container
+The status page shows public-room members and leaderboard leaders, so it is off by default. To reach it, bind it inside the container
 and set a token, then publish the port on this machine only (the lines are in the compose file, commented):
 
 ```dotenv

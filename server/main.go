@@ -57,7 +57,7 @@ func main() {
 	adminBan := flag.String("admin-ban-file", envStr("admin-ban-file", ""), "persistent admin ban file (mode 0600); needs -admin-write-token-file; read again on SIGHUP")
 	adminCert := flag.String("admin-tls-cert", envStr("admin-tls-cert", ""), "certificate file for the admin listener (TLS 1.2 or newer)")
 	adminKey := flag.String("admin-tls-key", envStr("admin-tls-key", ""), "private key file for the admin listener")
-	httpToken := flag.String("http-token", "", "require this token (Authorization: Bearer, or ?token=) on the status page; set it when -http is not on localhost")
+	httpToken := flag.String("http-token", "", "require this token (Authorization: Bearer, or ?token=) on the status page; required outside loopback")
 	publicRooms := toggle("public-rooms", false, "serve public rooms and their member online IDs without a token at /api/rooms (needs -http)")
 	metrics := toggle("metrics", false, "serve /metrics in the Prometheus text format on the -http listener, behind -http-token like /api/stats; aggregate counts only, no names, addresses, rooms or tokens (needs -http)")
 	maxRooms := num("max-rooms", 1000, "room limit across all titles")
@@ -151,6 +151,10 @@ func main() {
 	}
 	if *metrics && *httpAddr == "" {
 		fatal(errors.New("-metrics needs -http"))
+	}
+	*httpAddr, err = checkedStatusAddr(*httpAddr, statusToken)
+	if err != nil {
+		fatal(err)
 	}
 	scores, err := openStore(dbSet, dbFileSet)
 	if err != nil {
@@ -347,9 +351,6 @@ func main() {
 		logger.Info("status page", "addr", *httpAddr, "token", statusToken != "", "public_rooms", *publicRooms, "metrics", *metrics)
 		if *publicRooms && reachable(*httpAddr) {
 			logger.Warn("-public-rooms serves /api/rooms without a token: anyone who can reach the status page sees the server version, the client count and the online IDs of public-room members")
-		}
-		if reachable(*httpAddr) && statusToken == "" {
-			logger.Warn("the status page lists every online ID and has no token; set -http-token or bind -http to localhost")
 		}
 		hs = newStatusServer(*httpAddr, s.HTTP())
 		go func() { errc <- hs.ListenAndServe() }()
