@@ -100,6 +100,7 @@ type Play struct {
 	CheckedAt   int64   `json:"checked_at"`
 	Message     string  `json:"message"`
 	RoundTripMS float64 `json:"round_trip_ms"`
+	QueryTitle  *string `json:"query_title,omitempty"` // nil without a room query, "" for all titles
 	Rooms       []Room  `json:"rooms"`
 	Boards      []Board `json:"boards"`
 

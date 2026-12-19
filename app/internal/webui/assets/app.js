@@ -99,12 +99,22 @@
   }
   function linkedRoomWords(room) { return 'Showing room ' + room + ' from a link.'; }
   function linkedRoomPendingWords(room) { return 'Room ' + room + ' will be shown after Save & check server.'; }
-  // Whether the room a link set can be shown: 'none' without one; 'ready' once the last check was of the link's server and
-  // finished after the link arrived (since, in ms); 'pending' before that, so an earlier check of another server is never
-  // filtered and shown as if it were the link's room.
+  // Title IDs match without regard to letter case; servers report them in upper case.
+  const titleKey = value => String(value || '').trim().replace(/[a-z]+/g, m => m.toUpperCase());
+  // Empty scope means all titles. Older responses without a scope can only prove a match with a row.
+  function coversTitle(scope, rows, wanted) {
+    return !wanted || scope === '' || (typeof scope === 'string'
+      ? titleKey(scope) === wanted : rows?.some(r => titleKey(r.title) === wanted));
+  }
   function linkedRoomState(play, offer, room, since) {
     if (!room || !offer) return 'none';
-    return play && play.address === offer.server && Number(play.checked_at) >= since ? 'ready' : 'pending';
+    return play?.status === 'reachable' && play.address === offer.server && play.checked_at >= since &&
+      (play.titled || play.source === 'status_page') && coversTitle(play.query_title, play.rooms, titleKey(offer.title))
+      ? 'ready' : 'pending';
+  }
+  function linkedResult(room, rows, partial) {
+    if (rows.length) return linkedRoomWords(room);
+    return 'Room ' + room + (partial ? ' is missing from this partial list.' : ' is not listed for this game.');
   }
   // The connection doctor checks the saved game server, so it waits while the Play boxes hold unsaved edits.
   function doctorGate(dirty) { return dirty ? 'Save & check the server first; the doctor checks the saved game server.' : ''; }
@@ -1009,16 +1019,18 @@
     const all = state.play.rooms || [], text_ = $('rooms-filter-text').value, free = $('rooms-filter-free').checked;
     // Until the link's server has been checked the table is left empty with a line saying so, never the previous server's rooms.
     const linked = linkedRoomState(state.play, joinOffer, linkedRoom, joinAt), pending = linked === 'pending';
-    const shown = pending ? [] : filterRooms(all, text_, free, linkedRoom), filtering = !!text_.trim() || free || !!linkedRoom;
-    text('rooms-linked-note', pending ? linkedRoomPendingWords(linkedRoom) : linked === 'ready' ? linkedRoomWords(linkedRoom) : ''); show('rooms-linked', linked !== 'none');
-    tableRows('rooms-body', shown, 4, pending ? linkedRoomPendingWords(linkedRoom) : all.length && filtering ? 'No rooms match this filter.' : 'No room snapshot. Check a server to load its public rooms.', r => [r.id, r.title + buildWords(r.compat_key), r.current + '/' + r.max, memberList('span', r)]);
+    const matches = linked === 'ready' ? all.filter(r => titleKey(r.title) === joinOffer.title && String(r.id) === linkedRoom) : [];
+    const shown = filterRooms(linked === 'none' ? all : matches, text_, free);
+    const filtering = !!text_.trim() || free || !!linkedRoom;
+    const note = pending ? linkedRoomPendingWords(linkedRoom) : linked === 'ready' ? linkedResult(linkedRoom, matches, state.play.more) : '';
+    text('rooms-linked-note', note); show('rooms-linked', linked !== 'none');
+    const empty = pending || (linkedRoom && !matches.length) ? note : all.length && filtering ? 'No rooms match this filter.' : 'No room snapshot. Check a server to load its public rooms.';
+    tableRows('rooms-body', shown, 4, empty, r => [r.id, r.title + buildWords(r.compat_key), r.current + '/' + r.max, memberList('span', r)]);
     text('rooms-filter-note', filtering && all.length && !pending ? 'Showing ' + shown.length + ' of ' + all.length : '');
   }
   // The watched servers list is rebuilt when a feed changes (a room's age changes on every poll), so open Members and the
   // focused control are carried over by key: a keyboard or screen-reader user keeps their place.
   let partnersKey = '', partnerDetails = new Map(), partnerFocus = new Map();
-  // Title IDs match without regard to letter case; servers report them in upper case.
-  const titleKey = value => String(value || '').trim().replace(/[a-z]+/g, m => m.toUpperCase());
   function renderPartners() {
     const feeds = state.partners || [];
     show('watched-servers', feeds.length > 0);
@@ -2213,6 +2225,30 @@
     trophyRows('game-trophies', title);
   }
   const roomViews = new Map();
+  // A subsequent check of another game replaces the saved result. Remember a
+  // definitive empty answer only while it can mask an older watched room.
+  // Keys disappear with the feed or its rows. No player data is retained.
+  const roomKey = (server, title) => JSON.stringify([server.server, server.status_url || '', title]);
+  let clearedRooms = new Map();
+  function rememberEmptyChecks() {
+    const next = new Map();
+    for (const feed of state.partners || []) {
+      const here = e => sameTarget(e, feed.server, feed.status_url || '');
+      const check = savedServers().entries.find(here)?.check;
+      const play = here(state.settings) && state.play.address === feed.server ? state.play : null;
+      for (const title of new Set((feed.rooms || []).map(r => titleKey(r.title)))) {
+        if (!title) continue;
+        const key = roomKey(feed, title);
+        let at = clearedRooms.get(key) || 0;
+        if (check?.status === 'reachable' && !check.no_room_list && check.rooms === 0 &&
+            coversTitle(check.query_title, check.room_list, title)) at = Math.max(at, check.checked_at);
+        if (play?.status === 'reachable' && (play.titled || play.source === 'status_page') && !play.more &&
+            play.rooms?.length === 0 && coversTitle(play.query_title, play.rooms, title)) at = Math.max(at, play.checked_at);
+        if (at && at >= feed.checked_at) next.set(key, at);
+      }
+    }
+    clearedRooms = next;
+  }
   function renderGameRooms(game, server) {
     renderRoomView('game', server, game);
   }
@@ -2222,33 +2258,37 @@
     const target = here(state.settings);
     const play = target && state.play.address === server.server && state.play.checked_at ? state.play : null;
     const feed = (state.partners || []).find(here);
-    // Pick the newest list, never combining duplicates from a check and a feed.
+    const linked = !game && linkedRoom && joinOffer?.server === server.server ? linkedRoom : '';
+    const wanted = id || (linked && titleKey(joinOffer.title));
+    // Resolve scope before freshness. Stable ties prefer saved, then Play, then the watched feed.
     const sources = [];
-    if (check?.status === 'reachable' && !check.no_room_list) {
+    if (check?.status === 'reachable' && !check.no_room_list && coversTitle(check.query_title, check.room_list, wanted)) {
       const rows = check.room_list || [];
       sources.push({rooms: rows, checked_at: check.checked_at, more: check.rooms > rows.length});
     }
     if (play?.status === 'reachable' && (play.titled || play.source === 'status_page') &&
-        (!game || !play.titled || !play.rooms?.length || play.rooms.some(r => titleKey(r.title) === id))) sources.push(play);
-    if (feed && ['reachable', 'out_of_date'].includes(feed.status)) sources.push(feed);
+        coversTitle(play.query_title, play.rooms, wanted)) sources.push(play);
+    const clearedAt = feed && wanted && clearedRooms.get(roomKey(feed, wanted));
+    if (clearedAt) sources.push({rooms: [], checked_at: clearedAt});
+    else if (feed && ['reachable', 'out_of_date'].includes(feed.status)) sources.push(feed);
     const list = sources.sort((a, b) => (b.checked_at || 0) - (a.checked_at || 0))[0];
     const matching = (list?.rooms || []).filter(r => !game || (id && titleKey(r.title) === id));
-    const linked = !game && linkedRoom && joinOffer?.server === server.server ? linkedRoom : '';
     const pending = linked && (!list || !(list.checked_at >= joinAt));
+    const rows = pending ? [] : linked ? matching.filter(r => titleKey(r.title) === wanted && String(r.id) === linked) : matching;
     if (!game) {
       show('server-linked', !!linked);
-      text('server-linked-note', !linked ? '' : pending ? 'Check server to look for room ' + linked + ' from the link.' : linkedRoomWords(linked));
+      text('server-linked-note', !linked ? '' : pending ? 'Check server to look for room ' + linked + ' from the link.' : linkedResult(linked, rows, list.more));
     }
-    const rows = pending ? [] : linked ? matching.filter(r => titleKey(r.title) === joinOffer.title) : matching;
-    const rooms = filterRooms(rows, $(page + '-room-text').value, $(page + '-room-free').checked, linked);
+    const rooms = filterRooms(rows, $(page + '-room-text').value, $(page + '-room-free').checked);
     const stale = list?.status === 'out_of_date';
     const recent = play && play.checked_at > (check?.checked_at || 0) ? play : check;
     const boards = (recent?.boards || []).filter(b => !game || (id && titleKey(b.title) === id));
     const notice = noticeLine(recent?.notice, Date.now());
     text(page + '-notice', notice); show(page + '-notice', !!notice);
     const hint = !server ? 'Choose a saved server to see rooms.' : game && !id ? 'Set the game ID in Details to match rooms.' :
+      game && !list ? 'Check server to look for rooms for this game.' :
       !list ? (feed?.status === 'unavailable' ? 'Watched rooms unavailable. ' : '') + 'No room list yet. Use Protocol filters in Details to check for a game.' :
-      (stale ? 'Out of date · ' : '') + 'Checked ' + stamp(list.checked_at) + (matching.length ? '' : ' · No matching rooms listed.') + (list.more ? ' Only part of the list is shown.' : '');
+      (stale ? 'Out of date · ' : '') + 'Checked ' + stamp(list.checked_at) + (matching.length || list.more || linked ? '' : ' · No matching rooms listed.') + (list.more ? ' Only part of the list is shown.' : '');
     text(page + '-rooms-note', pending ? '' : hint + (rooms.length < matching.length ? ' Showing ' + rooms.length + ' of ' + matching.length + '.' : ''));
     if (game) {
       show('game-room-filter', !!matching.length);
@@ -2354,7 +2394,10 @@
   $('game-play').addEventListener('click', () => action(() => activeGame().program ? playGame(activeGame()) : editHere(true)));
   $('game-edit').addEventListener('click', () => action(() => editHere(false)));
   $('game-remove').addEventListener('click', () => action(() => removeGame(activeGame())));
-  $('game-check').addEventListener('click', () => checkInPlace('game-check', () => checkServer(gameServer(activeGame()))));
+  $('game-check').addEventListener('click', () => checkInPlace('game-check', () => {
+    const game = activeGame();
+    return checkServer(gameServer(game), game.title_id ? {title: game.title_id} : {});
+  }));
   $('game-there').addEventListener('click', () => action(() => useServer(gameServer(activeGame()))));
   $('game-copy').addEventListener('click', async () => {
     const field = $('game-line'), result = await copyText(field.value, navigator.clipboard);
@@ -2492,6 +2535,7 @@
   function render(next) {
     if (!next || !next.settings || !next.host || !next.play || !next.grant) throw new Error('Invalid local app response.');
     state = next; const mode = state.settings.mode;
+    rememberEmptyChecks();
     document.documentElement.dataset.theme = ['dark', 'light', 'system'].includes(state.settings.theme) ? state.settings.theme : 'dark';
     text('version', 'v' + state.version); text('footer-version', state.version);
     show('welcome', !mode); renderSetup();

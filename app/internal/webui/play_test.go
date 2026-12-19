@@ -72,14 +72,14 @@ func TestUIPlayFillsUnlistedOnlyFromAStatusPage(t *testing.T) {
 	f.server.fetch = proto
 	saveRole(t, f, "play", map[string]any{"server": "play.example.org:36100"})
 	p = playCheck(t, f, "")
-	if p.Status != "reachable" || p.Source != "game_connection" || p.Unlisted != 0 || len(p.Rooms) != 0 || p.Titled || p.UsedStatusURL {
+	if p.Status != "reachable" || p.Source != "game_connection" || p.Unlisted != 0 || len(p.Rooms) != 0 || p.QueryTitle != nil || p.Titled || p.UsedStatusURL {
 		t.Fatalf("protocol-only check: %+v", p)
 	}
 
 	// With a title the protocol reply carries rooms, still without an unlisted count.
 	proto.snap = tui.Snapshot{Rooms: client.RoomList{Rooms: []client.RoomInfo{{ID: 1, Owner: "owner", Cur: 1, Max: 4}}}}
 	p = playCheck(t, f, "SYNTH")
-	if !p.Titled || len(p.Rooms) != 1 || p.Unlisted != 0 || p.Source != "game_connection" {
+	if !p.Titled || p.QueryTitle == nil || *p.QueryTitle != "SYNTH" || len(p.Rooms) != 1 || p.Unlisted != 0 || p.Source != "game_connection" {
 		t.Fatalf("titled protocol check: %+v", p)
 	}
 
