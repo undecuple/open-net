@@ -1489,7 +1489,7 @@ These come from [protocol.md section 13](protocol.md#13-versioning-and-compatibi
 3. A client **must** ignore push types in `0xA0` to `0xAF` that it does not know. The C client hands you every message; the
    `switch` in your dispatcher needs a harmless `default:`.
 4. A client must ignore unknown bits in HELLO_ACK flags (bits 4 to 7 reserved), in ROUTE flags (bits 1 to 7 reserved) and in
-   CAPS (8 and up).
+   CAPS (bits 15 to 31 reserved). See [the capability table](#the-bits) for current assignments.
 5. Requests can grow at the end: the server ignores trailing bytes on every request except `AUTH`, so a newer client's extra
    field is harmless to an older server. Replies must **not** grow without a capability bit, because the C decoders reject
    trailing bytes. If you write a server or a test double, remember this; if you write a client, it is why your decoders
