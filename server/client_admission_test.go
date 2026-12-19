@@ -24,7 +24,7 @@ func TestCClientAdmission(t *testing.T) {
 		t.Fatalf("build admission client: %v\n%s", err, out)
 	}
 	for _, kit := range []string{"pair", "room"} {
-		for _, mode := range []string{"legacy", "no-codes", "bad-caps", "occupied", "denied", "wrong-mode", "bad-code", "member", "drop", "silent", "public"} {
+		for _, mode := range []string{"legacy", "no-codes", "bad-caps", "occupied", "denied", "wrong-mode", "bad-code", "member", "drop", "silent", "lost", "public"} {
 			t.Run(kit+"/"+mode, func(t *testing.T) {
 				ln, pc, err := listenTestTCPUDP(randomTestPort, 100)
 				if err != nil {
@@ -153,11 +153,18 @@ func serveHost(t *testing.T, ln net.Listener, s *Server, host *client, mode stri
 		send(msgRoomAccess, accessReply(req, r))
 	case "bad-code":
 		send(msgRoomAccess, accessReply(req, &room{code: "ABCD234!"}))
-	case "member":
+	case "member", "lost":
+		if mode == "lost" {
+			// Confirm admission, publish a member, then close a live session.
+			send(msgRoomAccess, accessReply(req, &room{code: "ABCD2345"}))
+		}
 		w := &writer{}
 		w.u64(r.id)
 		r.putMember(w, early, host)
 		send(msgMemberJoined, w.b)
+		if mode == "lost" {
+			return
+		}
 	case "drop":
 		return
 	case "silent":

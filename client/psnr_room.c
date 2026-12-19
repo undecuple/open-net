@@ -255,7 +255,12 @@ static int send_on(psnr_room_kit* r, const member* m, int path, const uint8_t* b
 static void fail(psnr_room_kit* r, int error)
 {
     if (r->state == PSNR_ROOM_FAILED) return;
-    if (r->phase == PH_LIVE) push_event(r, PSNR_ROOM_EV_ROOM_CLOSED, 0, NULL, 0, error);
+    if (r->phase == PH_LIVE) {
+        push_event(r, PSNR_ROOM_EV_ROOM_CLOSED, 0, NULL, 0, error);
+        /* Events own their data. Keep the history, retire the live roster. */
+        memset(r->m, 0, sizeof(r->m));
+        r->code[0] = 0;
+    }
     r->state = PSNR_ROOM_FAILED;
     r->error = error;
     /* A caller may keep the failed handle for diagnostics. End pending admission
@@ -766,9 +771,9 @@ int psnr_room_wait(psnr_room_kit* r, int timeout_ms)
 int psnr_room_state(const psnr_room_kit* r) { return r ? r->state : PSNR_ROOM_FAILED; }
 uint64_t psnr_room_id(const psnr_room_kit* r) { return r && r->state == PSNR_ROOM_IN_ROOM ? r->room : 0; }
 const char* psnr_room_code(const psnr_room_kit* r) { return r && r->state == PSNR_ROOM_IN_ROOM ? r->code : ""; }
-uint16_t psnr_room_my_id(const psnr_room_kit* r) { return r && r->phase == PH_LIVE ? r->my_id : 0; }
-uint16_t psnr_room_owner_id(const psnr_room_kit* r) { return r && r->phase == PH_LIVE ? r->owner_id : 0; }
-int psnr_room_is_owner(const psnr_room_kit* r) { return r && r->phase == PH_LIVE && r->owner_id == r->my_id; }
+uint16_t psnr_room_my_id(const psnr_room_kit* r) { return r && r->state == PSNR_ROOM_IN_ROOM ? r->my_id : 0; }
+uint16_t psnr_room_owner_id(const psnr_room_kit* r) { return r && r->state == PSNR_ROOM_IN_ROOM ? r->owner_id : 0; }
+int psnr_room_is_owner(const psnr_room_kit* r) { return r && r->state == PSNR_ROOM_IN_ROOM && r->owner_id == r->my_id; }
 int psnr_room_error(const psnr_room_kit* r) { return r ? r->error : PSNR_ROOM_E_NONE; }
 
 size_t psnr_room_text(const psnr_room_kit* r, char* buf, size_t size)

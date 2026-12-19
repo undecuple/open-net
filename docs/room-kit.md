@@ -117,7 +117,10 @@ invite entry and a paged roster. Its SDL2 example runs against the loopback deve
 
 ## Events
 
-Events are polled with `psnr_room_next_event`, in the order they happened, and stay readable after the room has FAILED. At most 128
+After a live room fails, the room ID, invite, member and owner IDs and roster clear. A game can still
+read the queued events, including the closing reason, before it frees the handle.
+
+Poll events with `psnr_room_next_event` in the order they happened. At most 128
 wait; if the game does not poll, the oldest are dropped. `psnr_room_step` returns early when one is waiting.
 
 | Event | When |
