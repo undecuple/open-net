@@ -15,6 +15,21 @@ import (
 // bytes" columns are also read out of the document and compared with what the server sent, so a table that drifts from
 // the code fails here.
 
+// Native Windows tools and checkouts may end text lines with CRLF. Only
+// normalize text fixtures, never the frames whose bytes these tests verify.
+func protocolTestText(raw []byte) string {
+	return strings.ReplaceAll(string(raw), "\r\n", "\n")
+}
+
+func TestProtocolTextLineEndings(t *testing.T) {
+	const want = "first\nsecond\nkeep\rthis\n"
+	for _, input := range []string{want, "first\r\nsecond\r\nkeep\rthis\r\n"} {
+		if got := protocolTestText([]byte(input)); got != want {
+			t.Errorf("expected %q, got %q", want, got)
+		}
+	}
+}
+
 // plen is the payload length of a reply whose reader has been read up to the field after `req`.
 func plen(r *reader) int { return 4 + len(r.b) }
 
@@ -378,7 +393,7 @@ func TestProtocolLayouts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	doc := string(raw)
+	doc := protocolTestText(raw)
 	doc = doc[strings.Index(doc, "## 4. Message catalogue"):strings.Index(doc, "## 5. ")]
 	row := regexp.MustCompile(`^\| 0x[0-9A-F]{2} \| ([A-Z_]+) \|.*\| (\d+) \|$`)
 	seen := map[string]bool{"OK": true} // its row says "4 (8 for that AUTH)": the AUTH reply is read in pass_test.go

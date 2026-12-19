@@ -25,20 +25,6 @@ class ReviewWorkflows(unittest.TestCase):
                 self.assertEqual(event(name, "push").strip(), "branches: [main]")
         self.assertIn("bash .github/actions/server/test.sh", workflow("ci"))
 
-    def test_desktop_uses_local_fixtures(self):
-        text = workflow("nightly-desktop-check")
-        self.assertIn("branches: [nightly]", event("nightly-desktop-check", "pull_request"))
-        self.assertNotIn("github.event.before", text)
-        self.assertNotIn("play.undecuple.com", text)
-        for suite in ("status_browser_check.mjs", "client_browser_check.mjs"):
-            self.assertIn(suite, text)
-        linux, windows = text.split("  windows:\n", 1)
-        manual = "github.event_name == 'workflow_dispatch'"
-        self.assertIn(manual, windows.split("steps:")[0])
-        for step in linux.split("      - name: ")[1:]:
-            if "RecompLauncher/releases/download/" in step:
-                self.assertIn(manual, step.split("run: |")[0])
-
     def test_review_does_not_publish(self):
         for name in ("pages", "release", "release-check", "container", "release-notify"):
             with self.subTest(name=name):

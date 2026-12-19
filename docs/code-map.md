@@ -175,7 +175,7 @@ sits behind one mutex (`Server.mu`, `server/server.go:90`); the score store has 
 | --- | --- |
 | CI for PRs to `nightly` and `main`, pushes to `main` | `.github/workflows/ci.yml`: jobs `test`, `app`, `shell`, `govulncheck`, `secrets`, `nat-lab` |
 | Static analysis | `.github/workflows/codeql.yml` |
-| Review workflow checks | `tools/test_review_workflows.py` checks the PR targets, loopback scope and deployment boundaries |
+| Review workflow checks | `tools/test_review_workflows.py` checks PR targets and deployment boundaries |
 | Release draft | `.github/workflows/release.yml` (tag push; creates a draft pre-release, never publishes; a manual run is a build-only dry run) |
 | After publish | `.github/workflows/release-check.yml`, `release-notify.yml`, `container.yml` |
 | Pages | `.github/workflows/pages.yml`: a build job that uploads `site/` and a separate deploy job (only when the repository variable `PAGES_ENABLED` is `true`) |
@@ -362,7 +362,7 @@ Commands run from the repository root. [BUILDING.md](../BUILDING.md) and [testin
 | Container image | amd64 smoke test (version in log, uid 10001), then push | `container.yml` |
 | fail2ban filter | `python3 tools/check_fail2ban.py --out FRESHDIR` (needs `fail2ban-regex` and `fail2ban-client`) | run locally |
 | Native client and app loopback | `python3 tools/loopback.py` | by hand; see [testing.md](testing.md) |
-| Browser acceptance | `tools/site_browser_check.mjs` (with `site_browser_cdp.mjs`), `status_browser_check.mjs`, `client_browser_check.mjs` | `nightly-desktop-check.yml` runs status and client on matching PRs to `nightly`. Site checks run locally. |
+| Browser acceptance | `tools/site_browser_check.mjs` (with `site_browser_cdp.mjs`), `status_browser_check.mjs`, `client_browser_check.mjs` | See `nightly-desktop-check.yml` for desktop and status triggers. Run site checks locally. |
 
 Local library builds: `make` in `client/` (`libpsnr.a`, `psnr.pc`) or the CMake project in `client/CMakeLists.txt`;
 server builds with `go build` in `server/` (see `setup.sh`, `Setup.cmd`); `nix develop` gives a toolchain shell.

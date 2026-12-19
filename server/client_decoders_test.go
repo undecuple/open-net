@@ -262,7 +262,7 @@ func TestCClientDecodesLiveFrames(t *testing.T) {
 	if err != nil {
 		t.Fatalf("test_decoders live: %v\n%s", err, out)
 	}
-	got := strings.Split(strings.TrimSpace(string(out)), "\n")
+	got := strings.Split(strings.TrimSpace(protocolTestText(out)), "\n")
 	if len(got) != len(want) {
 		t.Fatalf("the C decoders printed %d lines for %d frames:\n%s", len(got), len(want), out)
 	}

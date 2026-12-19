@@ -109,10 +109,6 @@ sets of loopback clients and compares every PNG before writing. Browser, rendere
 and locale are fixed by `tools/art/browser-env.sh` and `tools/art/pin.mjs`. Run `sh tools/art/screens.sh --check`
 to compare with the checkout without replacing images. Use system-browser captures only for local inspection.
 
-For changes to the desktop, status UI or browser fixtures, the [browser tests](../.github/workflows/nightly-desktop-check.yml)
-exercise the status page and desktop against temporary loopback servers. Installed RecompLauncher trials use
-a separate manual trigger, available when the workflow reaches the default branch. No job contacts a public game server.
-
 The [nightly UI check](../.github/workflows/nightly-ui.yml) checks the image inventory, regenerates the artwork
 and compares both screenshot runs with the committed files. If the comparison fails, review the `verified-screens`
 artifact against the change. Check the selected theme and view in light and dark modes. On the game and server
