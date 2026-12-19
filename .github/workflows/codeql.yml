@@ -1,11 +1,11 @@
 # CodeQL code scanning for the Go server (and the workflows themselves, language `actions`). Runs on pushes and pull requests
-# to main and weekly. The C client (client/psnr.c) is not scanned: it is one file that CI does not build for CodeQL here.
+# to main, pull requests to nightly and weekly. The matrix does not cover C or Rust.
 name: CodeQL
 on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, nightly]
   schedule:
     - cron: "41 3 * * 2"
 permissions:

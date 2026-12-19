@@ -15,6 +15,7 @@ reporting there too.
 
 ## Making a change
 
+- Branch from `nightly` for development and target `nightly` in your pull request. Leave promotion to `main` to maintainers.
 - One focused change per pull request, with tests in the same commit. Say what you ran and what you did not.
 - For UI changes, follow the [interface review](docs/developers.md#interface-review). Reuse the shared controls and
   palette. Include the source and generator for new images, and check that repeated builds produce identical bytes.
