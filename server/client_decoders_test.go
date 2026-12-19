@@ -262,7 +262,9 @@ func TestCClientDecodesLiveFrames(t *testing.T) {
 	if err != nil {
 		t.Fatalf("test_decoders live: %v\n%s", err, out)
 	}
-	got := strings.Split(strings.TrimSpace(protocolTestText(out)), "\n")
+	// Windows C stdio writes CRLF. Keep every character of each decoded frame.
+	lines := strings.ReplaceAll(string(out), "\r\n", "\n")
+	got := strings.Split(strings.TrimSuffix(lines, "\n"), "\n")
 	if len(got) != len(want) {
 		t.Fatalf("the C decoders printed %d lines for %d frames:\n%s", len(got), len(want), out)
 	}

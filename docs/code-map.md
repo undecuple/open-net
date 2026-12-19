@@ -360,9 +360,9 @@ Commands run from the repository root. [BUILDING.md](../BUILDING.md) and [testin
 | Go licences | `tools/third_party_go.py` on `go list -deps -json`; its own tests are `python3 -m unittest` (`tools/test_third_party_go.py`) | `release.yml` job `build` |
 | Published release | tag shape, asset list, `sha256sum -c`, installer scripts equal the tag | `release-check.yml` |
 | Container image | amd64 smoke test (version in log, uid 10001), then push | `container.yml` |
-| fail2ban filter | `python3 tools/check_fail2ban.py --out FRESHDIR` (needs `fail2ban-regex` and `fail2ban-client`) | run locally |
+| fail2ban filter | `python3 tools/check_fail2ban.py --out FRESHDIR` (needs `fail2ban-regex` and `fail2ban-client`) | by hand; not seen in the CI file |
 | Native client and app loopback | `python3 tools/loopback.py` | by hand; see [testing.md](testing.md) |
-| Browser acceptance | `tools/site_browser_check.mjs` (with `site_browser_cdp.mjs`), `status_browser_check.mjs`, `client_browser_check.mjs` | See `nightly-desktop-check.yml` for desktop and status triggers. Run site checks locally. |
+| Browser acceptance | `tools/site_browser_check.mjs` (with `site_browser_cdp.mjs`), `status_browser_check.mjs`, `client_browser_check.mjs` | by hand; not seen in the CI file |
 
 Local library builds: `make` in `client/` (`libpsnr.a`, `psnr.pc`) or the CMake project in `client/CMakeLists.txt`;
 server builds with `go build` in `server/` (see `setup.sh`, `Setup.cmd`); `nix develop` gives a toolchain shell.
