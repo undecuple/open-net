@@ -22,16 +22,17 @@ needs Go 1.22 or newer; CI tests it with 1.22, the oldest it supports, and relea
 packages; Go can download that toolchain, or install it yourself. On Linux, `nix develop` gives a shell with Go, gcc and make; otherwise install them yourself.
 
 ```sh
-git clone https://github.com/undecuple/open-net.git
+git clone --branch nightly https://github.com/undecuple/open-net.git
 cd open-net
 nix develop            # optional: Go, gcc and make
 go test ./server       # the first run compiles everything and takes a few minutes
 python3 tools/repo_check.py
 ```
 
-To send a change: fork the repository on GitHub, clone your fork, create a branch from `main`, commit there, push the
-branch to your fork and open a pull request against `main` using the template. The server has no dependency outside the standard library, so there
-is nothing to download for it. The desktop app in `app/` has a few; `go test` fetches them on first use.
+For development, branch from `nightly` and open a pull request back to `nightly` using the template.
+If you use a fork, fetch the upstream `nightly` branch first. Keep promotion to `main` separate.
+CI and CodeQL check pull requests to both branches and pushes to `main`. A push to a topic branch
+alone does not run these checks. The server uses the standard library. The first app build downloads its modules.
 
 ## Repository map
 
@@ -107,6 +108,10 @@ on ports 36100, 36101, 37100, 3658, 3659, 9398 and 9399 first. The script starts
 sets of loopback clients and compares every PNG before writing. Browser, renderer, fonts, examples, clock
 and locale are fixed by `tools/art/browser-env.sh` and `tools/art/pin.mjs`. Run `sh tools/art/screens.sh --check`
 to compare with the checkout without replacing images. Use system-browser captures only for local inspection.
+
+For changes to the desktop, status UI or browser fixtures, the [browser tests](../.github/workflows/nightly-desktop-check.yml)
+exercise the status page and desktop against temporary loopback servers. Installed RecompLauncher trials use
+a separate manual trigger, available when the workflow reaches the default branch. No job contacts a public game server.
 
 The [nightly UI check](../.github/workflows/nightly-ui.yml) checks the image inventory, regenerates the artwork
 and compares both screenshot runs with the committed files. If the comparison fails, review the `verified-screens`
