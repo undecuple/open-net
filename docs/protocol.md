@@ -390,7 +390,8 @@ Order of checks:
 7. OK.
 
 A refused AUTH changes nothing. Refusals count whichever code answers them (10 or 8). Three in a row close the
-connection and the reply to the third is not guaranteed; a good AUTH resets the count. A refresh
+connection and the reply to the third is not guaranteed; nothing sent behind the third is answered, and a pass among
+those requests is not checked. A good AUTH resets the count. A refresh
 replaces the first pass's scopes and expiry.
 
 The pass format and its checks are in [section 14.3](#143-the-sign-in-pass).
@@ -1064,7 +1065,7 @@ in-process server.
 | Pass: format, checks, refresh | `TestCheckPassAcceptsAGoodPass`, `TestCheckPassRefusals`, `TestCheckPassSkewAndRevocation`, `TestPassAllowsBoundary`, `TestAuthWithoutPassSettingsIsBadRequest`, `TestAuthBeforeHello`, `TestAuthAcceptsAndRefuses`, `TestConnectionClosedAfterRefusedPasses`, `TestRefreshReplacesScopes` |
 | Pass: relay requirement | `TestRelayCapsFollowThePass`, `TestCapsWithoutRequirementAreAsBefore`, `TestRelayUDPNeedsPassesAtBothEnds`, `TestRelayUDPWithoutRequirementIsAsBefore`, `TestStreamsNeedPassesAtBothEnds`, `TestStreamAcceptNeedsThePassToo`, `TestStreamErrorCodeIsPass` |
 | Pass: accounts, reload, logging | `TestPerAccountConnectionLimit`, `TestTakeoverFreesTheAccountSlotOnce`, `TestReloadEndsPassesOfRemovedKeys`, `TestReloadClosesRevokedAccountsAndKeepsOldSettingsOnError`, `TestPassNeverInTheLog`, `TestSubTagIsKeyed` |
-| Connect gate | `TestConnectBeforeHelloIsUnchanged`, `TestConnectGateRefusesEveryRequestBeforeAuth`, `TestConnectPreAuthCapsFollowTheRelaySettings`, `TestConnectGateOpensAfterAuth`, `TestConnectHelloIsInert`, `TestHelloTokenZeroOnlyInConnectMode`, `TestConnectUnauthenticatedHelloHoldsNoName`, `TestConnectNameClashAtAuth`, `TestConnectSubLimitWithTakeover`, `TestConnectUDPProbeNeedsAuth`, `TestConnectRelayDatagramNeedsAuth`, `TestConnectRelayLegNeedsAuth`, `TestConnectUnauthLimits`, `TestConnectCountersReturnToZero`, `TestConnectDeadline`, `TestConnectDeadlineNotExtendedByHeartbeat`, `TestConnectDeadlineCountsFromAccept`, `TestConnectFrameLimitBeforeAuth`, `TestConnectFrameLimitLiftedAfterAuth`, `TestConnectRefusedPasses`, `TestConnectRefresh`, `TestConnectExpiry`, `TestExpiryDoesNotCloseWithoutConnectMode`, `TestConnectOldClientIsRefused`, `TestConnectOffRegistersAtHello`, `TestConnectAndRelayBothRequired`, `TestConnectReload`, `TestConnectTakeoverVictimIsGuarded`, `TestConnectLogHygiene`, `TestConnectStress`, `TestConnectFlags` |
+| Connect gate | `TestConnectBeforeHelloIsUnchanged`, `TestConnectGateRefusesEveryRequestBeforeAuth`, `TestConnectPreAuthCapsFollowTheRelaySettings`, `TestConnectGateOpensAfterAuth`, `TestConnectHelloIsInert`, `TestHelloTokenZeroOnlyInConnectMode`, `TestConnectUnauthenticatedHelloHoldsNoName`, `TestConnectNameClashAtAuth`, `TestConnectSubLimitWithTakeover`, `TestConnectUDPProbeNeedsAuth`, `TestConnectRelayDatagramNeedsAuth`, `TestConnectRelayLegNeedsAuth`, `TestConnectUnauthLimits`, `TestConnectCountersReturnToZero`, `TestConnectDeadline`, `TestConnectDeadlineNotExtendedByHeartbeat`, `TestConnectDeadlineCountsFromAccept`, `TestConnectFrameLimitBeforeAuth`, `TestConnectFrameLimitLiftedAfterAuth`, `TestConnectRefusedPasses`, `TestConnectNothingAnsweredAfterTheThirdRefusedPass`, `TestConnectRefresh`, `TestConnectExpiry`, `TestExpiryDoesNotCloseWithoutConnectMode`, `TestConnectOldClientIsRefused`, `TestConnectOffRegistersAtHello`, `TestConnectAndRelayBothRequired`, `TestConnectReload`, `TestConnectTakeoverVictimIsGuarded`, `TestConnectLogHygiene`, `TestConnectStress`, `TestConnectFlags` |
 
 ### 15.3 Requirements no test pins
 

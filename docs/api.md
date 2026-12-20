@@ -206,7 +206,7 @@ provider secret: it checks an Ed25519 signature offline against public keys from
 account signed in. It says nothing about who the player is or what name they use; `online_id` is still unauthenticated.
 
 **AUTH (0x05)** is sent after HELLO: `version u8` (1; 2 is reserved for a pass bound to a client key and is refused today) and
-`pass blob`, at most 2048 bytes. The reply is OK or ERROR 10. A refused AUTH changes nothing, and a connection is closed after 3 refused AUTH requests in a row (a good one starts the count again; the reply to the third is not guaranteed to arrive before the close); bytes after the pass also refuse it. A second AUTH on the same
+`pass blob`, at most 2048 bytes. The reply is OK or ERROR 10. A refused AUTH changes nothing, and a connection is closed after 3 refused AUTH requests in a row (a good one starts the count again; the reply to the third is not guaranteed to arrive before the close, and nothing sent behind the third is answered); bytes after the pass also refuse it. A second AUTH on the same
 connection is a refresh: it must name the same account and replaces the first pass's scopes and expiry. A server with no pass
 settings answers ERROR 1, as a server from before AUTH does. A client must not treat ERROR 1, or capability bit 7, as proof of
 anything: both can be forged on a plain TCP connection. Whether to send a pass, and to which server, is the player's own

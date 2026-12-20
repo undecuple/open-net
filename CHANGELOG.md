@@ -78,6 +78,8 @@ All notable changes to this project are documented here. The format follows
 - **Fixed (C client): the room kit's links did the same, per member,** and now follow the same rule. A new event,
   `PSNR_ROOM_EV_MEMBER_PATH` (7), reports each change of a linked member's path; `psnr_room_member_info` shows it too. A game
   that ignores unknown events is unaffected. See [Path changes](docs/room-kit.md#path-changes) and `TestCClientRoomPaths`.
+- Server: a connection gets no answer to anything it sent behind its third refused AUTH, and a pass among those requests
+  is not checked; before, requests read before the close landed could still be answered.
 - **Renamed: re-psn is now open-net.** The repository is `undecuple/open-net`, the server binary `open-net`, the app
   `open-net-app`, settings `OPEN_NET_*`, metrics `open_net_*` and the image `ghcr.io/undecuple/open-net`. Old names keep
   working: `RE_PSN_*` and `PSNR_*` settings and `re-psn://` links until 1.0, `re_psn_*` metrics and the `re-psn` image tags
