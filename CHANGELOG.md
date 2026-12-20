@@ -86,6 +86,9 @@ All notable changes to this project are documented here. The format follows
   probes direct once a second, and returns on the first answer. `psnr_pair_path` reports each change. No wire or API change.
   See [Relay modes](docs/pair-kit.md#relay-modes); `TestCClientPairPaths` cuts the direct path both ways, one way, and under
   lockstep play.
+- **Fixed (C client): the room kit's links did the same, per member,** and now follow the same rule. A new event,
+  `PSNR_ROOM_EV_MEMBER_PATH` (7), reports each change of a linked member's path; `psnr_room_member_info` shows it too. A game
+  that ignores unknown events is unaffected. See [Path changes](docs/room-kit.md#path-changes) and `TestCClientRoomPaths`.
 - Server: `open-net netem`, a bad-network UDP proxy for local testing. It holds datagrams back (`-delay`, `-jitter`) and drops
   a share of them (`-loss`) in both directions, from a seeded generator (`-seed`) so a run repeats, and passes TCP on the same
   port through unchanged so a game can use it as its server address in front of `open-net dev`. Loopback only unless `-lan`;

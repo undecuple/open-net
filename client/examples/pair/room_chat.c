@@ -47,6 +47,7 @@ static void show_event(const psnr_room_event* ev)
     case PSNR_ROOM_EV_MEMBER_LEFT:         printf("* %s left\n", ev->name); break;
     case PSNR_ROOM_EV_OWNER_CHANGED:       printf("* the owner is now member %u\n", (unsigned)ev->member_id); break;
     case PSNR_ROOM_EV_ROOM_CLOSED:         printf("* out of the room: %s\n", psnr_room_error_text(ev->reason)); break;
+    case PSNR_ROOM_EV_MEMBER_PATH:         printf("* %s now on %s\n", ev->name, link_name(ev->path)); break;
     default: break;
     }
     fflush(stdout);

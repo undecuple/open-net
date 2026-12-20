@@ -32,6 +32,11 @@
 #define HELLO_EVERY_MS 250
 #define HELLO_REPLY_MIN_MS 20
 #define PING_EVERY_MS 1000
+/* A linked member on direct: this long without a round trip on the direct path (a pong over direct to one of our pings sent
+ * direct) and the link moves to the relay: three ping intervals and half a second for the round trip. */
+#define DIRECT_SILENCE_MS (3 * PING_EVERY_MS + 500)
+/* A pong over direct proves the path for any of our last DIRECT_PROBES pings sent on it. */
+#define DIRECT_PROBES 3u
 #define PROBE_EVERY_MS 15000   /* keeps the server's UDP mapping alive (psnr.h) */
 #define PROBE_RETRY_MS 250
 #define PHASE_WAIT_MS 5000     /* the probe's answer, the room request's reply */
@@ -55,10 +60,14 @@ typedef struct {
     uint16_t port;                       /* the advertised P2P port, replaced by the learned source port */
     int learned;
     int got_hello, peer_acked, direct_seen, ready;
+    int sent_relay;                      /* a hello went out on the relay: the member's ACK no longer proves direct works */
     int path;                            /* PSNR_ROOM_LINK_DIRECT or _RELAY once ready */
     int rtt;
-    uint32_t ping_id;
+    uint32_t ping_id;                    /* the ping whose pong measures rtt, 0 once answered */
+    uint32_t ping_seq;                   /* the last ping id sent; never 0 */
+    uint32_t direct_ping;                /* the id of the last ping sent on the direct path, 0 for none */
     uint64_t ping_t, next_ping, next_hello, last_hello, t_punch;
+    uint64_t direct_ok;                  /* ready: the last round trip on the direct path (or the link coming up) */
 } member;
 
 struct psnr_room_kit {
@@ -283,7 +292,7 @@ static void send_hello(psnr_room_kit* r, member* m, unsigned flags, int direct, 
     psnr_peer_hello_build(h, flags | (m->got_hello ? PSNR_PEER_HF_ACK : 0u) | (m->ready ? PSNR_PEER_HF_READY : 0u),
                           r->cfg.compat_key, r->cfg.name);
     if (direct) send_direct(r, m, h, sizeof(h));
-    if (relay) send_relay(r, m, h, sizeof(h));
+    if (relay) { send_relay(r, m, h, sizeof(h)); m->sent_relay = 1; }
     m->last_hello = now_ms();
 }
 
@@ -298,8 +307,12 @@ static void maybe_ready(psnr_room_kit* r, member* m)
     if (m->ready || m->link == PSNR_ROOM_LINK_INCOMPATIBLE) return;
     if (!m->got_hello || !m->peer_acked) return;
     m->ready = 1;
-    m->path = m->direct_seen ? PSNR_ROOM_LINK_DIRECT : PSNR_ROOM_LINK_RELAY;
+    /* Direct only if both directions are known to work: the member's hello came direct, and its ACK can only be for a hello
+     * we sent direct (none went on the relay). Otherwise the relay, and the direct probe in live_tick moves the link to direct
+     * once a round trip proves it. */
+    m->path = m->direct_seen && !m->sent_relay ? PSNR_ROOM_LINK_DIRECT : PSNR_ROOM_LINK_RELAY;
     m->link = m->path;
+    m->direct_ok = now_ms();
     m->next_ping = 0;
     push_event(r, PSNR_ROOM_EV_MEMBER_LINKED, m->id, m->name, m->path, 0);
     send_hello_all(r, m, 0);   /* carries READY: the member needs no more from us */
@@ -315,10 +328,13 @@ static void incompatible(psnr_room_kit* r, member* m, int why, int tell)
     push_event(r, PSNR_ROOM_EV_MEMBER_INCOMPATIBLE, m->id, m->name, 0, why);
 }
 
-static void set_direct_seen(member* m)
+/* A linked member's path changes: the link follows it, and the game hears of it (PSNR_ROOM_EV_MEMBER_PATH). */
+static void set_path(psnr_room_kit* r, member* m, int path)
 {
-    m->direct_seen = 1;
-    if (m->ready && m->path == PSNR_ROOM_LINK_RELAY) { m->path = PSNR_ROOM_LINK_DIRECT; m->link = PSNR_ROOM_LINK_DIRECT; }
+    if (!m->ready || m->path == path) return;
+    m->path = path;
+    m->link = path;
+    push_event(r, PSNR_ROOM_EV_MEMBER_PATH, m->id, m->name, path, 0);
 }
 
 /* ---- incoming datagrams ----------------------------------------------------------------------------------------- */
@@ -334,7 +350,7 @@ static void on_hello(psnr_room_kit* r, member* m, const uint8_t* pkt, size_t len
         incompatible(r, m, PSNR_ROOM_WHY_KEY, 1);
         return;
     }
-    if (!via_relay) set_direct_seen(m);
+    if (!via_relay) m->direct_seen = 1;   /* proves only that the member reaches us: see the pong in on_kit */
     m->got_hello = 1;
     if (flags & (PSNR_PEER_HF_ACK | PSNR_PEER_HF_READY)) m->peer_acked = 1;
     if (!(flags & PSNR_PEER_HF_READY) && since(now_ms(), m->last_hello) >= HELLO_REPLY_MIN_MS)
@@ -354,7 +370,7 @@ static void on_kit(psnr_room_kit* r, member* m, const uint8_t* pkt, size_t len, 
     case PSNR_PEER_TAG_PONG:
     case PSNR_PEER_TAG_DATA:
         if (!m->got_hello) return;
-        if (!via_relay) set_direct_seen(m);
+        if (!via_relay) m->direct_seen = 1;
         m->peer_acked = 1;   /* only a READY member sends these */
         maybe_ready(r, m);
         if (pkt[0] == PSNR_PEER_TAG_PING && len == PSNR_PEER_PING_LEN) {
@@ -362,10 +378,15 @@ static void on_kit(psnr_room_kit* r, member* m, const uint8_t* pkt, size_t len, 
             psnr_peer_pong_from_ping(pong, pkt);
             send_on(r, m, via_relay ? PSNR_ROOM_LINK_RELAY : PSNR_ROOM_LINK_DIRECT, pong, sizeof(pong));
         } else if (pkt[0] == PSNR_PEER_TAG_PONG && len == PSNR_PEER_PING_LEN) {
-            if (m->ping_id && psnr_get32(pkt + 1) == m->ping_id) {
+            uint32_t id = psnr_get32(pkt + 1);
+            if (m->ping_id && id == m->ping_id) {
                 uint64_t d = since(now_ms(), m->ping_t);
                 m->rtt = d > 60000u ? 60000 : (int)d;
                 m->ping_id = 0;
+            }
+            if (!via_relay && id && m->direct_ping && (uint32_t)(m->direct_ping - id) < DIRECT_PROBES) {
+                m->direct_ok = now_ms();   /* a round trip on direct: both directions work */
+                set_path(r, m, PSNR_ROOM_LINK_DIRECT);
             }
         } else if (pkt[0] == PSNR_PEER_TAG_DATA && len >= 2 && m->ready && !r->pend_len) {
             r->pend_off = (size_t)(pkt - r->rx) + 1;
@@ -637,14 +658,28 @@ static void live_tick(psnr_room_kit* r, uint64_t now)
         member* m = &r->m[i];
         if (!m->used || m->link == PSNR_ROOM_LINK_INCOMPATIBLE) continue;
         if (m->ready) {
+            /* The direct path went silent: the relay carries the link from now on, and direct is still probed to come back. */
+            if (m->path == PSNR_ROOM_LINK_DIRECT && r->cfg.relay == PSNR_ROOM_RELAY_FALLBACK && r->relay_avail &&
+                since(now, m->direct_ok) >= DIRECT_SILENCE_MS) {
+                set_path(r, m, PSNR_ROOM_LINK_RELAY);
+                m->next_ping = now;
+            }
             if (now >= m->next_ping) {
                 uint8_t ping[PSNR_PEER_PING_LEN];
                 m->next_ping = now + PING_EVERY_MS;
-                m->ping_id++;
-                if (!m->ping_id) m->ping_id = 1;
+                if (++m->ping_seq == 0) m->ping_seq = 1;
+                m->ping_id = m->ping_seq;
                 m->ping_t = now;
                 psnr_peer_ping_build(ping, m->ping_id);
                 send_on(r, m, m->path, ping, sizeof(ping));
+                if (m->path == PSNR_ROOM_LINK_DIRECT) m->direct_ping = m->ping_id;
+                else if (r->cfg.relay == PSNR_ROOM_RELAY_FALLBACK && addr_ok(m)) {
+                    /* The probe: a hello, so a member that has never had a direct datagram from us learns our port, and the
+                     * ping, whose pong over direct moves the link back (on_kit). */
+                    send_hello(r, m, 0, 1, 0);
+                    send_direct(r, m, ping, sizeof(ping));
+                    m->direct_ping = m->ping_id;
+                }
             }
             continue;
         }

@@ -91,8 +91,8 @@ enum {
 /** @brief The state of the link to one member (psnr_room_member_info::link). */
 enum {
     PSNR_ROOM_LINK_CONNECTING = 0,   /**< hello, punch and (after fallback_ms) relay are under way; no datagrams yet */
-    PSNR_ROOM_LINK_DIRECT = 1,       /**< linked, datagrams go straight to the member */
-    PSNR_ROOM_LINK_RELAY = 2,        /**< linked, datagrams go through the server (can become DIRECT if a punch works late) */
+    PSNR_ROOM_LINK_DIRECT = 1,       /**< linked, datagrams go straight to the member; RELAY after 3.5 s without a direct round trip */
+    PSNR_ROOM_LINK_RELAY = 2,        /**< linked, datagrams go through the server; DIRECT again once a direct round trip works */
     PSNR_ROOM_LINK_INCOMPATIBLE = 3, /**< the member's compat key differs: never linked, everything from it is ignored */
     PSNR_ROOM_LINK_GONE = 4          /**< the member left; only seen in an event, not in psnr_room_member_info */
 };
@@ -105,7 +105,8 @@ enum {
     PSNR_ROOM_EV_MEMBER_INCOMPATIBLE = 3, /**< the member's build differs; reason is a PSNR_ROOM_WHY_* */
     PSNR_ROOM_EV_MEMBER_LEFT = 4,         /**< the member left the room (or was kicked) */
     PSNR_ROOM_EV_OWNER_CHANGED = 5,       /**< the room's owner is now member_id (maybe this player) */
-    PSNR_ROOM_EV_ROOM_CLOSED = 6          /**< this player is out of the room: reason is a PSNR_ROOM_E_* code; the room is FAILED */
+    PSNR_ROOM_EV_ROOM_CLOSED = 6,         /**< this player is out of the room: reason is a PSNR_ROOM_E_* code; the room is FAILED */
+    PSNR_ROOM_EV_MEMBER_PATH = 7          /**< a linked member's path changed; path is the new one, PSNR_ROOM_LINK_DIRECT or _RELAY */
 };
 
 /** @brief Why a member is incompatible (psnr_room_event::reason of PSNR_ROOM_EV_MEMBER_INCOMPATIBLE). */
@@ -170,7 +171,7 @@ typedef struct psnr_room_event {
     int      type;                               /**< PSNR_ROOM_EV_* */
     uint16_t member_id;                          /**< the member concerned (for OWNER_CHANGED, the new owner) */
     char     name[PSNR_ONLINE_ID_MAX + 1];       /**< the member's name (JOINED, LINKED, INCOMPATIBLE, LEFT) */
-    int      path;                               /**< LINKED: PSNR_ROOM_LINK_DIRECT or PSNR_ROOM_LINK_RELAY */
+    int      path;                               /**< LINKED, MEMBER_PATH: PSNR_ROOM_LINK_DIRECT or PSNR_ROOM_LINK_RELAY */
     int      reason;                             /**< INCOMPATIBLE: PSNR_ROOM_WHY_*; ROOM_CLOSED: PSNR_ROOM_E_* */
 } psnr_room_event;
 

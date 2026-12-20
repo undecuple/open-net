@@ -81,6 +81,7 @@ typedef struct {
     int state, error, bad;
     int link[N];                   /* this member's view of its link to member i */
     long got[N];                   /* datagrams received from member i */
+    int path_ev[N], path_last[N];  /* PSNR_ROOM_EV_MEMBER_PATH events about member i, and the last one's path */
 } member;
 
 static member mem[N];
@@ -148,8 +149,14 @@ static void* run_member(void* arg)
         }
         n = psnr_room_recv(r, &from, buf, sizeof(buf), 5);
         if (n < 0) break;
-        while (psnr_room_next_event(r, &ev)) {}
         pthread_mutex_lock(&mu);
+        while (psnr_room_next_event(r, &ev)) {
+            int s = slot_of(ev.member_id);
+            if (ev.type != PSNR_ROOM_EV_MEMBER_PATH) continue;
+            if (s < 0 || s == me->idx || (ev.path != PSNR_ROOM_LINK_DIRECT && ev.path != PSNR_ROOM_LINK_RELAY)) { me->bad++; continue; }
+            me->path_ev[s]++;
+            me->path_last[s] = ev.path;
+        }
         if (n > 0) {
             int s = slot_of(from);
             if (n == (int)sizeof(out) && buf[0] == 'R' && s >= 0 && s != me->idx && buf[1] == (uint8_t)s) me->got[s]++;
@@ -301,6 +308,19 @@ static void wait_linked(const char* label, int need_direct)
     }
 }
 
+/* Every link touching `who` had at least `least` MEMBER_PATH events, the last one to direct; the others had none. */
+static void check_path_events(const char* label, int who, int least)
+{
+    int i, j;
+    for (i = 0; i < N; i++)
+        for (j = 0; j < N; j++) {
+            if (i == j) continue;
+            if (touches(i, j, who) ? mem[i].path_ev[j] < least || mem[i].path_last[j] != PSNR_ROOM_LINK_DIRECT : mem[i].path_ev[j] != 0)
+                fail(label, "member %d saw %d MEMBER_PATH events about member %d, the last to %s", i, mem[i].path_ev[j], j,
+                     link_name(mem[i].path_last[j]));
+        }
+}
+
 /* The host's direct datagrams are cut (both ways, or its sends only) once every link is up on direct. */
 static void cut_after_linked(const char* label, int both_ways)
 {
@@ -339,7 +359,8 @@ static void cut_after_linked(const char* label, int both_ways)
     if (back > RETURN_LIMIT_MS) fail(label, "back on direct after %ld ms, over the %d ms limit", back, RETURN_LIMIT_MS);
     if (!wait_flow(label, &least)) report(label, "back on direct, but not every link carries datagrams", FLOW_LIMIT_MS);
     stop_all_members();
-    printf("%s: the host's 4 links on the relay after %ld ms (limit %d), the joiners' link stayed direct, at least %ld datagrams on every link%s, direct again after %ld ms (limit %d)\n",
+    check_path_events(label, 0, 2);
+    printf("%s: the host's 4 links on the relay after %ld ms (limit %d), the joiners' link stayed direct, at least %ld datagrams on every link%s, direct again after %ld ms (limit %d), MEMBER_PATH both times\n",
            label, fo, FAILOVER_LIMIT_MS, total, both_ways ? " during the outage" : "", back, RETURN_LIMIT_MS);
 }
 
@@ -393,7 +414,8 @@ static void cut_from_start(void)
         if (!wait_flow(label, &l2)) report(label, "on direct, but not every link carries datagrams", FLOW_LIMIT_MS);
     }
     stop_all_members();
-    printf("%s: member 2's links stayed on the relay while direct worked one way, at least %ld datagrams on every link, direct after %ld ms (limit %d)\n",
+    check_path_events(label, 2, 1);
+    printf("%s: member 2's links stayed on the relay while direct worked one way, at least %ld datagrams on every link, direct after %ld ms (limit %d), MEMBER_PATH reported it\n",
            label, least, back, RETURN_LIMIT_MS);
 }
 
