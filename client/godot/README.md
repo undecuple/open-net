@@ -17,3 +17,7 @@ The full guide (API, examples, tests and limits) follows in this file.
 Tests: `tests/run.sh` builds the extension, builds the server from this checkout and runs the headless tests on
 loopback (lobby, sign-in, room-kit traffic direct and relayed, errors). On NixOS:
 `nix shell nixpkgs#godot_4 nixpkgs#scons -c client/godot/tests/run.sh`.
+
+Demo: `demo/` is a Godot project with a lobby scene (`lobby.tscn`, OpenNetClient) and a game-traffic scene
+(`game.tscn`, OpenNetRoom, with an "Add a bot" button that joins from the same process). Start `open-net dev`, build,
+then open `demo/project.godot` in Godot or run `godot --path client/godot/demo`.
