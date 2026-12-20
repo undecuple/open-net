@@ -400,7 +400,10 @@ class LaterRequestsTest(ServerCase):
     def test_invites(self):
         a, b = self.client("inv_a"), self.client("inv_b")
         self.assertTrue(a.caps()[0] & pc.CAP_INVITES)
+        b.caps(want=pc.WANT_INVITE)
         a.send_invite("inv_b", subject=b"s" * 54, body=b"b" * 512, data=b"d" * 1024)   # exactly the limits
+        self.assertEqual(push_of(b, 0xAB), b"inv_a".ljust(16, b"\0") + bytes(8) +
+                         pc.blob(b"s" * 54) + pc.blob(b"b" * 512) + pc.blob(b"d" * 1024))
         for kw in ({"subject": b"s" * 55}, {"body": b"b" * 513}, {"data": b"d" * 1025}):
             with self.assertRaises(ValueError):
                 a.send_invite("inv_b", **kw)
