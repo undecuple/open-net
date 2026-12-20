@@ -67,7 +67,7 @@ func searchIDs(t *testing.T, c *tc) (int, []uint64) {
 
 func wantJoinErr(t *testing.T, c *tc, room uint64, code uint32) {
 	t.Helper()
-	rt, r := c.call(msgJoinRoom, capJoinBody(room, nil))
+	rt, r := c.call(msgJoinRoom, joinBody(room, nil))
 	if rt != msgError {
 		t.Fatalf("join room %d: got 0x%02X, want ERROR %d", room, rt, code)
 	}
@@ -115,10 +115,10 @@ func TestCompatKeySearchAndJoin(t *testing.T) {
 	wantJoinErr(t, vanGuest, modRoom, errIncompatible)
 	wantJoinErr(t, modGuest, vanRoom, errIncompatible)
 	wantJoinErr(t, other, modRoom, errIncompatible)
-	if rt, _ := modGuest.call(msgJoinRoom, capJoinBody(modRoom, nil)); rt != msgRoomJoined {
+	if rt, _ := modGuest.call(msgJoinRoom, joinBody(modRoom, nil)); rt != msgRoomJoined {
 		t.Fatalf("join with the same key: got 0x%02X", rt)
 	}
-	if rt, _ := vanGuest.call(msgJoinRoom, capJoinBody(vanRoom, nil)); rt != msgRoomJoined {
+	if rt, _ := vanGuest.call(msgJoinRoom, joinBody(vanRoom, nil)); rt != msgRoomJoined {
 		t.Fatalf("join without a key: got 0x%02X", rt)
 	}
 	// A refused join told the members nothing: the host's next push is the one about modGuest.
@@ -208,7 +208,7 @@ func TestCompatKeyBounds(t *testing.T) {
 	room := capCreate(t, a, 4, nil, nil, nil)
 	b := dial(t, addr, "NPWR00001_00", "bob", 3659)
 	mustSetCompat(t, b, long)
-	if rt, _ := b.call(msgJoinRoom, capJoinBody(room, nil)); rt != msgRoomJoined {
+	if rt, _ := b.call(msgJoinRoom, joinBody(room, nil)); rt != msgRoomJoined {
 		t.Fatalf("join with the first key: got 0x%02X", rt)
 	}
 
@@ -231,7 +231,7 @@ func TestCompatKeyOldClientUnchanged(t *testing.T) {
 	if rt != msgRoomList || r.u16() != 1 {
 		t.Fatalf("search with trailing bytes: got 0x%02X", rt)
 	}
-	if rt, _ := b.call(msgJoinRoom, capJoinBody(room, nil)); rt != msgRoomJoined {
+	if rt, _ := b.call(msgJoinRoom, joinBody(room, nil)); rt != msgRoomJoined {
 		t.Fatalf("join: got 0x%02X", rt)
 	}
 }

@@ -13,23 +13,11 @@ import (
 	"time"
 )
 
-// cc is a C compiler on PATH, or "" when there is none.
-func cc() string {
-	for _, name := range []string{"cc", "gcc", "clang"} {
-		if p, err := exec.LookPath(name); err == nil {
-			return p
-		}
-	}
-	return ""
-}
-
-// TestCClientDecoders builds client/test_decoders.c and runs its golden-byte tests: every typed decoder for a reply or push
-// that is not a list, each also cut at every length, given a byte too many and given every other message type.
-func TestCClientDecoders(t *testing.T) {
-	compiler := cc()
-	if compiler == "" {
-		t.Skip("no C compiler on PATH; client/test_decoders.c not run")
-	}
+// buildTestDecoders compiles client/test_decoders.c with the C client and returns the program, or skips the test when there
+// is no C compiler.
+func buildTestDecoders(t *testing.T) string {
+	t.Helper()
+	compiler := cCompiler(t, "client/test_decoders.c")
 	exe := filepath.Join(t.TempDir(), "test_decoders")
 	args := []string{"-std=gnu11", "-Wall", "-Wextra", "-Werror", "-I../client", "../client/psnr.c", "../client/test_decoders.c", "-o", exe}
 	if runtime.GOOS == "windows" {
@@ -38,6 +26,13 @@ func TestCClientDecoders(t *testing.T) {
 	if out, err := exec.Command(compiler, args...).CombinedOutput(); err != nil {
 		t.Fatalf("build test_decoders: %v\n%s", err, out)
 	}
+	return exe
+}
+
+// TestCClientDecoders builds client/test_decoders.c and runs its golden-byte tests: every typed decoder for a reply or push
+// that is not a list, each also cut at every length, given a byte too many and given every other message type.
+func TestCClientDecoders(t *testing.T) {
+	exe := buildTestDecoders(t)
 	out, err := exec.Command(exe).CombinedOutput()
 	if err != nil || !strings.Contains(string(out), "test_decoders: passed") {
 		t.Fatalf("test_decoders: %v\n%s", err, out)
@@ -102,18 +97,7 @@ func describe(f liveFrame) string {
 // TestCClientDecodesLiveFrames records every reply and push in the list below from a running server (relay on) and has
 // the C decoders read them. Their output must equal what the server's own reader makes of the same bytes.
 func TestCClientDecodesLiveFrames(t *testing.T) {
-	compiler := cc()
-	if compiler == "" {
-		t.Skip("no C compiler on PATH; client/test_decoders.c not run")
-	}
-	exe := filepath.Join(t.TempDir(), "test_decoders")
-	args := []string{"-std=gnu11", "-Wall", "-Wextra", "-Werror", "-I../client", "../client/psnr.c", "../client/test_decoders.c", "-o", exe}
-	if runtime.GOOS == "windows" {
-		args = append(args, "-lws2_32")
-	}
-	if out, err := exec.Command(compiler, args...).CombinedOutput(); err != nil {
-		t.Fatalf("build test_decoders: %v\n%s", err, out)
-	}
+	exe := buildTestDecoders(t)
 
 	_, addr := startRelay(t, true)
 	var frames []liveFrame

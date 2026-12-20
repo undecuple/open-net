@@ -17,13 +17,7 @@ func nativeCC(t *testing.T, what string) string {
 	if runtime.GOOS == "windows" {
 		t.Skip("the native lockstep fixtures use POSIX threads")
 	}
-	for _, name := range []string{"cc", "gcc", "clang"} {
-		if path, err := exec.LookPath(name); err == nil {
-			return path
-		}
-	}
-	t.Skipf("no C compiler on PATH; %s not run", what)
-	return ""
+	return cCompiler(t, what)
 }
 
 // TestCClientLockstepCore runs client/test_lockstep_core.c: the lockstep kit's pure core with no network (the input ring and

@@ -43,16 +43,7 @@ func guideBlocks(t *testing.T) (c []string) {
 // The same directory holds adapter.c, the example of docs/runtime-adapter.md, which that page links instead of quoting: it is
 // built with -pthread and run against the same server (not on Windows, where it would need pthreads).
 func TestGuideExamplesMatchTheGuideAndBuild(t *testing.T) {
-	cc := ""
-	for _, name := range []string{"cc", "gcc", "clang"} {
-		if p, err := exec.LookPath(name); err == nil {
-			cc = p
-			break
-		}
-	}
-	if cc == "" {
-		t.Skip("no C compiler on PATH; the guide examples were not built")
-	}
+	cc := cCompiler(t, "the guide examples")
 	blocks := guideBlocks(t)
 	find := func(marker string) string {
 		t.Helper()

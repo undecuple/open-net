@@ -39,16 +39,7 @@ func TestCClientPair(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the native pair fixture uses POSIX threads")
 	}
-	cc := ""
-	for _, name := range []string{"cc", "gcc", "clang"} {
-		if path, err := exec.LookPath(name); err == nil {
-			cc = path
-			break
-		}
-	}
-	if cc == "" {
-		t.Skip("no C compiler on PATH; client/test_pair.c not run")
-	}
+	cc := cCompiler(t, "client/test_pair.c")
 	exe := filepath.Join(t.TempDir(), "test_pair")
 	args := []string{"-std=gnu11", "-Wall", "-Wextra", "-pthread", "../client/psnr.c", "../client/psnr_peer.c", "../client/psnr_pair.c", "../client/test_pair.c", "-o", exe}
 	if out, err := exec.Command(cc, args...).CombinedOutput(); err != nil {

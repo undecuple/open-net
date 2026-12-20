@@ -16,16 +16,7 @@ func TestCClientQueueBounds(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("queue-bounds fixture uses GNU linker wrappers and fork")
 	}
-	cc := ""
-	for _, name := range []string{"cc", "gcc", "clang"} {
-		if p, err := exec.LookPath(name); err == nil {
-			cc = p
-			break
-		}
-	}
-	if cc == "" {
-		t.Skip("no C compiler on PATH; client/test_queue_bounds.c not run")
-	}
+	cc := cCompiler(t, "client/test_queue_bounds.c")
 	exe := filepath.Join(t.TempDir(), "test_queue_bounds")
 	args := []string{"-std=gnu11", "-Wall", "-Wextra", "-Werror", "-I../client", "../client/test_queue_bounds.c",
 		"-Wl,--wrap=recv", "-o", exe}

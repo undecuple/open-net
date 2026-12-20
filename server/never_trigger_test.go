@@ -40,7 +40,7 @@ func awaitReply(conn net.Conn, within time.Duration) (typ byte, req uint32, ok b
 		if err != nil {
 			return 0, 0, false
 		}
-		if t >= 0xA0 && t < 0xB0 { // a push has no request id
+		if isPushType(t) { // a push has no request id
 			continue
 		}
 		r := &reader{b: p}
@@ -117,12 +117,6 @@ func TestShortFrameThenARequest(t *testing.T) {
 	if rt, _ := c.call(msgSearchRooms, searchBody(0, 10)); rt != msgRoomList {
 		t.Fatalf("after short frames: 0x%02X", rt)
 	}
-}
-
-func leaveBody(room uint64) []byte {
-	w := &writer{}
-	w.u64(room)
-	return w.b
 }
 
 // LeaveRoom is answered within a second whatever room it names, because a title sends it without checking whether the room is
@@ -205,7 +199,7 @@ func nvCreate(t *testing.T, c *tc, max uint8) (room uint64, me uint16) {
 // nvJoin joins a room and returns the joiner's member id and the owner's.
 func nvJoin(t *testing.T, c *tc, room uint64) (me, owner uint16) {
 	t.Helper()
-	rt, r := c.call(msgJoinRoom, capJoinBody(room, nil))
+	rt, r := c.call(msgJoinRoom, joinBody(room, nil))
 	if rt != msgRoomJoined {
 		t.Fatalf("join: 0x%02X", rt)
 	}
@@ -416,7 +410,7 @@ func TestRefusedJoinLeavesNoGhost(t *testing.T) {
 		{"an invite-only room, by id", seeker, invite},
 		{"a room with another compatibility key", keyed, open},
 	} {
-		rt, r := a.c.call(msgJoinRoom, capJoinBody(a.room, nil))
+		rt, r := a.c.call(msgJoinRoom, joinBody(a.room, nil))
 		if rt != msgError || r.u32() == 0 {
 			t.Errorf("%s: join answered 0x%02X, want an error with a code", a.name, rt)
 			continue
@@ -515,7 +509,7 @@ func TestAnswersUnderConcurrentLoad(t *testing.T) {
 				mu.Unlock()
 				return 0, &reader{}
 			}
-			if rt >= 0xA0 && rt < 0xB0 {
+			if isPushType(rt) {
 				continue
 			}
 			mu.Lock()
@@ -549,7 +543,7 @@ func TestAnswersUnderConcurrentLoad(t *testing.T) {
 				}
 				timed(c, msgSearchRooms, searchBody(0, 100))
 				next := rooms[(i+1)%players]
-				timed(c, msgJoinRoom, capJoinBody(next, nil))
+				timed(c, msgJoinRoom, joinBody(next, nil))
 				timed(c, msgLeaveRoom, leaveBody(next))
 			}(i)
 		}

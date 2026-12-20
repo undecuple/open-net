@@ -253,7 +253,7 @@ func TestInviteOpensAnInviteOnlyRoomOnce(t *testing.T) {
 	m2Code(t, alice, room)
 
 	join := func(c *tc) (byte, uint32) {
-		rt, r := c.call(msgJoinRoom, capJoinBody(room, nil))
+		rt, r := c.call(msgJoinRoom, joinBody(room, nil))
 		if rt == msgError {
 			return rt, r.u32()
 		}
@@ -277,7 +277,7 @@ func TestInviteOpensAnInviteOnlyRoomOnce(t *testing.T) {
 		t.Fatalf("join after the invite: got 0x%02X", rt)
 	}
 	// used once
-	if rt, _ := bob.call(msgLeaveRoom, capJoinBody(room, nil)[:8]); rt != msgOK {
+	if rt, _ := bob.call(msgLeaveRoom, joinBody(room, nil)[:8]); rt != msgOK {
 		t.Fatalf("leave: got 0x%02X", rt)
 	}
 	if rt, code := join(bob); rt != msgError || code != errNotFound {
@@ -309,7 +309,7 @@ func TestInviteGrantKeepsTheOtherJoinChecks(t *testing.T) {
 	room := capCreate(t, alice, 4, nil, nil, nil)
 	m2Code(t, alice, room)
 	inviteTo(alice, "bob", room, nil)
-	if rt, r := bob.call(msgJoinRoom, capJoinBody(room, nil)); rt != msgError || r.u32() != errIncompatible {
+	if rt, r := bob.call(msgJoinRoom, joinBody(room, nil)); rt != msgError || r.u32() != errIncompatible {
 		t.Fatalf("join with another key: got 0x%02X", rt)
 	}
 

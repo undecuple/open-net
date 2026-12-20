@@ -18,16 +18,7 @@ import (
 // blocking traffic. The stalled-body responder closes after 600 ms so the old
 // code fails the budget assertion without hanging the test process.
 func TestCClientStreamDeadline(t *testing.T) {
-	cc := ""
-	for _, name := range []string{"cc", "gcc", "clang"} {
-		if p, err := exec.LookPath(name); err == nil {
-			cc = p
-			break
-		}
-	}
-	if cc == "" {
-		t.Skip("no C compiler on PATH; client/test_stream.c not run")
-	}
+	cc := cCompiler(t, "client/test_stream.c")
 	exe := filepath.Join(t.TempDir(), "test_stream")
 	args := []string{"-std=gnu11", "-Wall", "-Wextra", "-I../client", "../client/psnr.c", "../client/test_stream.c", "-o", exe}
 	if runtime.GOOS == "windows" {

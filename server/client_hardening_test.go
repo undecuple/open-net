@@ -19,16 +19,7 @@ func TestCClientHardening(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("hardening fixture uses GNU linker wrappers")
 	}
-	cc := ""
-	for _, name := range []string{"cc", "gcc", "clang"} {
-		if p, err := exec.LookPath(name); err == nil {
-			cc = p
-			break
-		}
-	}
-	if cc == "" {
-		t.Skip("no C compiler on PATH; client/test_hardening.c not run")
-	}
+	cc := cCompiler(t, "client/test_hardening.c")
 	exe := filepath.Join(t.TempDir(), "test_hardening")
 	args := []string{"-std=gnu11", "-Wall", "-Wextra", "-Werror", "-pthread", "-I../client", "../client/test_hardening.c",
 		"-Wl,--wrap=send,--wrap=time,--wrap=clock_gettime", "-o", exe}

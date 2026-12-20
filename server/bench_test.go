@@ -86,19 +86,9 @@ func timed(c *benchConn, typ byte, body []byte, want byte) (time.Duration, error
 	return d, err
 }
 
-func benchRoom(max uint8) []byte {
-	w := &writer{}
-	w.u8(max)
-	w.u32(0)
-	w.blob([]byte("ext"))
-	w.blob([]byte("int"))
-	w.blob([]byte("mine"))
-	return w.b
-}
-
 var benchOps = []benchOp{
 	{"create", func(b *testing.B, addr string, cs []*benchConn) func(*benchConn, *rand.Rand) (time.Duration, error) {
-		body := benchRoom(4)
+		body := roomBody(4)
 		return func(c *benchConn, rng *rand.Rand) (time.Duration, error) {
 			start := time.Now()
 			rt, r, err := c.call(msgCreateRoom, body)
@@ -107,7 +97,7 @@ var benchOps = []benchOp{
 				return d, fmt.Errorf("create: type 0x%02X, %v", rt, err)
 			}
 			room := r.u64()
-			if rt, _, err = c.call(msgLeaveRoom, skLeaveBody(room)); err != nil || rt != msgOK {
+			if rt, _, err = c.call(msgLeaveRoom, leaveBody(room)); err != nil || rt != msgOK {
 				return d, fmt.Errorf("leave: type 0x%02X, %v", rt, err)
 			}
 			return d, nil
@@ -115,14 +105,14 @@ var benchOps = []benchOp{
 	}},
 	{"join", func(b *testing.B, addr string, cs []*benchConn) func(*benchConn, *rand.Rand) (time.Duration, error) {
 		host := benchConnect(b, addr, "bench-host", 3000)
-		room := host.must(b, msgCreateRoom, benchRoom(255), msgRoomJoined).u64()
-		join := capJoinBody(room, []byte("m"))
+		room := host.must(b, msgCreateRoom, roomBody(255), msgRoomJoined).u64()
+		join := joinBody(room, []byte("m"))
 		return func(c *benchConn, rng *rand.Rand) (time.Duration, error) {
 			d, err := timed(c, msgJoinRoom, join, msgRoomJoined)
 			if err != nil {
 				return d, err
 			}
-			if rt, _, err := c.call(msgLeaveRoom, skLeaveBody(room)); err != nil || rt != msgOK {
+			if rt, _, err := c.call(msgLeaveRoom, leaveBody(room)); err != nil || rt != msgOK {
 				return d, fmt.Errorf("leave: type 0x%02X, %v", rt, err)
 			}
 			return d, nil
@@ -132,7 +122,7 @@ var benchOps = []benchOp{
 		for h := 0; h < 25; h++ { // 25 hosts, 8 rooms each, which is the player-room limit
 			host := benchConnect(b, addr, fmt.Sprintf("bench-h%02d", h), 3000)
 			for i := 0; i < 8; i++ {
-				host.must(b, msgCreateRoom, benchRoom(4), msgRoomJoined)
+				host.must(b, msgCreateRoom, roomBody(4), msgRoomJoined)
 			}
 		}
 		body := searchBody(0, 20)
@@ -142,9 +132,9 @@ var benchOps = []benchOp{
 	}},
 	{"message", func(b *testing.B, addr string, cs []*benchConn) func(*benchConn, *rand.Rand) (time.Duration, error) {
 		for i, c := range cs {
-			c.room = c.must(b, msgCreateRoom, benchRoom(2), msgRoomJoined).u64()
+			c.room = c.must(b, msgCreateRoom, roomBody(2), msgRoomJoined).u64()
 			peer := benchConnect(b, addr, fmt.Sprintf("bench-p%03d", i), 3000)
-			peer.must(b, msgJoinRoom, capJoinBody(c.room, []byte("p")), msgRoomJoined)
+			peer.must(b, msgJoinRoom, joinBody(c.room, []byte("p")), msgRoomJoined)
 			go benchDrain(peer.conn) // the peer's replies are read by drain from now on; it sends nothing more
 		}
 		data := make([]byte, 64)
@@ -235,22 +225,22 @@ func BenchmarkJoinRoomSize(b *testing.B) {
 			rids := make([]uint64, rooms)
 			for r := 0; r < rooms; r++ {
 				owner := benchConnect(b, addr, fmt.Sprintf("bj-o%02d", r), 3000)
-				rids[r] = owner.must(b, msgCreateRoom, benchRoom(uint8(size)), msgRoomJoined).u64()
+				rids[r] = owner.must(b, msgCreateRoom, roomBody(uint8(size)), msgRoomJoined).u64()
 				go benchDrain(owner.conn)
 				for f := 0; f < size-2; f++ {
 					filler := benchConnect(b, addr, fmt.Sprintf("bj-f%02d-%03d", r, f), 3000)
-					filler.must(b, msgJoinRoom, capJoinBody(rids[r], []byte("f")), msgRoomJoined)
+					filler.must(b, msgJoinRoom, joinBody(rids[r], []byte("f")), msgRoomJoined)
 					go benchDrain(filler.conn)
 				}
 				cs[r] = benchConnect(b, addr, fmt.Sprintf("bj-j%02d", r), 4000)
 				cs[r].room = rids[r]
 			}
 			benchRun(b, cs, func(c *benchConn, rng *rand.Rand) (time.Duration, error) {
-				d, err := timed(c, msgJoinRoom, capJoinBody(c.room, []byte("m")), msgRoomJoined)
+				d, err := timed(c, msgJoinRoom, joinBody(c.room, []byte("m")), msgRoomJoined)
 				if err != nil {
 					return d, err
 				}
-				if rt, _, err := c.call(msgLeaveRoom, skLeaveBody(c.room)); err != nil || rt != msgOK {
+				if rt, _, err := c.call(msgLeaveRoom, leaveBody(c.room)); err != nil || rt != msgOK {
 					return d, fmt.Errorf("leave: type 0x%02X, %v", rt, err)
 				}
 				return d, nil

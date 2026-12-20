@@ -50,13 +50,13 @@ func m2JoinByCode(t *testing.T, c *tc, code string) {
 
 func m2Join(t *testing.T, c *tc, room uint64, data []byte) {
 	t.Helper()
-	if rt, _ := c.call(msgJoinRoom, capJoinBody(room, data)); rt != msgRoomJoined {
+	if rt, _ := c.call(msgJoinRoom, joinBody(room, data)); rt != msgRoomJoined {
 		t.Fatalf("join: got 0x%02X", rt)
 	}
 }
 
 func m2SetMember(c *tc, room uint64, data []byte) (byte, *reader) {
-	return c.call(msgSetMemberData, capJoinBody(room, data))
+	return c.call(msgSetMemberData, joinBody(room, data))
 }
 
 // m2MemberData returns the MEMBER_DATA pushes c has, from its stash and the wire, and clears them. Other pushes are
@@ -144,7 +144,7 @@ func TestSetMemberData(t *testing.T) {
 
 	// a later ROOM_JOINED carries the new data
 	dave := dial(t, addr, m2Title, "dave", 3661)
-	rt, jr := dave.call(msgJoinRoom, capJoinBody(room, nil))
+	rt, jr := dave.call(msgJoinRoom, joinBody(room, nil))
 	if rt != msgRoomJoined {
 		t.Fatalf("join: got 0x%02X", rt)
 	}
@@ -201,7 +201,7 @@ func TestSetMemberDataReplyLimit(t *testing.T) {
 	owner := dial(t, addr, m2Title, "alice", 3658)
 	room := capCreate(t, owner, 32, nil, nil, nil) // the owner's data is empty, so it has room to grow
 	members := capFill(t, s, addr, owner, room, func(c *tc, data []byte) (byte, *reader) {
-		return c.call(msgJoinRoom, capJoinBody(room, data))
+		return c.call(msgJoinRoom, joinBody(room, data))
 	})
 	capDrain(members[1])
 	s.mu.Lock()

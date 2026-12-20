@@ -151,17 +151,6 @@ func unauthClosedWithin(t *testing.T, c *tc, max time.Duration) time.Duration {
 	}
 }
 
-func sendRaw(t *testing.T, c *tc, typ byte, body []byte) {
-	t.Helper()
-	c.req++
-	w := &writer{}
-	w.u32(c.req)
-	w.bytes(body)
-	if err := writePacket(c.conn, typ, w.b); err != nil {
-		t.Fatal(err)
-	}
-}
-
 func createRoomBody() []byte {
 	w := &writer{}
 	w.u8(4)
@@ -231,7 +220,7 @@ func TestConnectGateRefusesEveryRequestBeforeAuth(t *testing.T) {
 		}
 	}
 	// HEARTBEAT has no reply: the next reply read belongs to the request after it.
-	sendRaw(t, c, msgHeartbeat, nil)
+	c.send(msgHeartbeat, nil)
 	rt, r := c.call(msgGetCaps, nil)
 	if rt != msgCaps {
 		t.Fatalf("GET_CAPS before AUTH: 0x%02X", rt)
@@ -379,7 +368,7 @@ func TestConnectNameClashAtAuth(t *testing.T) {
 	}
 	// the refusal counts toward the three-strikes close
 	b.call(msgAuth, pass("github:2"))
-	sendRaw(t, b, msgAuth, pass("github:2"))
+	b.send(msgAuth, pass("github:2"))
 	unauthClosedWithin(t, b, 3*time.Second)
 }
 
@@ -634,7 +623,7 @@ func TestConnectCountersReturnToZero(t *testing.T) {
 			helloAck(t, c, "a")
 			c.call(msgAuth, authBody(passVersion, "x"))
 			c.call(msgAuth, authBody(passVersion, "x"))
-			sendRaw(t, c, msgAuth, authBody(passVersion, "x"))
+			c.send(msgAuth, authBody(passVersion, "x"))
 			unauthClosedWithin(t, c, 3*time.Second)
 		},
 		"deadline": func(t *testing.T, s *Server, addr string) {
@@ -857,7 +846,7 @@ func TestConnectRefusedPasses(t *testing.T) {
 	helloAck(t, d, "d")
 	d.call(msgAuth, authBody(passVersion, "x"))
 	d.call(msgAuth, authBody(passVersion, "x"))
-	sendRaw(t, d, msgAuth, authBody(passVersion, "x"))
+	d.send(msgAuth, authBody(passVersion, "x"))
 	unauthClosedWithin(t, d, 3*time.Second)
 	c.conn.Close()
 	waitCounters(t, s)

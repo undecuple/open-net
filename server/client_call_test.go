@@ -18,16 +18,7 @@ import (
 // largest frame the wire allows, written in pieces. The truncated responder closes after 600 ms so the client's
 // timeout is measured against a budget rather than a hang.
 func TestCClientCall(t *testing.T) {
-	cc := ""
-	for _, name := range []string{"cc", "gcc", "clang"} {
-		if p, err := exec.LookPath(name); err == nil {
-			cc = p
-			break
-		}
-	}
-	if cc == "" {
-		t.Skip("no C compiler on PATH; client/test_call.c not run")
-	}
+	cc := cCompiler(t, "client/test_call.c")
 	exe := filepath.Join(t.TempDir(), "test_call")
 	args := []string{"-std=gnu11", "-Wall", "-Wextra", "-Werror", "-I../client", "../client/psnr.c", "../client/test_call.c", "-o", exe}
 	if runtime.GOOS == "windows" {

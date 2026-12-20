@@ -9,7 +9,6 @@ import (
 	"os"
 	"strconv"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 )
@@ -147,24 +146,6 @@ func TestRenderDevBanner(t *testing.T) {
 	}
 }
 
-// syncBuffer is a bytes.Buffer the server and the test can use at once.
-type syncBuffer struct {
-	mu sync.Mutex
-	b  bytes.Buffer
-}
-
-func (s *syncBuffer) Write(p []byte) (int, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.b.Write(p)
-}
-
-func (s *syncBuffer) String() string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.b.String()
-}
-
 // TestDevServerRuns starts the whole subcommand on loopback: the banner, a development title accepted, the status page
 // without a token, and a clean stop. -ignore-env lets it start although a production setting is in the environment.
 func TestDevServerRuns(t *testing.T) {
@@ -178,7 +159,7 @@ func TestDevServerRuns(t *testing.T) {
 		t.Skip("port too high to test")
 	}
 
-	var out, errOut syncBuffer
+	var out, errOut syncBuf
 	stop := make(chan os.Signal, 1)
 	done := make(chan int, 1)
 	go func() {

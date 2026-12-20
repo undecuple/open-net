@@ -29,53 +29,6 @@ import (
 	"github.com/sp00nznet/psnr/server/store"
 )
 
-// sk is a minimal client for the soak: unlike tc it never calls t.Fatal, so it can run on any goroutine.
-type sk struct {
-	conn net.Conn
-	req  uint32
-}
-
-func (c *sk) call(typ byte, body []byte) (byte, *reader, error) {
-	c.req++
-	w := &writer{}
-	w.u32(c.req)
-	w.bytes(body)
-	c.conn.SetDeadline(time.Now().Add(10 * time.Second))
-	if err := writePacket(c.conn, typ, w.b); err != nil {
-		return 0, nil, err
-	}
-	for {
-		rt, p, err := readPacket(c.conn)
-		if err != nil {
-			return 0, nil, err
-		}
-		if rt >= 0xA0 && rt < 0xB0 { // a push: nothing to remember
-			continue
-		}
-		r := &reader{b: p}
-		if id := r.u32(); id != c.req {
-			return 0, nil, fmt.Errorf("reply for request %d, want %d", id, c.req)
-		}
-		return rt, r, nil
-	}
-}
-
-func skRoomBody(max uint8) []byte {
-	w := &writer{}
-	w.u8(max)
-	w.u32(0)
-	w.blob([]byte("ext"))
-	w.blob([]byte("int"))
-	w.blob([]byte("mine"))
-	return w.b
-}
-
-func skLeaveBody(room uint64) []byte {
-	w := &writer{}
-	w.u64(room)
-	return w.b
-}
-
 func openFDs() int {
 	ents, err := os.ReadDir("/proc/self/fd")
 	if err != nil {
@@ -189,7 +142,7 @@ func TestSoak(t *testing.T) {
 					var body []byte
 					switch rng.Intn(10) {
 					case 0, 1: // make a room
-						typ, body = msgCreateRoom, skRoomBody(uint8(2+rng.Intn(6)))
+						typ, body = msgCreateRoom, roomBody(uint8(2+rng.Intn(6)))
 					case 2: // search
 						typ, body = msgSearchRooms, searchBody(0, 20)
 					case 3: // join one found by an earlier search, or a made-up id
@@ -197,13 +150,13 @@ func TestSoak(t *testing.T) {
 						if len(mine) > 0 {
 							id = mine[rng.Intn(len(mine))]
 						}
-						typ, body = msgJoinRoom, capJoinBody(id, []byte("m"))
+						typ, body = msgJoinRoom, joinBody(id, []byte("m"))
 					case 4: // leave
 						id := uint64(rng.Int63n(1 << 40))
 						if len(mine) > 0 {
 							id = mine[rng.Intn(len(mine))]
 						}
-						typ, body = msgLeaveRoom, skLeaveBody(id)
+						typ, body = msgLeaveRoom, leaveBody(id)
 					case 5: // room data and a message into a room
 						id := uint64(0)
 						if len(mine) > 0 {
@@ -475,7 +428,7 @@ func relayRound(addr string, pair int, rng *rand.Rand, stop <-chan struct{}) (ca
 	if err != nil {
 		return 0, err
 	}
-	rt, r, err := a.call(msgCreateRoom, skRoomBody(4))
+	rt, r, err := a.call(msgCreateRoom, roomBody(4))
 	if err != nil || rt != msgRoomJoined {
 		return 0, fmt.Errorf("create: type 0x%02X, %v", rt, err)
 	}
@@ -548,7 +501,7 @@ func relayRound(addr string, pair int, rng *rand.Rand, stop <-chan struct{}) (ca
 		}
 		return 0, nil
 	case 3: // b leaves the room, then accepts
-		b.call(msgLeaveRoom, skLeaveBody(room))
+		b.call(msgLeaveRoom, leaveBody(room))
 	}
 	nb, err := open()
 	if err != nil {
