@@ -63,7 +63,7 @@ echo "single header: compiled as strict c99"
 # test and the sources it needs besides itself
 declare -A SRC=(
   [test_env]="psnr.c" [test_decoders]="psnr.c" [test_psnr]="psnr.c" [test_invites]="psnr.c" [test_matching2]="psnr.c"
-  [test_lockstep_core]="psnr.c psnr_peer.c psnr_pair.c" [test_pair_core]="psnr.c psnr_peer.c" [test_room_core]="psnr.c psnr_peer.c"
+  [test_lockstep_core]="psnr.c psnr_peer.c psnr_pair.c" [test_rollback_core]="psnr.c psnr_peer.c psnr_pair.c" [test_pair_core]="psnr.c psnr_peer.c" [test_room_core]="psnr.c psnr_peer.c"
 )
 for t in "${!SRC[@]}"; do
   srcs=""; for s in ${SRC[$t]}; do srcs="$srcs client/$s"; done
@@ -84,6 +84,7 @@ run() { # name, expected text, args...
 run test_env "environment helpers passed"
 run test_decoders "test_decoders: passed"
 run test_lockstep_core "native lockstep core passed"
+run test_rollback_core "native rollback core passed"
 run test_pair_core "native pair core passed"
 run test_room_core "native room core passed"
 
