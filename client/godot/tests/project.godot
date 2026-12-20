@@ -1,0 +1,12 @@
+; SPDX-License-Identifier: MIT (see LICENSE)
+; The headless test project of the open-net GDExtension. run.sh builds the addon into addons/ and runs the tests.
+config_version=5
+
+[application]
+
+config/name="open-net GDExtension tests"
+config/features=PackedStringArray("4.3")
+
+[debug]
+
+gdscript/warnings/untyped_declaration=0
