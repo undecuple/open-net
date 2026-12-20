@@ -1125,6 +1125,7 @@ th{
   .game-status-row{grid-template-columns:minmax(0,1fr)}
   #game-check{grid-area:auto}
   #game-details-toggle{width:100%;margin-right:0}
+  #server-details>summary{display:flex;justify-content:center}
 }
 #game-details-toggle::before{content:"▸ "}
 #game-details-toggle[aria-expanded="true"]::before{content:"▾ "}
