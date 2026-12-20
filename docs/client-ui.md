@@ -206,7 +206,8 @@ all kept checks. An empty list offers **+ Add server** and **Find on my network*
 
 ### Add server
 
-**+ Add server** opens a form for a name, game address and port and an optional status page.
+**+ Add server** opens a form for a name, the address (host and port, the same label as in the setup wizard) and an
+optional status page.
 **Add server** saves the entry and opens its page. Checking **Show this server's rooms** also enables
 regular room requests. Leave it off to keep checks manual.
 

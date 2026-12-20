@@ -287,6 +287,9 @@ button.quiet{
   padding-top:.6rem
 }
 .navigation #nav-tools{margin-top:auto;padding-top:.5rem}
+/* Before setup the tools sit under the page: give them the usual button gap and keep them off the footer rule. */
+#content>#nav-tools{display:flex;flex-wrap:wrap;align-items:center;gap:.7rem;margin:2rem 0 1.5rem}
+#content>#nav-tools>.words{flex-basis:100%;margin:0}
 .navigation .words{margin:0}
 .navigation .words summary{min-height:var(--control-height);padding:.65rem .4rem}
 .navigation .words dl{padding:0 .6rem 1rem}
@@ -1064,6 +1067,7 @@ th{
 
 /* Check history in the Saved servers table: a text sparkline, then the same in words. */
 .history .spark{letter-spacing:.08em;white-space:nowrap}
+#server-history{font-size:.9rem}
 
 /* Colours (Settings): one #rrggbb box per slot and mode, a swatch beside each, a preview per mode, warnings in words. */
 .colours{margin-top:1rem}
@@ -1134,9 +1138,27 @@ th{
 
 #page-server,#page-servers,#page-addserver,#wizard{overflow-wrap:anywhere}
 #server-check{min-height:3.2rem;min-width:min(100%,10rem);font-size:1rem}
-#server-details>summary{min-height:var(--control-height);padding:.7rem 0}
+/* Details on the server page looks and reads like the game page's Details button. */
+#server-details>summary{display:inline-flex;align-items:center;min-height:var(--control-height);padding:.5rem .875rem;
+  border:1px solid var(--frame);border-radius:var(--radius);background:var(--panel);color:var(--strong);font-size:.9rem;font-weight:600;list-style:none}
+#server-details>summary::-webkit-details-marker{display:none}
+#server-details>summary::before{content:"▸\00a0"}
+#server-details[open]>summary::before{content:"▾\00a0"}
+#server-details>summary:hover{border-color:var(--accent);background:var(--hover)}
+#server-details[open]>summary{margin-bottom:.8rem}
+#server-details>#server-filters{margin-top:1.2rem}
+/* A checkbox or a result straight after a form grid, and a status line under a button, need their own space. */
+.form-grid+.checkbox{margin-top:1rem}
+#preview-result{margin-top:1rem;font-size:.875rem}
+#preview-result p{margin:0}
+#doctor-status{margin:.8rem 0 0}
 #server-boards-list,#preview-boards-list{padding-left:1.2rem}
 #server-games button,#servers-list button{max-width:100%;overflow-wrap:anywhere}
+/* The list actions move between Play's table panel and the Servers page's own panel, which already has padding. */
+#servers-list-slot>#servers-actions{padding:0}
+#servers-actions>label{margin-top:1rem}
+#servers-list{margin-bottom:var(--gap)}
+#servers-list li{font-size:.9rem}
 #page-server .actions label{flex:1 1 16rem;min-width:0;margin:0}
 #server-copied:empty,#server-hints:empty,#server-history-error:empty,#wizard-error:empty,#servers-problem:empty{display:none}
 #servers-problem,#wizard-error{color:var(--alert)}
@@ -1163,14 +1185,17 @@ th{
 #wizard-choice>.actions{margin-top:.5rem}
 #wizard-choice button{background:transparent;border-color:transparent;color:var(--accent);padding-inline:.5rem}
 #wizard-choice button:hover{border-color:var(--frame)}
-#wizard>.actions:last-child{border-top:1px solid var(--line);padding-top:1rem}
+/* Next, Back and Skip stay in view when a step is taller than the window. */
+#wizard{padding-bottom:0}
+#wizard>.actions:last-child{border-top:1px solid var(--line);padding:1rem 0 2rem;position:sticky;bottom:0;background:var(--panel);z-index:1}
 #game-play,#game-recover,#server-check{font-weight:700}
 #game-boards-list,#server-boards-list{padding-left:1.2rem}
 #game-boards-list li,#server-boards-list li{font-variant-numeric:tabular-nums}
 #game-heading-name{min-width:0}
 @media(max-width:719px){
   #server-check{width:100%}
-  #wizard{padding:1rem}
+  #wizard{padding:1rem 1rem 0}
+  #wizard>.actions:last-child{padding-bottom:1rem}
   #wizard .invite-row{display:flex;flex-wrap:wrap}
 }
 
