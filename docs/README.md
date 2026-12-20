@@ -60,6 +60,7 @@ See [deployment examples](../deploy/README.md) and the [Caddy example](../deploy
 - [Side service](side-service.md) keeps a game's existing server in the loop.
 - [xlive listener](xlive.md) describes the supported subset of Xbox 360 sessions.
 - [Development server](dev-server.md) starts a local test instance with `open-net dev`.
+- [GitHub Action](ci-action.md) runs open-net in a port's CI.
 - [Two-player example](guides/session-example.md) shows room, connection and score output.
 - [Title requests](title-requests.md) explains how to report compatibility.
 
@@ -76,8 +77,7 @@ See [deployment examples](../deploy/README.md) and the [Caddy example](../deploy
 - [Developer guide](developers.md) covers checkout, build, generated files and review.
 - [Code map](code-map.md) links each area to its source, entry points and tests.
 - [Architecture](architecture.md) explains how the server, clients and relay work together.
-- [Loopback tests](testing.md) exercise the clients and temporary servers. The [NAT lab](../lab/README.md) adds routers.
-- [GitHub Action](ci-action.md) runs open-net in a port's CI.
+- [Testing](testing.md) covers the loopback runner, fuzzing, coverage, soak and load tests and the Windows build of the C client. The [NAT lab](../lab/README.md) adds routers.
 
 Read [contributor guidelines](../CONTRIBUTING.md) and [repository commands](../AGENTS.md) before submitting changes.
 

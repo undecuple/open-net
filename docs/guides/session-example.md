@@ -1,7 +1,7 @@
 # Two players on a local server
 
 Run these commands from the repository root in separate terminals. The sample output comes
-from local tests. For an automated check, see [loopback tests](../testing.md).
+from local tests. For an automated check, see [local loopback checks](../testing.md#local-loopback-checks).
 
 ## Room and direct connection
 
