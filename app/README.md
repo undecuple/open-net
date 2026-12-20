@@ -513,7 +513,8 @@ its arguments.
   a program as you; the app cannot tell a click from a request made with the token, so the confirmation above does not
   stop them. What stops that is how the token is kept: it is handed only to the page through a one-use launch link,
   every request must come from the app's own loopback origin (Host, Origin and Sec-Fetch checks), and the page's
-  Content Security Policy allows no outside script.
+  Content Security Policy allows no outside script. Without the token, that origin gets only the page, its script and
+  style, and an empty answer for the browser's tab icon request (`/favicon.ico`).
 - Window key: when `open-net-window` started the app (the usual start when the window is installed), the token alone is
   not enough. Every action, Play and program changes included, must also carry a window key that the app hands only to
   the window, through the same private file as the launch link; the window gives it to its own page, which sends it
