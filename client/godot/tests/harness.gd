@@ -8,7 +8,7 @@ extends SceneTree
 const TITLE := "DEVL00001_00"
 const HOST := "127.0.0.1"
 
-var pollers: Array = []      # OpenNetClient and OpenNetRoom objects that pump() polls every frame
+var pollers: Array = []      # OpenNetClient, OpenNetRoom and OpenNetLockstep objects that pump() polls every frame
 var failed := false
 var deadline_ms := 0
 
@@ -23,7 +23,7 @@ func _main() -> void:
 	for p in pollers:
 		if p is OpenNetClient:
 			p.disconnect_from_server()
-		elif p is OpenNetRoom:
+		elif p is OpenNetRoom or p is OpenNetLockstep:
 			p.close()
 	pollers.clear()
 	print("RESULT ", "FAIL" if failed else "PASS")
