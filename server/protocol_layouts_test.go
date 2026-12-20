@@ -239,7 +239,7 @@ func TestProtocolLayouts(t *testing.T) {
 	dw.u64(room)
 	dw.u8(0)
 	dw.blob([]byte("E2"))
-	if rt, r = ca.call(msgSetRoomData, dw.b); rt != msgOK {
+	if rt, _ = ca.call(msgSetRoomData, dw.b); rt != msgOK {
 		t.Fatalf("SET_ROOM_DATA answered 0x%02X", rt)
 	}
 	// ROOM_MESSAGE -> OK and ROOM_MSG: room u64, from u16, to u16, data blob
@@ -247,14 +247,14 @@ func TestProtocolLayouts(t *testing.T) {
 	mw.u64(room)
 	mw.u16(0)
 	mw.blob([]byte("hi"))
-	if rt, r = ca.call(msgRoomMessage, mw.b); rt != msgOK {
+	if rt, _ = ca.call(msgRoomMessage, mw.b); rt != msgOK {
 		t.Fatalf("ROOM_MESSAGE answered 0x%02X", rt)
 	}
 	// SET_MEMBER_DATA -> OK and MEMBER_DATA: room u64, member_id u16, member_data blob
 	xw := &writer{}
 	xw.u64(room)
 	xw.blob([]byte("new-md"))
-	if rt, r = ca.call(msgSetMemberData, xw.b); rt != msgOK {
+	if rt, _ = ca.call(msgSetMemberData, xw.b); rt != msgOK {
 		t.Fatalf("SET_MEMBER_DATA answered 0x%02X", rt)
 	}
 	pb := collect(cb)
@@ -336,7 +336,7 @@ func TestProtocolLayouts(t *testing.T) {
 	kw := &writer{}
 	kw.u64(room)
 	kw.u16(2)
-	if rt, r = ca.call(msgKickMember, kw.b); rt != msgOK {
+	if rt, _ = ca.call(msgKickMember, kw.b); rt != msgOK {
 		t.Fatalf("KICK_MEMBER answered 0x%02X", rt)
 	}
 	for _, n := range ofType(collect(cb), msgKicked) {
@@ -344,17 +344,21 @@ func TestProtocolLayouts(t *testing.T) {
 	}
 	lw := &writer{}
 	lw.u64(room)
-	if rt, r = ca.call(msgLeaveRoom, lw.b); rt != msgOK {
+	if rt, _ = ca.call(msgLeaveRoom, lw.b); rt != msgOK {
 		t.Fatalf("LEAVE_ROOM answered 0x%02X", rt)
 	}
 
 	// a second room for MEMBER_LEFT
-	rt, r = ca.call(msgCreateRoom, cw.b)
+	if rt, r = ca.call(msgCreateRoom, cw.b); rt != msgRoomJoined {
+		t.Fatalf("second CREATE_ROOM answered 0x%02X", rt)
+	}
 	room2 := r.u64()
 	jw = &writer{}
 	jw.u64(room2)
 	jw.blob(nil)
-	cb.call(msgJoinRoom, jw.b)
+	if rt, _ = cb.call(msgJoinRoom, jw.b); rt != msgRoomJoined {
+		t.Fatalf("JOIN_ROOM of the second room answered 0x%02X", rt)
+	}
 	collect(ca)
 	collect(cb)
 	lw = &writer{}
@@ -514,7 +518,9 @@ func TestProtocolEdgeAnswers(t *testing.T) {
 	cw.blob(nil)
 	cw.blob(nil)
 	cw.blob(nil)
-	rt, r = a.call(msgCreateRoom, cw.b)
+	if rt, r = a.call(msgCreateRoom, cw.b); rt != msgRoomJoined {
+		t.Fatalf("CREATE_ROOM answered 0x%02X", rt)
+	}
 	room := r.u64()
 	for _, to := range []uint16{99, 1} {
 		w := &writer{}
