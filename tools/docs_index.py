@@ -8,7 +8,7 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 import xml.etree.ElementTree as ET
 
 if __package__:
@@ -198,34 +198,62 @@ def catalog(root, xml=None, proposals=(), revision="unknown", source_base="", tr
 FILTERS = (("all", "All"), ("api", "API"), ("guide", "Guides"), ("feature", "Features"), ("proposal", "Proposals"))
 
 
-def search_html(catalog_text):
-    """The search box, the filters, the result list and the embedded catalog: the part of a page that the script
-    drives. The local page and the website (tools/site.py) both use it. A filter is offered only for a kind present."""
-    records = json.loads(catalog_text)["records"]
+def search_html(catalog_text, embed=True):
+    """The search box, the filters and the topic list, the status line, the results and the help shown when nothing
+    matches: the part of a page that the script drives. The local page and the website (tools/site.py) both use it. A
+    filter is offered only for a kind present, the topic list only when guides have topics. embed puts the catalog in the
+    page as data (the local page, which must work from a file); the website leaves it out and the script loads
+    catalog.json beside the page. Without script, the page lists the guides."""
+    catalog = json.loads(catalog_text)
+    records = catalog["records"]
     kinds = {r["kind"] for r in records}
     topics = sorted({r["topic"] for r in records if r.get("topic")}, key=str.casefold)
     options = "".join(f'<option>{html.escape(topic)}</option>' for topic in topics)
-    selector = ('  <label for="topic">Guide topic</label>\n'
-                '  <select id="topic" aria-controls="results"><option value="">All topics</option>'
-                f'{options}</select>\n') if topics else ""
-    buttons = "".join(f'    <button value="{value}" type="button" aria-pressed="{str(value == "all").lower()}">{label}</button>\n'
+    selector = ('    <span class="topic"><label for="topic">Guide topic</label>\n'
+                '    <select id="topic" aria-controls="results"><option value="">All topics</option>'
+                f'{options}</select></span>\n') if topics else ""
+    buttons = "".join(f'      <button value="{value}" type="button" aria-pressed="{str(value == "all").lower()}">{label}</button>\n'
                       for value, label in FILTERS if value == "all" or value in kinds)
-    # Keep literal closing script tags in source text out of the HTML parser.
-    embedded = catalog_text.replace("<", r"\u003c")
-    return ('<div class="dsearch">\n'
-            '  <div class="line">\n'
-            '    <label for="query">Search documentation</label>\n'
-            '    <small><kbd>/</kbd> focus &nbsp; <kbd>Esc</kbd> clear</small>\n'
-            '  </div>\n'
-            '  <input type="search" id="query" autocomplete="off" spellcheck="false" aria-controls="results">\n'
-            '  <div class="filters" role="group" aria-label="Filter results">\n'
-            f'{buttons}'
-            '  </div>\n'
-            f'{selector}'
-            '  <p id="count" role="status" aria-live="polite"></p>\n'
-            '  <ul id="results" role="list" aria-label="Results"></ul>\n'
-            f'<script id="catalog" type="application/json">{embedded}</script>\n'
-            '</div>\n')
+    base = catalog.get("source_base", "")
+    guides = []
+    for r in records:
+        if r["kind"] == "guide" and "sections" in r:
+            text = html.escape(r["title"])
+            if base:
+                text = f'<a href="{html.escape(base + "/" + quote(r["path"]))}">{text}</a>'
+            guides.append(f'      <li>{text} <span class="note">{html.escape(r["path"])}</span></li>\n')
+    out = ['<div class="dsearch">\n'
+           '  <div class="line">\n'
+           '    <label for="query">Search the documentation</label>\n'
+           '    <small class="keys"><kbd>/</kbd> focus &nbsp; <kbd>Esc</kbd> clear &nbsp; <kbd>&darr;</kbd> results</small>\n'
+           '  </div>\n'
+           '  <input type="search" id="query" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"\n'
+           '    placeholder="room, relay, psnr_room_broadcast …" aria-controls="results" aria-describedby="count">\n'
+           '  <div class="controls">\n'
+           '    <div class="filters" role="group" aria-label="Show only">\n'
+           f'{buttons}'
+           '    </div>\n'
+           f'{selector}'
+           '  </div>\n'
+           '  <p id="count" role="status" aria-live="polite"></p>\n'
+           '  <ul id="results" aria-label="Results"></ul>\n'
+           '  <button type="button" id="more" class="more" hidden></button>\n'
+           '  <div id="nothing" class="nothing" hidden>\n'
+           '    <p>Every word must appear in a name, a heading, a title or a summary. Try fewer or shorter words, or check the '
+           'spelling; C API names start with <code>psnr_</code> or <code>PSNR_</code>.</p>\n'
+           '    <p><button type="button" id="widen" hidden>Search everything</button></p>\n'
+           '  </div>\n'
+           '  <noscript>\n'
+           '    <p class="notice">The search needs script. The guides:</p>\n'
+           '    <ul class="docs">\n', *guides,
+           '    </ul>\n'
+           '  </noscript>\n']
+    if embed:
+        # Keep literal closing script tags in source text out of the HTML parser.
+        embedded = catalog_text.replace("<", r"\u003c")
+        out.append(f'<script id="catalog" type="application/json">{embedded}</script>\n')
+    out.append('</div>\n')
+    return "".join(out)
 
 
 def script():
