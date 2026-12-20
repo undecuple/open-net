@@ -171,3 +171,19 @@ the kit's own ping, one a second, measured on the pair channel: the path between
 - The pair does not rejoin: if the server connection drops, a direct session goes on but a relayed one ends (`E_SERVER`), and
   if the other player leaves the room both end with `E_PEER_LEFT`.
 - The kit never reads the environment on its own, starts no threads and allocates once, in `psnr_pair_start`.
+
+## Known limits
+
+**An invite-only room starts public.** The host sends CREATE_ROOM with `flags` 0 and asks for invite-only access with
+SET_ROOM_ACCESS only when ROOM_JOINED has come back. Until the server has applied that change the room is public: SEARCH_ROOMS
+lists it and JOIN_ROOM by its ID gets in. The kit never admits a player who joins in that window. It sees the MEMBER_JOINED push
+before the access reply and fails with `PSNR_PAIR_E_REFUSED`, and the room kit does the same. A stranger who searches at the
+right moment can still make hosting fail, and the room shows in the list for a moment. `TestCClientInviteWindow`
+(`client/test_invite_window.c`) shows this for both kits by stepping the host one call at a time. It is an expected failure,
+kept strict: it fails once the window is closed, so that it is then turned into a plain check.
+
+Proposed fix (needs a server change, not made yet): a new GET_CAPS bit, "invite-only at creation". With the bit set,
+CREATE_ROOM takes one optional byte after `member_data`, `access u8`, where 1 creates the room invite-only, so it is never
+listed or joinable by ID. The kits already send GET_CAPS before CREATE_ROOM. They would send the byte only when the bit is set,
+then send SET_ROOM_ACCESS as now to get the code. Against a server without the bit they keep today's two requests and the
+MEMBER_JOINED check. The room `flags` are not used for this, because games own them and search on them.
