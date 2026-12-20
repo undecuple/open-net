@@ -14,7 +14,7 @@ let operators choose what gets redistributed and let players see which host supp
 
 ## How a shared browser could work
 
-1. **Pick a home.** A new player could start at the project hub at [play.undecuple.com](https://play.undecuple.com/), choose a community hub or add a server by address. “Project hub” identifies a service run by the open-net maintainers. It carries no console-vendor affiliation.
+1. **Pick a home.** A new player could start at the project hub on the project website, [open-net.undecuple.com](https://open-net.undecuple.com/), choose a community hub or add a server by address. “Project hub” identifies a service run by the open-net maintainers; the project's own game server and relay, `play.undecuple.com`, would be one listing among the others. It carries no console-vendor affiliation.
 2. **Choose a game.** Select your port, build and mode once. Show compatible sessions first. When a listing cannot be joined, explain the missing adapter, incompatible build, unavailable relay or stale listing.
 3. **Check the host.** Each listing names the operator, rules, supported transport and what the host can see. An independently hosted game remains under that operator’s rules.
 4. **Join at the source.** Request a fresh result from the host. The host checks access, capacity and compatibility before admitting a player. The discovery hub stays outside the game data path unless it also operates the chosen game or relay service.
