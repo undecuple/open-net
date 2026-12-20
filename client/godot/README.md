@@ -13,3 +13,7 @@ scons                      # addons/open_net/bin/libopen_net.linux.template_debu
 ```
 
 The full guide (API, examples, tests and limits) follows in this file.
+
+Tests: `tests/run.sh` builds the extension, builds the server from this checkout and runs the headless tests on
+loopback (lobby, sign-in, room-kit traffic direct and relayed, errors). On NixOS:
+`nix shell nixpkgs#godot_4 nixpkgs#scons -c client/godot/tests/run.sh`.
