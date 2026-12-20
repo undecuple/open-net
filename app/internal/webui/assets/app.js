@@ -580,6 +580,7 @@
   const text = (id, value) => { const target = $(id), next = clean(value); if (target.textContent !== next) target.textContent = next; };
   // The poll re-renders every 4 s: assign only on change, because even an unchanged attribute write is a DOM mutation.
   const show = (id, visible) => { const target = typeof id === 'string' ? $(id) : id; if (target.hidden === !!visible) target.hidden = !visible; };
+  const tone = (id, value) => { const target = $(id); if (target.className !== value) target.className = value; };
   const off = (target, disabled) => { const button = typeof target === 'string' ? $(target) : target; if (button.disabled !== !!disabled) button.disabled = !!disabled; };
   const stamp = ms => ms ? new Date(ms).toLocaleString() : 'Not checked';
   const node = (tag, value, className) => { const n = document.createElement(tag); if (value !== undefined) n.textContent = clean(value); if (className) n.className = className; return n; };
@@ -608,7 +609,14 @@
     message(error.message || 'The action could not finish. Refresh to check its outcome.', true);
     if (error.status === 401) text('bridge-state', 'Private session unavailable');
   }
+  // A button can be set twice in one pass ([data-mutates] first, then its own rule), so collect the final values and
+  // write each once.
   function controls() {
+    const want = new Map();
+    controlStates((target, disabled) => want.set(typeof target === 'string' ? $(target) : target, !!disabled));
+    for (const [button, disabled] of want) off(button, disabled);
+  }
+  function controlStates(off) {
     const blocked = busy || !authenticated || stopped || !state;
     for (const button of document.querySelectorAll('[data-mutates]')) off(button, blocked);
     for (const button of document.querySelectorAll('form button[type="submit"]')) off(button, blocked);
@@ -724,7 +732,7 @@
     placePanels();
     if (page === 'game') renderGamePage();
     if (page === 'server') renderServerPage();
-    for (const section of document.querySelectorAll('.page')) section.hidden = section.id !== 'page-' + page;
+    for (const section of document.querySelectorAll('.page')) show(section, section.id === 'page-' + page);
     renderDoctor(); renderInvite(); renderHostStatus();
   }
   function navigate(page, focus = true, item = null) {
@@ -843,8 +851,9 @@
       search.value = '';
     }
     text('nav-host', running ? '● running' : '○ stopped');
-    $('nav-host').className = running ? 'nav-mark tone-good' : 'nav-mark';
-    $('nav-host').parentNode.setAttribute('aria-label', running ? 'Your server, running' : 'Your server, stopped');
+    tone('nav-host', running ? 'nav-mark tone-good' : 'nav-mark');
+    const hostLabel = running ? 'Your server, running' : 'Your server, stopped';
+    if ($('nav-host').parentNode.getAttribute('aria-label') !== hostLabel) $('nav-host').parentNode.setAttribute('aria-label', hostLabel);
     text('nav-reporting', state.grant.active ? 'Reporting for ' + state.grant.title_id : '');
     // The Play tables already compare these lists on each poll.
     const games = player ? gamesKey : '', servers = player ? serversKey : '';
@@ -1109,8 +1118,8 @@
   function renderPlay() {
     const p = state.play, key = JSON.stringify(p); if (key === playKey) return; playKey = key;
     const label = p.status === 'reachable' ? 'Server answers' : p.status === 'unavailable' ? 'No answer' : 'Not checked yet';
-    text('play-badge', label); $('play-badge').className = ('badge ' + statusTone(p.status)).trim();
-    text('overview-play-tag', statusWord(p.status)); $('overview-play-tag').className = ('tag ' + statusTone(p.status)).trim();
+    text('play-badge', label); tone('play-badge', ('badge ' + statusTone(p.status)).trim());
+    text('overview-play-tag', statusWord(p.status)); tone('overview-play-tag', ('tag ' + statusTone(p.status)).trim());
     const ping = p.status === 'reachable' ? pingWord(p.round_trip_ms) : '';
     text('overview-play-note', p.checked_at ? 'Checked ' + stamp(p.checked_at) + (ping ? ' · Ping ' + ping : '') : 'Check the address before starting a game.');
     text('play-check-time', p.checked_at ? '· ' + stamp(p.checked_at) + (ping ? ' · Ping ' + ping : '') : '');
@@ -1938,11 +1947,11 @@
     const server = activeServer(), c = server.check, answered = c.status === 'reachable';
     text('server-heading', server.name);
     text('server-result', checkWords(c.status));
-    $('server-result').className = statusTone(c.status);
+    tone('server-result', statusTone(c.status));
     text('server-age', c.checked_at ? 'Checked ' + stamp(c.checked_at) + ' · ' + ageWords(c.checked_at, Date.now()) : '');
     text('server-hints', failureHints({...c, used_status_url: !!server.status_url}).join(' '));
     text('server-ping', answered && pingWord(c.round_trip_ms) || '—');
-    $('server-ping').className = answered ? pingTone(c.round_trip_ms) : '';
+    tone('server-ping', answered ? pingTone(c.round_trip_ms) : '');
     text('server-room-count', answered && !c.no_room_list ? c.rooms : '—');
     text('server-local', addressTag(server)); show('server-local', !!addressTag(server));
     show('server-status-box', !!server.status_url);
@@ -2109,7 +2118,7 @@
     const list = $('home-games'), limit = 3;
     const focus = list.contains(document.activeElement) ? document.activeElement.dataset.item : null;
     show('home-empty', !entries.length);
-    $('home-add-game').className = entries.length ? '' : 'primary';
+    tone('home-add-game', entries.length ? '' : 'primary');
     show('home-all-games', entries.length > limit);
     list.replaceChildren(...entries.slice(0, limit).map(game => {
       const row = node('button', undefined, 'home-game'), name = clean(game.name);
@@ -2392,7 +2401,7 @@
     text('game-pick-help', server ? 'Saved automatically for this game.' : 'Your selection will be saved for this game.');
     const status = check?.status, answers = status === 'reachable';
     text('game-status', !server ? 'Server removed. Your game settings are saved.' : checkWords(status));
-    $('game-status').className = server ? statusTone(status) : 'tone-alert';
+    tone('game-status', server ? statusTone(status) : 'tone-alert');
     const ping = answers && pingWord(check.round_trip_ms);
     text('game-age', check?.checked_at ? 'Checked ' + ageWords(check.checked_at, Date.now()) + (ping ? ' · ' + ping : '') : '');
     text('game-check-detail', server ? [checkWords(status), ...failureHints(check)].join(' ') : 'Server removed from your saved servers.');
@@ -2600,9 +2609,9 @@
     for (const b of document.querySelectorAll('[data-role]')) if (b.getAttribute('aria-pressed') !== String(b.dataset.role === mode)) b.setAttribute('aria-pressed', String(b.dataset.role === mode));
     text('workspace-badge', mode === 'both' ? 'Play and host' : mode === 'host' ? 'Host only' : 'Play only');
     text('overview-target', state.settings.server || 'No server selected');
-    text('overview-host-tag', hostWord(state.host.running)); $('overview-host-tag').className = state.host.running ? 'tag tone-good' : 'tag'; text('overview-host-address', state.host.address || state.settings.host_address || 'Not configured');
+    text('overview-host-tag', hostWord(state.host.running)); tone('overview-host-tag', state.host.running ? 'tag tone-good' : 'tag'); text('overview-host-address', state.host.address || state.settings.host_address || 'Not configured');
     text('overview-host-note', state.host.message || 'Start a server here to host a game for friends.'); text('host-message', state.host.message || 'No host is running.');
-    $('host-badge').className = state.host.running ? 'badge tone-good' : state.host.available ? 'badge' : 'badge tone-alert';
+    tone('host-badge', state.host.running ? 'badge tone-good' : state.host.available ? 'badge' : 'badge tone-alert');
     text('host-badge', state.host.running ? 'Running' : state.host.available ? 'Not running' : 'Unavailable'); text('host-address', state.host.address || state.settings.host_address || 'Not configured'); text('host-started', state.host.started_at ? stamp(state.host.started_at) : '—');
     const profile = state.profile;
     for (const e of document.querySelectorAll('[data-needs-profile]')) show(e, !profile);
