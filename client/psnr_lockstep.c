@@ -9,6 +9,13 @@
  * Acks. `remote_next` is the first frame of the peer that has not arrived (all below it have); it goes out as `ack`. The peer's
  * ack, `peer_ack`, says which local frames need no more resends. Each datagram carries local frames [peer_ack, local_next),
  * oldest first, so a lost datagram is repaired by the next one, and the resend timer repeats it when the game adds nothing.
+ * Rollback (the rb_ functions; docs/lockstep-kit.md#rollback). `base` is the first frame that is not confirmed: frames below it
+ * had both inputs and were played with them. The game plays frames [base, frame) with guesses where the peer's input was
+ * missing (`pring` keeps the input each frame was played with), at most `window` of them. `snaps` holds the snapshots after
+ * frames base - 1 to frame - 1 (base - 1 is where a rollback starts). A peer input that arrives for a played frame and differs
+ * from `pring` sets `rb_from`; the next frame_inputs loads the snapshot before it and replays up to `frame`. Then `base`
+ * moves to min(remote_next, frame), hashing the snapshots of hash frames on the way and freeing the ones no longer needed.
+ * The remote ring holds frames [base, base + RING), so nothing a replay needs is overwritten.
  */
 #ifndef _WIN32
 #  if !defined(_POSIX_C_SOURCE)
@@ -50,8 +57,15 @@
 #define DEFAULT_WAIT_TIMEOUT_MS 10000
 #define MAX_READS 64            /* datagrams read per poll */
 #define BYE_COPIES 3
+#define T_RB_INPUT 3
+#define RB_HEADER_LEN 18
+#define SNAPS (PSNR_LS_MAX_WINDOW + 2)   /* snapshots after frames base - 1 .. frame, at most window + 2 at once */
+#define LEAD_SAMPLES 16
+#define IDLE_SPACING 4                   /* frames between two idle hints */
+#define FRAME_BEFORE_0 0xFFFFFFFFu       /* the frame number of the snapshot taken before frame 0 */
 
 typedef struct { uint32_t frame; uint64_t hash; int valid, compared; } hslot;
+typedef struct { void* state; size_t size; uint32_t frame; int used; } snapslot;
 
 struct psnr_lockstep {
     psnr_pair* pair;
@@ -73,6 +87,22 @@ struct psnr_lockstep {
     uint8_t rhave[RING];
     uint8_t rx[RX_CAP];
     uint8_t tx[RX_CAP];
+    /* rollback mode only */
+    int rb, window;
+    int rb_init;             /* the snapshot before frame 0 is taken */
+    int played, predicted;   /* frame_inputs handed out the current frame's inputs; the peer's was a guess */
+    int state_error;         /* a snapshot failed: the session is over */
+    int rb_pending;          /* a played frame had a wrong guess: replay from rb_from */
+    uint32_t rb_from, base;
+    int peer_frame_known, peer_lead_q, idle_hint;
+    uint32_t peer_frame, last_idle;
+    int lead[LEAD_SAMPLES], lead_sum;
+    unsigned lead_n, lead_i;
+    uint32_t rollbacks, resimulated, predicted_frames, stalls;
+    int max_rollback, nsnaps;
+    snapslot snaps[SNAPS];
+    uint8_t pring[RING][PSNR_LS_MAX_INPUT];   /* the peer input each played frame was played with */
+    uint8_t rlast[PSNR_LS_MAX_INPUT];         /* the peer's newest known input: the guess */
 };
 
 static uint64_t now_ms(void)
@@ -106,7 +136,8 @@ int psnr_lockstep_delay_for_rtt(int rtt_ms)
 
 /* ---- core ------------------------------------------------------------------------------------------------------ */
 
-static void emit(psnr_lockstep* ls, int type, uint32_t frame, uint64_t local, uint64_t remote, int waited, int pair_error)
+static void emit_frames(psnr_lockstep* ls, int type, uint32_t frame, uint64_t local, uint64_t remote, int waited, int pair_error,
+                        int frames)
 {
     psnr_lockstep_event ev;
     if (!ls->cb.on_event) return;
@@ -117,7 +148,13 @@ static void emit(psnr_lockstep* ls, int type, uint32_t frame, uint64_t local, ui
     ev.remote_hash = remote;
     ev.waited_ms = waited;
     ev.pair_error = pair_error;
+    ev.frames = frames;
     ls->cb.on_event(ls->cb.user, &ev);
+}
+
+static void emit(psnr_lockstep* ls, int type, uint32_t frame, uint64_t local, uint64_t remote, int waited, int pair_error)
+{
+    emit_frames(ls, type, frame, local, remote, waited, pair_error, 0);
 }
 
 /* Sets the delay and the neutral frames below it (the rings start zeroed), and wants a first datagram out. */
@@ -282,6 +319,252 @@ static int core_parse(psnr_lockstep* ls, const uint8_t* d, size_t n)
     return 1;
 }
 
+/* ---- rollback core --------------------------------------------------------------------------------------------- */
+
+static void rb_release(psnr_lockstep* ls, snapslot* s)
+{
+    if (!s->used) return;
+    if (ls->cb.free_state) ls->cb.free_state(ls->cb.user, s->state);
+    s->used = 0;
+    s->state = NULL;
+    ls->nsnaps--;
+}
+
+/* Saves the game's state after `frame` in its slot, replacing (and freeing) an older snapshot there. 0 on failure. */
+static int rb_save(psnr_lockstep* ls, uint32_t frame)
+{
+    size_t size = 0;
+    void* state = ls->cb.save_state(ls->cb.user, frame, &size);
+    snapslot* s = &ls->snaps[(frame + 1u) % SNAPS];
+    if (!state) return 0;
+    rb_release(ls, s);
+    s->state = state;
+    s->size = size;
+    s->frame = frame;
+    s->used = 1;
+    ls->nsnaps++;
+    return 1;
+}
+
+static uint64_t rb_hash(const void* p, size_t n)
+{
+    const uint8_t* b = (const uint8_t*)p;
+    uint64_t h = 1469598103934665603ull;   /* 64-bit FNV-1a */
+    size_t i;
+    for (i = 0; i < n; i++) h = (h ^ b[i]) * 1099511628211ull;
+    return h;
+}
+
+/* Writes the two players' inputs of a frame: the local one from the ring, the peer's as given. */
+static void rb_inputs(const psnr_lockstep* ls, uint32_t f, const uint8_t* remote, void* p1, void* p2)
+{
+    size_t n = (size_t)ls->cfg.input_size;
+    const uint8_t* mine = ls->lring[f % RING];
+    memcpy(p1, ls->host ? mine : remote, n);
+    memcpy(p2, ls->host ? remote : mine, n);
+}
+
+/* The peer's input for frame f: the real one if it arrived, else the guess. Records what f is played with. */
+static const uint8_t* rb_remote(psnr_lockstep* ls, uint32_t f, int* known)
+{
+    unsigned slot = f % RING;
+    *known = ls->rhave[slot] != 0;
+    memcpy(ls->pring[slot], *known ? ls->rring[slot] : ls->rlast, (size_t)ls->cfg.input_size);
+    return ls->pring[slot];
+}
+
+/* Plays frames [rb_from, frame) again from the snapshot before rb_from. PSNR_LS_OK or PSNR_LS_E_STATE. */
+static int rb_replay(psnr_lockstep* ls)
+{
+    uint32_t g = ls->rb_from, f, n = ls->frame - g;
+    const snapslot* s = &ls->snaps[g % SNAPS];   /* the snapshot after g - 1 */
+    uint8_t p1[PSNR_LS_MAX_INPUT], p2[PSNR_LS_MAX_INPUT];
+    ls->rb_pending = 0;
+    if ((int32_t)(ls->frame - g) <= 0) return PSNR_LS_OK;   /* the current frame: not played yet */
+    if (!s->used || s->frame != g - 1u || n > (uint32_t)ls->window) return PSNR_LS_E_STATE;   /* cannot happen */
+    if (ls->cb.load_state(ls->cb.user, g - 1u, s->state, s->size) != 0) return PSNR_LS_E_STATE;
+    for (f = g; f != ls->frame; f++) {   /* at most window frames */
+        int known;
+        const uint8_t* remote = rb_remote(ls, f, &known);
+        rb_inputs(ls, f, remote, p1, p2);
+        ls->cb.advance_frame(ls->cb.user, f, p1, p2, !known);
+        if (!rb_save(ls, f)) return PSNR_LS_E_STATE;
+    }
+    ls->rollbacks++;
+    ls->resimulated += n;
+    if ((int)n > ls->max_rollback) ls->max_rollback = (int)n;
+    emit_frames(ls, PSNR_LS_EVENT_ROLLBACK, g, 0, 0, 0, 0, (int)n);
+    return PSNR_LS_OK;
+}
+
+/* Moves base up to min(remote_next, frame): hashes confirmed hash frames, frees the snapshots before the newest confirmed one. */
+static void rb_confirm(psnr_lockstep* ls)
+{
+    uint32_t nb = (int32_t)(ls->remote_next - ls->frame) < 0 ? ls->remote_next : ls->frame;
+    while (ls->base != nb) {   /* at most window + 1 frames */
+        uint32_t f = ls->base;
+        const snapslot* s = &ls->snaps[(f + 1u) % SNAPS];
+        if (is_hash_frame(ls, f) && s->used && s->frame == f) {
+            unsigned idx = hash_slot(ls, f);
+            hslot* l = &ls->lh[idx];
+            l->frame = f;
+            l->hash = rb_hash(s->state, s->size);
+            l->valid = 1;
+            l->compared = 0;
+            ls->need_send = 1;
+            compare_slot(ls, idx);
+        }
+        rb_release(ls, &ls->snaps[f % SNAPS]);   /* the snapshot after f - 1 */
+        ls->rhave[f % RING] = 0;
+        ls->base = f + 1u;
+    }
+}
+
+/* PSNR_LS_OK and the inputs of the current frame, PSNR_LS_WAITING if the window is full, PSNR_LS_E_ORDER or PSNR_LS_E_STATE. */
+static int rb_frame_inputs(psnr_lockstep* ls, void* p1, void* p2)
+{
+    uint32_t f = ls->frame;
+    const uint8_t* remote;
+    int known;
+    if ((int32_t)(ls->local_next - f) <= 0) return PSNR_LS_E_ORDER;
+    if (ls->state_error) return PSNR_LS_E_STATE;
+    if (!ls->rb_init) {
+        if (!rb_save(ls, FRAME_BEFORE_0)) { ls->state_error = 1; return PSNR_LS_E_STATE; }
+        ls->rb_init = 1;
+    }
+    if (ls->rb_pending && rb_replay(ls) != PSNR_LS_OK) { ls->state_error = 1; return PSNR_LS_E_STATE; }
+    rb_confirm(ls);
+    if ((uint32_t)(f - ls->base) >= (uint32_t)ls->window) return PSNR_LS_WAITING;
+    remote = rb_remote(ls, f, &known);
+    rb_inputs(ls, f, remote, p1, p2);
+    if (!known && !ls->played) ls->predicted_frames++;
+    ls->played = 1;
+    ls->predicted = !known;
+    return PSNR_LS_OK;
+}
+
+/* The smoothed lead (this side's frame minus the newest peer frame heard) in quarter frames. */
+static int rb_lead_q(const psnr_lockstep* ls)
+{
+    return ls->lead_n ? ls->lead_sum * 4 / (int)ls->lead_n : 0;
+}
+
+/* How far this side runs ahead of the peer, in quarter frames. */
+static int rb_advantage_q(const psnr_lockstep* ls)
+{
+    return ls->peer_frame_known ? (rb_lead_q(ls) - ls->peer_lead_q) / 2 : 0;
+}
+
+/* Returns 1 if the frame advanced. */
+static int rb_end_frame(psnr_lockstep* ls)
+{
+    if (!ls->played) return 0;
+    if (!rb_save(ls, ls->frame)) ls->state_error = 1;
+    ls->played = 0;
+    ls->frame++;
+    ls->waiting = 0;
+    ls->wait_event = 0;
+    if (ls->peer_frame_known) {
+        int32_t d = (int32_t)(ls->frame - ls->peer_frame);
+        if (d > 127) d = 127;
+        if (d < -127) d = -127;
+        if (ls->lead_n == LEAD_SAMPLES) ls->lead_sum -= ls->lead[ls->lead_i];
+        else ls->lead_n++;
+        ls->lead[ls->lead_i] = (int)d;
+        ls->lead_sum += (int)d;
+        ls->lead_i = (ls->lead_i + 1u) % LEAD_SAMPLES;
+    }
+    ls->idle_hint = 0;
+    if (rb_advantage_q(ls) >= 4 && ls->frame - ls->last_idle >= IDLE_SPACING) {
+        ls->idle_hint = 1;
+        ls->last_idle = ls->frame;
+    }
+    return 1;
+}
+
+static size_t rb_max_frames(const psnr_lockstep* ls)
+{
+    size_t room = MAX_PAYLOAD - RB_HEADER_LEN - HASH_PER_PACKET * HASH_LEN;
+    size_t n = room / (size_t)ls->cfg.input_size;
+    return n > PSNR_LS_MAX_FRAMES ? PSNR_LS_MAX_FRAMES : n;
+}
+
+/* Writes an RB_INPUT datagram: as core_build, with the current frame and the lead after the INPUT header. */
+static size_t rb_build(const psnr_lockstep* ls, uint8_t* out)
+{
+    size_t sz = (size_t)ls->cfg.input_size, count = (size_t)(ls->local_next - ls->peer_ack), i, off, nh = 0;
+    const hslot* best[HASH_PER_PACKET] = { NULL, NULL };
+    int lead = rb_lead_q(ls);
+    if (count > rb_max_frames(ls)) count = rb_max_frames(ls);
+    for (i = 0; i < HSLOTS; i++) {
+        const hslot* h = &ls->lh[i];
+        if (!h->valid) continue;
+        if (!best[0] || (int32_t)(h->frame - best[0]->frame) > 0) { best[1] = best[0]; best[0] = h; }
+        else if (!best[1] || (int32_t)(h->frame - best[1]->frame) > 0) best[1] = h;
+    }
+    for (i = 0; i < HASH_PER_PACKET; i++) if (best[i]) nh++;
+    out[0] = T_RB_INPUT;
+    out[1] = (uint8_t)count;
+    out[2] = (uint8_t)nh;
+    out[3] = (uint8_t)sz;
+    psnr_put32(out + 4, ls->peer_ack);
+    psnr_put32(out + 8, ls->remote_next);
+    psnr_put32(out + 12, ls->frame);
+    psnr_put16(out + 16, (uint16_t)(int16_t)lead);
+    off = RB_HEADER_LEN;
+    for (i = 0; i < count; i++, off += sz) memcpy(out + off, ls->lring[(ls->peer_ack + (uint32_t)i) % RING], sz);
+    for (i = 0; i < nh; i++, off += HASH_LEN) {
+        psnr_put32(out + off, best[i]->frame);
+        psnr_put64(out + off + 4, best[i]->hash);
+    }
+    return off;
+}
+
+/* Takes one datagram of the peer in rollback mode. Returns 1 for an RB_INPUT, 2 for a BYE, 3 for a delay-mode INPUT (the peer
+ * runs the other mode), 0 for anything else. */
+static int rb_parse(psnr_lockstep* ls, const uint8_t* d, size_t n)
+{
+    size_t sz = (size_t)ls->cfg.input_size, nf, nh, i, off;
+    uint32_t first, ack, sender, old_next = ls->remote_next;
+    int any = 0;
+    if (n < 1) return 0;
+    if (d[0] == T_BYE) return n == 1 ? 2 : 0;
+    if (d[0] == T_INPUT) return n >= HEADER_LEN ? 3 : 0;
+    if (d[0] != T_RB_INPUT || n < RB_HEADER_LEN) return 0;
+    nf = d[1];
+    nh = d[2];
+    if (d[3] != sz || nf > PSNR_LS_MAX_FRAMES || nh > HASH_PER_PACKET || n != RB_HEADER_LEN + nf * sz + nh * HASH_LEN) return 0;
+    first = psnr_get32(d + 4);
+    ack = psnr_get32(d + 8);
+    sender = psnr_get32(d + 12);
+    if ((uint32_t)(ack - ls->peer_ack) <= (uint32_t)(ls->local_next - ls->peer_ack)) ls->peer_ack = ack;
+    if (!ls->peer_frame_known || (int32_t)(sender - ls->peer_frame) >= 0) {   /* the newest datagram's lead */
+        ls->peer_frame = sender;
+        ls->peer_frame_known = 1;
+        ls->peer_lead_q = (int16_t)psnr_get16(d + 16);
+    }
+    off = RB_HEADER_LEN;
+    for (i = 0; i < nf; i++, off += sz) {
+        uint32_t f = first + (uint32_t)i;
+        unsigned slot = f % RING;
+        any = 1;
+        if ((uint32_t)(f - ls->base) >= RING || ls->rhave[slot]) continue;   /* confirmed already, known, or too far ahead */
+        memcpy(ls->rring[slot], d + off, sz);
+        ls->rhave[slot] = 1;
+        if ((int32_t)(f - ls->frame) < 0 || (f == ls->frame && ls->played)) {   /* played with a guess: was it right? */
+            if (memcmp(ls->rring[slot], ls->pring[slot], sz) != 0 && (!ls->rb_pending || (int32_t)(f - ls->rb_from) < 0)) {
+                ls->rb_from = f;
+                ls->rb_pending = 1;
+            }
+        }
+    }
+    while ((uint32_t)(ls->remote_next - ls->base) < RING && ls->rhave[ls->remote_next % RING]) ls->remote_next++;
+    if (ls->remote_next != old_next) memcpy(ls->rlast, ls->rring[(ls->remote_next - 1u) % RING], sz);
+    for (i = 0; i < nh; i++, off += HASH_LEN) remote_hash(ls, psnr_get32(d + off), psnr_get64(d + off + 4));
+    if (any) ls->need_send = 1;
+    return 1;
+}
+
 /* ---- I/O ------------------------------------------------------------------------------------------------------- */
 
 static void gone(psnr_lockstep* ls, int type, int pair_error)
@@ -297,7 +580,7 @@ static void send_input(psnr_lockstep* ls)
     size_t n;
     int r;
     if (ls->peer_gone) return;
-    n = core_build(ls, ls->tx);
+    n = ls->rb ? rb_build(ls, ls->tx) : core_build(ls, ls->tx);
     ls->t_send = now_ms();
     ls->need_send = 0;
     r = psnr_pair_send(ls->pair, ls->tx, n);
@@ -314,8 +597,15 @@ static void pump(psnr_lockstep* ls, int timeout_ms)
         int kind;
         if (n < 0) { gone(ls, PSNR_LS_EVENT_PEER_LEFT, psnr_pair_error(ls->pair)); return; }
         if (n == 0) break;
-        kind = core_parse(ls, ls->rx, (size_t)n);
+        kind = ls->rb ? rb_parse(ls, ls->rx, (size_t)n) : core_parse(ls, ls->rx, (size_t)n);
         if (kind == 2) { gone(ls, PSNR_LS_EVENT_PEER_LEFT, PSNR_PAIR_E_NONE); return; }
+        if (kind == 3) {   /* the peer runs delay mode: tell it goodbye now rather than let it time out */
+            static const uint8_t bye = T_BYE;
+            int i;
+            for (i = 0; i < BYE_COPIES; i++) psnr_pair_send(ls->pair, &bye, 1);
+            gone(ls, PSNR_LS_EVENT_PEER_LEFT, PSNR_PAIR_E_INCOMPATIBLE);
+            return;
+        }
         timeout_ms = 0;
         if (++reads >= MAX_READS) break;
     }
@@ -328,9 +618,9 @@ int psnr_lockstep_open(psnr_pair* pair, const psnr_lockstep_config* cfg, const p
     int delay;
     if (out) *out = NULL;
     if (!pair || !cfg || !out) return PSNR_LS_E_ARG;
-    if (cfg->mode == PSNR_LOCKSTEP_ROLLBACK) return PSNR_LS_E_UNSUPPORTED;
-    if (cfg->mode != PSNR_LOCKSTEP_DELAY || cfg->input_size < 1 || cfg->input_size > PSNR_LS_MAX_INPUT ||
+    if ((cfg->mode != PSNR_LOCKSTEP_DELAY && cfg->mode != PSNR_LOCKSTEP_ROLLBACK) || cfg->input_size < 1 || cfg->input_size > PSNR_LS_MAX_INPUT ||
         cfg->delay < 0 || cfg->delay > PSNR_LS_MAX_DELAY || cfg->hash_every < 0 || cfg->wait_timeout_ms < 0) return PSNR_LS_E_ARG;
+    if (cfg->mode == PSNR_LOCKSTEP_ROLLBACK && (!cb || !cb->save_state || !cb->load_state || !cb->advance_frame)) return PSNR_LS_E_ARG;
     if (psnr_pair_state(pair) != PSNR_PAIR_READY) return PSNR_LS_E_PAIR;
     ls = (psnr_lockstep*)calloc(1, sizeof(*ls));
     if (!ls) return PSNR_LS_E_MEMORY;
@@ -340,6 +630,8 @@ int psnr_lockstep_open(psnr_pair* pair, const psnr_lockstep_config* cfg, const p
     if (ls->cfg.wait_timeout_ms == 0) ls->cfg.wait_timeout_ms = DEFAULT_WAIT_TIMEOUT_MS;
     if (cb) ls->cb = *cb;
     ls->host = psnr_pair_is_host(pair) != 0;
+    ls->rb = cfg->mode == PSNR_LOCKSTEP_ROLLBACK;
+    ls->window = PSNR_LS_DEFAULT_WINDOW;
     delay = cfg->delay;
     if (delay == 0) {
         /* Wait for the first round trip, taking in what the peer sends meanwhile (frames wait in the ring). */
@@ -347,6 +639,7 @@ int psnr_lockstep_open(psnr_pair* pair, const psnr_lockstep_config* cfg, const p
         while (psnr_pair_rtt_ms(pair) < 0 && now_ms() < end && !ls->peer_gone) pump(ls, SLICE_MS);
         if (ls->peer_gone) { free(ls); return PSNR_LS_E_PAIR; }
         delay = psnr_lockstep_delay_for_rtt(psnr_pair_rtt_ms(pair));
+        if (ls->rb) delay--;   /* rollback covers the rest */
     }
     core_begin(ls, delay);
     send_input(ls);
@@ -369,10 +662,58 @@ int psnr_lockstep_add_local_input(psnr_lockstep* ls, const void* input)
     return r;
 }
 
+/* frame_inputs in rollback mode: the same waiting and timeouts as delay mode, but it waits only when the window is full. */
+static int rb_frame_inputs_io(psnr_lockstep* ls, void* out_p1, void* out_p2, int timeout_ms)
+{
+    uint64_t end = now_ms() + (timeout_ms > 0 ? (uint64_t)timeout_ms : 0);
+    pump(ls, 0);
+    for (;;) {
+        uint64_t t;
+        int r, waited, slice;
+        /* once the peer is gone, only frames whose input arrived still play */
+        if (ls->peer_gone && (int32_t)(ls->frame - ls->remote_next) >= 0 && (int32_t)(ls->local_next - ls->frame) > 0)
+            return PSNR_LS_E_PEER_GONE;
+        r = rb_frame_inputs(ls, out_p1, out_p2);
+        if (r == PSNR_LS_OK) {
+            if (ls->waiting) emit(ls, PSNR_LS_EVENT_RESUMED, ls->frame, 0, 0, (int)(now_ms() - ls->t_wait), 0);
+            ls->waiting = 0;
+            ls->wait_event = 0;
+            return PSNR_LS_OK;
+        }
+        if (r < 0) return r;
+        if (ls->peer_gone) return PSNR_LS_E_PEER_GONE;
+        t = now_ms();
+        if (!ls->waiting) {
+            ls->waiting = 1;
+            ls->wait_event = 0;
+            ls->t_wait = t;
+            ls->stalls++;
+            emit_frames(ls, PSNR_LS_EVENT_STALLED, ls->frame, 0, 0, 0, 0, (int)(ls->frame - ls->base));
+        }
+        waited = (int)(t - ls->t_wait);
+        if (waited >= WAITING_EVENT_MS && !ls->wait_event) {
+            ls->wait_event = 1;
+            emit(ls, PSNR_LS_EVENT_WAITING, ls->frame, 0, 0, waited, 0);
+        }
+        if (waited >= ls->cfg.wait_timeout_ms) {
+            emit(ls, PSNR_LS_EVENT_PEER_TIMEOUT, ls->frame, 0, 0, waited, 0);
+            ls->peer_gone = 1;
+            ls->left_sent = 1;
+            return PSNR_LS_E_PEER_GONE;
+        }
+        if (t >= end) return PSNR_LS_WAITING;
+        slice = (int)(end - t);
+        if (slice > SLICE_MS) slice = SLICE_MS;
+        if (slice > ls->cfg.wait_timeout_ms - waited) slice = ls->cfg.wait_timeout_ms - waited;
+        pump(ls, slice);
+    }
+}
+
 int psnr_lockstep_frame_inputs(psnr_lockstep* ls, void* out_p1, void* out_p2, int timeout_ms)
 {
     uint64_t end;
     if (!ls || !out_p1 || !out_p2) return PSNR_LS_E_ARG;
+    if (ls->rb) return rb_frame_inputs_io(ls, out_p1, out_p2, timeout_ms);
     end = now_ms() + (timeout_ms > 0 ? (uint64_t)timeout_ms : 0);
     pump(ls, 0);
     for (;;) {
@@ -416,12 +757,14 @@ int psnr_lockstep_service(psnr_lockstep* ls, int timeout_ms)
 
 int psnr_lockstep_wants_hash(const psnr_lockstep* ls)
 {
-    return ls && is_hash_frame(ls, ls->frame);
+    return ls && !ls->rb && is_hash_frame(ls, ls->frame);
 }
 
 void psnr_lockstep_end_frame(psnr_lockstep* ls, uint64_t state_hash)
 {
-    if (ls) core_end_frame(ls, state_hash);
+    if (!ls) return;
+    if (ls->rb) rb_end_frame(ls);
+    else core_end_frame(ls, state_hash);
 }
 
 uint32_t psnr_lockstep_frame(const psnr_lockstep* ls) { return ls ? ls->frame : 0; }
@@ -442,6 +785,36 @@ int psnr_lockstep_status(const psnr_lockstep* ls, psnr_lockstep_status_t* out)
     return PSNR_LS_OK;
 }
 
+int psnr_lockstep_set_window(psnr_lockstep* ls, int frames)
+{
+    if (!ls || !ls->rb || frames < 1 || frames > PSNR_LS_MAX_WINDOW) return PSNR_LS_E_ARG;
+    ls->window = frames;
+    return PSNR_LS_OK;
+}
+
+int psnr_lockstep_predicted(const psnr_lockstep* ls)
+{
+    return ls && ls->rb && ls->predicted;
+}
+
+int psnr_lockstep_rollback_stats(const psnr_lockstep* ls, psnr_lockstep_rollback_stats_t* out)
+{
+    if (!ls || !out || !ls->rb) return PSNR_LS_E_ARG;
+    memset(out, 0, sizeof(*out));
+    out->confirmed_frame = ls->base;
+    out->frames_ahead = (int)(ls->frame - ls->base);
+    out->window = ls->window;
+    out->frame_advantage = rb_advantage_q(ls) / 4;
+    out->idle_hint = ls->idle_hint;
+    out->rollbacks = ls->rollbacks;
+    out->frames_resimulated = ls->resimulated;
+    out->max_rollback = ls->max_rollback;
+    out->predicted_frames = ls->predicted_frames;
+    out->stalls = ls->stalls;
+    out->snapshots = ls->nsnaps;
+    return PSNR_LS_OK;
+}
+
 void psnr_lockstep_close(psnr_lockstep* ls)
 {
     int i;
@@ -450,5 +823,6 @@ void psnr_lockstep_close(psnr_lockstep* ls)
         static const uint8_t bye = T_BYE;
         for (i = 0; i < BYE_COPIES; i++) psnr_pair_send(ls->pair, &bye, 1);
     }
+    for (i = 0; i < SNAPS; i++) rb_release(ls, &ls->snaps[i]);
     free(ls);
 }
