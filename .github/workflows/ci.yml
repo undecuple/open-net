@@ -1,9 +1,9 @@
-# Check pull requests to nightly and main, and pushes to main. It checks formatting, vet, the Go tests with the race detector (on Linux this includes the C client
-# against the server), known vulnerabilities in the Go modules, standard library and Rust lockfile, secrets in the full history,
-# the NAT lab in Docker, that docs/features.md matches docs/features.tsv, that the README art in docs/img/ matches a
-# fresh render, and that site/ matches what tools/site.py builds and its script tests pass. The desktop app module in app/
-# has its own job. It does not check Windows beyond the tests. The C client is run only on Linux; on Windows it is
-# compiled and linked with MSVC and not run.
+# Checks pull requests to main and nightly, and pushes to main: formatting, vet, the Go tests with the race detector (on
+# Linux this includes the C client against the server), known vulnerabilities in the Go modules, the standard library
+# and the Rust lockfile, secrets in the full history, the NAT lab in Docker, that docs/features.md matches
+# docs/features.tsv, that the README art in docs/img/ matches a fresh render, and that site/ matches what tools/site.py
+# builds and its script tests pass. The desktop app module in app/ has its own job. It does not check Windows beyond the
+# tests. The C client is run only on Linux; on Windows it is compiled and linked with MSVC and not run.
 name: CI
 on:
   push:
@@ -33,10 +33,11 @@ jobs:
         run: test -z "$(gofmt -l server)"
       - name: vet
         run: go vet ./...
-      # On Linux this also builds client/test_psnr.c and runs it against the
-      # server (TestCClient); it skips where no C compiler is on PATH. The release script tests skip when sh, awk or diff
-      # is missing, so they are required too: a skip on this runner would mean they no longer protect the release.
-      # The sign-in pass vectors, the C client's sign-in and call tests and the connect-mode gate tests are required for the same reason.
+      # On Linux this also builds the C client's test programs and runs them against the server (TestCClient and the
+      # other TestCClient* tests); they skip where no C compiler is on PATH, so the ones listed with --require must run
+      # here: a skip on this runner would mean they no longer protect anything. The release script tests (skipped
+      # without sh, awk or diff), the sign-in pass vectors, the Python client's sign-in test and the connect-mode gate
+      # tests are required for the same reason.
       # -race needs cgo, which the Windows runner has no C compiler for.
       - name: test
         if: runner.os == 'Linux'
