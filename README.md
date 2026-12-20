@@ -433,9 +433,8 @@ The [feature list](docs/features.md) tracks current evidence separately.
 open-net began as a fork of [psnr](https://github.com/sp00nznet/psnr) by sp00nz, who wrote the original server, the C client and the
 protocol. Upstream's MIT licence and copyright line stay in [LICENSE-MIT](LICENSE-MIT), and [NOTICE.md](NOTICE.md) credits the upstream work.
 open-net adds hardened CI and fuzz targets, invite-only rooms, limits, logging, reverse proxy support, a UDP source check, container
-files and release tooling. The [features list](docs/features.md) and [CHANGELOG.md](CHANGELOG.md) have the details. v0.5.0
-added a lobby view with game names, counts of members whose UDP probes succeeded and player-reported latency. It also added `-relay-force` for testing
-the relay from one network, LAN discovery (`-discover`), the server half of opt-in peer keys, and archives of the desktop app.
+files, release tooling, the desktop app, the session kits and the development server. The [features list](docs/features.md)
+and [CHANGELOG.md](CHANGELOG.md) have the details.
 
 ### More
 
