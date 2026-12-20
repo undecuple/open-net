@@ -1,0 +1,15 @@
+; SPDX-License-Identifier: MIT (see LICENSE)
+; The demo project of the open-net GDExtension: a lobby scene (OpenNetClient) and a game-traffic scene (OpenNetRoom).
+; Build the addon first (scons in client/godot copies it into addons/), start `open-net dev`, then open or run this.
+config_version=5
+
+[application]
+
+config/name="open-net demo"
+run/main_scene="res://lobby.tscn"
+config/features=PackedStringArray("4.3")
+
+[display]
+
+window/size/viewport_width=1000
+window/size/viewport_height=620
