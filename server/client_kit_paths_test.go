@@ -11,10 +11,9 @@ import (
 	"time"
 )
 
-// kitPathsPending skips TestCClientPairPaths and TestCClientRoomPaths until the kits move a link to the relay when its direct
-// path goes silent, and back when a round trip proves it again. The tests come first; the change that makes them pass removes
-// this.
-const kitPathsPending = true
+// roomPathsPending skips TestCClientRoomPaths until the room kit moves a link to the relay when its direct path goes silent,
+// and back when a round trip proves it again, as the pair kit does. The change that makes it pass removes this.
+const roomPathsPending = true
 
 // runKitPaths builds one of the kit path tests with the drop shim of client/test_path_shim.h (the GNU linker's --wrap of
 // sendto and recvfrom) and runs it against this in-process server with its relay on. It returns the output.
@@ -66,9 +65,6 @@ func runKitPaths(t *testing.T, test string, kit []string, limit time.Duration) s
 // lost, the guest's arrive) must never be reported or used by either side. Two lockstep kits whose direct path is cut for good
 // at frame 150 must resume play over the relay and reach frame 600 with identical inputs and no PEER_TIMEOUT.
 func TestCClientPairPaths(t *testing.T) {
-	if kitPathsPending {
-		t.Skip("expected to fail until the pair kit falls back from a silent direct path (tests first)")
-	}
 	out := runKitPaths(t, "test_pair_paths", []string{"psnr", "psnr_peer", "psnr_pair", "psnr_lockstep"}, 150*time.Second)
 	for _, want := range []string{
 		"both ways: relay after ",
@@ -90,7 +86,7 @@ func TestCClientPairPaths(t *testing.T) {
 // the joiners' own link stays direct, datagrams must keep flowing on all six, and the host's links must be back on direct
 // within 3 s of the path opening. A member whose direct sends are lost from the start must never report direct on its links.
 func TestCClientRoomPaths(t *testing.T) {
-	if kitPathsPending {
+	if roomPathsPending {
 		t.Skip("expected to fail until the room kit falls back from a silent direct path (tests first)")
 	}
 	out := runKitPaths(t, "test_room_paths", []string{"psnr", "psnr_peer", "psnr_room"}, 150*time.Second)

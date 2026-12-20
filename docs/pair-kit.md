@@ -107,7 +107,7 @@ caller's time ran out first.
 
 | Mode (`cfg.relay`, `PSNR_PAIR_RELAY=`) | Use it when |
 |---|---|
-| `PSNR_PAIR_RELAY_FALLBACK` (`fallback`, the default) | Almost always. Punch directly; if nothing came back after `fallback_ms` (6 s) also send hellos through the relay. Whichever path first carries the peer's hello wins, and a direct path that opens later replaces a relay one. |
+| `PSNR_PAIR_RELAY_FALLBACK` (`fallback`, the default) | Almost always. Punch directly; if nothing came back after `fallback_ms` (6 s) also send hellos through the relay. Once READY the pair moves to the relay when direct goes silent and back when direct answers again (see below). |
 | `PSNR_PAIR_RELAY_ONLY` (`only`) | Use it to test the relay or when direct UDP fails. The server must offer relay service or the pair fails with `PSNR_PAIR_E_NO_RELAY`. |
 | `PSNR_PAIR_DIRECT_ONLY` (`direct`) | The game must not cost the server's bandwidth. After `fallback_ms` without a hello the pair fails with `E_PUNCH`; raise `fallback_ms` for slow NATs. |
 
@@ -116,9 +116,21 @@ select relay only. Explain this before they join. A relay indicator describes th
 See [protocol limits](protocol.md#147-what-is-not-protected).
 
 Relayed traffic costs the host of the server bandwidth ([Protocol](api.md), "What the relay carries"), and adds the path to the
-server and back. `psnr_pair_path` tells the game which path it is on (`PSNR_PAIR_PATH_DIRECT` or `_RELAY`) so it can show it.
-The two players can end up on different paths when direct reaches only one way: each sends on the path it heard the other on,
-and always accepts both.
+server and back. `psnr_pair_path` tells the game which path it sends on (`PSNR_PAIR_PATH_DIRECT` or `_RELAY`) so it can show
+it. In fallback mode with a relay it can change at any time while READY:
+
+- The pair becomes READY on direct only if both directions are known to work: the peer's hello came directly, and no hello of
+  ours went through the relay, so its acknowledgement can only be for one sent directly. Otherwise it starts on the relay.
+- On direct, it moves to the relay after 3.5 s without a round trip on the direct path, that is, without a pong over direct to
+  one of its own pings sent direct (three ping intervals and half a second for the round trip). Datagrams from the peer that
+  arrive directly are not enough: they prove only one direction.
+- On the relay, it sends a hello and a ping directly once a second. The first pong that comes back directly moves it to
+  direct. A direct path that works one way only is never used.
+
+Each side decides for itself and accepts datagrams on both paths at all times, so the two sides may change a moment apart
+without losing any. A lockstep game waits for the change and then plays on. `psnr_pair_recv` and `psnr_pair_send` do this
+work; nothing is allocated for it. Poll `psnr_pair_path` to show the change. `TestCClientPairPaths` checks it, with the direct
+path cut both ways and one way.
 
 ## The compat key
 

@@ -79,6 +79,13 @@ All notable changes to this project are documented here. The format follows
 - Docs: protocol.md says CAPS bits 11 and up are reserved (it said 10, which is assigned), says the PEER_KEY order at a join is tested, lists the Go client's handling of bytes after a reply, points to the xlive listener's own protocol page, and lists two more tests in section 15. Tests: `TestProtocolLayouts` reads every reply and push of section 4 from a running server and compares the fixed sizes with the tables; `TestProtocolEdgeAnswers` pins small answers section 15.3 listed as untested.
 - **Fixed (C client): a hello's name array.** The pair kit copied the whole name array of a peer's hello, including bytes after
   the name's end that came from the stack; the hello parser now clears the array first. It read nothing outside a buffer.
+- **Fixed (C client): the pair kit stalled when its direct path stopped after READY.** It kept sending on direct with no
+  check, so both players waited and a lockstep game ended with `PEER_TIMEOUT`. It also took any datagram that arrived directly
+  as proof that direct worked, so a side whose own direct datagrams were lost kept sending into that path. Now a pair uses direct
+  only while its own pings get answers over it. After 3.5 s without one it moves to the relay (in fallback mode with a relay),
+  probes direct once a second, and returns on the first answer. `psnr_pair_path` reports each change. No wire or API change.
+  See [Relay modes](docs/pair-kit.md#relay-modes); `TestCClientPairPaths` cuts the direct path both ways, one way, and under
+  lockstep play.
 - Server: `open-net netem`, a bad-network UDP proxy for local testing. It holds datagrams back (`-delay`, `-jitter`) and drops
   a share of them (`-loss`) in both directions, from a seeded generator (`-seed`) so a run repeats, and passes TCP on the same
   port through unchanged so a game can use it as its server address in front of `open-net dev`. Loopback only unless `-lan`;
