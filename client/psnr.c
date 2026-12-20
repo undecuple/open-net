@@ -1201,9 +1201,9 @@ int psnr_stream_offer_parse(const psnr_msg* m, psnr_stream_offer* out)
 }
 
 int psnr_send_invite(psnr_client* c, const char* to, uint64_t room_id,
-                    const void* subject, uint16_t subject_len,
-                    const void* body, uint16_t body_len,
-                    const void* data, uint16_t data_len, int timeout_ms)
+                     const void* subject, uint16_t subject_len,
+                     const void* body, uint16_t body_len,
+                     const void* data, uint16_t data_len, int timeout_ms)
 {
     uint8_t* msg;
     size_t n, at, to_len;
@@ -1314,6 +1314,7 @@ int psnr_users_room_parse(const psnr_msg* m, psnr_cursor* c)
     c->left = m->len;
     return 1;
 }
+
 int psnr_user_room_next(psnr_cursor* c, psnr_user_room* out)
 {
     if (c->count == 0 || c->left < 26 || c->p[16] > 1) return 0;
@@ -1324,6 +1325,7 @@ int psnr_user_room_next(psnr_cursor* c, psnr_user_room* out)
     c->p += 26; c->left -= 26; c->count--;
     return 1;
 }
+
 int psnr_user_next(psnr_cursor* c, psnr_user* out)
 {
     if (c->count == 0 || c->left < 18 || c->p[16] > 1) return 0;
