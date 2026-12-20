@@ -661,8 +661,10 @@ class DocsPageTest(unittest.TestCase):
         page = self.f.read(sitegen.OUT_DOCS).decode()
         catalog = json.loads(self.f.read(sitegen.OUT_DOCS_JSON))
         self.assertEqual(self.f.read(sitegen.OUT_DOCS_JS), (HERE / "docs_index.js").read_bytes())
-        embedded = re.search(r'<script id="catalog" type="application/json">(.*?)</script>', page, re.S)[1]
-        self.assertEqual(json.loads(embedded), catalog)
+        # The catalog is published once, as catalog.json, which search.js loads; the page lists the guides for readers without script.
+        self.assertNotIn('id="catalog"', page)
+        self.assertLess(len(page), 64 * 1024)
+        self.assertIn('<li><a href="https://github.com/undecuple/open-net/blob/main/docs/guide.md">A guide</a>', page)
         kinds = {r["kind"] for r in catalog["records"]}
         self.assertEqual(kinds, {"api", "guide", "feature"})
         heading = [r for r in catalog["records"] if r.get("heading") == "Rooms and codes"]
@@ -673,7 +675,7 @@ class DocsPageTest(unittest.TestCase):
         code, _, err = self.f.run("--check")
         self.assertEqual(code, 1)
         self.assertIn(f"{sitegen.OUT_DOCS_JSON} is not what the sources generate", err)
-        self.assertIn(f"{sitegen.OUT_DOCS} is not what the sources generate", err)
+        self.assertNotIn(sitegen.OUT_DOCS + " ", err)  # the page holds no line numbers, only the guide list
         self.assertEqual(self.f.run()[0], 0)
         self.assertEqual(self.f.run("--check")[0], 0)
         (self.f.root / sitegen.OUT_DOCS_JS).unlink()
@@ -729,8 +731,7 @@ class DocsPageTest(unittest.TestCase):
         self.assertNotIn("&#x27;unsafe", page)
         self.assertNotIn("giscus", page)
         self.assertEqual(re.findall(r"<script\b[^>]*>", page),
-                         ['<script src="search.js" defer>', '<script src="../nav.js" defer>',
-                          '<script id="catalog" type="application/json">'])
+                         ['<script src="search.js" defer>', '<script src="../nav.js" defer>'])
         self.assertIsNone(re.search(r"\sstyle=|<style|\son[a-z]+=", page))
         self.assertEqual(page.count("<h1"), 1)
         self.assertEqual(page.count('<nav class="pagenav"'), 2)
@@ -738,10 +739,16 @@ class DocsPageTest(unittest.TestCase):
 
     def test_links_are_relative_or_to_the_public_repository(self):
         page = self.f.read(sitegen.OUT_DOCS).decode()
+        catalog = json.loads(self.f.read(sitegen.OUT_DOCS_JSON))
+        guides = 0
         for attr, url in re.findall(r'\s(href|src)="([^"]*)"', page):
+            if url.startswith(catalog["source_base"] + "/docs/"):  # the guide list for readers without script
+                guides += 1
+                self.assertTrue((self.f.root / url.removeprefix(catalog["source_base"] + "/")).is_file(), url)
+                continue
             self.assertFalse(re.match(r"[a-z][a-z0-9+.-]*:|//", url, re.I), url)
             self.assertTrue((self.f.root / "site/docs" / url.split("#")[0]).exists() or url.startswith("#"), url)
-        catalog = json.loads(self.f.read(sitegen.OUT_DOCS_JSON))
+        self.assertEqual(guides, len([r for r in catalog["records"] if r["kind"] == "guide" and "sections" in r]))
         self.assertEqual(catalog["source_base"], features.REPO_URL + "/blob/main")
         self.assertEqual(features.REPO_URL, "https://github.com/undecuple/open-net")
 
@@ -769,16 +776,25 @@ class DocsPageTest(unittest.TestCase):
 
     def test_real_page_script_is_safe(self):
         js = (ROOT / sitegen.OUT_DOCS_JS).read_text(encoding="utf-8")
-        for bad in ("innerHTML", "outerHTML", "insertAdjacentHTML", "eval(", "new Function", "document.write", "fetch(",
-                    "XMLHttpRequest", "localStorage", "sessionStorage", "document.cookie", "sendBeacon", ".style."):
+        for bad in ("innerHTML", "outerHTML", "insertAdjacentHTML", "eval(", "new Function", "document.write",
+                    "XMLHttpRequest", "localStorage", "sessionStorage", "document.cookie", "sendBeacon", ".style.", "import("):
             self.assertNotIn(bad, js, bad)
+        # The one request: the catalog beside the page, on the same origin.
+        self.assertEqual(re.findall(r"\bfetch\([^)]*\)", js), ["fetch('catalog.json', {credentials: 'same-origin'})"])
+
+    def test_feature_tags_match_the_main_page(self):
+        js = (ROOT / sitegen.OUT_DOCS_JS).read_text(encoding="utf-8")
+        table = re.search(r"const STATUS_TAG = \{(.*?)\};", js, re.S)[1]
+        self.assertEqual(dict(re.findall(r"'?([a-z-]+)'?: '([a-z]+)'", table)), sitegen.TAG_CLASS)
+        self.assertEqual(set(sitegen.TAG_CLASS), set(features.STATUS))
 
     def test_stylesheet_has_the_search_rules(self):
         css = (ROOT / "site/style.css").read_text(encoding="utf-8")
-        for sel in (".dsearch input, .dsearch select {", ".dsearch .filters button {", '.dsearch .filters button[aria-pressed="true"] {',
-                    ".dsearch #results li {"):
+        for sel in (".dsearch input {", ".dsearch button {", '.dsearch .filters button[aria-pressed="true"] {',
+                    ".dsearch #results li {", ".dsearch #results mark {", ".dsearch select {", ".dsearch .more {", ".dsearch .nothing {",
+                    ".dsearch button:focus-visible {", ".dsearch select:focus-visible {", ".dsearch input:focus-visible {"):
             self.assertIn(sel, css)
-        button = css.split(".dsearch .filters button {", 1)[1].split("}", 1)[0]
+        button = css.split(".dsearch button {", 1)[1].split("}", 1)[0]
         self.assertIn("border: 1px solid var(--line)", button)
 
 

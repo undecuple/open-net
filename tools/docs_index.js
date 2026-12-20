@@ -7,7 +7,7 @@
   'use strict';
 
   const PAGE = 50;   // results drawn at a time; "Show more" adds the next ones, so a keystroke never draws a thousand
-  const DELAY = 80;  // milliseconds of quiet after a keystroke before the search runs
+  const DELAY = 50;  // milliseconds of quiet after a keystroke before the search runs
   // A guide first, then a feature, then an API name, when the words match equally well; a draft after a released file.
   const KIND_WEIGHT = {guide: 1, feature: 0.95, api: 0.9, proposal: 0.8};
   // The class of each status on the site's feature tags (TAG_CLASS in tools/site.py; tools/test_site.py keeps them equal).
@@ -149,10 +149,15 @@
     return row.sections === undefined ? 'Section' : 'Guide';
   }
 
+  // The line or heading of a row, after its path; a whole guide is the file itself.
+  function where(row, line) {
+    return row.line ? line + row.line : row.anchor && row.sections === undefined ? '#' + row.anchor : '';
+  }
+
   function sourceUrl(row) {
     if (!catalog.source_base || row.kind === 'proposal') return '';
     const path = row.path.split('/').map(encodeURIComponent).join('/');
-    return catalog.source_base + '/' + path + (row.line ? '#L' + row.line : row.anchor ? '#' + row.anchor : '');
+    return catalog.source_base + '/' + path + where(row, '#L');
   }
 
   function summary(row) {
@@ -186,8 +191,7 @@
     heading.append(element('span', label(row), 'kind'), ' ', name);
     item.append(heading, summary(row));
     if (row.kind === 'feature') item.append(element('p', 'Evidence: ' + (row.evidence || 'none listed'), 'ev'));
-    const place = row.path + (row.line ? ':' + row.line : row.anchor ? '#' + row.anchor : '');
-    item.append(element('p', place, 'source'));
+    item.append(element('p', row.path + where(row, ':'), 'source'));
     return item;
   }
 
@@ -202,7 +206,7 @@
     list.append(...found.rows.slice(start, start + PAGE).map(row => result(row, found.terms)));
     const left = found.rows.length - list.children.length;
     more.hidden = left <= 0;
-    more.textContent = 'Show ' + Math.min(left, PAGE) + ' more (' + left + ' left)';
+    more.textContent = left > PAGE ? 'Show ' + PAGE + ' more (' + left + ' left)' : 'Show the last ' + left;
     if (focus && links[before]) links[before].focus();
   }
 
@@ -225,7 +229,8 @@
     timer = null;
     if (!catalog) return;
     found = search(entries, query.value, filter, topic ? topic.value : '');
-    for (const [button, tally] of tallies) tally.textContent = String(found.counts[button.value] || 0);
+    // The number of matches of each kind, once there is something to match.
+    for (const [button, tally] of tallies) tally.textContent = found.terms.length ? String(found.counts[button.value] || 0) : '';
     links = [];
     list.replaceChildren();
     showMore(false);

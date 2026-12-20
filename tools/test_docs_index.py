@@ -56,6 +56,23 @@ class DocsIndexTest(unittest.TestCase):
         private_index = list(index.documents(self.tmp, [], {"docs/one.md"}))
         self.assertFalse(any("topic" in r for r in private_index))
 
+    def test_search_markup_embeds_the_catalog_only_when_asked_and_lists_guides_without_script(self):
+        records = [dict(kind="guide", path="docs/a b.md", title="A <b> & c", heading="A <b> & c", anchor="a-b--c", sections=1),
+                   dict(kind="guide", path="docs/a b.md", title="A <b> & c", heading="Part", anchor="part"),
+                   dict(kind="api", symbol="define", name="PSNR_X", path="client/psnr.h", line=3, signature="</script>")]
+        text = index.serialize(dict(schema_version=1, revision="r", source_base="https://example.org/p/blob/main",
+                                    records=records))
+        local = index.search_html(text)
+        self.assertEqual(local.count('<script id="catalog" type="application/json">'), 1)
+        self.assertNotIn("</script>\"", local)  # the closing tag inside the data is escaped
+        site = index.search_html(text, embed=False)
+        self.assertNotIn("<script", site)
+        guides = site.split("<noscript>", 1)[1].split("</noscript>", 1)[0]
+        self.assertEqual(guides.count("<li>"), 1)  # one entry per guide, not per section
+        self.assertIn('<a href="https://example.org/p/blob/main/docs/a%20b.md">A &lt;b&gt; &amp; c</a>', guides)
+        for needed in ('id="query"', 'id="count" role="status"', 'id="results"', 'id="more"', 'id="nothing"', 'id="widen"'):
+            self.assertIn(needed, site)
+
     def test_xml_config(self):
         config = (ROOT / "docs/Doxyfile.xml").read_text(encoding="utf-8")
         settings = dict(re.findall(r"^(@?\w+)\s*=\s*(.+)$", config, re.M))

@@ -253,6 +253,12 @@ body { padding-bottom: 72px; }
 }
 .totop:hover { background: var(--strong); color: var(--page); }
 .totop:focus-visible { outline: 2px solid var(--strong); outline-offset: 2px; }
+/* At the top of the page the link has nowhere to go, and on a phone it would cover the first lines (the docs search box). Where the
+   browser can tie an animation to scrolling, it appears after the first 120px; elsewhere it is always shown. */
+@supports (animation-timeline: scroll()) {
+  @keyframes totop-in { from { visibility: hidden; opacity: 0; } to { visibility: visible; opacity: 1; } }
+  .totop { animation: totop-in linear both; animation-timeline: scroll(root); animation-range: 0 120px; }
+}
 
 /* ---- The terminal interface (site/terminal.js adds .tui-on to the root and builds #tui) ---------------------------------- */
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -476,7 +482,7 @@ html.tui-on:not(.plain) body { padding-bottom: 16px; }
 .dsearch small { color: var(--muted); font-size: 1em; }
 .dsearch kbd { font: inherit; color: var(--c-key); background: var(--raised); border: 1px solid var(--line); padding: 0 0.5ch; }
 /* Keyboard hints mean nothing on a touch screen. */
-@media (hover: none) { .dsearch .keys { display: none; } }
+@media (hover: none) and (pointer: coarse) { .dsearch .keys { display: none; } }
 .dsearch input { font: inherit; width: 100%; margin: 0.4em 0 0.75em; padding: 0.4em 1ch; color: var(--strong); background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--aqua); }
 .dsearch input::placeholder { color: var(--muted); opacity: 1; }
 .dsearch input:focus-visible { outline: 2px solid var(--strong); outline-offset: 2px; }
