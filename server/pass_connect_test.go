@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/ed25519"
 	crand "crypto/rand"
@@ -1238,4 +1239,100 @@ func TestConnectFlags(t *testing.T) {
 	t.Run("not a number", func(t *testing.T) {
 		refuse(t, []string{"OPEN_NET_PASS_MAX_UNAUTH_CONNS=many"}, base, "PASS_MAX_UNAUTH_CONNS")
 	})
+}
+
+// authHeldListener hands out connections whose Close waits for release, so a test can see what the server does between
+// deciding to close a connection and the close taking effect.
+type authHeldListener struct {
+	net.Listener
+	release chan struct{}
+}
+
+func (l authHeldListener) Accept() (net.Conn, error) {
+	c, err := l.Listener.Accept()
+	if err != nil {
+		return nil, err
+	}
+	return authHeldConn{c, l.release}, nil
+}
+
+type authHeldConn struct {
+	net.Conn
+	release chan struct{}
+}
+
+func (c authHeldConn) Close() error {
+	<-c.release
+	return c.Conn.Close()
+}
+
+// The third refused AUTH is the last request the connection gets an answer to. Requests already sent behind it (here a
+// valid pass, a GET_CAPS and a HEARTBEAT in the same write as the third bad pass) are read before the close lands; the
+// server's Close is held back here, so that they are certainly read. None of them is answered, the valid pass does not sign
+// the connection in, and the connection is closed once the close goes through.
+func TestConnectNothingAnsweredAfterTheThirdRefusedPass(t *testing.T) {
+	p := newPassTool(t)
+	s := NewServer(10, false)
+	s.relay = true
+	s.pass.Store(p.cfg)
+	s.requireConnectPass = true
+	s.maxUnauth, s.maxUnauthPerAddr = 0, 0
+	ln, pc, err := listenTestTCPUDP(randomTestPort, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	release := make(chan struct{})
+	var once sync.Once
+	let := func() { once.Do(func() { close(release) }) }
+	t.Cleanup(func() { let(); ln.Close(); pc.Close() })
+	go s.Serve(authHeldListener{ln, release})
+	go s.ServeUDP(pc)
+
+	c := dialRaw(t, ln.Addr().String())
+	helloAck(t, c, "a")
+	for i := 1; i < maxAuthFails; i++ {
+		if rt, code := c.auth("garbage"); rt != msgError || code != errPass {
+			t.Fatalf("refusal %d: 0x%02X %d", i, rt, code)
+		}
+	}
+	const third = 1000
+	var burst bytes.Buffer
+	frame := func(typ byte, req uint32, body []byte) {
+		w := &writer{}
+		w.u32(req)
+		w.bytes(body)
+		writePacket(&burst, typ, w.b)
+	}
+	frame(msgAuth, third, authBody(passVersion, "garbage"))
+	frame(msgAuth, third+1, authBody(passVersion, p.pass(connectClaims(time.Now(), "github:1"))))
+	frame(msgGetCaps, third+2, nil)
+	frame(msgHeartbeat, third+3, nil)
+	if _, err := c.conn.Write(burst.Bytes()); err != nil {
+		t.Fatal(err)
+	}
+	// While the close is held back: the third refusal's answer and nothing else.
+	c.conn.SetReadDeadline(time.Now().Add(2 * time.Second))
+	for {
+		rt, payload, err := readPacket(c.conn)
+		if ne, ok := err.(net.Error); ok && ne.Timeout() {
+			break
+		}
+		if err != nil {
+			t.Fatalf("the connection ended before the server closed it: %v", err)
+		}
+		r := &reader{b: payload}
+		if req := r.u32(); req != third || rt != msgError || r.u32() != errPass {
+			t.Fatalf("after the third refused pass: reply 0x%02X to request %d", rt, req)
+		}
+	}
+	s.mu.Lock()
+	for _, sc := range s.clients {
+		if sc.authed {
+			s.mu.Unlock()
+			t.Fatal("a pass sent behind the third refused one signed the connection in")
+		}
+	}
+	s.mu.Unlock()
+	let()
+	unauthClosedWithin(t, c, 3*time.Second)
 }

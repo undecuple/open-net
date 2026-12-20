@@ -591,7 +591,9 @@ func (s *Server) handle(c *client, t byte, p []byte) {
 	s.mu.Lock()
 	noHello := c.commID == "" && !c.helloSeen
 	gated := s.requireConnectPass && !c.authed
-	closed := c.outputClosed()
+	// After its last refused AUTH (handleAuth) the connection is being closed: a request already sent behind that one is read
+	// before the close lands, and is not answered. A pass among them is not checked either.
+	closed := c.outputClosed() || c.authFails >= maxAuthFails
 	s.mu.Unlock()
 	if closed {
 		return
