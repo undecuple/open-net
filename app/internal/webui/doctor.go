@@ -253,7 +253,7 @@ func analyzeDoctor(f doctorFacts, me func(netip.Addr) string) Doctor {
 	// they reflect.
 	rules := " This was checked for the title ID " + f.Title + "."
 	if f.Title == "" {
-		rules = " This was checked under the server's default rules, without a game's title ID; your game may have its own rules on this server, so its result can differ. Set the title communication ID on the Play page to check for your game."
+		rules = " This was checked under the server's default rules, without a game's title ID; your game may have its own rules on this server, so its result can differ. Set the game ID (in the game's Details, or in Protocol filters on Play or the server page) to check for your game."
 	}
 
 	// 1. The name.
