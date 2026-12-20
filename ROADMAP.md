@@ -55,7 +55,7 @@ distinguishes packages from source. For each item, [feature evidence](docs/featu
 
 - [client-pair] Connect two peers by code with direct UDP or a relay fallback.
 - [client-room] Manage datagrams and events for up to eight players. Nightly adds a [C++ roster snapshot](docs/room-kit.md).
-- [client-lockstep] Exchange inputs for two deterministic simulations with delay and desync reporting. Rollback remains open.
+- [client-lockstep] Exchange inputs for two deterministic simulations with delay and desync reporting. Nightly adds rollback.
 - [dev-local] Start a disposable server with `open-net dev` and a development title.
 - [rooms-matching2] Update member data and query visible rooms and users.
 - [net-xlive] Discover Xbox 360 sessions on an optional, separate TCP listener. Gameplay remains the port’s responsibility.
@@ -67,6 +67,7 @@ distinguishes packages from source. For each item, [feature evidence](docs/featu
 - [rooms-search-filter] Filter room search by flags. User lookups can separately request a visible room ID.
 - [scores-latest] Choose latest or best on each write. The first write sets the board direction.
 - [dev-netem] Test UDP delay, jitter and loss with a local proxy.
+- [client-rollback] Run two-player rollback with predicted inputs in the [lockstep kit](docs/lockstep-kit.md#rollback), from C or Godot. Partial: tested on loopback and through netem, not yet in a game port.
 - [docs-search] Browse guide topics and look up C symbols offline or on the generated website.
 - [platform-pc] Follow the [PC integration guide](docs/guides/pc-ports.md). The environment helper still requires an NP-shaped title ID.
 

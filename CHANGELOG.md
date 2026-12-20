@@ -11,6 +11,14 @@ All notable changes to this project are documented here. The format follows
   before restarting. Leave `-public-rooms` off unless you intend to publish public-room members.
 
 - A [Godot 4 extension](docs/godot.md) wraps the C client for GDScript: `OpenNetClient` for the lobby, `OpenNetRoom` for game traffic.
+- The [lockstep kit](docs/lockstep-kit.md#rollback) runs two-player rollback: `PSNR_LOCKSTEP_ROLLBACK` predicts late inputs,
+  saves a snapshot per frame within a window of up to 16 frames, replays from the snapshot before a wrong guess, gives a
+  frame-advantage estimate with an idle hint, and checks confirmed frames for desyncs. New: `psnr_lockstep_set_window`,
+  `psnr_lockstep_predicted`, `psnr_lockstep_rollback_stats`, the `STALLED` and `ROLLBACK` events and `PSNR_LS_E_STATE`.
+  Delay mode is unchanged; a rollback peer refuses a delay-mode peer at once. Tested directly, relayed and through
+  `open-net netem` (`TestCClientRollback`), and over a simulated network (`TestCClientRollbackCore`).
+- `OpenNetLockstep` brings lockstep and rollback to [Godot](docs/godot.md#lockstep-and-rollback-opennetlockstep), with
+  GDScript Callables for the snapshots.
 - The optional [RmlUi room menu](client/overlay/README.md) ships as source with a controller-driven
   reference host. It uses a copy of the existing room roster.
 - The Godot extension supports a preset public server with online play off by default: `public_host()`, `DEFAULT_PORT`

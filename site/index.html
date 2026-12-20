@@ -21,7 +21,7 @@
 <nav class="nfo" aria-label="About this page">
 <span class="k">project</span><span>open-net by undecuple</span>
 <span class="k">version</span><span>0.17.0 (pre-release)</span>
-<span class="k">features</span><span>108, 64 available</span>
+<span class="k">features</span><span>109, 64 available</span>
 <span class="k">repository</span><span><a href="https://github.com/undecuple/open-net">github.com/undecuple/open-net</a></span>
 </nav>
 <nav class="quick" aria-label="Sections">
@@ -48,7 +48,7 @@
 <p>One community, many games. open-net gives compatible game ports a shared multiplayer service. Players choose a server, hosts can run several titles together and developers can reuse rooms and leaderboards.</p>
 <p>Each adapter supports different features. The <a href="https://github.com/undecuple/open-net/blob/main/docs/api.md">main protocol</a> includes an optional game relay. The <a href="https://github.com/undecuple/open-net/blob/main/docs/xlive.md">xlive listener</a> handles session discovery. Our <a href="https://github.com/undecuple/open-net/blob/main/docs/hubs.md">hub proposal</a> describes a future way to find games across independent communities.</p>
 <p>open-net began as a fork of <a href="https://github.com/sp00nznet/psnr">psnr</a> by sp00nz.</p>
-<p class="status-line">Version 0.17.0 (pre-release). 108 features: 64 available, 1 not yet verified, 21 partial, 10 planned, 11 later, 1 declined.</p>
+<p class="status-line">Version 0.17.0 (pre-release). 109 features: 64 available, 1 not yet verified, 22 partial, 10 planned, 11 later, 1 declined.</p>
 <p class="notice">Unofficial; not affiliated with Sony, Microsoft or Nintendo. No game files, keys or firmware are in the repository or needed from it. Play only games you own.</p>
 </section>
 <section id="features">
@@ -222,7 +222,8 @@
 <tr id="f-client-pair"><td data-label="Feature"><strong>Pair kit</strong> <code>client-pair</code><br>Two ports exchange datagrams by room code with a build check, UDP punching and optional relay fallback.<br><span class="note">Two participants. The game supplies synchronization.</span></td><td data-label="Status"><span class="tag ok">available</span></td><td data-label="Since">main</td></tr>
 <tr id="f-client-room"><td data-label="Feature"><strong>Room kit</strong> <code>client-room</code><br>Track up to eight members, send to one peer or all and observe route changes.<br><span class="note">The C++ roster snapshot example is in nightly. It reads the active connection on its owning thread.</span></td><td data-label="Status"><span class="tag ok">available</span></td><td data-label="Since">main</td></tr>
 <tr id="f-client-room-overlay"><td data-label="Feature"><strong>RmlUi room overlay</strong> <code>client-room-overlay</code><br>An optional C++17 menu shows a room snapshot and takes keyboard or controller input. The port owns the connection.<br><span class="note">The Linux reference host uses a virtual controller and local direct and relay connections. Physical controllers and game renderers need separate tests.</span></td><td data-label="Status"><span class="tag ok">available</span></td><td data-label="Since">nightly</td></tr>
-<tr id="f-client-lockstep"><td data-label="Feature"><strong>Delay-based lockstep</strong> <code>client-lockstep</code><br>Exchange inputs for two deterministic simulations and compare state hashes.<br><span class="note">Rollback is not implemented. Check determinism before testing over a network.</span></td><td data-label="Status"><span class="tag ok">available</span></td><td data-label="Since">main</td></tr>
+<tr id="f-client-lockstep"><td data-label="Feature"><strong>Delay-based lockstep</strong> <code>client-lockstep</code><br>Exchange inputs for two deterministic simulations and compare state hashes.<br><span class="note">Rollback is the client-rollback row. Check determinism before testing over a network.</span></td><td data-label="Status"><span class="tag ok">available</span></td><td data-label="Since">main</td></tr>
+<tr id="f-client-rollback"><td data-label="Feature"><strong>Rollback lockstep</strong> <code>client-rollback</code><br>Two-player rollback in the lockstep kit: predicted inputs, a snapshot per frame within a window of up to 16 frames, replay on a wrong guess, a frame-advantage estimate with an idle hint, and desync checks on confirmed frames. Godot games use it through OpenNetLockstep.<br><span class="note">Tested on loopback: direct, relayed, and through netem with 5% loss and 30 to 80 ms each way, plus a simulated network. Not yet run in a game port or across the internet. Two players only, no spectators, and the kit does not limit snapshot sizes.</span></td><td data-label="Status"><span class="tag warn">partial</span></td><td data-label="Since">nightly</td></tr>
 <tr id="f-client-python"><td data-label="Feature"><strong>Python control client</strong> <code>client-python</code><br>One standard-library module implements the control requests. Nightly includes invitations, member lookups and the optional score and search modes.<br><span class="note">No gameplay UDP or stream legs. Check the capabilities returned by the target server.</span></td><td data-label="Status"><span class="tag ok">available</span></td><td data-label="Since">0.9.0</td></tr>
 </tbody>
 </table>
@@ -287,7 +288,7 @@
 <h2>Roadmap</h2>
 <p>The same list grouped by status. No dates are promised; <a href="https://github.com/undecuple/open-net/blob/main/ROADMAP.md">ROADMAP.md</a> has the order and the scope.</p>
 <div class="cols">
-<div><h3>Done <span class="count">(86)</span></h3>
+<div><h3>Done <span class="count">(87)</span></h3>
 <ul>
 <li><a href="#f-rooms-basic">Rooms and search</a></li>
 <li><a href="#f-rooms-data">Room and member data</a></li>
@@ -367,6 +368,7 @@
 <li><a href="#f-client-room">Room kit</a></li>
 <li><a href="#f-client-room-overlay">RmlUi room overlay</a></li>
 <li><a href="#f-client-lockstep">Delay-based lockstep</a></li>
+<li><a href="#f-client-rollback">Rollback lockstep</a> <span class="tag warn">partial</span></li>
 <li><a href="#f-client-python">Python control client</a></li>
 <li><a href="#f-rooms-matching2">Member updates and lookups</a></li>
 <li><a href="#f-rooms-invites">Online game invitations</a></li>
