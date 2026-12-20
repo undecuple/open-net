@@ -1,15 +1,13 @@
-# Local loopback checks
+# Testing
 
-Run a focused check of the native C client and Go app client against temporary servers built from this repository.
-The traffic and test identities are synthetic. The command reports success only when every test named in the table below passes;
-missing tests, skips, failed builds and timeouts fail the command.
+The checks beyond `go test ./...` and CI: the local loopback runner, fuzzing, coverage, soak and load tests, and the
+Windows build of the C client. Each section says what it covers and what it cannot see. The commands to run before a
+pull request are in [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## Contents
 
-- [Run](#run)
-- [What runs](#what-runs)
-- [Isolation and cleanup](#isolation-and-cleanup)
-- [Limits](#limits)
+- [Local loopback checks](#local-loopback-checks): [run](#run), [what runs](#what-runs),
+  [isolation and cleanup](#isolation-and-cleanup), [limits](#limits)
 - [Room delivery ordering](#room-delivery-ordering)
 - [Fuzzing the Go client](#fuzzing-the-go-client)
 - [Coverage of the code that reads input or checks rights](#coverage-of-the-code-that-reads-input-or-checks-rights)
@@ -19,7 +17,13 @@ missing tests, skips, failed builds and timeouts fail the command.
 - [Fuzzing the C client](#fuzzing-the-c-client)
 - [Optional fail2ban filter check](#optional-fail2ban-filter-check)
 
-## Run
+## Local loopback checks
+
+Run a focused check of the native C client and Go app client against temporary servers built from this repository.
+The traffic and test identities are synthetic. The command reports success only when every test named in the table below passes;
+missing tests, skips, failed builds and timeouts fail the command.
+
+### Run
 
 From a checkout with Go, Python 3 and a C compiler on PATH:
 
@@ -35,7 +39,7 @@ dependencies may be downloaded if they are not already cached. No additional pac
 `--timeout 180` sets the maximum seconds for each phase, including compilation. The default is 180; a slow first
 build may need more time. The command can be invoked by its absolute path from another working directory.
 
-## What runs
+### What runs
 
 | Phase | Existing tests | Coverage |
 |---|---|---|
@@ -59,7 +63,7 @@ The same suite also requires `TestCClientAuth`, `TestCClientCall`, `TestCClientE
 of the sign-in pass vectors, the C client's sign-in, call, environment and hardening checks, or the connect-mode gate fails
 the build instead of passing quietly.
 
-## Isolation and cleanup
+### Isolation and cleanup
 
 The existing fixtures explicitly bind loopback: the C test uses `127.0.0.1`, and the app tests select free TCP/UDP
 loopback ports and disable the HTTP status page. The runner removes `OPEN_NET_*` and legacy `PSNR_*` settings from child
@@ -70,7 +74,7 @@ creates its own process group and kills remaining group members on completion, t
 uses a new process group and `taskkill /T /F` if the command is still running at cleanup. Normal test cleanup remains
 necessary on Windows; cancellation behavior there has not been exercised locally.
 
-## Limits
+### Limits
 
 These checks do not run games, prove LAN/Internet reachability, exercise NAT traversal across routers, or establish
 Medius or title compatibility. Use the full Go suites and CI for broader regression coverage, and the separate
@@ -123,7 +127,7 @@ go test -run '^$' -fuzz '^FuzzDecodeReply$' -fuzztime 60s ./internal/client
 | `FuzzEncode` | arbitrary values for HELLO, CREATE_ROOM and RECORD_SCORE | a request that passes its own check fits a frame and reads back field by field; one within the limits is not refused |
 
 A reply may carry bytes after its last field; the Go decoders ignore them, as protocol.md allows for later versions
-(the C client's decoders are stricter, see "Fuzzing the C client" where that branch is merged).
+(the C client's decoders are stricter, see [Fuzzing the C client](#fuzzing-the-c-client)).
 
 **Calibration.** The targets were run against 20 planted faults in the decoders, encoders, frame reader, discovery
 parser, `Apply` and the read loop (a limit off by one, a field of the wrong width, a length masked, a nonce not checked,
@@ -145,7 +149,7 @@ timing (slow, stalled, one byte at a time) is not modelled beyond a reply follow
 
 ## Coverage of the code that reads input or checks rights
 
-Per-package coverage, measured with `go test -cover` on 2026-12-18 (host2 lane, Linux, `-covermode=atomic`; later changes
+Per-package coverage, measured with `go test -cover` on 2026-12-18 (Linux, `-covermode=atomic`; later changes
 move the numbers):
 
 | Package | Statements covered |
@@ -211,8 +215,9 @@ request, on goroutines, descriptors, rooms or live streams beyond a bound while 
 descriptors or heap that do not return to where they started (descriptors are counted on Linux only).
 
 A stream offered and never accepted keeps its stream entry, its goroutine and its connection for the whole accept timeout
-(10 s) even when the connecting side closed at once, because the server does not read from that connection while it waits. The
-bound allows for it; the per-address and total connection limits keep it finite on a real server.
+(10 s) while the connecting side stays connected; if that side hangs up, the server drops the stream at once
+([A relayed connection](architecture.md#a-relayed-connection)). The bound allows for the 10 s wait; the per-address and total connection limits
+keep it finite on a real server.
 
 **App client against the server binary (`app/internal/client/soak_test.go`).** The test builds and starts the real server
 with a score file, runs 24 players through `Conn` (dial, hello, rooms, scores, ranking, heartbeat; half of them never read
@@ -224,6 +229,7 @@ board must be the ones it gave before. Linux only.
 Planted faults checked: a server that forgets one client in four on disconnect, a stream left in the live list, a score
 file saved with a changed score (both tests), and a `Close` that skips closing one connection in five (client test) are each
 caught.
+
 ## Throughput and latency baseline
 
 `server/bench_test.go` is a Go benchmark of five requests at 1, 10 and 100 clients against an in-process server on
@@ -249,7 +255,7 @@ the server. What each one sends:
   discards what it is sent.
 - **score**: RECORD_SCORE of a random value on one board, from every client.
 
-**Baseline** (host2, a 12-thread Intel Core i5-12500T on Linux, Go 1.27.5, measured at integration commit 2700bec plus the
+**Baseline** (a 12-thread Intel Core i5-12500T on Linux, Go 1.27.5, measured at integration commit 2700bec plus the
 benchmark file; the median of 3 runs of 20000 requests, with the range of the three for ops/s). The clients and the server
 share this machine's 12 threads, so the figures at 100 clients include the cost of the load generator.
 
@@ -291,7 +297,7 @@ sent), and the client leaves again untimed. Same machine and method as above (10
 | 128 | 1,378 | 1,368-1,413 | 2,187 | 14,225 |
 | 255 | 683 | 681-697 | 4,720 | 25,675 |
 
-The R&C titles' rooms hold 2 or 4 (the CreateJoinRoom `maxSlot` in the Matching2 surface read); at those sizes a join takes
+The titles read so far create rooms of 2 or 4 (the `maxSlot` of their CreateJoinRoom call); at those sizes a join takes
 76 to 177 µs at p50 and under 1 ms at p99. The cost is linear in the room's size, about 20 µs a member for a join and its leave:
 a join answers with the member list and sends MEMBER_JOINED to every member, and the leave sends MEMBER_LEFT to every member.
 A CPU profile of the 100-clients-in-one-room case (`-cpuprofile`) puts 66% of the time in the per-client writer, almost all of
@@ -302,8 +308,8 @@ was made, because rooms of 2 to 4 are not slowed by it. If a title ever needs ro
 the table to look at first.
 
 Checked that it measures what it says: a 500 µs sleep planted in the SEARCH_ROOMS handler took search at 1 client from 71 µs
-to 1,191 µs at p50 and from 12,771 to 836 ops/s, and left score at 1 client in the same range (32,010 ops/s in that shorter run of 5000 requests, against 40,439).
-
+to 1,191 µs at p50 and from 12,771 to 836 ops/s. Score at 1 client stayed in the same range (32,010 ops/s in that shorter run
+of 5000 requests, against 40,439).
 
 ## Windows build of the C client (MinGW and Wine)
 
