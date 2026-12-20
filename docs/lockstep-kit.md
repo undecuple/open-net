@@ -79,6 +79,9 @@ call it again for the same frame. While it waits it reads the socket and resends
   `psnr_lockstep_status_t::waiting_ms` is how long the current frame has waited, for an on-screen "waiting for player 2".
 - After `wait_timeout_ms` (10 seconds by default) of waiting for one frame, `PSNR_LS_EVENT_PEER_TIMEOUT` fires, and
   `frame_inputs` returns `PSNR_LS_E_PEER_GONE` from then on. The game should end the session.
+- If the direct path goes silent, the pair moves to the relay within 3.5 s ([Relay modes](pair-kit.md#relay-modes) in the pair
+  kit's page) and the resends bring the missing inputs, so a frame waits about that long and play goes on. Keep
+  `wait_timeout_ms` well above it; the default 10 s is.
 - If the peer closes its lockstep, the pair's other end gets `PSNR_LS_EVENT_PEER_LEFT`; the same event comes if the pair fails
   (the other player left the room, a relayed session lost its server): `pair_error` of the event says which. Inputs that had
   already arrived are still returned first, so the peer's last frames play.

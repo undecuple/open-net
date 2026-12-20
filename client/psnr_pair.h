@@ -72,7 +72,8 @@ enum {
 
 /** @brief How the peers reach each other (psnr_pair_config::relay). */
 enum {
-    /** punch directly; after psnr_pair_config::fallback_ms also send through the server's relay (the default) */
+    /** punch directly; after psnr_pair_config::fallback_ms also send through the server's relay; once READY, move to the relay
+     *  when direct goes silent and back when it answers again (psnr_pair_path; the default) */
     PSNR_PAIR_RELAY_FALLBACK = 0,
     PSNR_PAIR_RELAY_ONLY = 1,   /**< never punch: everything goes through the relay (the server must run -relay) */
     PSNR_PAIR_DIRECT_ONLY = 2   /**< never relay: a failed punch fails the pair with PSNR_PAIR_E_PUNCH */
@@ -274,7 +275,15 @@ int psnr_pair_send(psnr_pair* p, const void* data, size_t len);
  */
 int psnr_pair_recv(psnr_pair* p, void* buf, size_t cap, int timeout_ms);
 
-/** @brief PSNR_PAIR_PATH_DIRECT or PSNR_PAIR_PATH_RELAY once READY, PSNR_PAIR_PATH_NONE before. It can change from relay to direct if the punch works late. */
+/**
+ * @brief PSNR_PAIR_PATH_DIRECT or PSNR_PAIR_PATH_RELAY once READY, PSNR_PAIR_PATH_NONE before. It is the path this side sends on.
+ *
+ * It changes both ways while READY, in fallback mode with a relay (psnr_pair_recv and psnr_pair_send do the work, so keep
+ * calling them). Direct is used only while a round trip proves it: a pong over direct to one of this side's own pings sent
+ * direct. After 3.5 s on direct without one (three ping intervals and half a second) the pair moves to the relay and keeps
+ * probing direct once a second (a hello and a ping); the first answered probe moves it back. A direct path that works one way
+ * only is never used. Datagrams are accepted on both paths at all times, so nothing is lost while the two sides change.
+ */
 int psnr_pair_path(const psnr_pair* p);
 
 /**
