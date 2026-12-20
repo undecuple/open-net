@@ -26,6 +26,7 @@ a minimal example using synthetic data. Follow [the private reporting process](.
 - [14. Security considerations](#14-security-considerations)
 - [15. Conformance](#15-conformance)
 - [16. What this page does not cover](#16-what-this-page-does-not-cover)
+- [17. References](#17-references)
 - [Appendix A. Worked bytes](#appendix-a-worked-bytes)
 
 ## 1. Status and scope
@@ -38,10 +39,10 @@ The HTTP status page, `/api/stats`, [admin API](admin-api.md), PROXY protocol he
 [desktop broker](app-framework-api.md) are outside this specification. Server settings appear here
 when they affect what a client sends or receives.
 
-The requirement words in this document have the meanings defined in BCP 14
-([RFC 2119](https://www.rfc-editor.org/rfc/rfc2119.html) and
-[RFC 8174](https://www.rfc-editor.org/rfc/rfc8174.html)) only when written in uppercase.
-MUST and MUST NOT state requirements and prohibitions. SHOULD and SHOULD NOT allow exceptions
+The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT
+RECOMMENDED", "MAY", and "OPTIONAL" in this document are to be interpreted as described in BCP 14
+\[[RFC2119](#171-normative-references)\] \[[RFC8174](#171-normative-references)\] when, and only when, they appear in all
+capitals, as shown here. MUST and MUST NOT state requirements and prohibitions. SHOULD and SHOULD NOT allow exceptions
 when the implementer understands and weighs the consequences. MAY marks an option.
 Lowercase words have their ordinary meanings.
 
@@ -454,7 +455,7 @@ first. `max` is the most entries wanted; 0 returns none. `total` in the reply is
 of the page. The reply stops adding entries when the next would take it past 65535 bytes, so `count` can be under `max`
 and under what remains; the caller continues at `start + count`. A first entry too big to fit on its own is sent with empty
 external data.
-With GET_CAPS bit 12 a caller may add exactly 8 bytes after `max`: `flag_mask u32` and `flag_value u32`. A room is then
+With GET_CAPS bit 12 a caller MAY add exactly 8 bytes after `max`: `flag_mask u32` and `flag_value u32`. A room is then
 listed only when its `flags` AND `flag_mask` equal `flag_value`, and `start`, `max` and `total` count the rooms that pass.
 The server does not know what a flag means, so a title (or the bridge for it) chooses the bits, for example to leave out
 rooms it marks closed or hidden. A `flag_value` with a bit outside `flag_mask` can match no room and is ERROR 1. Mask 0 and
@@ -589,7 +590,7 @@ session). `in_room_count` is the number of rooms that count, capped at 255; `onl
 not 0. A member who is not the owner of a room the caller is not in does not count, so member names of other rooms stay
 private. A player of another title, a name nobody uses, and a player who counts for no room are all `online` 0,
 `in_room_count` 0. Names compare without regard to case, as in HELLO; the entry carries the name as the caller wrote it.
-With GET_CAPS bit 14 the body may end with exactly one `flags u8` after the names. When its bit 0 is set, every entry is 26 bytes, the 18 above and `room_id u64`: the lowest id of the rooms that count for the caller (the ones `in_room_count` counts), 0 when none. It is a room the caller can see (shared, or listed by SEARCH_ROOMS), so a friends search can join it with JOIN_ROOM. Other bits of `flags` are ignored, and any other number of bytes after the names is ignored as before (the reply is then 18-byte entries, as it is from a server before bit 14).
+With GET_CAPS bit 14 the body MAY end with exactly one `flags u8` after the names. When its bit 0 is set, every entry is 26 bytes, the 18 above and `room_id u64`: the lowest id of the rooms that count for the caller (the ones `in_room_count` counts), 0 when none. It is a room the caller can see (shared, or listed by SEARCH_ROOMS), so a friends search can join it with JOIN_ROOM. Other bits of `flags` are ignored, and any other number of bytes after the names is ignored as before (the reply is then 18-byte entries, as it is from a server before bit 14).
 The reply carries no user id, address, token or room id.
 
 ### 7.7 Invites
@@ -715,7 +716,7 @@ On join, the server sends ROUTE for each pair, both ways. Bit 0 is set for a pai
 `-no-peer-titles` or has a `-title-rules` entry with `peer` or `relay` false, and either `-relay-force` is on, or the target has probed, the probe's source address differs from the
 `local_ip` it sent, and the two are not on one public address. A missing or unusable `local_ip` counts as different.
 ROUTE is computed at join time only and is not sent again: a member who has not probed yet when someone joins gets bit 0
-clear. A title that needs a current answer MUST work it out itself.
+clear. A title that needs a current answer has to work it out itself.
 
 ### 10.2 Streams
 
@@ -985,7 +986,7 @@ sequence number or nonce inside the tagged data and drop repeats. Direct TCP str
 - No authentication of the server to the client.
 - A name is not an identity (14.1).
 - Anyone who joins a room can see its members' endpoints as per [7.4](#74-member-endpoint). Joining a room is how a title
-  learns who to connect to; a player who does not want a peer to learn their address SHOULD NOT join a room with them.
+  learns who to connect to; a player who does not want a peer to learn their address should not join a room with them.
 - A relay stream that is open when a pass lapses or an account is revoked is closed by the server, but it can carry
   data until the server notices, at the latest 60 s after `exp`.
 - A NOTICE says nothing about who wrote it. Anyone who can alter the connection, or a forged server, can send any text
@@ -1007,7 +1008,7 @@ go -C app test ./internal/client   # the Go client (app/ is its own module)
 
 `tools/loopback.py` runs through `tools/check_conformance.py`, which requires the named tests to run and pass, and fails
 on a skip or a renamed test. [testing.md](testing.md) describes it, its isolation and its limits. These runs do not cover
-a game, a real router, or any non-loopback network. A change to wire behavior MUST update the tests in the same commit.
+a game, a real router, or any non-loopback network. A change to wire behavior must update the tests in the same commit.
 
 ### 15.2 Tests by area
 
@@ -1070,6 +1071,48 @@ the PROXY header; the HTTP and admin endpoints; Windows. See also [testing.md](t
 - What a title does on top: how it maps its own online calls onto rooms and scores. See [integrating.md](integrating.md).
 - A game's behavior over the relay, or any compatibility with a title, a platform service or a Sony protocol.
 - Real-time titles over the relay. [api.md](api.md#real-time-titles-such-as-rollback) has the advice.
+
+## 17. References
+
+Each entry says where this page relies on it. [standards.md](standards.md) checks them against the code.
+
+### 17.1 Normative references
+
+- **[RFC2119]** Bradner, S., "Key words for use in RFCs to Indicate Requirement Levels", BCP 14, RFC 2119, March 1997,
+  <https://www.rfc-editor.org/rfc/rfc2119>. The requirement words ([1](#1-status-and-scope)).
+- **[RFC8174]** Leiba, B., "Ambiguity of Uppercase vs Lowercase in RFC 2119 Key Words", BCP 14, RFC 8174, May 2017,
+  <https://www.rfc-editor.org/rfc/rfc8174>. The requirement words ([1](#1-status-and-scope)).
+- **[RFC4648]** Josefsson, S., "The Base16, Base32, and Base64 Data Encodings", RFC 4648, October 2006,
+  <https://www.rfc-editor.org/rfc/rfc4648>. Section 5, without padding: the sign-in pass ([14.3](#143-the-sign-in-pass)).
+- **[RFC8032]** Josefsson, S. and I. Liusvaara, "Edwards-Curve Digital Signature Algorithm (EdDSA)", RFC 8032, January 2017,
+  <https://www.rfc-editor.org/rfc/rfc8032>. Ed25519, the signature of the sign-in pass ([14.3](#143-the-sign-in-pass)).
+- **[RFC8259]** Bray, T., Ed., "The JavaScript Object Notation (JSON) Data Interchange Format", STD 90, RFC 8259, December
+  2017, <https://www.rfc-editor.org/rfc/rfc8259>. The payload of the sign-in pass ([14.3](#143-the-sign-in-pass)).
+- **[RFC9293]** Eddy, W., Ed., "Transmission Control Protocol (TCP)", STD 7, RFC 9293, August 2022,
+  <https://www.rfc-editor.org/rfc/rfc9293>. The connection that carries the frames ([3](#3-framing)) and relay streams
+  ([10.2](#102-streams)).
+- **[RFC768]** Postel, J., "User Datagram Protocol", STD 6, RFC 768, August 1980, <https://www.rfc-editor.org/rfc/rfc768>.
+  The UDP packets ([9](#9-udp)) and relayed datagrams ([10.3](#103-datagrams)).
+- **[RFC791]** Postel, J., "Internet Protocol", STD 5, RFC 791, September 1981, <https://www.rfc-editor.org/rfc/rfc791>.
+  The IPv4 addresses the protocol carries ([2](#2-conventions), [9.5](#95-ipv6)).
+
+### 17.2 Informative references
+
+- **[RFC1918]** Rekhter, Y., Moskowitz, B., Karrenberg, D., de Groot, G. J., and E. Lear, "Address Allocation for Private
+  Internets", BCP 5, RFC 1918, February 1996, <https://www.rfc-editor.org/rfc/rfc1918>. "Private" addresses
+  ([7.4](#74-member-endpoint), [9.3](#93-discover)).
+- **[RFC6598]** Weil, J., Kuarsingh, V., Donley, C., Liljenstolpe, C., and M. Azinger, "IANA-Reserved IPv4 Prefix for Shared
+  Address Space", BCP 153, RFC 6598, April 2012, <https://www.rfc-editor.org/rfc/rfc6598>. "Carrier-grade NAT" addresses
+  ([7.4](#74-member-endpoint), [9.3](#93-discover)).
+- **[RFC3927]** Cheshire, S., Aboba, B., and E. Guttman, "Dynamic Configuration of IPv4 Link-Local Addresses", RFC 3927, May
+  2005, <https://www.rfc-editor.org/rfc/rfc3927>. "Link-local" addresses ([7.4](#74-member-endpoint), [9.3](#93-discover)).
+- **[RFC4787]** Audet, F., Ed. and C. Jennings, "Network Address Translation (NAT) Behavioral Requirements for Unicast UDP",
+  BCP 127, RFC 4787, January 2007, <https://www.rfc-editor.org/rfc/rfc4787>. Router mapping timeouts, the reason PROBE is
+  repeated ([9.2](#92-probe)).
+- **[RFC5737]** Arkko, J., Cotton, M., and L. Vegoda, "IPv4 Address Blocks Reserved for Documentation", RFC 5737, January
+  2010, <https://www.rfc-editor.org/rfc/rfc5737>. The client address in [Appendix A](#appendix-a-worked-bytes).
+- **[RFC7841]** Halpern, J., Ed., Daigle, L., Ed., and O. Kolkman, Ed., "RFC Streams, Headers, and Boilerplates", RFC 7841,
+  May 2016, <https://www.rfc-editor.org/rfc/rfc7841>. The status note at the top of this page and this references section.
 
 ## Appendix A. Worked bytes
 

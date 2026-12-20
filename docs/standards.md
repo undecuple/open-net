@@ -24,7 +24,7 @@ How to read the tables:
 | [RFC 8259](#rfc-8259-json) JSON | sign-in pass payload, admin API bodies, title rules file, app web UI | meets what it asks of a parser; the pass and admin readers are more lenient than the repo's own docs, as api.md says |
 | [RFC 3339](#rfc-3339-timestamps) timestamps | two times shown by the terminal UI | meets; no doc names it |
 | [RFC 4787](#rfc-4787-nat-behaviour) NAT behaviour | keepalive interval advice, NAT words in the docs and the NAT lab | meets (timer); partly (the docs use the older "cone" and "symmetric" words, always explained) |
-| [RFC 2119, RFC 8174](#rfc-2119-and-rfc-8174-requirement-words) (BCP 14) | requirement words in protocol.md | partly: BCP 14 cited in the page's own words, five words to change |
+| [RFC 2119, RFC 8174](#rfc-2119-and-rfc-8174-requirement-words) (BCP 14) | requirement words in protocol.md | meets after this change |
 | [RFC 9110](#rfc-9110-http) HTTP | status listener, admin API, the app's local web UI | partly: several findings for the maintainers |
 | [RFC 5737](#rfc-5737-documentation-addresses) documentation addresses | the website's simulated page, protocol.md's worked bytes | meets |
 | [RFC 1918, RFC 6598, RFC 3927](#address-ranges) address ranges | which sources count as local | meets |
@@ -98,10 +98,25 @@ The repo's words in RFC 4787 terms (section 4.1 for mapping, section 5 for filte
 
 ## RFC 2119 and RFC 8174: requirement words
 
-| Rule | Where | What we found | Verdict | Evidence | Fix or decision |
+| Rule | Where | What we found | Verdict | Evidence | Change made |
 |---|---|---|---|---|---|
-| BCP 14 boilerplate (RFC 8174 section 2) | [protocol.md](protocol.md#1-status-and-scope), section 1 | the page cites BCP 14, RFC 2119 and RFC 8174 and says the words count only in uppercase, in its own words, without the key-word list of the RFC 8174 text | partly | read | use the RFC 8174 text as the first sentence and keep the page's explanation |
-| Capital words only in normative statements | protocol.md | every line with a capital keyword (68 lines) read one by one. Two optional fields are described with a lowercase "may" that is a protocol permission; three capital words are advice or project process, not requirements on an implementation | partly | read | change those five words; the rest are used as BCP 14 means |
+| BCP 14 boilerplate (RFC 8174 section 2) | [protocol.md](protocol.md#1-status-and-scope), section 1 | the page cited BCP 14, RFC 2119 and RFC 8174 and said the words count only in uppercase, in its own words, without the key-word list of the RFC 8174 text | meets after this change | read | the first sentence is now the RFC 8174 text; the page's own explanation of each word follows it unchanged |
+| Capital words only in normative statements | protocol.md | every line with a capital keyword (68 lines) read one by one. Two optional fields were described with a lowercase "may" that is a protocol permission; three capital words were advice or project process, not requirements on an implementation | meets after this change | read | the five changes are listed below |
+
+protocol.md already opens with a status note (the project maintains it; it has no IETF publication status or RFC number),
+which serves the purpose of RFC 7841's "Status of This Memo", so it is left as it is. It now also has
+[references](protocol.md#17-references) split into normative and informative, as section 17, after the existing sections;
+no section was renumbered and every existing heading is unchanged, so links into the page still resolve.
+
+Keyword changes in protocol.md (apart from the BCP 14 sentence, no other wording changed):
+
+| Section | Before | After | Why |
+|---|---|---|---|
+| 7.2 SEARCH_ROOMS | "a caller may add exactly 8 bytes" | "a caller MAY add exactly 8 bytes" | defines an optional request field |
+| 7.6 GET_USERS | "the body may end with exactly one `flags u8`" | "the body MAY end with exactly one `flags u8`" | defines an optional request field |
+| 10.1 ROUTE | "A title that needs a current answer MUST work it out itself." | "... has to work it out itself." | a consequence, not a requirement |
+| 14.7 | "a player who does not want ... SHOULD NOT join a room with them" | "... should not join a room with them" | advice to a person, not to an implementation |
+| 15.1 | "A change to wire behavior MUST update the tests in the same commit." | "... must update the tests ..." | a project rule, not a protocol requirement |
 
 ## RFC 9110: HTTP
 
@@ -156,8 +171,8 @@ answers, but they are HTTP and the same rules apply.
 
 ## Address ranges
 
-protocol.md sections 7.4 and 9.3 treat private, carrier-grade NAT, link-local and loopback sources as local, without citing the
-RFCs that define those ranges.
+protocol.md sections 7.4 and 9.3 treat private, carrier-grade NAT, link-local and loopback sources as local. protocol.md cites the
+RFCs that define those ranges in its [informative references](protocol.md#172-informative-references).
 
 | Rule | Where | What the code does | Verdict | Evidence | Fix or decision |
 |---|---|---|---|---|---|
