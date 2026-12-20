@@ -193,6 +193,14 @@ reached. `psnr_room_recv(r, &from, buf, cap, timeout_ms)` returns the length, 0 
   `-relay-rate` caps. Send per-member only what that member needs.
 - One thread per room; call `psnr_room_recv` every frame.
 
+## Known limits
+
+**An invite-only room starts public.** The host sends CREATE_ROOM with `flags` 0, then SET_ROOM_ACCESS. A player who finds the
+room with SEARCH_ROOMS before the access change has been applied can join it by ID. The kit then fails with
+`PSNR_ROOM_E_REFUSED` and never admits the player. `TestCClientInviteWindow` shows this, and the proposed CAPS-gated
+"invite-only at creation" byte for CREATE_ROOM is described under [Known limits](pair-kit.md#known-limits) in the pair kit's
+page. Both kits would use it.
+
 ## Building a cellRudp or Signaling bridge on it
 
 A PS3 game that runs its session on `sceNpSignaling` and `cellRudp` (Ratchet & Clank: All 4 One, Full Frontal Assault) needs, per
