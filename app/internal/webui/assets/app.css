@@ -996,6 +996,7 @@ th,td,.friend-item,.friend-group>h2,.friend-group,.setup-list,.setup-step{border
   padding-left:1.2rem
 }
 .doctor-step li{
+  font-size:.875rem;
   overflow-wrap:anywhere
 }
 .doctor-try{
