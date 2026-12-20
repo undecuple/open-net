@@ -3275,9 +3275,18 @@ test('an unchanged poll writes no hidden or disabled attributes', () => {
   assert.deepEqual(writes, ['a.hidden', 'b.disabled']);
   assert.equal(elements.a.hidden, true); assert.equal(elements.b.disabled, true);
   show('a', undefined); show('a', ''); assert.equal(writes.length, 2, 'falsy values count as hidden');
-  // controls() runs twice on every poll, so it must use the guarded helpers.
+  let className = 'tag', classWrites = 0;
+  const tagged = {get className() { return className; }, set className(value) { classWrites++; className = value; }};
+  const {tone} = new Function('$', js.slice(from, to) + '\nreturn {tone};')(() => tagged);
+  tone('t', 'tag'); assert.equal(classWrites, 0);
+  tone('t', 'tag tone-good'); assert.deepEqual([classWrites, className], [1, 'tag tone-good']);
+  assert.doesNotMatch(js, /\$\('[a-z-]+'\)\.className = /, 'status classes go through tone()');
+  // controls() runs twice on every poll, so it must use the guarded helpers, and it writes each button once even when
+  // the [data-mutates] rule and the button's own rule disagree.
   const controls = js.slice(js.indexOf('  function controls() {'), js.indexOf('  async function action('));
   assert.doesNotMatch(controls, /\.(disabled|hidden) =/);
+  assert.match(controls, /controlStates\(\(target, disabled\) => want\.set\(/);
+  assert.match(controls, /for \(const \[button, disabled\] of want\) off\(button, disabled\);/);
 });
 test('every copy field shares one helper that selects the text when the clipboard is refused', async () => {
   const js = fs.readFileSync(path.join(__dirname, '../app/internal/webui/assets/app.js'), 'utf8');
