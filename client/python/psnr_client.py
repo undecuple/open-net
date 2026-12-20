@@ -27,6 +27,8 @@ ERROR = 0x8F
 # GET_CAPS bits this module names (docs/api.md, Capabilities).
 CAP_PEER_KEYS, CAP_COMPAT_KEY, CAP_MATCHING2 = 1 << 3, 1 << 8, 1 << 10
 CAP_INVITES, CAP_SEARCH_FILTER, CAP_SCORE_LATEST, CAP_USERS_ROOM = 1 << 11, 1 << 12, 1 << 13, 1 << 14
+# GET_CAPS want bits: the optional pushes this client asks for (caps(want=...)).
+WANT_NOTICE, WANT_INVITE = 1 << 0, 1 << 1
 
 MAX_LOOKUPS = 20            # GET_ROOMS_EXTERNAL ids, GET_USERS names
 MAX_RANKING_ROWS = 100      # GET_RANKING rows and GET_RANKING_ID names
@@ -268,9 +270,11 @@ class Client:
         body = struct.pack(">I", 0) + (b"" if rtt_ms is None else struct.pack(">H", rtt_ms))
         self._send(struct.pack(">BH", HEARTBEAT, len(body)) + body)
 
-    def caps(self):
-        """GET_CAPS: (bits, server version text). Servers up to 0.5.0 answer ERROR 1."""
-        r = self.call(GET_CAPS)
+    def caps(self, want=None):
+        """GET_CAPS: (bits, server version text). Servers up to 0.5.0 answer ERROR 1.
+        want, if given, is the WANT_* bits of the optional pushes to receive from now on
+        (NOTICE 0xA9, INVITE 0xAB); without it the earlier choice stands."""
+        r = self.call(GET_CAPS, b"" if want is None else struct.pack(">I", want))
         bits, = struct.unpack_from(">I", r, 0)
         return bits, _blob_at(r, 4)[0].decode("utf-8", "replace")
 
@@ -287,7 +291,8 @@ class Client:
     def search_rooms(self, start=0, count=10, flag_mask=None, flag_value=0):
         """Returns (total, rooms). The server may return fewer rooms than total.
         flag_mask and flag_value (CAP_SEARCH_FILTER) list only rooms whose flags AND mask equal
-        value; value must have no bit outside the mask. A server without the bit answers ERROR 1."""
+        value; value must have no bit outside the mask. A server without the bit ignores the
+        filter and lists every room, so check caps() first or filter the answer too."""
         body = struct.pack(">HH", start, count)
         if flag_mask is not None:
             if flag_value & ~flag_mask:
@@ -318,7 +323,8 @@ class Client:
 
     def record_score(self, board, score, higher_is_better=True, comment=b"", latest=False):
         """Returns the player's rank. With latest=True (CAP_SCORE_LATEST) the player's latest
-        score stands, not the best; a server without the bit answers ERROR 1."""
+        score stands, not the best. A server without the bit records orders 2 and 3 as order 0
+        (best score, higher is better), so check caps() first."""
         order = (0 if higher_is_better else 1) + (2 if latest else 0)
         r = self.call(RECORD_SCORE, struct.pack(">IBq", board, order, score) + blob(comment))
         return struct.unpack_from(">I", r, 0)[0]
