@@ -25,7 +25,7 @@ func TestSetRoomDataReplyLimit(t *testing.T) {
 	owner := dial(t, addr, "NPWR00001_00", "alice", 3658)
 	room := capCreate(t, owner, 32, nil, nil, capData)
 	members := capFill(t, s, addr, owner, room, func(c *tc, data []byte) (byte, *reader) {
-		return c.call(msgJoinRoom, capJoinBody(room, data))
+		return c.call(msgJoinRoom, joinBody(room, data))
 	})
 	capDrain(members[1])
 
@@ -73,7 +73,7 @@ func TestSetRoomDataReplyLimit(t *testing.T) {
 	if rt, _ := capSetData(owner, room, 1, make([]byte, slack)); rt != msgOK {
 		t.Fatalf("internal of %d bytes: got 0x%02X", slack, rt)
 	}
-	if rt, _ := members[1].call(msgJoinRoom, capJoinBody(room, nil)); rt != msgRoomJoined {
+	if rt, _ := members[1].call(msgJoinRoom, joinBody(room, nil)); rt != msgRoomJoined {
 		t.Fatalf("rejoin at the limit: got 0x%02X, want ROOM_JOINED", rt)
 	}
 }

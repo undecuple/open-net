@@ -16,16 +16,7 @@ import (
 // TestCClientNotice builds client/test_notice.c and runs it against a live server with a notice set, then sends it a
 // second notice once it says it is ready.
 func TestCClientNotice(t *testing.T) {
-	cc := ""
-	for _, name := range []string{"cc", "gcc", "clang"} {
-		if p, err := exec.LookPath(name); err == nil {
-			cc = p
-			break
-		}
-	}
-	if cc == "" {
-		t.Skip("no C compiler on PATH; client/test_notice.c not run")
-	}
+	cc := cCompiler(t, "client/test_notice.c")
 	exe := filepath.Join(t.TempDir(), "test_notice")
 	args := []string{"-std=gnu11", "-Wall", "-Wextra", "-Werror", "-I../client", "../client/psnr.c", "../client/test_notice.c", "-o", exe}
 	if runtime.GOOS == "windows" {

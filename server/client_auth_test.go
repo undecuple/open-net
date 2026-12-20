@@ -15,16 +15,7 @@ import (
 // TestCClientAuth builds client/test_auth.c and runs it against live servers with sign-in passes on, using passes
 // signed by throwaway keys made here. The C program reads each pass from a file and never prints it.
 func TestCClientAuth(t *testing.T) {
-	cc := ""
-	for _, name := range []string{"cc", "gcc", "clang"} {
-		if p, err := exec.LookPath(name); err == nil {
-			cc = p
-			break
-		}
-	}
-	if cc == "" {
-		t.Skip("no C compiler on PATH; client/test_auth.c not run")
-	}
+	cc := cCompiler(t, "client/test_auth.c")
 	exe := filepath.Join(t.TempDir(), "test_auth")
 	args := []string{"-std=gnu11", "-Wall", "-Wextra", "-Werror", "-I../client", "../client/psnr.c", "../client/test_auth.c", "-o", exe}
 	if runtime.GOOS == "windows" {

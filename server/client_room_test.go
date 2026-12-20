@@ -39,16 +39,7 @@ func TestCClientRoom(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the native room fixture uses POSIX threads")
 	}
-	cc := ""
-	for _, name := range []string{"cc", "gcc", "clang"} {
-		if path, err := exec.LookPath(name); err == nil {
-			cc = path
-			break
-		}
-	}
-	if cc == "" {
-		t.Skip("no C compiler on PATH; client/test_room.c not run")
-	}
+	cc := cCompiler(t, "client/test_room.c")
 	exe := filepath.Join(t.TempDir(), "test_room")
 	args := []string{"-std=gnu11", "-Wall", "-Wextra", "-pthread", "../client/psnr.c", "../client/psnr_peer.c", "../client/psnr_room.c", "../client/test_room.c", "-o", exe}
 	if out, err := exec.Command(cc, args...).CombinedOutput(); err != nil {

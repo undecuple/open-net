@@ -16,16 +16,7 @@ func TestCClientConnectWait(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("connect-wait fixture uses Linux backlog behavior and GNU linker wrappers")
 	}
-	cc := ""
-	for _, name := range []string{"cc", "gcc", "clang"} {
-		if p, err := exec.LookPath(name); err == nil {
-			cc = p
-			break
-		}
-	}
-	if cc == "" {
-		t.Skip("no C compiler on PATH; client/test_connect_wait.c not run")
-	}
+	cc := cCompiler(t, "client/test_connect_wait.c")
 	exe := filepath.Join(t.TempDir(), "test_connect_wait")
 	args := []string{"-std=gnu11", "-Wall", "-Wextra", "-Werror", "-I../client", "../client/test_connect_wait.c",
 		"-Wl,--wrap=connect,--wrap=poll,--wrap=clock_gettime", "-o", exe}

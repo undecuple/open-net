@@ -534,7 +534,7 @@ func TestNetemTCPPassThrough(t *testing.T) {
 // TestRunNetemBannerAndStop: the settings are printed at start, and a stop signal (Ctrl-C) ends the proxy with exit 0 and
 // a count of what it passed and dropped.
 func TestRunNetemBannerAndStop(t *testing.T) {
-	var stdout, stderr syncBuffer
+	var stdout, stderr syncBuf
 	stop := make(chan os.Signal, 1)
 	code := make(chan int, 1)
 	go func() {

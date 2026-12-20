@@ -15,16 +15,7 @@ import (
 // them against a live server, so the client and server can't drift apart. Skips
 // when there's no `cc`, `gcc` or `clang` on PATH.
 func TestCClient(t *testing.T) {
-	cc := ""
-	for _, name := range []string{"cc", "gcc", "clang"} {
-		if p, err := exec.LookPath(name); err == nil {
-			cc = p
-			break
-		}
-	}
-	if cc == "" {
-		t.Skip("no C compiler on PATH; client/test_psnr.c not run")
-	}
+	cc := cCompiler(t, "client/test_psnr.c")
 
 	exe := filepath.Join(t.TempDir(), "test_psnr")
 	args := []string{"-std=gnu11", "-Wall", "-o", exe, "../client/psnr.c", "../client/test_psnr.c"}

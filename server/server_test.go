@@ -61,6 +61,17 @@ func helloConn(t *testing.T, conn net.Conn, commID, onlineID string, port uint16
 // call sends a request and returns its reply (payload after the request
 // id), stashing any pushes that arrive first.
 func (c *tc) call(t byte, body []byte) (byte, *reader) {
+	c.send(t, body)
+	rt, p := c.reply()
+	r := &reader{b: p}
+	if id := r.u32(); id != c.req {
+		c.t.Fatalf("reply for request %d, want %d", id, c.req)
+	}
+	return rt, r
+}
+
+// send writes a request with the next request id and does not wait for a reply.
+func (c *tc) send(t byte, body []byte) {
 	c.req++
 	w := &writer{}
 	w.u32(c.req)
@@ -68,17 +79,17 @@ func (c *tc) call(t byte, body []byte) (byte, *reader) {
 	if err := writePacket(c.conn, t, w.b); err != nil {
 		c.t.Fatal(err)
 	}
+}
+
+// reply reads up to the next frame that is not a push, stashing the pushes, and returns it as it came off the wire
+// (request id included).
+func (c *tc) reply() (byte, []byte) {
 	for {
 		rt, p := c.read()
-		if rt >= 0xA0 && rt < 0xB0 {
-			c.pushes = append(c.pushes, pkt{rt, p})
-			continue
+		if !isPushType(rt) {
+			return rt, p
 		}
-		r := &reader{b: p}
-		if id := r.u32(); id != c.req {
-			c.t.Fatalf("reply for request %d, want %d", id, c.req)
-		}
-		return rt, r
+		c.pushes = append(c.pushes, pkt{rt, p})
 	}
 }
 

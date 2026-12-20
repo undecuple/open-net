@@ -17,13 +17,6 @@ func messageBody(room uint64, to uint16, data []byte) []byte {
 	return w.b
 }
 
-func joinBody(room uint64, member []byte) []byte {
-	w := &writer{}
-	w.u64(room)
-	w.blob(member)
-	return w.b
-}
-
 func codeBody(code string, member []byte) []byte {
 	w := &writer{}
 	w.str(code, 8)

@@ -42,30 +42,10 @@ func capCreate(t *testing.T, c *tc, max uint8, ext, in, mine []byte) uint64 {
 	return r.u64()
 }
 
-func capJoinBody(room uint64, data []byte) []byte {
-	w := &writer{}
-	w.u64(room)
-	w.blob(data)
-	return w.b
-}
-
 // capRaw sends a request and returns the reply payload (request id included) as it came off the wire.
 func capRaw(c *tc, t byte, body []byte) (byte, []byte) {
-	c.req++
-	w := &writer{}
-	w.u32(c.req)
-	w.bytes(body)
-	if err := writePacket(c.conn, t, w.b); err != nil {
-		c.t.Fatal(err)
-	}
-	for {
-		rt, p := c.read()
-		if rt >= 0xA0 && rt < 0xB0 {
-			c.pushes = append(c.pushes, pkt{rt, p})
-			continue
-		}
-		return rt, p
-	}
+	c.send(t, body)
+	return c.reply()
 }
 
 // capDrain returns how many MEMBER_JOINED pushes c has waiting, and clears them.
@@ -154,7 +134,7 @@ func TestJoinReplyLimitJoinRoom(t *testing.T) {
 	owner := dial(t, addr, "NPWR00001_00", "alice", 3658)
 	room := capCreate(t, owner, 32, nil, nil, capData)
 	members := capFill(t, s, addr, owner, room, func(c *tc, data []byte) (byte, *reader) {
-		return c.call(msgJoinRoom, capJoinBody(room, data))
+		return c.call(msgJoinRoom, joinBody(room, data))
 	})
 	// 26 bytes of fixed fields plus 31 + 4096 per member: 15 fit, a 16th does not
 	if len(members) != 15 {
@@ -162,11 +142,11 @@ func TestJoinReplyLimitJoinRoom(t *testing.T) {
 	}
 
 	late := dial(t, addr, "NPWR00001_00", "late", 3700)
-	rt, r := late.call(msgJoinRoom, capJoinBody(room, capData))
+	rt, r := late.call(msgJoinRoom, joinBody(room, capData))
 	capRefused(t, s, addr, room, late, rt, r, 15, members)
 
 	// the refusal is about size, not the connection: a joiner with no data still gets in
-	if rt, _ := late.call(msgJoinRoom, capJoinBody(room, nil)); rt != msgRoomJoined {
+	if rt, _ := late.call(msgJoinRoom, joinBody(room, nil)); rt != msgRoomJoined {
 		t.Fatalf("small joiner after refusal: got 0x%02X, want ROOM_JOINED", rt)
 	}
 	if n := capDrain(owner); n != 1 {
@@ -214,14 +194,14 @@ func TestJoinReplyLimitRejoin(t *testing.T) {
 	owner := dial(t, addr, "NPWR00001_00", "alice", 3658)
 	room := capCreate(t, owner, 32, nil, nil, capData)
 	members := capFill(t, s, addr, owner, room, func(c *tc, data []byte) (byte, *reader) {
-		return c.call(msgJoinRoom, capJoinBody(room, data))
+		return c.call(msgJoinRoom, joinBody(room, data))
 	})
 
 	s.mu.Lock()
 	s.rooms[room].internal = capData
 	s.mu.Unlock()
 	joiner := members[1]
-	rt, r := joiner.call(msgJoinRoom, capJoinBody(room, nil))
+	rt, r := joiner.call(msgJoinRoom, joinBody(room, nil))
 	capRefused(t, s, addr, room, joiner, rt, r, 15, members)
 }
 
@@ -237,17 +217,17 @@ func TestJoinedSizeMatchesReply(t *testing.T) {
 		defer s.mu.Unlock()
 		return joinedSize(s.rooms[room], extra)
 	}
-	if rt, p := capRaw(owner, msgJoinRoom, capJoinBody(room, nil)); rt != msgRoomJoined || len(p) != size(-1) {
+	if rt, p := capRaw(owner, msgJoinRoom, joinBody(room, nil)); rt != msgRoomJoined || len(p) != size(-1) {
 		t.Fatalf("owner's reply: %d bytes, joinedSize %d", len(p), size(-1))
 	}
 	for _, n := range []int{1, capBlob, 77} {
 		want := size(n)
 		c := dial(t, addr, "NPWR00001_00", fmt.Sprintf("p%d", n), 3700)
-		rt, p := capRaw(c, msgJoinRoom, capJoinBody(room, make([]byte, n)))
+		rt, p := capRaw(c, msgJoinRoom, joinBody(room, make([]byte, n)))
 		if rt != msgRoomJoined || len(p) != want {
 			t.Fatalf("joiner with %d data bytes: reply %d bytes (0x%02X), joinedSize %d", n, len(p), rt, want)
 		}
-		if _, p := capRaw(c, msgJoinRoom, capJoinBody(room, nil)); len(p) != size(-1) {
+		if _, p := capRaw(c, msgJoinRoom, joinBody(room, nil)); len(p) != size(-1) {
 			t.Fatalf("rejoin after %d data bytes: reply %d bytes, joinedSize %d", n, len(p), size(-1))
 		}
 	}

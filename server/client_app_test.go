@@ -18,16 +18,7 @@ func TestCClientApp(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("client/test_app.c uses fork, mkfifo and symlink")
 	}
-	cc := ""
-	for _, name := range []string{"cc", "gcc", "clang"} {
-		if p, err := exec.LookPath(name); err == nil {
-			cc = p
-			break
-		}
-	}
-	if cc == "" {
-		t.Skip("no C compiler on PATH; client/test_app.c not run")
-	}
+	cc := cCompiler(t, "client/test_app.c")
 	exe := filepath.Join(t.TempDir(), "test_app")
 	args := []string{"-std=gnu11", "-Wall", "-Wextra", "-Werror", "-I../client", "../client/psnr_app.c", "../client/test_app.c", "-o", exe}
 	if out, err := exec.Command(cc, args...).CombinedOutput(); err != nil {
