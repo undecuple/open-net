@@ -8,25 +8,35 @@
 <style>
 :root { color-scheme: dark; background: #101113; color: #9f9e99; font: 100%/1.55 ui-monospace, monospace }
 body { margin: 0 auto; padding: 2rem 5vw; max-width: 66rem; overflow-wrap: anywhere }
-header, .line, .filters { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: baseline; justify-content: space-between }
+header, .line, .controls, .filters, .topic { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: baseline; justify-content: space-between }
 header { border-bottom: 1px solid #787487; padding-bottom: .65rem; margin-bottom: 1.6rem }
 h1 { font-size: 1.25rem; margin: 0; font-weight: normal }
 strong, a, label, .kind { color: #a7d8b0 }
-h1, h2, input, select, kbd, b { color: #e1ffe5 }
+h1, h3, input, select, kbd, .name { color: #e1ffe5 }
 input, select, button { font: inherit; background: #161719; border: 1px solid #787487; border-radius: .25rem }
-input, select { width: 100%; margin: .4rem 0 1rem; padding: .7rem; box-sizing: border-box }
+input { width: 100%; margin: .4rem 0 1rem; padding: .7rem; box-sizing: border-box }
+input::placeholder, .n, .source, .ev, .note, #count { color: #787487 }
+select { padding: .3rem .5rem }
 button { color: #e1ffe5; padding: .35rem .8rem; cursor: pointer }
 button:hover, a:hover { background: #2b2733 }
-button[aria-pressed=true] { background: #a7d8b0; color: #101113; border-color: #a7d8b0 }
+button[aria-pressed=true], button[aria-pressed=true] .n { background: #a7d8b0; color: #101113; border-color: #a7d8b0 }
 :focus-visible { outline: 2px solid #e1ffe5; outline-offset: 3px }
-.filters { justify-content: start; gap: .5rem; margin-bottom: 1rem }
+.controls { align-items: center }
+.filters { justify-content: start; gap: .5rem }
+.n:not(:empty)::before { content: "(" }
+.n:not(:empty)::after { content: ")" }
 ul { padding: 0; list-style: none }
-li { padding: 1rem 0; border-top: 1px solid #554a62 }
-h2 { margin: 0; font-size: 1rem }
+#results li { padding: .8rem 0; border-top: 1px solid #554a62 }
+h3 { margin: 0; font-size: 1rem }
+p { margin: .2rem 0 0 }
+mark { color: inherit; background: #554a62 }
 .kind, small, .source, #count { font-size: .875rem }
-.kind { margin-right: .8rem; font-weight: normal }
+.kind { display: inline-block; min-width: 8rem; margin-right: .8rem; font-weight: normal }
 .proposal .kind { color: #e1ffe5; padding: .2rem .4rem; background: #554a62 }
-.source { display: block; margin-top: .25rem }
+.tag { color: #e1ffe5 }
+.more { margin-top: 1rem }
+.nothing { border-left: 3px solid #8288a0; padding-left: 1rem }
+@media (hover: none) and (pointer: coarse) { .keys { display: none } }
 </style>
 </head>
 <body>

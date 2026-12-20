@@ -820,8 +820,8 @@ def render_docs_page(data, catalog_text):
                           ("../discuss.html", "discuss")]))
     w(page_nav("../"))
     w('<main>\n<section id="search">\n<h2>Search the docs</h2>\n')
-    w(f'<p>The C client\'s API (the public headers in <code>client/</code>), the headings of the guides in <code>docs/</code> and the '
-      f'features list of version {esc(v)}. Each result opens its file on GitHub; the search runs in this page and sends nothing.</p>\n')
+    w(f'<p>The C API in <code>client/</code>, the guides in <code>docs/</code> and the features list of version {esc(v)}. Results open '
+      'on GitHub; the search runs in this page and sends nothing.</p>\n')
     w(docs_index.search_html(catalog_text, embed=False))
     w('</section>\n</main>\n')
     w(page_nav("../"))

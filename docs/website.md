@@ -33,10 +33,12 @@ The **Docs** section and the terminal's `links` command also list the optional
 `site/docs/index.html` searches the C client's API, the headings of the guides in `docs/` and the features list.
 Browse one result per guide or choose a [guide topic](README.md). Typing searches the section headings.
 The main page links it from its link box (**docs search**) and its Docs section, the other pages from their link boxes, and the
-terminal view's `docs` command lists it first. Each result links to its file on GitHub (`blob/main`, as the site's other
-repository links do). The page has the site's content policy: its script is the file `site/docs/search.js` beside it, the
-catalog is embedded in the page as data and also written as `site/docs/catalog.json`, and nothing is requested from
-another site.
+terminal view's `docs` command lists it first. Each result's name links to its file on GitHub (`blob/main`, as the site's other
+repository links do). How the search ranks and what the keys do: [the local documentation index](docs-index.md#search).
+
+The address keeps the search (`docs/index.html?q=room&kind=guide`), so a search can be shared. The page has the site's content
+policy: its script is the file `site/docs/search.js` beside it, and the one thing it requests is `site/docs/catalog.json` from
+the same folder, so the catalog is published once and the page itself stays small. Without script the page lists the guides.
 
 It is the index of [the local documentation index](docs-index.md#on-the-website), built by `tools/site.py` with the header
 scan (no Doxygen), from files Git tracks only and with no proposals, and stamped with `VERSION`, so the output depends only

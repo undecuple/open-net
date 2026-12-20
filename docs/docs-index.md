@@ -18,6 +18,21 @@ second-level heading in [the task index](README.md). Extra links in tables and p
 Stage both files before generating the website. The catalog stores the topic on the guide title and
 the search uses it for every section. Tests check for duplicate entries and missing tracked guides.
 
+## Search
+
+Every word of the query must match a record. A word counts most in a name, heading or feature title (a whole
+match, then its start, then the start of a word inside it, then anywhere), less in the guide title or feature
+area, and least in a description, signature, evidence or path, where it must start a word. On equal terms a guide
+comes before a feature and an API entry, and a released file before a proposal. A guide whose title has every
+word is listed first: `room` finds the room kit, `lockstep` the lockstep kit. An exact API name, in its own case,
+comes first (`psnr_heartbeat`, `PSNR_HEARTBEAT`). Matched words are marked in each result's name.
+
+The filter buttons show how many results each kind has. The search runs 50 ms after the last keystroke, or at
+once on Enter, and draws 50 results at a time; **Show more** adds the next 50 and moves the focus to the first of
+them. Keys: **/** focuses the search box, **Esc** clears it, **Down** moves from the box to the results, **Up** and
+**Down** move between them and **Up** from the first returns to the box. When nothing matches, the page says why
+and, under a filter, offers to search everything.
+
 ## Build
 
 From the repository root, use a fresh temporary directory outside the checkout. The XML config inherits
@@ -37,8 +52,8 @@ out=$(mktemp -d)
 python3 tools/docs_index.py --no-doxygen --out "$out/index"
 ```
 
-Open `$out/index/index.html` in a browser. Press `/` to focus search and Escape to clear it.
-The adjacent `catalog.json` contains the same records. The revision defaults to `unknown`.
+Open `$out/index/index.html` in a browser. The page has the catalog inside it, so it needs no server;
+the adjacent `catalog.json` contains the same records. The revision defaults to `unknown`.
 
 Paths are plain text by default. Pass `--source-base URL` with the repository file viewer prefix for the
 indexed revision to link to files and headings. Add drafts with `--proposal first.md second.md`. They
@@ -56,7 +71,8 @@ fixed so that `tools/site.py --check` stays meaningful: the header scan (CI need
 `--proposal`, `VERSION` as the revision, no timestamps, and source links to `blob/main` on GitHub. It uses the same
 catalog, markup and script (`tools/docs_index.js`) as the command, but writes them through `tools/site.py` into
 `site/docs/` with the site's frame, stylesheet and content policy, and the script as its own file instead of inline.
-The command above still refuses an output directory inside the checkout.
+The website page does not carry the catalog: the script loads `catalog.json` from the same folder, so a header line
+that moves changes only that file. The command above still refuses an output directory inside the checkout.
 
 ## Tests
 
