@@ -1,12 +1,14 @@
 # open-net for Godot 4 (GDExtension)
 
-This GDExtension wraps the open-net C client for Godot 4. It has two classes:
+This GDExtension wraps the open-net C client for Godot 4. It has three classes:
 
 - `OpenNetClient` handles the lobby: rooms, room data and messages, member data, invites, scores and sign-in.
 - `OpenNetRoom` handles game traffic through the [room kit](../../docs/room-kit.md). It supports up to 8 players and
   sends unreliable datagrams directly or through the relay.
+- `OpenNetLockstep` runs a two-player deterministic game through the [pair kit](../../docs/pair-kit.md) and the
+  [lockstep kit](../../docs/lockstep-kit.md), in delay or rollback mode, with GDScript Callables for the snapshots.
 
-The extension compiles the C client (`psnr.c`, `psnr_peer.c` and `psnr_room.c`) into one library, so a game installs
+The extension compiles the C client (`psnr.c`, `psnr_peer.c`, `psnr_room.c`, `psnr_pair.c` and `psnr_lockstep.c`) into one library, so a game installs
 nothing else. It is MIT, like the rest of `client/` ([LICENSE](../LICENSE)). The godot-cpp bindings are MIT too, and
 `addons/open_net/LICENSE.md` carries both notices.
 
@@ -20,7 +22,7 @@ The extension opens nothing until the game calls a connect method, and it never 
 
 | Path | What |
 |---|---|
-| `src/` | `OpenNetClient`, `OpenNetRoom`, the worker thread that runs blocking connects, and registration |
+| `src/` | `OpenNetClient`, `OpenNetRoom`, `OpenNetLockstep`, the worker thread that runs blocking connects, and registration |
 | `addons/open_net/` | The addon to copy into a game: `open_net.gdextension`, `LICENSE.md` and `bin/`, which the build fills |
 | `demo/` | A Godot project with a lobby scene (`lobby.tscn`) and a game-traffic scene (`game.tscn`) |
 | `tests/` | Headless tests and `run.sh`, which runs them against servers built from this checkout |
@@ -47,8 +49,8 @@ Each build also copies the addon into `demo/addons/` and `tests/addons/`.
 ## Install in a game
 
 Copy `addons/open_net/` with its `bin/` into the game project as `res://addons/open_net/`. Godot finds the
-`.gdextension` file the next time the editor opens the project. Then `OpenNetClient` and `OpenNetRoom` exist in
-GDScript. Exported games need the `template_release` library for each platform they ship.
+`.gdextension` file the next time the editor opens the project. Then `OpenNetClient`, `OpenNetRoom` and
+`OpenNetLockstep` exist in GDScript. Exported games need the `template_release` library for each platform they ship.
 
 ## Platforms
 
@@ -90,6 +92,7 @@ nix shell nixpkgs#godot_4 nixpkgs#scons -c client/godot/tests/run.sh   # on NixO
 | lobby (`test_lobby.gd`) | It checks that the connect does not block. Two clients in one process create, search for and join rooms. They exchange messages both ways and use room and member data and flags. It also checks a refused request (`E_NOT_OWNER`), invites, `get_rooms`, `get_users` with the room, scores and rankings, leave, rejoin, kick, caps and the round trip |
 | sign-in (`test_signin.gd`) | A server runs with `-require-pass connect` and throwaway keys from `tests/passgen`. With no pass, the client reports that online play is unavailable and refuses requests locally. Then `sign_in` succeeds. A pass signed by another key fails with `E_PASS`, and a good pass signs in during the connect |
 | direct, relay (`test_room_peer.gd`) | Two Godot processes, a host and a joiner, send 100 datagrams each way. The test checks the path, direct or relay-only, and the host sees `member_left` when the joiner leaves |
+| rollback (`test_lockstep_rollback.gd`) | Two Godot processes run a small integer game with `OpenNetLockstep` in rollback mode for 330 frames at 60 Hz, saving, loading and replaying through GDScript Callables. The first 300 confirmed frames must be identical on both sides, rollbacks must have happened, the window is never exceeded, no desync is reported and every snapshot is freed |
 | errors (`test_errors.gd`) | It covers a wrong code, no server, a TCP listener that never answers (frames keep running), oversize and empty datagrams, and a server stopped mid-session, which gives `disconnected` and `room_closed` |
 | offline (`test_offline.gd`) | Online off means no network. The classes are instanced, refuse requests locally and are polled for 120 frames: no signal fires and every state stays idle. On Linux, `run.sh` counts the sockets in `/proc/<pid>/fd` of three waiting processes: Godot without the extension, with it loaded, and with the classes in use. The counts must match. It also checks `parse_server`, `DEFAULT_PORT` and `public_host()` |
 

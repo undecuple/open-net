@@ -1,15 +1,17 @@
 # Godot 4 extension
 
-The [Godot extension](../client/godot/README.md) puts the C client inside a Godot 4 GDExtension. Two classes cover
+The [Godot extension](../client/godot/README.md) puts the C client inside a Godot 4 GDExtension. Three classes cover
 the lobby and the game traffic:
 
 - `OpenNetClient` handles the lobby. It connects, signs in, creates, searches and joins rooms, and handles room data,
   room messages, member data, invites and scores. It wraps [`psnr.h`](../client/psnr.h).
 - `OpenNetRoom` handles game traffic for up to 8 players. It uses room codes, direct UDP links with a relay fallback,
   a build check and unreliable datagrams. It wraps the [room kit](room-kit.md).
+- `OpenNetLockstep` runs a two-player deterministic game in lockstep: delay-based, or rollback with input prediction.
+  It wraps the [pair kit](pair-kit.md) and the [lockstep kit](lockstep-kit.md).
 
 The extension is MIT, like the rest of `client/`. Building it is in the
-[extension README](../client/godot/README.md). This page describes the GDScript API. Both classes are `RefCounted`, so
+[extension README](../client/godot/README.md). This page describes the GDScript API. All three classes are `RefCounted`, so
 create them with `.new()` and keep a reference. Call `poll()` once a frame. Signals fire from `poll()` on the thread
 that calls it. Nothing calls back from another thread.
 
@@ -287,12 +289,111 @@ The rules behind this pattern:
   fires with `online_play_available` false. The game then shows "Online play unavailable" and leaves the setting as
   the player chose it. It does not retry in a loop or move to another server on its own.
 
+## Lockstep and rollback: OpenNetLockstep
+
+`OpenNetLockstep` pairs two players by code (the [pair kit](pair-kit.md)) and then runs the
+[lockstep kit](lockstep-kit.md) on the pair. In rollback mode the kit plays a frame with a guess when the other player's
+input is late, and calls the game's Callables to save, restore and replay frames when the guess was wrong
+([how rollback works](lockstep-kit.md#rollback)).
+
+```gdscript
+var ls := OpenNetLockstep.new()
+var state := PackedInt64Array([0, 0, 0, 0])          # the whole simulated state: integers, no floats
+var added := false                                   # this frame's input went in
+
+func start(code := "") -> void:
+	ls.set_callbacks(save_state, load_state, advance_frame)
+	ls.code_ready.connect(func(text): print("give the other player this code: ", text))
+	ls.failed.connect(func(code, message): print("could not start: ", message))
+	ls.desync.connect(func(frame, mine, theirs): print("desync at frame ", frame))
+	ls.stalled.connect(func(frame, ahead): print("waiting for the other player"))
+	var opts := {"title": "DEVL00001_00", "compat_key": "mygame-1.2".sha256_buffer(), "input_size": 2,
+		"mode": OpenNetLockstep.MODE_ROLLBACK}
+	if code.is_empty():
+		ls.host("127.0.0.1", 36100, "alice", opts)
+	else:
+		ls.join("127.0.0.1", 36100, "bob", code, opts)
+
+func _physics_process(_delta: float) -> void:   # one simulated frame per tick
+	ls.poll()
+	if ls.get_state() != OpenNetLockstep.STATE_RUNNING:
+		return
+	var s := ls.get_rollback_stats()
+	if s["idle_hint"]:
+		return                                       # running ahead of the other player: skip this tick
+	if not added:
+		ls.add_local_input(read_pad())               # input_size bytes
+		added = true
+	var r := ls.frame_inputs()
+	if r["result"] == OpenNetLockstep.WAITING:
+		return                                       # the window is full: try again next tick
+	if r["result"] != OpenNetLockstep.OK:
+		return                                       # E_PEER_GONE, E_STATE
+	simulate(r["p1"], r["p2"])                       # p1 is the host's input
+	ls.end_frame()
+	added = false
+
+func save_state(frame: int) -> PackedByteArray:     # frame is -1 for the state before frame 0
+	return state.to_byte_array()
+
+func load_state(frame: int, data: PackedByteArray) -> bool:
+	state = data.to_int64_array()
+	return true
+
+func advance_frame(frame: int, p1: PackedByteArray, p2: PackedByteArray, predicted: bool) -> void:
+	simulate(p1, p2)                                 # the same code as the tick, and nothing else: no sound, no effects
+```
+
+`host(host, port, name, options)` and `join(host, port, name, code, options)` return `OK` or an error at once. The host
+gets `code_ready(room_text)` to show; then both get `pair_ready(path, peer_name)` and `started(delay)`, or
+`failed(code, message)`. `set_callbacks(save_state, load_state, advance_frame, free_state = Callable())` must come before
+`host` or `join` in rollback mode:
+
+| Callable | Called with | Returns |
+|---|---|---|
+| `save_state` | `frame` (-1 before frame 0) | the whole state as a `PackedByteArray`; empty means failure. Equal states must give equal bytes: the desync check hashes them |
+| `load_state` | `frame`, the bytes `save_state` returned | `false` for a failure, anything else for success |
+| `advance_frame` | `frame`, `p1`, `p2` (`PackedByteArray`), `predicted` | nothing; it replays one frame |
+| `free_state` | `frame` | nothing; optional: the extension frees the bytes itself |
+
+The Callables run inside `frame_inputs` and `end_frame`, and must not call the `OpenNetLockstep`. Signals never come from
+inside a Callable: they go out after the call that caused them returns.
+
+The options are those of the pair (`title`, `compat_key`, `relay`, `timeout_ms`, `connect_ms`, as for `OpenNetRoom`)
+and of the lockstep:
+
+| Key | Default | Meaning |
+|---|---|---|
+| `input_size` | none: required | Bytes of one player's input for one frame, 1 to `MAX_INPUT` (64) |
+| `mode` | `MODE_DELAY` | `MODE_DELAY` or `MODE_ROLLBACK` |
+| `delay` | 0 | Input delay in frames, up to `MAX_DELAY`; 0 picks it from the round trip |
+| `window` | 8 | Rollback: frames the game may run past the last confirmed one, up to `MAX_WINDOW` (16) |
+| `hash_every` | 30 | Frames between two desync checks |
+| `wait_timeout_ms` | 10000 | How long a stalled frame waits before `peer_timeout` |
+
+The frame calls are the kit's: `add_local_input(bytes)` returns `OK`, `E_INPUT_SIZE` or a kit error;
+`frame_inputs(timeout_ms = 0)` returns `{result, frame, p1, p2, predicted}` (`p1` and the rest only with `OK`);
+`end_frame(state_hash = 0)` (delay mode compares the hash when `wants_hash()` is true; rollback hashes the snapshots
+itself); `service(timeout_ms = 0)` reads the socket between frames. `poll()` moves the pair on, starts the lockstep, and
+once it runs reads the socket as `service(0)` does.
+
+Signals: `waiting(frame, waited_ms)`, `resumed(frame, waited_ms)`, `stalled(frame, frames_ahead)` (rollback: the window
+is full), `rolled_back(frame, frames)` (frames replayed from `frame`), `desync(frame, local_hash, remote_hash)`,
+`peer_timeout(frame, waited_ms)`, `peer_left(code, message)`, and once a second in rollback mode
+`rollback_stats(stats)`. `get_rollback_stats()` returns the same dictionary: `confirmed_frame`, `frames_ahead`, `window`,
+`frame_advantage`, `idle_hint`, `rollbacks`, `frames_resimulated`, `max_rollback`, `predicted_frames`, `stalls` and
+`snapshots`. `get_status()` has the delay-mode status (`frame`, `delay`, `rtt_ms`, `path`, `waiting_ms`, `desync_frame`,
+`peer_gone`, `hashes_compared`). `close()` says goodbye, frees the snapshots and closes the pair.
+
+`client/godot/tests/test_lockstep_rollback.gd` is a complete two-process example: a small integer game in rollback mode.
+
 ## Limits
 
 - IPv4 only, like the C client.
 - Game traffic is unreliable and unordered. Datagrams can be lost, duplicated or late, and nothing is resent. Build
   reliability and ordering into the game protocol if it needs them.
-- At most 8 players in a room-kit room, this player included.
+- At most 8 players in a room-kit room, this player included. `OpenNetLockstep` is for two players only.
+- The rollback Callables run GDScript on every replayed frame: keep the state small and `advance_frame` cheap.
 - A datagram is at most `OpenNetRoom.MAX_PAYLOAD` (65489) bytes. Keep it under about 1200 bytes to avoid IP
   fragmentation. Relayed datagrams count against the server's per-address rate (`-max-udp-rate`; see
   [room kit limits](room-kit.md#limits)).

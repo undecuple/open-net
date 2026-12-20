@@ -1,8 +1,9 @@
 #!/usr/bin/env python
 # SPDX-License-Identifier: MIT (see LICENSE)
 #
-# Builds the open-net GDExtension: the C client (../psnr.c, ../psnr_peer.c, ../psnr_room.c) and the C++ wrappers in src/,
-# linked into one library, so a game installs nothing else. Run fetch-godot-cpp.sh once first, then from this folder:
+# Builds the open-net GDExtension: the C client (../psnr.c, ../psnr_peer.c, ../psnr_room.c, ../psnr_pair.c and
+# ../psnr_lockstep.c) and the C++ wrappers in src/, linked into one library, so a game installs nothing else. Run
+# fetch-godot-cpp.sh once first, then from this folder:
 #
 #   scons                              # Linux debug build (template_debug: the editor and debug runs load it)
 #   scons target=template_release      # the build exported games load
@@ -33,7 +34,7 @@ env.Append(CPPPATH=["src", client])
 
 c_env = env.Clone()
 c_env.Append(CFLAGS=["-std=gnu11"] if not env.get("is_msvc", False) else [])
-c_sources = ["psnr.c", "psnr_peer.c", "psnr_room.c"]
+c_sources = ["psnr.c", "psnr_peer.c", "psnr_room.c", "psnr_pair.c", "psnr_lockstep.c"]
 objects = [
     c_env.SharedObject("build/{}/{}{}".format(env["suffix"].lstrip("."), name[:-2], env["SHOBJSUFFIX"]),
                        os.path.join(client, name))

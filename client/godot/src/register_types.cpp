@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT (see LICENSE) */
-/* register_types.cpp - the extension's entry point: registers OpenNetClient and OpenNetRoom. */
+/* register_types.cpp - the extension's entry point: registers OpenNetClient, OpenNetRoom and OpenNetLockstep. */
 #include "open_net_client.hpp"
+#include "open_net_lockstep.hpp"
 #include "open_net_room.hpp"
 #include "worker.hpp"
 
@@ -26,6 +27,7 @@ static void initialize_open_net(ModuleInitializationLevel level)
 #endif
     GDREGISTER_CLASS(OpenNetClient);
     GDREGISTER_CLASS(OpenNetRoom);
+    GDREGISTER_CLASS(OpenNetLockstep);
 }
 
 static void uninitialize_open_net(ModuleInitializationLevel level)

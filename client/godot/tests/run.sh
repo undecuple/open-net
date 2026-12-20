@@ -14,6 +14,8 @@
 #   signin   test_signin.gd against a server with -require-pass connect and throwaway keys (tests/passgen)
 #   direct   two processes, a room kit host and a joiner (test_room_peer.gd), 100 datagrams each way on the direct path
 #   relay    the same with the kit's relay-only setting: the path must be the relay
+#   rollback two processes, OpenNetLockstep in rollback mode (test_lockstep_rollback.gd): a tiny deterministic game for 330
+#            frames at 60 Hz whose first 300 confirmed frames must be identical on both sides, with rollbacks
 #   errors   test_errors.gd: a wrong code, no server, a silent server, a server stopped mid-session, oversize datagrams
 #   offline  test_offline.gd: the classes instanced and polled with online off fire nothing and open no socket
 #            (counted in /proc/<pid>/fd against Godot without the extension); parse_server, DEFAULT_PORT, public_host
@@ -111,6 +113,17 @@ for mode in "fallback direct" "only relay"; do
     record "$2 (host)" "$host_rc"
     record "$2 (joiner)" "$join"
 done
+
+dir="$work/rollback"
+mkdir -p "$dir"
+godot_run "$dir/host.log" test_lockstep_rollback.gd host "$dev" "$dir" &
+host=$!
+godot_run "$dir/join.log" test_lockstep_rollback.gd join "$dev" "$dir"
+join=$?
+wait "$host"
+host_rc=$?
+record "rollback (host)" "$host_rc"
+record "rollback (joiner)" "$join"
 
 start_server doomed "$work/doomed-server.log" dev -port "$(free_port)"
 doomed_pid=$last_pid
