@@ -128,6 +128,9 @@ void OpenNetRoom::drain_events()
         case PSNR_ROOM_EV_OWNER_CHANGED:
             emit_signal("owner_changed", ev.member_id);
             break;
+        case PSNR_ROOM_EV_MEMBER_PATH:
+            emit_signal("member_path_changed", ev.member_id, utf8(ev.name), ev.path);
+            break;
         default:   /* ROOM_CLOSED: reported from the state change in after_step */
             break;
         }
@@ -391,6 +394,7 @@ void OpenNetRoom::_bind_methods()
     ADD_SIGNAL(MethodInfo("room_closed", PropertyInfo(Variant::INT, "code"), PropertyInfo(Variant::STRING, "message")));
     ADD_SIGNAL(MethodInfo("member_joined", member, name));
     ADD_SIGNAL(MethodInfo("member_linked", member, name, PropertyInfo(Variant::INT, "link")));
+    ADD_SIGNAL(MethodInfo("member_path_changed", member, name, PropertyInfo(Variant::INT, "link")));
     ADD_SIGNAL(MethodInfo("member_incompatible", member, name, PropertyInfo(Variant::INT, "reason")));
     ADD_SIGNAL(MethodInfo("member_left", member, name));
     ADD_SIGNAL(MethodInfo("owner_changed", member));

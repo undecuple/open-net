@@ -21,6 +21,7 @@ All notable changes to this project are documented here. The format follows
   (`TestCClientRollbackCore`).
 - `OpenNetLockstep` brings lockstep and rollback to [Godot](docs/godot.md#lockstep-and-rollback-opennetlockstep), with
   GDScript Callables for the snapshots.
+- `OpenNetRoom` emits `member_path_changed(id, name, link)` when the room kit moves a link between direct and the relay.
 - The optional [RmlUi room menu](client/overlay/README.md) ships as source with a controller-driven
   reference host. It uses a copy of the existing room roster.
 - The Godot extension supports a preset public server with online play off by default: `public_host()`, `DEFAULT_PORT`

@@ -15,6 +15,7 @@ func run(args: PackedStringArray) -> void:
 	var w := OpenNetRoom.new()
 	var rw := Rec.new().watch(w)
 	pollers = [w]
+	check(w.has_signal("member_path_changed"), "OpenNetRoom has member_path_changed for the room kit's path changes")
 	check(w.join_room(HOST, port, "err-w", "hello", {"title": TITLE}) == OpenNetRoom.E_ARG, "a text that is no code or id is refused at once")
 	check(w.join_room(HOST, port, "err-w", "ZZZZZZZZ", {"title": TITLE}) == OK, "joining a code nobody has")
 	if await wait_for(func(): return rw.has("room_failed"), "the wrong code fails", 15000):
