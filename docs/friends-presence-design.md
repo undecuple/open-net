@@ -75,7 +75,7 @@ and may try a nonzero room id. Visibility and space can change before joining. G
 **Where the list comes from.** On a desktop with the app, the runtime layer reads the account's friends from the social
 service and sends each as an online ID. How an account ID becomes an online ID is not solved here: the social service holds a
 label per contact, not a game name. Either the user chooses the in-game name per friend in the app, or the app uses the label as the
-name. **Decided (2026-12-18 09:07, the project manager, relayed by the host2 coordinator): the user picks the in-game name per friend,
+name. **Decided (2026-12-18, by the maintainer): the user picks the in-game name per friend,
 with the label prefilled.** The app suggests the contact's label, and the user confirms or changes the in-game name once for each
 friend. A private label therefore never reaches a game unchecked, and the runtime layer sends only names the user has confirmed.
 

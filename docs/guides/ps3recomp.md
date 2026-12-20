@@ -49,7 +49,8 @@ read from its source at one commit, not from a game run ([quick start](../recomp
    ```
 
 5. **Make a room in one copy and join it from the other** through the game's own online menu. The first copy prints
-   `[psnr] connected to 127.0.0.1:36100 ...` and `created room 1`, the second `joined room 1 as member 2`, and the status page
+   `[psnr] connected to 127.0.0.1:36100 ...` and `created room <id> as member 1`, the second `joined room <id> as member 2`
+   (room ids are random numbers), and the status page
    at `http://127.0.0.1:36101/` shows both players ([expected lines](../recomp-quickstart.md#run-locally),
    [what `open-net dev` turns on](../dev-server.md#what-it-turns-on)).
 

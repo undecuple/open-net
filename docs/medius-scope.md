@@ -81,8 +81,8 @@ needs its own review.
 
 ## Proposal, not decided: a third candidate family (two collection titles, "DLHD" and "RC3")
 
-**This section is a proposal.** It records what a separate lane's static reading reports about two games of a console
-collection, which this page calls DLHD and RC3 (the abbreviations of that lane's notes; no serial number, version or
+**This section is a proposal.** It records what a separate static reading of the games' code reports about two games of a console
+collection, which this page calls DLHD and RC3 (the abbreviations of those reading notes; no serial number, version or
 application ID is recorded here). It has **not been accepted**: the project owner has not decided whether these titles join
 the Medius work, and until they do nothing in it changes the scope above, the roadmap or the code. Compatibility is **not
 tested and not supported**, every rule above applies unchanged, and every item below is a source report, not something
@@ -116,7 +116,7 @@ observed on a live exchange.
    **drop it silently**: no reply, nothing kept, and the link stays open. The post carries a console identifier, which an
    endpoint would not read, log or store. That is neither emulation nor a fake success, because nothing is answered. Whether a
    silent drop meets the rule above (DNAS-bearing requests "rejected in full") and the roadmap's wording on DNAS is **not
-   settled here: it is for the project's coordinator to decide**, and if it does not, this family is out of scope like any
+   settled here: it is for the maintainer to decide**, and if it does not, this family is out of scope like any
    other excluded requirement. A controlled run would still have to confirm that the real client behaves as reported (that it
    sends the post once and carries on without an answer).
 2. **The ticket.** The authentication server receives the game's ticket. Only the locally generated, explicitly unauthenticated
@@ -136,6 +136,6 @@ observed on a live exchange.
 | Server work | an authentication, lobby and game-world endpoint on this page's rules | a new backend plus emulating the game-world server's behaviour in the client |
 | Fit | the page's existing approach (a named profile, off by default) | outside it |
 
-The reading recommends the first; **that is a recommendation from that lane, not a decision of this project.** ESTIMATE for
+The reading recommends the first; **that is a recommendation from the reading, not a decision of this project.** ESTIMATE for
 the first, after the gates: not given here, because the evidence gate comes first and nothing is estimated before a controlled
 run has confirmed the plaintext and DNAS readings.
