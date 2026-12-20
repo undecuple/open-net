@@ -1,0 +1,15 @@
+# open-net for Godot 4 (GDExtension)
+
+A Godot 4 GDExtension around the open-net C client: `OpenNetClient` for the lobby (rooms, room data and messages,
+scores, invites) and `OpenNetRoom` for game traffic through the room kit (up to 8 players, unreliable datagrams). The C
+client is compiled into the extension, so a game installs nothing else. MIT, the same terms as the rest of `client/`
+([LICENSE](../LICENSE)).
+
+Build (Linux, from this folder):
+
+```sh
+sh fetch-godot-cpp.sh      # godot-cpp 10.0.1-stable, checked against its commit
+scons                      # addons/open_net/bin/libopen_net.linux.template_debug.x86_64.so
+```
+
+The full guide (API, examples, tests and limits) follows in this file.

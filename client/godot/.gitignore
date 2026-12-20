@@ -1,0 +1,10 @@
+# Fetched by fetch-godot-cpp.sh, never committed
+/godot-cpp/
+# Build output: the libraries, and the copies of the addon the build puts into the two Godot projects
+/addons/open_net/bin/
+/demo/addons/
+/tests/addons/
+/build/
+.sconsign*.dblite
+# Godot's per-project cache
+.godot/
