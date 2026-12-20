@@ -73,9 +73,9 @@ func TestNetemLoopbackOnly(t *testing.T) {
 		{"-listen", "0.0.0.0:36200"},
 		{"-listen", ":36200"}, // every interface
 		{"-listen", "[::]:36200"},
-		{"-listen", "192.168.1.20:36200"},
-		{"-listen", "[::ffff:192.168.1.20]:36200"},
-		{"-to", "192.168.1.20:36100"},
+		{"-listen", "192.0.2.20:36200"},
+		{"-listen", "[::ffff:192.0.2.20]:36200"},
+		{"-to", "192.0.2.20:36100"},
 	} {
 		_, err := parseNetemFlags(args, &out)
 		if err == nil || !strings.Contains(err.Error(), "-lan") {
