@@ -92,6 +92,7 @@ Read [contributor guidelines](../CONTRIBUTING.md) and [repository commands](../A
 - [Feature status](features.md) records evidence and limits for each feature.
 - [Game protocol guide](api.md) follows a connection message by message.
 - [Wire specification](protocol.md) defines framing, fields and compatibility rules.
+- [Standards check](standards.md) compares each RFC the docs and code name with what the code does.
 - [App framework API](app-framework-api.md) documents the Go interfaces for profiles, trophies and friends.
 
 ## Designs and research
