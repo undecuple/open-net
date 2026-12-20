@@ -1,0 +1,62 @@
+#!/usr/bin/env python
+# SPDX-License-Identifier: MIT (see LICENSE)
+#
+# Builds the open-net GDExtension: the C client (../psnr.c, ../psnr_peer.c, ../psnr_room.c) and the C++ wrappers in src/,
+# linked into one library, so a game installs nothing else. Run fetch-godot-cpp.sh once first, then from this folder:
+#
+#   scons                              # Linux debug build (template_debug: the editor and debug runs load it)
+#   scons target=template_release      # the build exported games load
+#   scons platform=windows use_mingw=yes   # Windows, cross-built with MinGW (see README.md)
+#
+# The library goes to addons/open_net/bin/, and the addon is copied into demo/addons/ and tests/addons/ so both Godot
+# projects can load it.
+import os
+
+if not os.path.isfile("godot-cpp/SConstruct"):
+    print("godot-cpp is missing: run sh fetch-godot-cpp.sh first")
+    Exit(1)
+
+# The Godot API the bindings target. 4.3 is the oldest godot-cpp 10 supports; an extension built for an older API loads
+# in every later Godot 4 (godot-cpp's README, "Compatibility"), so open_net.gdextension says compatibility_minimum 4.3.
+api_version = "4.3"
+env = Environment(tools=["default"], PLATFORM="")
+env["build_profile"] = File("build_profile.json").abspath   # bind only the engine classes the extension uses
+env = SConscript("godot-cpp/SConstruct", exports=["env", "api_version"])
+
+client = Dir("..").abspath
+env.Append(CPPPATH=["src", client])
+
+c_env = env.Clone()
+c_env.Append(CFLAGS=["-std=gnu11"] if not env.get("is_msvc", False) else [])
+c_sources = ["psnr.c", "psnr_peer.c", "psnr_room.c"]
+objects = [
+    c_env.SharedObject("build/{}/{}{}".format(env["suffix"].lstrip("."), name[:-2], env["SHOBJSUFFIX"]),
+                       os.path.join(client, name))
+    for name in c_sources
+]
+cpp_env = env.Clone()
+if not env.get("is_msvc", False):
+    cpp_env.Append(CXXFLAGS=["-Wall", "-Wextra", "-Wno-unused-parameter"])  # godot-cpp headers trip the last one
+objects += [
+    cpp_env.SharedObject("build/{}/{}{}".format(env["suffix"].lstrip("."), os.path.basename(str(src))[:-4], env["SHOBJSUFFIX"]),
+                     src)
+    for src in Glob("src/*.cpp")
+]
+if env["platform"] == "windows":
+    env.Append(LIBS=["ws2_32"])
+
+if env["platform"] == "macos":
+    name = "libopen_net.{}.{}".format(env["platform"], env["target"])
+    library = env.SharedLibrary("addons/open_net/bin/{0}.framework/{0}".format(name), source=objects)
+else:
+    library = env.SharedLibrary("addons/open_net/bin/libopen_net{}{}".format(env["suffix"], env["SHLIBSUFFIX"]),
+                                source=objects)
+
+copies = []
+for project in ("demo", "tests"):
+    copies += env.Install("{}/addons/open_net".format(project),
+                          ["addons/open_net/open_net.gdextension", "addons/open_net/LICENSE.md"])
+    copies += env.Install("{}/addons/open_net/bin".format(project), library)
+
+env.NoCache(library)
+Default(library, copies)
