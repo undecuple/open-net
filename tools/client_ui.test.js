@@ -703,7 +703,7 @@ test('the doctor runs only from its button, is never polled or loaded with the s
   assert.doesNotMatch(js, /setInterval\([^)]*[dD]octor/);
   const read = js.slice(js.indexOf('async function readState'), js.indexOf('function friendAction'));
   assert.doesNotMatch(read, /[dD]octor/);
-  assert.match(js, /\$\('doctor-run'\)\.disabled = blocked \|\| !state\.settings\.server/);
+  assert.match(js, /off\('doctor-run', blocked \|\| !state\.settings\.server/);
   const render = js.slice(js.indexOf('function renderDoctor'), js.indexOf('const NEXT_STEP'));
   assert.match(render, /doctorServer !== target\) doctor = null/, 'an answer for another server is dropped');
   assert.doesNotMatch(render, /api\.|fetch\(/);
@@ -1607,7 +1607,7 @@ test('Home has a Check button and a Stop host button that reuse the Play and Hos
   assert.match(js, /\$\('host-stop'\)\.addEventListener\('click', \(\) => action\(stopOwnedHost\)\)/);
   assert.match(js, /\$\('overview-host-stop'\)\.addEventListener\('click', \(\) => action\(stopOwnedHost\)\)/);
   assert.match(js, /const stopOwnedHost = async \(\) => await confirm\('Stop your hosted server\?'/);
-  assert.match(js, /\$\('overview-host-stop'\)\.hidden = !state\.host\.running/);
+  assert.match(js, /show\('overview-host-stop', state\.host\.running\)/);
   assert.equal((js.match(/'\/api\/host\/stop'/g) || []).length, 2); // the route list and the one shared handler
 });
 
@@ -2079,7 +2079,7 @@ test('the connection doctor waits while the Play boxes hold unsaved edits', () =
   assert.equal(ui.doctorGate(false), '');
   assert.equal(ui.doctorGate(true), 'Save & check the server first; the doctor checks the saved game server.');
   const src = fs.readFileSync(path.join(__dirname, '../app/internal/webui/assets/app.js'), 'utf8');
-  assert.match(src, /\$\('doctor-run'\)\.disabled = blocked \|\| !state\.settings\.server \|\| playDirty;/);
+  assert.match(src, /off\('doctor-run', blocked \|\| !state\.settings\.server \|\| playDirty\);/);
   assert.match(src, /\$\('doctor-run'\)\.addEventListener\('click', \(\) => \{\s+if \(doctorRunning \|\| !state \|\| \$\('doctor-run'\)\.disabled\) return;/);
   const html = fs.readFileSync(path.join(__dirname, '../app/internal/webui/assets/index.html'), 'utf8');
   assert.match(html, /<p class="muted" id="doctor-dirty" hidden><\/p>/);
@@ -3254,4 +3254,28 @@ test('restart is a separate choice, cancellation sends nothing and acceptance st
   assert.equal(requests.length, 3);
   assert.deepEqual(requests[2], {...requests[1], restart: 'one-use'});
   assert.equal($('page-game').hidden, false);
+});
+test('an unchanged poll writes no hidden or disabled attributes', () => {
+  const js = fs.readFileSync(path.join(__dirname, '../app/internal/webui/assets/app.js'), 'utf8');
+  const from = js.indexOf('  const show = (id, visible)'), to = js.indexOf('\n', js.indexOf('  const off = (target, disabled)'));
+  assert.ok(from > 0 && to > from, 'show and off are defined together');
+  const writes = [];
+  const element = name => {
+    let hidden = false, disabled = false;
+    return {
+      get hidden() { return hidden; }, set hidden(value) { writes.push(name + '.hidden'); hidden = value; },
+      get disabled() { return disabled; }, set disabled(value) { writes.push(name + '.disabled'); disabled = value; }
+    };
+  };
+  const elements = {a: element('a'), b: element('b')};
+  const {show, off} = new Function('$', js.slice(from, to) + '\nreturn {show, off};')(id => elements[id]);
+  show('a', true); off('b', false); off(elements.b, 0);
+  assert.deepEqual(writes, [], 'a visible, enabled control is left alone');
+  show('a', false); off('b', true); off(elements.b, 'yes');
+  assert.deepEqual(writes, ['a.hidden', 'b.disabled']);
+  assert.equal(elements.a.hidden, true); assert.equal(elements.b.disabled, true);
+  show('a', undefined); show('a', ''); assert.equal(writes.length, 2, 'falsy values count as hidden');
+  // controls() runs twice on every poll, so it must use the guarded helpers.
+  const controls = js.slice(js.indexOf('  function controls() {'), js.indexOf('  async function action('));
+  assert.doesNotMatch(controls, /\.(disabled|hidden) =/);
 });

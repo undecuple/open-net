@@ -578,7 +578,9 @@
   const $ = id => document.getElementById(id);
   // Write only when the text changes, so a poll that finds nothing new leaves selections and live regions alone.
   const text = (id, value) => { const target = $(id), next = clean(value); if (target.textContent !== next) target.textContent = next; };
-  const show = (id, visible) => { $(id).hidden = !visible; };
+  // The poll re-renders every 4 s: assign only on change, because even an unchanged attribute write is a DOM mutation.
+  const show = (id, visible) => { const target = typeof id === 'string' ? $(id) : id; if (target.hidden === !!visible) target.hidden = !visible; };
+  const off = (target, disabled) => { const button = typeof target === 'string' ? $(target) : target; if (button.disabled !== !!disabled) button.disabled = !!disabled; };
   const stamp = ms => ms ? new Date(ms).toLocaleString() : 'Not checked';
   const node = (tag, value, className) => { const n = document.createElement(tag); if (value !== undefined) n.textContent = clean(value); if (className) n.className = className; return n; };
   // A room's members as one element holding one element per member, separated by commas, so a name cannot forge a neighbour.
@@ -608,40 +610,40 @@
   }
   function controls() {
     const blocked = busy || !authenticated || stopped || !state;
-    for (const button of document.querySelectorAll('[data-mutates]')) button.disabled = blocked;
-    for (const button of document.querySelectorAll('form button[type="submit"]')) button.disabled = blocked;
-    $('refresh-state').disabled = busy || reading || !authenticated || stopped;
-    $('content').setAttribute('aria-busy', String(busy));
+    for (const button of document.querySelectorAll('[data-mutates]')) off(button, blocked);
+    for (const button of document.querySelectorAll('form button[type="submit"]')) off(button, blocked);
+    off('refresh-state', busy || reading || !authenticated || stopped);
+    if ($('content').getAttribute('aria-busy') !== String(busy)) $('content').setAttribute('aria-busy', String(busy));
     if (!state) return;
     const profile = !!state.profile, friendReady = profile && !!state.settings.social_origin && personal(state.settings.mode);
-    $('grant-start').disabled = blocked || !profile || !state.profile.titles || !state.profile.titles.length;
-    $('grant-revoke').disabled = blocked || !state.grant.active;
-    $('catalog-form').querySelector('button').disabled = blocked || !profile || !rawCatalog;
-    $('friends-refresh').disabled = blocked || !friendReady;
-    $('friend-register').disabled = blocked || !friendReady;
-    $('friend-request-form').querySelector('button').disabled = blocked || !friendReady;
-    for (const button of $('friend-groups').querySelectorAll('button')) button.disabled = blocked || !friendReady;
-    $('export-form').querySelector('button').disabled = blocked || !profile;
-    $('restore-form').querySelector('button').disabled = blocked || profile;
-    $('host-start').disabled = blocked || state.host.running || !state.host.available;
-    $('host-stop').disabled = blocked || !state.host.running;
-    $('overview-host-stop').hidden = !state.host.running; $('overview-host-stop').disabled = blocked || !state.host.running;
-    $('overview-check').disabled = blocked;
+    off('grant-start', blocked || !profile || !state.profile.titles || !state.profile.titles.length);
+    off('grant-revoke', blocked || !state.grant.active);
+    off($('catalog-form').querySelector('button'), blocked || !profile || !rawCatalog);
+    off('friends-refresh', blocked || !friendReady);
+    off('friend-register', blocked || !friendReady);
+    off($('friend-request-form').querySelector('button'), blocked || !friendReady);
+    for (const button of $('friend-groups').querySelectorAll('button')) off(button, blocked || !friendReady);
+    off($('export-form').querySelector('button'), blocked || !profile);
+    off($('restore-form').querySelector('button'), blocked || profile);
+    off('host-start', blocked || state.host.running || !state.host.available);
+    off('host-stop', blocked || !state.host.running);
+    show('overview-host-stop', state.host.running); off('overview-host-stop', blocked || !state.host.running);
+    off('overview-check', blocked);
     if (currentPage === 'game') {
       const game = activeGame(), missing = !gameServer(game);
-      $('game-play').disabled = blocked || missing;
-      $('doctor-run').disabled = $('game-check').disabled = $('game-fill-play').disabled = blocked || missing;
-      $('game-pick').disabled = blocked || editingHere() || !savedServers().entries.length || (missing && editingGame === game?.name);
-      $('game-list').disabled = blocked || missing || editingHere();
+      off('game-play', blocked || missing);
+      for (const id of ['doctor-run', 'game-check', 'game-fill-play']) off(id, blocked || missing);
+      off('game-pick', blocked || editingHere() || !savedServers().entries.length || (missing && editingGame === game?.name));
+      off('game-list', blocked || missing || editingHere());
     } else if (currentPage === 'server') {
-      $('doctor-run').disabled = blocked || !activeServer();
+      off('doctor-run', blocked || !activeServer());
     } else {
-      $('doctor-run').disabled = blocked || !state.settings.server || playDirty;
+      off('doctor-run', blocked || !state.settings.server || playDirty);
       // Both typing and opening a room link can change the title on Play.
       if (currentPage === 'play') renderDoctor();
     }
     text('doctor-dirty', doctorGate(playDirty)); show('doctor-dirty', currentPage === 'play' && playDirty);
-    $('use-host').disabled = blocked || state.settings.mode !== 'both' || !state.host.running;
+    off('use-host', blocked || state.settings.mode !== 'both' || !state.host.running);
   }
   async function action(fn, success) {
     if (busy || !authenticated || stopped || !state) return;
@@ -2589,9 +2591,9 @@
     document.documentElement.dataset.theme = ['dark', 'light', 'system'].includes(state.settings.theme) ? state.settings.theme : 'dark';
     text('version', 'v' + state.version); text('footer-version', state.version);
     show('welcome', !mode); renderSetup();
-    for (const e of document.querySelectorAll('[data-personal]')) e.hidden = !personal(mode);
-    for (const e of document.querySelectorAll('[data-host]')) e.hidden = !hosting(mode);
-    for (const b of document.querySelectorAll('[data-role]')) b.setAttribute('aria-pressed', String(b.dataset.role === mode));
+    for (const e of document.querySelectorAll('[data-personal]')) show(e, personal(mode));
+    for (const e of document.querySelectorAll('[data-host]')) show(e, hosting(mode));
+    for (const b of document.querySelectorAll('[data-role]')) if (b.getAttribute('aria-pressed') !== String(b.dataset.role === mode)) b.setAttribute('aria-pressed', String(b.dataset.role === mode));
     text('workspace-badge', mode === 'both' ? 'Play and host' : mode === 'host' ? 'Host only' : 'Play only');
     text('overview-target', state.settings.server || 'No server selected');
     text('overview-host-tag', hostWord(state.host.running)); $('overview-host-tag').className = state.host.running ? 'tag tone-good' : 'tag'; text('overview-host-address', state.host.address || state.settings.host_address || 'Not configured');
@@ -2599,7 +2601,7 @@
     $('host-badge').className = state.host.running ? 'badge tone-good' : state.host.available ? 'badge' : 'badge tone-alert';
     text('host-badge', state.host.running ? 'Running' : state.host.available ? 'Not running' : 'Unavailable'); text('host-address', state.host.address || state.settings.host_address || 'Not configured'); text('host-started', state.host.started_at ? stamp(state.host.started_at) : '—');
     const profile = state.profile;
-    for (const e of document.querySelectorAll('[data-needs-profile]')) e.hidden = !!profile;
+    for (const e of document.querySelectorAll('[data-needs-profile]')) show(e, !profile);
     show('profile-details', !!profile); show('profile-create-form', !profile);
     text('profile-label', profile ? profile.label : 'Local profile'); $('profile-id').value = profile ? profile.account_id : '';
     text('profile-error', state.profile_error || ''); text('restore-note', profile ? 'A profile already exists here. Restore into a new private profile location using the CLI; this interface never replaces it.' : 'Restore into this new, empty profile. Remote registration and friendships are fetched from each relay after authentication.');
