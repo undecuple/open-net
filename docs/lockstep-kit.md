@@ -6,8 +6,8 @@ so the first frame where the two copies differ is reported. The lockstep kit, `c
 (MIT, C99, POSIX and Windows), is that core. It sits on the [pair kit](pair-kit.md), which connects the two players and moves
 datagrams; the lockstep kit moves inputs.
 
-It ships delay-based lockstep now. The API is shaped like GGPO (save, load and advance callbacks, input prediction) so that
-rollback can be switched on later without changing a port's integration; see [Rollback later](#rollback-later).
+It runs delay-based lockstep, or rollback with input prediction for two players ([Rollback](#rollback)): the game
+supplies save, load and advance callbacks, and the frame loop stays the same.
 
 ## What lockstep needs from a game
 
@@ -228,37 +228,129 @@ number of hashes, the input size, the first frame, the ack), the inputs, and 12 
 - The buffers are fixed: 64 frames of input per player, 16 hashes per side, no allocation after `psnr_lockstep_start`. If the
   peer stops acknowledging for 64 frames, `add_local_input` returns `PSNR_LS_E_FULL`.
 
-## Rollback later
+## Rollback
 
-`PSNR_LOCKSTEP_ROLLBACK` is declared in the config; today `psnr_lockstep_open` returns `PSNR_LS_E_UNSUPPORTED` for it
-(`psnr_lockstep_start` returns NULL). The callbacks are the interface rollback will use, so a port can write them now:
+`mode = PSNR_LOCKSTEP_ROLLBACK` lets the game run ahead of the network: a frame whose peer input has not arrived is played
+with a guess, and when the real input differs, the kit restores an older snapshot and plays the frames again. The game's loop
+is the same four calls as in delay mode; it adds three callbacks. This section is the design; the [API](#rollback-api)
+follows it.
 
-| Callback | What rollback will do with it |
+### The design
+
+- **Prediction.** A missing peer input is the peer's last known input repeated (all zeros before the first one arrives).
+  `psnr_lockstep_predicted` says whether the inputs `frame_inputs` just returned hold a guess, and `advance_frame` gets the
+  same flag as `predicted`.
+- **The window.** A frame is *confirmed* once both inputs are known and it was simulated with them. The game may run at most
+  `window` frames past the last confirmed frame: 8 by default, 1 to 16 (`PSNR_LS_MAX_WINDOW`), set with
+  `psnr_lockstep_set_window`. The window bounds the frames one rollback replays and the snapshots held.
+- **Saving.** A snapshot after every frame in the window: `end_frame` calls `save_state(frame)`, and the first `frame_inputs`
+  saves the starting state as frame `0xFFFFFFFF` (frame -1). Saving every frame keeps a rollback to one `load_state`; at most
+  `window + 1` snapshots are held. There is no cadence setting: a sparser cadence would trade fewer saves for longer replays.
+- **Confirming and freeing.** When frames become confirmed, the snapshots before the newest confirmed one are released with
+  `free_state` (the newest stays: it is where the next rollback starts). `psnr_lockstep_close` frees the rest.
+- **Re-simulation.** When a peer input arrives for a frame already played and differs from the guess, the next
+  `frame_inputs` loads the snapshot before that frame, calls `advance_frame` for it and every later played frame (with the
+  real inputs, and new guesses where inputs are still missing), and saves each one again, replacing the old snapshot. An input
+  that matches the guess costs nothing. Each rollback raises `PSNR_LS_EVENT_ROLLBACK` (`frame`: the first frame replayed,
+  `frames`: how many).
+- **Time sync.** Each datagram carries the sender's current frame and its *lead*: its own frame minus the newest frame it
+  heard from the peer, averaged over 16 frames. Both sides see the same network delay, so half the difference of the two
+  leads is how far this side runs ahead: `frame_advantage` in `psnr_lockstep_rollback_stats`. The kit never sleeps: when the
+  advantage is 1 frame or more, it sets `idle_hint` at most once every 4 frames, and the game skips one tick (calling
+  `psnr_lockstep_service` instead of the frame calls). A side that never idles still plays correctly; it only rolls back more.
+- **Stalling.** When the window is full, `frame_inputs` returns `PSNR_LS_WAITING` (it never plays a frame it cannot later
+  correct) and raises `PSNR_LS_EVENT_STALLED` at once, with `frames` set to the frames ahead; `WAITING` follows after 250 ms
+  and `PEER_TIMEOUT` after `wait_timeout_ms`, as in delay mode, and `RESUMED` when play goes on.
+- **Desync check.** On a hash frame (`hash_every`), once it is confirmed, the kit hashes that frame's snapshot (64-bit
+  FNV-1a over its bytes) and compares it with the peer's through the same reports as delay mode (`PSNR_LS_EVENT_DESYNC`,
+  `desync_frame`). The hash passed to `end_frame` is ignored in rollback mode, and `psnr_lockstep_wants_hash` is 0.
+- **Redundancy.** As in delay mode, every datagram carries every input the peer has not acknowledged (up to 32 frames), so a
+  lost datagram is covered by the next one, one frame later.
+- **Delay.** Rollback can still add input delay, which trades a little latency for fewer rollbacks. `delay` 1 to 8 is used as
+  given; 0 picks one frame less than delay mode would: 0 frames under 40 ms round trip, 1 under 80, 2 under 130, else 3.
+
+### What the game must guarantee
+
+- **Determinism**, as in delay mode, and the same starting state on both sides when the first `frame_inputs` is called.
+- **A pure `advance_frame`.** It must do exactly what the loop's own simulate step does for those inputs, and nothing else:
+  no sound, no effects, no file or network writes. A replayed frame must not repeat side effects; draw and play sounds from
+  the state after the loop's frame instead.
+- **A complete snapshot.** `save_state` must capture everything the simulation reads (random generator, timers), and
+  `load_state` must restore it exactly. Equal states must give equal snapshot bytes on both machines (no pointers, no
+  uninitialised padding, one byte order), because the desync check hashes them.
+- **Speed.** One display frame may replay up to `window` frames and save as many snapshots; keep the state small.
+
+### Rollback API
+
+```c
+psnr_lockstep_callbacks cb = {0};
+cb.user = &game;
+cb.save_state = save;          /* return a copy of the state after `frame` (malloc), set *size */
+cb.load_state = load;          /* restore it; return 0 */
+cb.free_state = release;       /* free(state); may be NULL if the snapshots need no freeing */
+cb.advance_frame = advance;    /* simulate(&game, p1, p2), nothing else */
+
+psnr_lockstep_config lc;
+psnr_lockstep_config_init(&lc);
+lc.input_size = sizeof(pad_t);
+lc.mode = PSNR_LOCKSTEP_ROLLBACK;
+lc.delay = 1;                                          /* or 0: from the round trip */
+psnr_lockstep* ls = psnr_lockstep_start(pair, &lc, &cb);
+
+for (;;) {
+    psnr_lockstep_rollback_stats_t rs;
+    pad_t mine = read_pad(), p1, p2;
+    int r;
+    if (psnr_lockstep_add_local_input(ls, &mine) != PSNR_LS_OK) break;
+    while ((r = psnr_lockstep_frame_inputs(ls, &p1, &p2, 0)) == PSNR_LS_WAITING)
+        wait_one_tick(ls);                             /* the window is full: draw, then try again */
+    if (r != PSNR_LS_OK) break;                        /* PSNR_LS_E_PEER_GONE, or PSNR_LS_E_STATE */
+    simulate(&game, &p1, &p2);                         /* the same code advance_frame runs */
+    psnr_lockstep_end_frame(ls, 0);                    /* saves the snapshot of this frame */
+    render(&game);
+    psnr_lockstep_rollback_stats(ls, &rs);
+    if (rs.idle_hint) wait_one_tick(ls);               /* running ahead: let the peer catch up */
+    wait_one_tick(ls);                                 /* psnr_lockstep_service(ls, ms) until the next tick */
+}
+psnr_lockstep_close(ls);                               /* frees the snapshots it still holds */
+```
+
+- `psnr_lockstep_open` refuses rollback mode without `save_state`, `load_state` and `advance_frame` (`PSNR_LS_E_ARG`).
+- `psnr_lockstep_set_window(ls, frames)`: 1 to `PSNR_LS_MAX_WINDOW`; returns `PSNR_LS_E_ARG` otherwise, or in delay mode.
+- `psnr_lockstep_predicted(ls)`: nonzero when the inputs the last `frame_inputs` returned hold a guess.
+- `psnr_lockstep_rollback_stats(ls, &rs)` fills `psnr_lockstep_rollback_stats_t`:
+
+| Field | Meaning |
 | --- | --- |
-| `save_state(user, frame, &size)` | take a snapshot of the whole game state after `frame`; the kit keeps it for the rollback window |
-| `load_state(user, frame, state, size)` | restore the snapshot of the last frame both inputs were known for |
-| `advance_frame(user, frame, p1, p2, predicted)` | re-simulate a frame with the corrected inputs; `predicted` is nonzero when the peer's input is a guess |
-| `free_state(user, state)` | release a snapshot that left the window |
+| `confirmed_frame` | frames below it are confirmed |
+| `frames_ahead` | frames played past `confirmed_frame` (0 to `window`) |
+| `window` | the rollback window |
+| `frame_advantage` | how many frames this side runs ahead of the peer (negative: behind), from the leads |
+| `idle_hint` | 1 when the game should skip one tick now; valid until the next `end_frame` |
+| `rollbacks`, `frames_resimulated`, `max_rollback` | rollbacks done, frames replayed in all, the most in one |
+| `predicted_frames` | frames first played with a guessed input |
+| `stalls` | times the window was full |
+| `snapshots` | snapshots held now |
 
-In rollback mode the kit will predict the peer's missing input by repeating its last known input, let the game simulate ahead
-with it, and when the real input differs, load the older snapshot and advance again. The port's loop stays the same four calls.
-Delay mode needs none of the callbacks except, optionally, `on_event`.
+- `save_state` or `load_state` failing (NULL, or nonzero) ends the session: `frame_inputs` returns `PSNR_LS_E_STATE`.
+- The callbacks run inside `frame_inputs` and `end_frame`, on the caller's thread; they must not call the kit.
 
-What a port should prepare:
+### Rollback on the wire
 
-- **Fast save and load.** Rollback saves a snapshot every frame and may load one and re-simulate several frames within a single
-  display frame, so the state must be small and copyable (a flat struct is ideal) and the simulation must run several times
-  faster than real time. Separate what is simulated from what is only drawn or heard (particles, sound, screen shake), so that
-  a re-simulation does not repeat effects.
-- **No hidden state.** Anything the simulation reads must be in the snapshot, including random generator state and timers.
-- **Cheap, side-effect-free frames.** `simulate` must not play sounds, write files or talk to the network.
+Rollback sends its own input datagram, type `3`, with an 18-byte header: the INPUT header of delay mode, then `u32 frame`
+(the sender's current frame) and `i16 lead` (in quarter frames, big endian). Inputs, acks and hashes are as in delay mode.
+The two modes do not mix: a delay-mode kit ignores type 3, and a rollback kit that receives a type 1 datagram sends goodbyes
+and raises `PSNR_LS_EVENT_PEER_LEFT` with `pair_error` `PSNR_PAIR_E_INCOMPATIBLE`, so the delay-mode side sees
+`PEER_LEFT` at once instead of a timeout. Put the mode in the pair's compat key as well, so mismatched builds never pair.
 
 ## Limits
 
 - Two players: the host is player 1, the guest player 2. Both sides use the same `input_size` (a mismatching peer's datagrams
   are ignored and it will time out).
-- Delay-based lockstep only; rollback is declared, not implemented. A late peer stalls the game for as long as it is late, up
-  to the wait timeout.
+- In delay mode a late peer stalls the game for as long as it is late, up to the wait timeout; in rollback mode only once
+  the game is `window` frames ahead of the last confirmed frame.
+- Rollback is for two players only: no spectators, no third player. Snapshot sizes are not limited by the kit; each one is
+  whatever `save_state` returns. The kit does not pace frames for time sync, it only gives the hint.
 - Inputs are up to 64 bytes a frame. Frame numbers run to 2^32 - 1 (more than two years at 60 Hz).
 - The kit detects a desync, it does not recover from one, and it does not pace frames: the game decides how often to call it
   (the demo sleeps 50 ms between frames).
