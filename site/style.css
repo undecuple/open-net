@@ -468,23 +468,44 @@ html.tui-on:not(.plain) body { padding-bottom: 16px; }
 .pagenav .pn:hover { background: var(--hover); color: var(--strong); }
 .pagenav .pn:focus-visible { outline: 2px solid var(--strong); outline-offset: 2px; }
 
-/* The docs search (site/docs/index.html; markup and script from tools/docs_index.py): a search box, outlined filter buttons, and one
-   entry per result with its kind, its summary and a link to the source. */
+/* The docs search (site/docs/index.html; markup and script from tools/docs_index.py): a search box, outlined filter buttons with the
+   number of matches of each kind, and one entry per result: its kind, its name (the link, with the matched words marked), a summary
+   and its place in the repository. */
 .dsearch .line { display: flex; flex-wrap: wrap; gap: 0.25em 2ch; align-items: baseline; justify-content: space-between; }
 .dsearch label { color: var(--strong); }
 .dsearch small { color: var(--muted); font-size: 1em; }
 .dsearch kbd { font: inherit; color: var(--c-key); background: var(--raised); border: 1px solid var(--line); padding: 0 0.5ch; }
-.dsearch input, .dsearch select { font: inherit; width: 100%; margin: 0.4em 0 0.75em; padding: 0.4em 1ch; color: var(--strong); background: var(--panel); border: 1px solid var(--line); }
-.dsearch input:focus-visible, .dsearch select:focus-visible { outline: 2px solid var(--strong); outline-offset: 2px; }
-.dsearch .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: .75em; }
-.dsearch .filters button { font: inherit; color: var(--strong); background: none; border: 1px solid var(--line); padding: 0 1.5ch; cursor: pointer; }
-.dsearch .filters button:hover { background: var(--hover); }
+/* Keyboard hints mean nothing on a touch screen. */
+@media (hover: none) { .dsearch .keys { display: none; } }
+.dsearch input { font: inherit; width: 100%; margin: 0.4em 0 0.75em; padding: 0.4em 1ch; color: var(--strong); background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--aqua); }
+.dsearch input::placeholder { color: var(--muted); opacity: 1; }
+.dsearch input:focus-visible { outline: 2px solid var(--strong); outline-offset: 2px; }
+.dsearch .controls { display: flex; flex-wrap: wrap; gap: 8px 3ch; align-items: center; justify-content: space-between; }
+.dsearch .filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.dsearch .topic { display: flex; flex-wrap: wrap; gap: 0 1ch; align-items: center; }
+.dsearch .topic label { color: var(--muted); }
+.dsearch select { font: inherit; color: var(--strong); background: var(--panel); border: 1px solid var(--line); padding: 0 1ch; max-width: 100%; }
+.dsearch select:focus-visible { outline: 2px solid var(--strong); outline-offset: 2px; }
+.dsearch button { font: inherit; color: var(--strong); background: none; border: 1px solid var(--line); padding: 0 1.5ch; cursor: pointer; }
+.dsearch button:hover { background: var(--hover); }
 .dsearch .filters button[aria-pressed="true"] { color: var(--page); background: var(--strong); border-color: var(--strong); }
-.dsearch .filters button:focus-visible { outline: 2px solid var(--strong); outline-offset: 2px; }
-.dsearch #count { color: var(--muted); }
-.dsearch #results { list-style: none; padding-left: 0; }
-.dsearch #results li { margin: 0; padding: 0.5em 0; border-bottom: 1px dotted var(--faint); overflow-wrap: anywhere; }
-.dsearch #results h2 { color: var(--strong); }
-.dsearch #results .kind { color: var(--c-label); font-weight: normal; margin-right: 1ch; }
-.dsearch #results b { color: var(--strong); }
-.dsearch #results .source { display: block; }
+.dsearch button:focus-visible { outline: 2px solid var(--strong); outline-offset: 2px; }
+.dsearch .filters .n { color: var(--muted); }
+.dsearch .filters .n:not(:empty)::before { content: "("; }
+.dsearch .filters .n:not(:empty)::after { content: ")"; }
+.dsearch .filters button[aria-pressed="true"] .n { color: inherit; }
+.dsearch #count { color: var(--muted); margin: 0.75em 0 0; }
+.dsearch #results { list-style: none; padding-left: 0; margin: 0.25em 0 0; }
+.dsearch #results li { margin: 0; padding: 0.6em 0; border-bottom: 1px dotted var(--faint); overflow-wrap: anywhere; }
+.dsearch #results h3 { margin: 0; border: 0; color: var(--strong); }
+.dsearch #results h3::before { content: none; }
+.dsearch #results .kind { display: inline-block; min-width: 9ch; margin-right: 1ch; color: var(--c-label); font-weight: normal; }
+.dsearch #results .name { color: var(--strong); }
+.dsearch #results a.name { text-decoration-color: var(--line); }
+.dsearch #results a.name:hover { color: var(--strong); text-decoration-color: var(--strong); }
+.dsearch #results mark { color: inherit; background: var(--select); }
+.dsearch #results p { margin: 0.1em 0 0; }
+.dsearch #results .ev, .dsearch #results .source { color: var(--muted); }
+.dsearch .more { display: block; margin: 1em 0 0; padding: 0.25em 1.5ch; }
+.dsearch .nothing { margin: 0.5em 0 0; padding-left: 1ch; border-left: 3px solid var(--blue); }
+.dsearch .nothing p { margin: 0.5em 0; }
