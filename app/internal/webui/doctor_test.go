@@ -536,6 +536,10 @@ func TestDoctorSaysWhichRules(t *testing.T) {
 		if txt := stepText(d, id); !strings.Contains(txt, "server's default rules") || !strings.Contains(txt, "may have its own rules") {
 			t.Errorf("%s does not say it reflects the default rules: %s", id, txt)
 		}
+		// The doctor runs from Play, a game page and a server page, so the advice names where the game ID is set on each.
+		if txt := stepText(d, id); strings.Contains(txt, "on the Play page") || !strings.Contains(txt, "game's Details") {
+			t.Errorf("%s points only at the Play page: %s", id, txt)
+		}
 	}
 	if !strings.Contains(d.Report, "Title ID: none (the server's default rules)") || d.Title != "" {
 		t.Errorf("report: %s", d.Report)

@@ -388,7 +388,7 @@ Use **Games** at the top to return to the list. The full game address appears un
 
 - **Saved server** saves your choice for this game immediately. The full game address stays below the menu at every width. If two saved servers share a name, the menu includes their addresses to distinguish them. **Check server** checks the saved address pair using this game’s title ID when available. **Server answers**, **No answer at the last check** and **Not checked yet** appear both here and in Details.
   Changing the selection and checking the server both leave the separate Play target alone.
-- **Player name** shows the game’s online ID or your default name from Settings.
+- **Your name in this game** shows the game’s online ID or your default name from Settings.
 - **Rooms for this game** shows rooms with the same game ID from the newest available list for this server, including
   watched rooms and the matching Play check. Filter by room number or free slots and expand **Members** to see names.
   A check for another game cannot clear this list. An old watched list is marked **Out of date**.
