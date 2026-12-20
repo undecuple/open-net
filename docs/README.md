@@ -56,6 +56,7 @@ See [deployment examples](../deploy/README.md) and the [Caddy example](../deploy
 - [SDK guide](sdk-guide.md) walks through the client API and examples.
 - [Pair kit](pair-kit.md) connects two players.
 - [Room kit](room-kit.md) tracks membership and room events. Add the optional [RmlUi menu](../client/overlay/README.md) for controller input.
+- [Godot extension](godot.md) exposes the lobby and room-kit game traffic to GDScript in Godot 4.
 - [Lockstep kit](lockstep-kit.md) exchanges synchronized inputs for deterministic games.
 - [Side service](side-service.md) keeps a game's existing server in the loop.
 - [xlive listener](xlive.md) describes the supported subset of Xbox 360 sessions.

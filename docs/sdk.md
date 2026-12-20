@@ -7,6 +7,7 @@ For what the messages mean see [Protocol](api.md); for wiring a client into a re
 punching, relay fallback, a build check) see the [pair kit](pair-kit.md). For two deterministic simulations
 add [lockstep](lockstep-kit.md). For three to eight peers use the [room kit](room-kit.md).
 These kits require [source after v0.17.0](README.md#which-build-to-use). Build the headers, library and examples from one revision.
+For a Godot 4 game, the [Godot extension](godot.md) wraps the client and the room kit for GDScript.
 For a C++17 port with RmlUi, the optional [in-game overlay](../client/overlay/README.md) displays a
 snapshot from the game’s room connection. Keep networking on its owning thread.
 

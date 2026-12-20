@@ -21,6 +21,11 @@ if not os.path.isfile("godot-cpp/SConstruct"):
 api_version = "4.3"
 env = Environment(tools=["default"], PLATFORM="")
 env["build_profile"] = File("build_profile.json").abspath   # bind only the engine classes the extension uses
+# SCons does not pass the caller's environment to the compiler. CPATH lets a toolchain's extra headers through, and
+# MINGW_LDFLAGS (as in scripts/check-mingw.sh) adds linker flags for a Windows build: the MinGW cross compiler from
+# nixpkgs needs both for mcfgthread (see README.md).
+if os.environ.get("CPATH"):
+    env["ENV"]["CPATH"] = os.environ["CPATH"]
 env = SConscript("godot-cpp/SConstruct", exports=["env", "api_version"])
 
 client = Dir("..").abspath
@@ -44,11 +49,15 @@ objects += [
 ]
 if env["platform"] == "windows":
     env.Append(LIBS=["ws2_32"])
+    env.Append(LINKFLAGS=os.environ.get("MINGW_LDFLAGS", "").split())
 
 if env["platform"] == "macos":
+    # Godot loads a macOS extension as a framework folder; the library inside has the folder's name without .framework.
     name = "libopen_net.{}.{}".format(env["platform"], env["target"])
-    library = env.SharedLibrary("addons/open_net/bin/{0}.framework/{0}".format(name), source=objects)
+    bin_dir = "bin/{}.framework".format(name)
+    library = env.SharedLibrary("addons/open_net/{}/{}".format(bin_dir, name), source=objects)
 else:
+    bin_dir = "bin"
     library = env.SharedLibrary("addons/open_net/bin/libopen_net{}{}".format(env["suffix"], env["SHLIBSUFFIX"]),
                                 source=objects)
 
@@ -56,7 +65,7 @@ copies = []
 for project in ("demo", "tests"):
     copies += env.Install("{}/addons/open_net".format(project),
                           ["addons/open_net/open_net.gdextension", "addons/open_net/LICENSE.md"])
-    copies += env.Install("{}/addons/open_net/bin".format(project), library)
+    copies += env.Install("{}/addons/open_net/{}".format(project, bin_dir), library)
 
 env.NoCache(library)
 Default(library, copies)
