@@ -321,9 +321,9 @@ nix shell nixpkgs#pkgsCross.mingwW64.stdenv.cc nixpkgs#wineWow64Packages.stable 
 
 (The nixpkgs toolchain links `libmcfgthread`, which a static link needs on the library path; the script tries a link first and, if that fails on it, asks nix for the library itself. `MINGW_LDFLAGS` overrides this.) It
 compiles `psnr.c`, `psnr_app.c`, `psnr_peer.c`, `psnr_pair.c`, `psnr_lockstep.c` and `psnr_room.c` with `-Wall -Wextra -Werror` at
-`-O0`, `-O1`, `-O2`, `-O3` and `-Os`, and the single header as strict c99 at `-O0` and `-O2`; links eight of the test programs into
-static `.exe` files; and under Wine runs the five that need no server (`test_env`, `test_decoders`, `test_lockstep_core`,
-`test_pair_core`, `test_room_core`) and, against a Linux build of `./server` on loopback, `test_psnr` (the conformance test
+`-O0`, `-O1`, `-O2`, `-O3` and `-Os`, and the single header as strict c99 at `-O0` and `-O2`; links nine of the test programs into
+static `.exe` files; and under Wine runs the six that need no server (`test_env`, `test_decoders`, `test_lockstep_core`,
+`test_rollback_core`, `test_pair_core`, `test_room_core`) and, against a Linux build of `./server` on loopback, `test_psnr` (the conformance test
 with discovery, the connect policy and compatibility keys), `test_invites` and `test_matching2`. Without Wine it builds and
 says that nothing was run.
 
