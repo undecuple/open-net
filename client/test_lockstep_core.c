@@ -76,13 +76,13 @@ static void tables(void)
         psnr_lockstep_config_init(&c);
         CHECK(c.hash_every == 30 && c.wait_timeout_ms == 10000 && c.delay == 0 && c.mode == PSNR_LOCKSTEP_DELAY);
     }
-    {   /* the rollback mode is declared, and refused before the pair is looked at */
+    {   /* rollback mode without its callbacks is refused before the pair is looked at (test_rollback_core.c covers the mode) */
         psnr_lockstep_config c;
         psnr_lockstep* out = (psnr_lockstep*)&c;
         psnr_lockstep_config_init(&c);
         c.input_size = 4;
         c.mode = PSNR_LOCKSTEP_ROLLBACK;
-        CHECK(psnr_lockstep_open((psnr_pair*)&c, &c, NULL, &out) == PSNR_LS_E_UNSUPPORTED && out == NULL);
+        CHECK(psnr_lockstep_open((psnr_pair*)&c, &c, NULL, &out) == PSNR_LS_E_ARG && out == NULL);
         CHECK(psnr_lockstep_start((psnr_pair*)&c, &c, NULL) == NULL);
         CHECK(psnr_lockstep_open(NULL, &c, NULL, &out) == PSNR_LS_E_ARG);
     }
