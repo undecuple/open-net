@@ -3279,3 +3279,23 @@ test('an unchanged poll writes no hidden or disabled attributes', () => {
   const controls = js.slice(js.indexOf('  function controls() {'), js.indexOf('  async function action('));
   assert.doesNotMatch(controls, /\.(disabled|hidden) =/);
 });
+test('every copy field shares one helper that selects the text when the clipboard is refused', async () => {
+  const js = fs.readFileSync(path.join(__dirname, '../app/internal/webui/assets/app.js'), 'utf8');
+  assert.equal((js.match(/Copying was blocked here/g) || []).length, 1, 'one wording for a refused copy');
+  for (const [button, field, note] of [['game-copy', 'game-line', 'game-copy-note'], ['play-copy-btn', 'play-copy-text', 'play-copy-note'],
+    ['play-join-copy', 'play-join-room', 'play-join-copy-note'], ['doctor-copy', 'doctor-report', 'doctor-copy-note'], ['games-line-copy', 'games-line', 'games-line-note']]) {
+    assert.match(js, new RegExp("\\$\\('" + button + "'\\)\\.addEventListener\\('click', \\(\\) => copyField\\('" + field + "', '" + note + "'"));
+  }
+  assert.match(js, /await copyField\('colours-text', 'colours-note'/);
+  const body = js.slice(js.indexOf('  function blockedCopy('), js.indexOf('  function copyAddressLabel('));
+  const notes = {}, events = [], field = {value: '192.0.2.10:3658', focus: () => events.push('focus'), select: () => events.push('select')};
+  const run = clipboard => new Function('$', 'text', 'copyText', 'navigator', body + '\nreturn copyField;')(
+    id => id === 'f' ? field : assert.fail('unexpected ' + id), (id, value) => { notes[id] = value; }, ui.copyText, {clipboard});
+  await run({writeText: async value => events.push('wrote ' + value)})('f', 'n', 'Address copied.', 'address');
+  assert.deepEqual([events, notes.n], [['wrote 192.0.2.10:3658'], 'Address copied.']);
+  events.length = 0;
+  await run({writeText: async () => { throw new Error('denied'); }})('f', 'n', 'Address copied.', 'address');
+  assert.deepEqual(events, ['focus', 'select']);
+  assert.equal(notes.n, 'Copying was blocked here. The address is selected: press Ctrl+C (Cmd+C on a Mac) to copy it.');
+  assert.equal(ui.copyAddressNote('blocked', 'x'), notes.n);
+});

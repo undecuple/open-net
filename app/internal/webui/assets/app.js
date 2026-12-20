@@ -1826,7 +1826,15 @@
   function serverStatus(c) { return node('span', statusWord(c.status), statusTone(c.status)); }
   function serverPing(c) { const word = c.status === 'reachable' ? pingWord(c.round_trip_ms) : ''; return word ? node('span', word, pingTone(c.round_trip_ms)) : '—'; }
   // The words shown after Copy address: what was copied, or how to copy by hand when the browser refused.
-  function copyAddressNote(result, address) { return result === 'copied' ? address + ' copied.' : 'Copying was blocked here. The address is selected: press Ctrl+C (Cmd+C on a Mac) to copy it.'; }
+  // Declared, not assigned, so the exported copyAddressNote can use it before the page code runs.
+  function blockedCopy(what) { return 'Copying was blocked here. The ' + what + ' is selected: press Ctrl+C (Cmd+C on a Mac) to copy it.'; }
+  function copyAddressNote(result, address) { return result === 'copied' ? address + ' copied.' : blockedCopy('address'); }
+  // Copy a read-only field. When the browser refuses the clipboard, select the text so Ctrl+C works.
+  async function copyField(id, note, copied, what) {
+    const field = $(id), result = await copyText(field.value, navigator.clipboard);
+    if (result === 'copied') { text(note, copied); return; }
+    field.focus(); field.select(); text(note, blockedCopy(what));
+  }
   function copyAddressLabel(name) { return 'Copy address of ' + clean(name); }
   function copyNote(value) { text('servers-copy-note', value); show('servers-copy-note', !!value); }
   // Copies only the game server address. Nothing is contacted or saved, and the page is not marked as edited.
@@ -2448,11 +2456,7 @@
     return checkServer(gameServer(game), game.title_id ? {title: game.title_id} : {});
   }));
   $('game-there').addEventListener('click', () => action(() => useServer(gameServer(activeGame()))));
-  $('game-copy').addEventListener('click', async () => {
-    const field = $('game-line'), result = await copyText(field.value, navigator.clipboard);
-    if (result === 'copied') { text('game-copy-note', 'Line copied.'); return; }
-    field.focus(); field.select(); text('game-copy-note', 'Copying was blocked here. Press Ctrl+C (Cmd+C on a Mac) to copy the selected line.');
-  });
+  $('game-copy').addEventListener('click', () => copyField('game-line', 'game-copy-note', 'Line copied.', 'line'));
   submit('game-filters', async () => {
     const game = activeGame(), server = gameServer(game);
     if (!server || (playDirty && !await confirm('Replace your unsaved edits?', 'This fills the server and filters on Play.', 'Fill in Play'))) return;
@@ -2625,11 +2629,7 @@
   for (const b of document.querySelectorAll('[data-role]')) b.addEventListener('click', () => action(async () => { if (settingsDirty && !await confirm('Discard unsaved settings?', 'Switching workspace keeps the saved settings and discards these unsaved edits.', 'Discard & switch')) return null; return saveSettings({...state.settings, mode: b.dataset.role, ...(state.settings.mode ? {} : {setup_done: false})}, true); }));
   $('setup-skip').addEventListener('click', () => action(() => saveSettings({...state.settings, setup_done: true}, false), 'Setup finished. You can change everything in Settings.'));
   $('settings-form').addEventListener('input', () => { settingsDirty = true; text('settings-dirty', 'Unsaved edits'); });
-  $('play-copy-btn').addEventListener('click', async () => {
-    const field = $('play-copy-text'), result = await copyText(field.value, navigator.clipboard);
-    if (result === 'copied') { text('play-copy-note', 'Address copied.'); return; }
-    field.focus(); field.select(); text('play-copy-note', 'Copying was blocked here. The address is selected: press Ctrl+C (Cmd+C on a Mac) to copy it.');
-  });
+  $('play-copy-btn').addEventListener('click', () => copyField('play-copy-text', 'play-copy-note', 'Address copied.', 'address'));
   // The rooms filter sits outside the play form, so typing in it is not an edit and never reaches the handler below.
   $('rooms-filter').addEventListener('input', renderRooms);
   $('play-title-id').addEventListener('input', () => { renderPartners(); controls(); });
@@ -2646,11 +2646,7 @@
     $('play-server').value = e.server; $('play-status-url').value = e.status_url || ''; playDirty = true;
     text('play-saved-note', 'Filled in ' + e.name + (e.status_url ? ' with its status URL' : ', and cleared the status URL') + '. Nothing was contacted. Press Save & check server when you are ready.');
   });
-  $('play-join-copy').addEventListener('click', async () => {
-    const field = $('play-join-room'), result = await copyText(field.value, navigator.clipboard);
-    if (result === 'copied') { text('play-join-copy-note', 'Room ID ' + field.value + ' copied.'); return; }
-    field.focus(); field.select(); text('play-join-copy-note', 'Copying was blocked here. The room ID is selected: press Ctrl+C (Cmd+C on a Mac) to copy it.');
-  });
+  $('play-join-copy').addEventListener('click', () => copyField('play-join-room', 'play-join-copy-note', 'Room ID ' + $('play-join-room').value + ' copied.', 'room ID'));
   // Fill in Add server is the existing Add server step: it fills that form and the person presses Add server to save.
   $('play-join-add').addEventListener('click', () => { const fields = joinOffer && addOfferFields({server: joinOffer.server, name: ''}); if (fields) applyAddOffer(fields); });
   $('play-join-dismiss').addEventListener('click', dismissJoin);
@@ -2676,11 +2672,7 @@
       if (target === doctorTarget() && !$('doctor-run').closest('[hidden]')) $('doctor-run').focus();
     });
   });
-  $('doctor-copy').addEventListener('click', async () => {
-    const field = $('doctor-report'), result = await copyText(field.value, navigator.clipboard);
-    if (result === 'copied') { text('doctor-copy-note', 'Report copied.'); return; }
-    field.focus(); field.select(); text('doctor-copy-note', 'Copying was blocked here. The report is selected: press Ctrl+C (Cmd+C on a Mac) to copy it.');
-  });
+  $('doctor-copy').addEventListener('click', () => copyField('doctor-report', 'doctor-copy-note', 'Report copied.', 'report'));
   $('lan-find').addEventListener('click', () => { if (busy || lanSearching || !authenticated || stopped || !state) return; lanConfirming = true; renderLan(); $('lan-go').focus(); });
   $('lan-cancel').addEventListener('click', () => { lanConfirming = false; renderLan(); $('lan-find').focus(); });
   $('lan-confirm').addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); lanConfirming = false; renderLan(); $('lan-find').focus(); } });
@@ -2708,7 +2700,7 @@
     if (result === 'copied') { text('host-invite-copy-note', value + ' copied.'); return; }
     const code = button.parentNode.querySelector('code'), selection = getSelection(), range = document.createRange();
     range.selectNodeContents(code); selection.removeAllRanges(); selection.addRange(range);
-    text('host-invite-copy-note', 'Copying was blocked here. The address is selected: press Ctrl+C (Cmd+C on a Mac) to copy it.');
+    text('host-invite-copy-note', blockedCopy('address'));
   });
   $('host-form').addEventListener('input', () => { hostDirty = true; });
   submit('settings-form', async () => { const result = await saveSettings(draftSettings(), true); if (result) message('Settings saved. Services start only when you choose their action.'); return result; });
@@ -2729,10 +2721,8 @@
   $('colours-discard').addEventListener('click', () => { fillColours(true); text('colours-note', ''); });
   $('colours-export').addEventListener('click', async () => {
     if (!state) return;
-    const field = $('colours-text'); field.value = exportColours(colourDraft('dark'), colourDraft('light'), state.colours.defaults);
-    const result = await copyText(field.value, navigator.clipboard);
-    if (result === 'copied') { text('colours-note', 'Colours copied as text. Paste them into Import on another computer.'); return; }
-    field.focus(); field.select(); text('colours-note', 'Copying was blocked here. The text is selected: press Ctrl+C (Cmd+C on a Mac) to copy it.');
+    $('colours-text').value = exportColours(colourDraft('dark'), colourDraft('light'), state.colours.defaults);
+    await copyField('colours-text', 'colours-note', 'Colours copied as text. Paste them into Import on another computer.', 'text');
   });
   $('colours-import').addEventListener('click', () => {
     if (!state) return;
@@ -2841,11 +2831,7 @@
     if (argValues().length >= MAX_GAME_ARGS) { message('A game\'s program takes at most ' + MAX_GAME_ARGS + ' arguments.', true); return; }
     const box = argBox(''); $('game-args').append(box); show('game-args-none', false); box.focus();
   });
-  $('games-line-copy').addEventListener('click', async () => {
-    const field = $('games-line'), result = await copyText(field.value, navigator.clipboard);
-    if (result === 'copied') { text('games-line-note', 'Line copied.'); return; }
-    field.focus(); field.select(); text('games-line-note', 'Copying was blocked here. The line is selected: press Ctrl+C (Cmd+C on a Mac) to copy it.');
-  });
+  $('games-line-copy').addEventListener('click', () => copyField('games-line', 'games-line-note', 'Line copied.', 'line'));
   $('servers-check-all').addEventListener('click', () => action(checkAllServers, null));
   // Clear history asks on the page first (a step under the button, as the network search does), then clears every server.
   const closeHistoryConfirm = () => { historyConfirming = false; renderHistoryConfirm(); $('servers-history-clear').focus(); };
