@@ -6,7 +6,7 @@
  "status_counts": {
   "available": 64,
   "unverified": 1,
-  "partial": 21,
+  "partial": 22,
   "in-progress": 0,
   "planned": 10,
   "later": 11,
@@ -1209,9 +1209,21 @@
    "status": "available",
    "since": "main",
    "evidence": "docs/lockstep-kit.md, client/psnr_lockstep.h, TestCClientLockstep",
-   "note": "Rollback is not implemented. Check determinism before testing over a network.",
+   "note": "Rollback is the client-rollback row. Check determinism before testing over a network.",
    "status_label": "available",
    "status_class": "ok"
+  },
+  {
+   "id": "client-rollback",
+   "area": "Client",
+   "feature": "Rollback lockstep",
+   "detail": "Two-player rollback in the lockstep kit: predicted inputs, a snapshot per frame within a window of up to 16 frames, replay on a wrong guess, a frame-advantage estimate with an idle hint, and desync checks on confirmed frames. Godot games use it through OpenNetLockstep.",
+   "status": "partial",
+   "since": "nightly",
+   "evidence": "docs/lockstep-kit.md, client/psnr_lockstep.h, TestCClientRollbackCore, TestCClientRollback, docs/godot.md",
+   "note": "Tested on loopback: direct, relayed, and through netem with 5% loss and 30 to 80 ms each way, plus a simulated network. Not yet run in a game port or across the internet. Two players only, no spectators, and the kit does not limit snapshot sizes.",
+   "status_label": "partial",
+   "status_class": "warn"
   },
   {
    "id": "client-python",
@@ -1390,6 +1402,7 @@
    "client-room",
    "client-room-overlay",
    "client-lockstep",
+   "client-rollback",
    "client-python",
    "rooms-matching2",
    "rooms-invites",

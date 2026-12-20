@@ -209,9 +209,11 @@ snprintf(line, sizeof(line), "frame %u | delay %d | %d ms | %s%s",
 ## Events
 
 `psnr_lockstep_callbacks::on_event` receives a `psnr_lockstep_event` (`type`, and for the type the `frame`, both hashes,
-`waited_ms` or `pair_error`). It runs on the caller's thread inside the call that caused it (`frame_inputs`, `end_frame`,
+`waited_ms`, `pair_error` or `frames`). It runs on the caller's thread inside the call that caused it (`frame_inputs`, `end_frame`,
 `service`), so it may touch the game's UI state without a lock. `PSNR_LS_EVENT_WAITING`, `RESUMED`, `DESYNC`, `PEER_TIMEOUT` and
-`PEER_LEFT` are the five types.
+`PEER_LEFT` come in both modes; rollback adds `PSNR_LS_EVENT_STALLED` (the window is full) and `PSNR_LS_EVENT_ROLLBACK`
+(frames replayed). `frames` is the last field of the event, added with rollback; the kit fills the event, so a game built
+against the older header reads it unchanged.
 
 ## On the wire
 
@@ -225,8 +227,9 @@ number of hashes, the input size, the first frame, the ack), the inputs, and 12 
 - The ack is the first frame of the peer that has not arrived: everything below it has. It frees the peer's resend window.
 - A datagram goes out whenever the game adds an input, and, when the game adds nothing (it is waiting, or paused), every 40 ms
   while there is something the peer lacks (inputs, an ack, a hash).
-- The buffers are fixed: 64 frames of input per player, 16 hashes per side, no allocation after `psnr_lockstep_start`. If the
-  peer stops acknowledging for 64 frames, `add_local_input` returns `PSNR_LS_E_FULL`.
+- The buffers are fixed: 64 frames of input per player, 16 hashes per side, no allocation after `psnr_lockstep_start` (in
+  rollback mode, only the snapshots `save_state` returns, at most `window + 1` held). If the peer stops acknowledging for 64
+  frames, `add_local_input` returns `PSNR_LS_E_FULL`.
 
 ## Rollback
 
@@ -260,7 +263,8 @@ follows it.
   `psnr_lockstep_service` instead of the frame calls). A side that never idles still plays correctly; it only rolls back more.
 - **Stalling.** When the window is full, `frame_inputs` returns `PSNR_LS_WAITING` (it never plays a frame it cannot later
   correct) and raises `PSNR_LS_EVENT_STALLED` at once, with `frames` set to the frames ahead; `WAITING` follows after 250 ms
-  and `PEER_TIMEOUT` after `wait_timeout_ms`, as in delay mode, and `RESUMED` when play goes on.
+  and `PEER_TIMEOUT` after `wait_timeout_ms`, as in delay mode, and `RESUMED` when play goes on. Once the peer has left,
+  frames whose input arrived still play; the first frame that would need a guess returns `PSNR_LS_E_PEER_GONE`.
 - **Desync check.** On a hash frame (`hash_every`), once it is confirmed, the kit hashes that frame's snapshot (64-bit
   FNV-1a over its bytes) and compares it with the peer's through the same reports as delay mode (`PSNR_LS_EVENT_DESYNC`,
   `desync_frame`). The hash passed to `end_frame` is ignored in rollback mode, and `psnr_lockstep_wants_hash` is 0.

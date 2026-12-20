@@ -8,12 +8,12 @@ What open-net does today and what is planned, one row per feature. Each status r
 |---|---|---|
 | available | merged, with a test or a recorded run | 64 |
 | not yet verified | merged, but nothing in the repository checks it | 1 |
-| partial | merged in part, or with known gaps | 21 |
+| partial | merged in part, or with known gaps | 22 |
 | in progress | an open pull request or branch | 0 |
 | planned | wanted and intended, not started | 10 |
 | later | after the planned items, or after a decision | 11 |
 | declined | will not be done | 1 |
-| all | | 108 |
+| all | | 109 |
 
 ## Rooms and matchmaking
 
@@ -169,7 +169,8 @@ What open-net does today and what is planned, one row per feature. Each status r
 | `client-pair` | **Pair kit**: Two ports exchange datagrams by room code with a build check, UDP punching and optional relay fallback. | available | main | [`docs/pair-kit.md`](pair-kit.md), [`client/psnr_pair.h`](../client/psnr_pair.h), [`TestCClientPair`](../server/client_pair_test.go) | Two participants. The game supplies synchronization. |
 | `client-room` | **Room kit**: Track up to eight members, send to one peer or all and observe route changes. | available | main | [`docs/room-kit.md`](room-kit.md), [`client/psnr_room.h`](../client/psnr_room.h), [`TestCClientRoom`](../server/client_room_test.go), [`TestCClientRoomSnapshot`](../server/client_room_test.go) | The C++ roster snapshot example is in nightly. It reads the active connection on its owning thread. |
 | `client-room-overlay` | **RmlUi room overlay**: An optional C++17 menu shows a room snapshot and takes keyboard or controller input. The port owns the connection. | available | nightly | [`client/overlay/README.md`](../client/overlay/README.md), [`client/examples/room-overlay/tests.cpp`](../client/examples/room-overlay/tests.cpp), [`.github/workflows/room-overlay.yml`](../.github/workflows/room-overlay.yml), [#394](https://github.com/undecuple/open-net/pull/394) | The Linux reference host uses a virtual controller and local direct and relay connections. Physical controllers and game renderers need separate tests. |
-| `client-lockstep` | **Delay-based lockstep**: Exchange inputs for two deterministic simulations and compare state hashes. | available | main | [`docs/lockstep-kit.md`](lockstep-kit.md), [`client/psnr_lockstep.h`](../client/psnr_lockstep.h), [`TestCClientLockstep`](../server/client_lockstep_test.go) | Rollback is not implemented. Check determinism before testing over a network. |
+| `client-lockstep` | **Delay-based lockstep**: Exchange inputs for two deterministic simulations and compare state hashes. | available | main | [`docs/lockstep-kit.md`](lockstep-kit.md), [`client/psnr_lockstep.h`](../client/psnr_lockstep.h), [`TestCClientLockstep`](../server/client_lockstep_test.go) | Rollback is the client-rollback row. Check determinism before testing over a network. |
+| `client-rollback` | **Rollback lockstep**: Two-player rollback in the lockstep kit: predicted inputs, a snapshot per frame within a window of up to 16 frames, replay on a wrong guess, a frame-advantage estimate with an idle hint, and desync checks on confirmed frames. Godot games use it through OpenNetLockstep. | partial | nightly | [`docs/lockstep-kit.md`](lockstep-kit.md), [`client/psnr_lockstep.h`](../client/psnr_lockstep.h), [`TestCClientRollbackCore`](../server/client_rollback_test.go), [`TestCClientRollback`](../server/client_rollback_test.go), [`docs/godot.md`](godot.md) | Tested on loopback: direct, relayed, and through netem with 5% loss and 30 to 80 ms each way, plus a simulated network. Not yet run in a game port or across the internet. Two players only, no spectators, and the kit does not limit snapshot sizes. |
 | `client-python` | **Python control client**: One standard-library module implements the control requests. Nightly includes invitations, member lookups and the optional score and search modes. | available | 0.9.0 | [`client/python/psnr_client.py`](../client/python/psnr_client.py), [`client/python`](../client/python), [`docs/sdk.md`](sdk.md) | No gameplay UDP or stream legs. Check the capabilities returned by the target server. |
 
 ## Desktop app
