@@ -48,6 +48,8 @@ All notable changes to this project are documented here. The format follows
   the connection after 5) and refuse a reply that does not answer what was asked. Only the two stream legs, UDP and typed
   push decoders are still missing. Tested against the built server, on reply bytes the server never sends and with planted
   faults. The guide's raw-call example now uses the methods.
+- Client (Python): `caps(want=...)` asks for the optional pushes (`WANT_INVITE`, `WANT_NOTICE`), so a Python client can
+  receive invites and notices; `caps()` with no argument sends the same bytes as before.
 - Client (Go library): eleven more requests, so the app's client now sends every request of the protocol except the two
   stream legs: `PeerAuth`, `SetCompatKey`, `SetRoomData` (and `SetRoomFlags`), `RoomMessage`, `KickMember`, `SetRoomAccess`,
   `GetRoomAccess`, `JoinByCode`, `SetMemberData`, `RoomsExternal` and `Users` / `UsersRoom` (the room id of GET_USERS), with

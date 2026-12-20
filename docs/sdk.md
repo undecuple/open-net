@@ -153,6 +153,8 @@ every request on the control connection: HELLO, heartbeat, GET_CAPS, rooms (crea
 join by code, leave, access, room data, member data, room messages, kick), room and user lookups, invites, scores (with
 the latest-score orders, ranking by range and by name), the sign-in pass, peer keys and the compatibility key. It does
 not cover the two stream legs (STREAM_CONNECT, STREAM_ACCEPT), the relay's UDP datagrams or UDP probes.
+Invites and notices arrive only after asking for them, as in the C client: `c.caps(want=WANT_INVITE | WANT_NOTICE)`;
+they are kept raw in `c.pushes`.
 
 ```sh
 python3 client/python/psnr_client.py 127.0.0.1 36100 demo_py
