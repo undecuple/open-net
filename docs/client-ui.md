@@ -219,7 +219,8 @@ credential. **Find on my network** below the form uses the same in-page question
 
 Choose a saved server to focus its heading. Tab reaches **Check server**, which checks just that entry.
 **Server answers**, **No answer at the last check** and **Not checked yet** describe the last saved check.
-The glossary explains Reachable and Unavailable. Check the time, Ping, Rooms and any failure hints.
+The Saved servers table and the Play page use the same words. The glossary keeps the older terms Reachable and
+Unavailable. Check the time, Ping, Rooms and any failure hints.
 Use **Copy** beside the game address or status page. **Clear** beside **Recent checks** clears just this history.
 
 ![The Bob test server shows its address, four successful checks and a public room](img/app-server.png)
@@ -277,13 +278,13 @@ you then save and check as usual. **Copy address** puts the entry's game server 
 the browser refuses, it selects the address and tells you to press Ctrl+C (Cmd+C on a Mac). It contacts nothing and changes no
 setting. **Export list** downloads the list as a small JSON file, and **Import a list** reads one
 back (yours on another computer, or one a friend sent): a confirmation first says how many entries it will add and how many it
-skips because they are already in your list or the list is full. Imported entries are added as "Not checked"; import contacts
+skips because they are already in your list or the list is full. Imported entries are added as "Not checked yet"; import contacts
 no server. A file that is not a valid list (an unknown field, an unsupported version, a bad address, a status URL with a password, a
 duplicate, more than 64 entries or 64 KiB) is refused whole and changes nothing.
 
 Use **Edit** on a row to change a saved server in place; **Cancel** leaves it as it was. A name change keeps the server's
 last check and check history. Changing its game server address or status URL makes it a different entry: its last check and
-its check history are deleted, and it shows "Not checked" until the next Check. Games that use the server move to the new
+its check history are deleted, and it shows "Not checked yet" until the next Check. Games that use the server move to the new
 address and status URL, so their **Use** keeps working. A game needs a plain address (letters, digits, dots, dashes, colons
 and square brackets), so an edit to any other address is refused while a game uses that server.
 
@@ -338,9 +339,9 @@ server are also kept on this computer, in a small file in the app's settings fol
 keys cannot be read back, but someone who has the file and already knows an address can check whether it is in the list.
 
 The **Recent checks** column shows those kept results: a row of small marks, oldest first, one per check (a low block for
-Fast, a middle block for OK, a full block for Slow, the same bands as the Ping column, and ✕ when the server was not
-reachable), then a plain line such as "Reachable 9 of last 10 · best 18 ms, worst 240 ms" and when the newest one ran
-("Checked 3 min ago"). Screen readers hear the marks as words ("Last 10 checks, oldest first: fast, fast, not reachable, ...").
+Fast, a middle block for OK, a full block for Slow, the same bands as the Ping column, and ✕ when the server did not
+answer), then a plain line such as "Answered 9 of last 10 · best 18 ms, worst 240 ms" and when the newest one ran
+("Checked 3 min ago"). Screen readers hear the marks as words ("Last 10 checks, oldest first: fast, fast, no answer, ...").
 A server with no kept results shows a dash. **Clear** on a row deletes that server's kept results; **Clear history** under the
 table first shows a short step on the page that says how many servers it affects, then deletes them all after **Clear all
 history** (**Cancel** or Escape leaves them). Clearing keeps your saved servers and the latest result. Home shows nothing new.

@@ -302,7 +302,7 @@
   function historyLine(h) {
     const n = historyCount(h); if (!n) return '—';
     const r = Math.min(n, Math.max(0, Math.floor(Number(h.reachable) || 0)));
-    const head = n === 1 ? (r ? 'Reachable at the one check so far' : 'Not reachable at the one check so far') : 'Reachable ' + r + ' of last ' + n;
+    const head = n === 1 ? (r ? 'Answered the one check so far' : 'No answer at the one check so far') : 'Answered ' + r + ' of last ' + n;
     if (!r) return head;
     const best = Math.round(Number(h.best_ms) || 0), worst = Math.round(Number(h.worst_ms) || 0);
     return head + ' · ' + (r === 1 || best === worst ? best + ' ms' : 'best ' + best + ' ms, worst ' + worst + ' ms');
@@ -310,7 +310,7 @@
   function historySpark(h) { return historyRuns(h).map(([status, ms]) => status === 1 ? historyBand(ms)[1] : '✕').join(''); }
   function historySparkLabel(h) {
     const runs = historyRuns(h); if (!runs.length) return '';
-    const words = runs.map(([status, ms]) => status === 1 ? historyBand(ms)[2] : 'not reachable');
+    const words = runs.map(([status, ms]) => status === 1 ? historyBand(ms)[2] : 'no answer');
     return runs.length === 1 ? 'Last check: ' + words[0] : 'Last ' + runs.length + ' checks, oldest first: ' + words.join(', ');
   }
   function historyAge(h, now) { return h && h.last_at > 0 ? 'Checked ' + ageWords(h.last_at, now) : ''; }
@@ -993,7 +993,7 @@
   function checkWords(status) {
     return status === 'reachable' ? '✓ Server answers' : status === 'unavailable' ? '✕ No answer at the last check' : '– Not checked yet';
   }
-  function statusWord(status) { return status === 'reachable' ? '● Reachable' : status === 'unavailable' ? '✕ Unavailable' : '○ Not checked'; }
+  function statusWord(status) { return status === 'reachable' ? '● Server answers' : status === 'unavailable' ? '✕ No answer' : '○ Not checked yet'; }
   function hostWord(running) { return running ? '● Running' : '○ Not running'; }
   // Colour is a second signal on top of the words: good, warning or alert tone for a status or a latency.
   function statusTone(status) { return status === 'reachable' ? 'tone-good' : status === 'unavailable' ? 'tone-alert' : ''; }
@@ -1108,7 +1108,7 @@
   }
   function renderPlay() {
     const p = state.play, key = JSON.stringify(p); if (key === playKey) return; playKey = key;
-    const label = p.status === 'reachable' ? 'Reachable' : p.status === 'unavailable' ? 'Unavailable' : 'Not checked';
+    const label = p.status === 'reachable' ? 'Server answers' : p.status === 'unavailable' ? 'No answer' : 'Not checked yet';
     text('play-badge', label); $('play-badge').className = ('badge ' + statusTone(p.status)).trim();
     text('overview-play-tag', statusWord(p.status)); $('overview-play-tag').className = ('tag ' + statusTone(p.status)).trim();
     const ping = p.status === 'reachable' ? pingWord(p.round_trip_ms) : '';

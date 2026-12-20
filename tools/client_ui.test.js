@@ -176,21 +176,21 @@ test('ageWords gives plain elapsed time', () => {
 test('historyLine says how a saved server did over its kept checks, or a dash', () => {
   assert.equal(ui.historyLine(undefined), '—');
   assert.equal(ui.historyLine({checks: 0, reachable: 0, best_ms: 0, worst_ms: 0, last_at: 0, last: []}), '—');
-  assert.equal(ui.historyLine({checks: 10, reachable: 9, best_ms: 18, worst_ms: 240}), 'Reachable 9 of last 10 · best 18 ms, worst 240 ms');
-  assert.equal(ui.historyLine({checks: 3, reachable: 0, best_ms: 0, worst_ms: 0}), 'Reachable 0 of last 3');
-  assert.equal(ui.historyLine({checks: 4, reachable: 1, best_ms: 33, worst_ms: 33}), 'Reachable 1 of last 4 · 33 ms');
-  assert.equal(ui.historyLine({checks: 2, reachable: 2, best_ms: 7, worst_ms: 7}), 'Reachable 2 of last 2 · 7 ms');
-  assert.equal(ui.historyLine({checks: 1, reachable: 1, best_ms: 12, worst_ms: 12}), 'Reachable at the one check so far · 12 ms');
-  assert.equal(ui.historyLine({checks: 1, reachable: 0}), 'Not reachable at the one check so far');
-  assert.equal(ui.historyLine({checks: 2, reachable: 5, best_ms: 1, worst_ms: 2}), 'Reachable 2 of last 2 · best 1 ms, worst 2 ms', 'reachable never exceeds checks');
+  assert.equal(ui.historyLine({checks: 10, reachable: 9, best_ms: 18, worst_ms: 240}), 'Answered 9 of last 10 · best 18 ms, worst 240 ms');
+  assert.equal(ui.historyLine({checks: 3, reachable: 0, best_ms: 0, worst_ms: 0}), 'Answered 0 of last 3');
+  assert.equal(ui.historyLine({checks: 4, reachable: 1, best_ms: 33, worst_ms: 33}), 'Answered 1 of last 4 · 33 ms');
+  assert.equal(ui.historyLine({checks: 2, reachable: 2, best_ms: 7, worst_ms: 7}), 'Answered 2 of last 2 · 7 ms');
+  assert.equal(ui.historyLine({checks: 1, reachable: 1, best_ms: 12, worst_ms: 12}), 'Answered the one check so far · 12 ms');
+  assert.equal(ui.historyLine({checks: 1, reachable: 0}), 'No answer at the one check so far');
+  assert.equal(ui.historyLine({checks: 2, reachable: 5, best_ms: 1, worst_ms: 2}), 'Answered 2 of last 2 · best 1 ms, worst 2 ms', 'reachable never exceeds checks');
   assert.equal(ui.historyLine({checks: 'x', reachable: 1}), '—');
 });
 test('historySpark draws one glyph per kept check by ping band and a cross for unreachable, with the same in words', () => {
   const h = {checks: 6, last: [[1, 18], [1, 99], [1, 100], [1, 249], [0, 0], [1, 250]]};
   assert.equal(ui.historySpark(h), '▂▂▅▅✕█');
-  assert.equal(ui.historySparkLabel(h), 'Last 6 checks, oldest first: fast, fast, OK, OK, not reachable, slow');
+  assert.equal(ui.historySparkLabel(h), 'Last 6 checks, oldest first: fast, fast, OK, OK, no answer, slow');
   assert.equal(ui.historySpark({last: [[1, 0]]}), '▂', 'a sub-millisecond round trip is fast');
-  assert.equal(ui.historySparkLabel({last: [[0, 0]]}), 'Last check: not reachable');
+  assert.equal(ui.historySparkLabel({last: [[0, 0]]}), 'Last check: no answer');
   assert.equal(ui.historySpark(undefined), ''); assert.equal(ui.historySparkLabel({last: []}), '');
   assert.equal(ui.historySpark({last: [[1, 5], 'junk', [1]]}), '▂', 'malformed rows are skipped');
   const many = {last: Array.from({length: 14}, (_, i) => [i % 2, i % 2 ? 300 : 0])};
@@ -743,9 +743,9 @@ test('Home is the first page, every nav button has its page, and the status word
   assert.match(html, /<button type="button" data-page="home"><svg [^>]*aria-hidden="true"[^>]*>.*?<\/svg>Home<\/button>/);
   assert.match(js, /currentPage = 'home'/);
   assert.doesNotMatch(js, /'overview'/);
-  assert.equal(ui.statusWord('reachable'), '● Reachable');
-  assert.equal(ui.statusWord('unavailable'), '✕ Unavailable');
-  assert.equal(ui.statusWord(''), '○ Not checked');
+  assert.equal(ui.statusWord('reachable'), '● Server answers');
+  assert.equal(ui.statusWord('unavailable'), '✕ No answer');
+  assert.equal(ui.statusWord(''), '○ Not checked yet');
   assert.equal(ui.hostWord(true), '● Running');
   assert.equal(ui.hostWord(false), '○ Not running');
 });
@@ -1699,7 +1699,7 @@ test('watched servers show each status word and give old rooms a muted style and
     watchedFeed({status: 'not_checked'})
   ], {title: 'NPWR00001_00'});
   const status = h.tagged('section').map(section => section.children[0].children[1].textContent);
-  assert.deepEqual(status, ['● Reachable', '◐ Out of date · 5 min ago', '✕ Not available', '○ Not checked']);
+  assert.deepEqual(status, ['● Server answers', '◐ Out of date · 5 min ago', '✕ Not available', '○ Not checked yet']);
   assert.equal(h.tagged('ul').length, 2);
   assert.match(h.tagged('ul')[1].className, /watched-rooms-stale/);
   const sections = h.tagged('section');

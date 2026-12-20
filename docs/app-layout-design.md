@@ -289,7 +289,7 @@ Server page:
 ║ SERVERS      [+]    ║  Address  play.example.org:36100  [ Copy ] ║
 ║ > Friends' ✓ answers║  Status   https://play.example.org/status  ║
 ║   Test     – not ch.║  Last     ✓ Server answers · 18 ms · 1 room║
-║ [ Check all ] ...   ║  Recent   ▂▂▂▄▂▂▂▂▂▂ answered 10 of last 10║
+║ [ Check all ] ...   ║  Recent   ▂▂▂▄▂▂▂▂▂▂ Answered 10 of last 10║
 ║                     ║  [x] Show this server's rooms              ║
 ║                     ║  Rooms    Room 7 · NPWR00001_00 · 2 of 4   ║
 ║                     ║  Games    My game →                        ║
