@@ -11,10 +11,6 @@ import (
 	"time"
 )
 
-// roomPathsPending skips TestCClientRoomPaths until the room kit moves a link to the relay when its direct path goes silent,
-// and back when a round trip proves it again, as the pair kit does. The change that makes it pass removes this.
-const roomPathsPending = true
-
 // runKitPaths builds one of the kit path tests with the drop shim of client/test_path_shim.h (the GNU linker's --wrap of
 // sendto and recvfrom) and runs it against this in-process server with its relay on. It returns the output.
 func runKitPaths(t *testing.T, test string, kit []string, limit time.Duration) string {
@@ -84,11 +80,9 @@ func TestCClientPairPaths(t *testing.T) {
 // TestCClientRoomPaths runs client/test_room_paths.c: three room-kit members with all six directed links up on direct. The
 // host's direct path is cut both ways for 6.5 s and then its sends only; its four links must move to the relay within 5 s while
 // the joiners' own link stays direct, datagrams must keep flowing on all six, and the host's links must be back on direct
-// within 3 s of the path opening. A member whose direct sends are lost from the start must never report direct on its links.
+// within 3 s of the path opening, with a PSNR_ROOM_EV_MEMBER_PATH event for each change. A member whose direct sends are lost
+// from the start must never report direct on its links.
 func TestCClientRoomPaths(t *testing.T) {
-	if roomPathsPending {
-		t.Skip("expected to fail until the room kit falls back from a silent direct path (tests first)")
-	}
 	out := runKitPaths(t, "test_room_paths", []string{"psnr", "psnr_peer", "psnr_room"}, 150*time.Second)
 	for _, want := range []string{
 		"both ways: the host's 4 links on the relay after ",

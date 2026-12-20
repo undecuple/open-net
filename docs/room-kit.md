@@ -91,8 +91,8 @@ Each member's link is one of:
 | Link | Meaning |
 |---|---|
 | `PSNR_ROOM_LINK_CONNECTING` | Hello, punch and (after `fallback_ms`) relay are under way; no datagrams yet. |
-| `PSNR_ROOM_LINK_DIRECT` | Linked; datagrams go straight to the member. |
-| `PSNR_ROOM_LINK_RELAY` | Linked; datagrams go through the server. It becomes DIRECT if a punch works late. |
+| `PSNR_ROOM_LINK_DIRECT` | Linked; datagrams go straight to the member. It becomes RELAY when direct goes silent (see [Path changes](#path-changes)). |
+| `PSNR_ROOM_LINK_RELAY` | Linked; datagrams go through the server. It becomes DIRECT once a round trip on direct works, for instance when a punch works late. |
 | `PSNR_ROOM_LINK_INCOMPATIBLE` | The member's compat key differs. It is never linked and everything from it is ignored. |
 | `PSNR_ROOM_LINK_GONE` | The member left. Only the `MEMBER_LEFT` event reports it; the member is out of the table. |
 
@@ -141,6 +141,7 @@ wait; if the game does not poll, the oldest are dropped. `psnr_room_step` return
 | `PSNR_ROOM_EV_MEMBER_LEFT` | The member left or was kicked. |
 | `PSNR_ROOM_EV_OWNER_CHANGED` | The owner changed (the old owner left): `member_id` is the new owner, maybe this player. |
 | `PSNR_ROOM_EV_ROOM_CLOSED` | This player is out of the room: the owner kicked it, or the server connection was lost. `reason` is a `PSNR_ROOM_E_*` code; the state is FAILED. |
+| `PSNR_ROOM_EV_MEMBER_PATH` | A linked member's path changed: `path` is the new one, `PSNR_ROOM_LINK_DIRECT` or `_RELAY` (see [Path changes](#path-changes)). Added after 0.17.0; a game that ignores unknown events loses nothing, `psnr_room_member_info` shows the same. |
 
 ## Relay modes
 
@@ -151,6 +152,22 @@ Set `cfg.relay` (or `PSNR_PAIR_RELAY=fallback|only|direct`, the pair kit's varia
 - **Relay only**: no punching; every datagram goes through the server. The room fails with `PSNR_ROOM_E_NO_RELAY` if the server
   offers no relay.
 - **Direct only**: the relay is never used.
+
+### Path changes
+
+In fallback mode with a relay, a linked member's path follows what works, per link:
+
+- A link starts on direct only if both directions are known to work: the member's hello came directly, and no hello of ours went
+  through the relay, so its acknowledgement can only be for one sent directly. Otherwise it starts on the relay.
+- On direct, the link moves to the relay after 3.5 s without a round trip on the direct path, that is, without a pong over
+  direct to one of our own pings sent direct (three ping intervals and half a second for the round trip). Receiving the
+  member's datagrams directly is not enough: they prove only one direction.
+- On the relay, the kit sends a hello and a ping directly once a second. The first pong that comes back directly moves the link
+  to direct. A direct path that works one way only is never used.
+- Each change gives `PSNR_ROOM_EV_MEMBER_PATH`. Datagrams are accepted on both paths at all times, so the two ends of a link
+  may change a moment apart without losing any.
+
+All of this runs in `psnr_room_recv` and the other calls; nothing is allocated for it. `TestCClientRoomPaths` checks it.
 
 Members can see peer addresses even when the game uses relay only. Use `psnr_room_member_info`
 to show the actual route for each linked peer. A **Relay** label describes where the packets travel.
