@@ -444,6 +444,12 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 		fail(w, 403, "This app accepts only its private local origin")
 		return
 	}
+	// Browsers ask for a tab icon on every load. The app has none, so answer with
+	// an empty success instead of a 401 that shows as an error in the console.
+	if r.URL.Path == "/favicon.ico" && (r.Method == "GET" || r.Method == "HEAD") {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
 	if r.URL.Path == "/" || r.URL.Path == "/app.css" || r.URL.Path == "/app.js" {
 		if r.Method != "GET" && r.Method != "HEAD" {
 			fail(w, 405, "Method unavailable")

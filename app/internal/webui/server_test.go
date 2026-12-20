@@ -278,6 +278,30 @@ func TestUIPlayHasBackendDeadline(t *testing.T) {
 	callUI(t, f, f.token, "/api/settings", map[string]any{"mode": "play", "theme": "dark", "host_address": "127.0.0.1:36100"}, 200)
 }
 
+// The tab icon request needs no session and returns nothing, so the console shows no 401.
+// It keeps the origin checks: a cross-site request is still refused.
+func TestFaviconIsEmptyAndNeedsNoSession(t *testing.T) {
+	f := serveUI(t)
+	for _, tc := range []struct {
+		method, site string
+		want         int
+	}{{"GET", "same-origin", 204}, {"HEAD", "", 204}, {"POST", "same-origin", 401}, {"GET", "cross-site", 403}} {
+		req, _ := http.NewRequest(tc.method, f.origin+"/favicon.ico", nil)
+		if tc.site != "" {
+			req.Header.Set("Sec-Fetch-Site", tc.site)
+		}
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := io.ReadAll(res.Body)
+		res.Body.Close()
+		if res.StatusCode != tc.want || len(body) != 0 && tc.want == 204 {
+			t.Fatal(tc.method, tc.site, res.StatusCode, len(body), tc.want)
+		}
+	}
+}
+
 func TestPrivateFileLaunchOnlyAllowsInertDocument(t *testing.T) {
 	f := serveUI(t)
 	for _, tc := range []struct {
