@@ -191,7 +191,7 @@ The options are:
 | `fallback_ms`, `timeout_ms`, `connect_ms` | the kit's defaults | The room kit's timers ([room kit](room-kit.md)) |
 | `max_per_poll` | 1024 | The most datagrams one `poll()` delivers |
 
-Member events: `member_joined(id, name)`, `member_linked(id, name, link)`,
+Member events: `member_joined(id, name)`, `member_linked(id, name, link)`, `member_path_changed(id, name, link)`,
 `member_incompatible(id, name, reason)` (another compat key), `member_left(id, name)` and `owner_changed(id)`.
 `get_members()` returns dictionaries with `member_id`, `name`, `link`, `path` (`"connecting"`, `"direct"`, `"relay"`,
 `"incompatible"`), `rtt_ms` and `is_owner`. `get_member(id)`, `get_link(id)`, `get_rtt_ms(id)`, `get_my_id()`,
@@ -203,8 +203,10 @@ full. It returns a negative code otherwise: `E_ARG` for an empty datagram, `E_TO
 delivers received datagrams as `datagram_received(member_id, data)`. With `auto_receive = false`, call `receive()`
 yourself. It returns `{member, data}`, or `{}` when nothing is waiting. `close()` leaves the room.
 
-The path is chosen when a link comes up. The kit has no switch from a direct link to the relay later in the session.
-A direct link that stops working is not moved to the relay, so do not plan on failover in the middle of a session.
+A link uses direct only while a round trip on direct proves it works both ways. When direct goes quiet for about 3.5 s
+(`DIRECT_SILENCE_MS` in the [room kit](room-kit.md)), the link moves to the relay, and it moves back once a direct round trip
+works again; each change emits `member_path_changed`, and `get_members()` shows the current path. This needs `relay` left at
+fallback. Datagrams in flight during a change can be lost, as on any unreliable path.
 
 ## Presetting the public server (online off until the player turns it on)
 
