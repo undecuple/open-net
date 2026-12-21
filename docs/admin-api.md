@@ -115,14 +115,23 @@ is not one JSON object gets `400`; a read token gets `403`, a method other than 
 
 ## How it refuses
 
-- A request without a recognized token gets the same `401` for any path. The read token can use `GET` or `HEAD` for
-  state. The write token can use the methods in the moderation table when moderation is enabled. A read token gets
-  `403` on the connections, bans, unban and notice paths when enabled. With moderation off, a read token gets `404` on `GET`
-  and `HEAD` and `403` on `POST` for those paths.
+The `Origin` and `Host` checks come first (below). After them, a request without a recognized token gets the same `401`
+for any path. With moderation enabled, a recognized token gets these answers (paths under `/admin/v1/`); a method that is
+allowed can still fail the checks on its body:
+
+| Path | Read token | Write token |
+|---|---|---|
+| `state` | `GET`, `HEAD`; any other method `403` | `403` |
+| `connections`, `bans` | `403` | `GET`; any other method, `HEAD` included, `405` with `Allow: GET` |
+| `unban`, `notice` | `403` | `POST`; any other method `405` with `Allow: POST` |
+| `kick`, `ban` | `GET` and `HEAD` `404` (no read path there); any other method `403` | `POST`; any other method `403` with `Allow: POST` |
+
+With moderation off only the read routes exist: a read token gets `404` on `GET` and `HEAD` and `403` on `POST` for the
+moderation paths.
+
 - A failure costs the client a growing delay (100 ms, doubling, up to 5 s) before the answer, keyed by IPv4 address or IPv6
   `/64`, in a table of fixed size. With no `Origin` header and an acceptable `Host`, a recognized token is never delayed
-  or counted as a failure. On the connections, bans, unban and notice paths, an unsupported method with the write token gets
-  `405`. Other refusals for token scope or method get `403`.
+  or counted as a failure.
 - Each refusal writes one log line with the socket's remote address and a fixed reason (`token missing or wrong`, or
   `origin or host refused`), and nothing the client wrote:
 
