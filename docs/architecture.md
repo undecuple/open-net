@@ -130,7 +130,7 @@ See [connection evidence](connecting.md) for what has been tested.
 ### A relayed connection
 
 The example: the host runs open-net with `-relay` on a VPS with a public address. Players A and B are in different homes, each behind a router, and B's
-router gives each destination a different public port, so the direct test fails. The control connection (rooms, leaderboards) always goes to the VPS. A direct path is tried first; when it fails, game
+router gives each destination a different public port, so the direct test fails (the [NAT lab](../lab/README.md)'s `symmetric` scenario). The control connection (rooms, leaderboards) always goes to the VPS. A direct path is tried first; when it fails, game
 datagrams and streams are carried by the VPS, which costs the VPS's bandwidth.
 
 ```mermaid

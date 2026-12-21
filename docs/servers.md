@@ -23,7 +23,7 @@ If the entry has a status URL over HTTPS (plain HTTP works only for an address o
 lists the online IDs of players in public rooms. The box starts unchecked and the
 choice is yours.
 
-## A link that adds your server
+## A link that fills in Add server
 
 Operators can put a link on their website that opens the open-net app with **Add server** filled in:
 
@@ -53,7 +53,7 @@ open-net://join?server=play.example.org:36100&title=NPWR00860_00&room=42
 | Setting | Meaning |
 |---|---|
 | `server` | Required. `HOST` or `HOST:PORT`, with the host rules above; an IPv6 address with a port goes in brackets. No port means 36100. |
-| `title` | Required. The room's title communication ID: 1 to 12 letters, digits, `-` or `_`. |
+| `title` | Required. The room's title communication ID: 1 to 12 letters, digits, `-` or `_`. Play passes a title to a game only in the form 4 capital letters, 5 digits, `_` and 2 digits (such as `NPWR00860_00`). |
 | `room` | Required. Copy the decimal ID from the status page without leading zeros. Play accepts 1 to 9007199254740991. The [link parser](../app/README.md#join-links) can read larger IDs but they cannot be passed to a game. |
 
 The link opens a matching game page or Play / connect. You can add an unknown server. Review the game and room before

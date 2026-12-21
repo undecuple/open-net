@@ -16,7 +16,7 @@ body:
   - type: textarea
     id: steps
     attributes:
-      label: Steps to reproduce
+      label: Steps to reproduce, and the last step that worked
   - type: dropdown
     id: part
     attributes:
@@ -25,6 +25,7 @@ body:
         - Server
         - C client
         - Python client
+        - Godot add-on
         - Desktop app
         - Installers and downloads
         - Status page
