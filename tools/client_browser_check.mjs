@@ -39,7 +39,8 @@ try {
  await c.waitFor(`document.querySelector('#host-badge').textContent==='Running'`);
  ok(await c.evaluate(`!document.querySelector('#host-stop').disabled`),'real host can be stopped');
  await c.screenshot(rootDir+'/screenshots/host.png');
- const started=await c.evaluate(`document.querySelector('#host-started').textContent`);
+ // Started shows an age that grows; its title holds the start time itself, which a reopen must keep.
+ const started=await c.evaluate(`document.querySelector('#host-started').title`);ok(/\d/.test(started),'host start time is in the Started title');
  await click('.navigation [data-page="settings"]');await click('#page-settings [data-role="both"]');await c.waitFor(`document.querySelector('#workspace-badge').textContent==='Play and host'`);
  await click('button[data-page="play"]');await fill('#play-server',playAddress);await submit('play-form');
  await c.waitFor(`document.querySelector('#play-badge').classList.contains('tone-good')`);
@@ -94,7 +95,7 @@ try {
  execFileSync(appPath,['ui','--config',rootDir+'/state/open-net.ini','--profile-dir',rootDir+'/state/profile','--server-binary',serverPath],{env:{...process.env,PATH:rootDir+'/bin:'+process.env.PATH,REPSN_TEST_LAUNCH:reopened},stdio:['ignore','pipe','pipe']});
  const fileURI=(await readFile(reopened,'utf8')).trim();ok(fileURI.startsWith('file://') && !fileURI.includes('token='),'OS dispatcher receives private file URI without bootstrap');
  c=await connect(Number(debugPort));await navigate(fileURI);
- eq(await c.evaluate(`document.querySelector('#host-started').textContent`),started,'reopen preserves actual hosted server');
+ eq(await c.evaluate(`document.querySelector('#host-started').title`),started,'reopen preserves actual hosted server');
  ok(await c.evaluate(`document.querySelector('#host-badge').textContent==='Running' && !document.querySelector('#host-stop').disabled`),'host still running after tab closure');
  await c.call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
  await click('button[data-page="trophies"]');
