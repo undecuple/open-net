@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <title>open-net · your network</title>
+  <title>open-net</title>
   <link rel="stylesheet" href="/app.css">
   <script defer src="/app.js"></script>
 </head>
@@ -22,7 +22,7 @@
   <main id="content" tabindex="-1">
     <section id="welcome" class="welcome" aria-labelledby="welcome-title" hidden>
       <p class="eyebrow">Welcome to open-net</p>
-      <h1 id="welcome-title">Choose how you use your network.</h1>
+      <h1 id="welcome-title">Connect to a server, run one, or both.</h1>
       <p class="lede">Connect to a server, run your own, or do both. Trophies and friends are optional extras; games can connect without this app.</p>
       <div class="role-cards">
         <button type="button" class="role-card" data-role="play" data-mutates><span class="card-number">01 / PLAY</span><strong>Connect &amp; play</strong><span>Check a server, keep your local trophies and manage friends.</span><span class="card-link">Choose Play →</span></button>
@@ -34,7 +34,7 @@
 
     <section id="setup" class="setup" aria-labelledby="setup-title" hidden>
       <p class="eyebrow">Getting started</p>
-      <h1 id="setup-title">Set up your network.</h1>
+      <h1 id="setup-title">Get started.</h1>
       <p class="lede">Nothing is contacted until you press a button, except saved servers you chose to show rooms for, which the app asks about every 30 seconds or so while this window is open. These buttons only open the page where you do each step.</p>
       <p class="muted" id="setup-count">0 of 0 done</p>
       <ol id="setup-list" class="setup-list"></ol>
@@ -117,7 +117,7 @@
               <p class="muted" id="play-saved-empty" hidden>Use the address from your host or save a server for next time.</p>
               <button type="button" id="play-saved-manage">Manage saved servers</button>
             </div>
-            <div class="form-grid"><label>Game server<input id="play-server" name="server" placeholder="play.example.org:36100" maxlength="255" autocomplete="off"></label><label>Optional status URL<input id="play-status-url" name="status_url" type="url" placeholder="https://relay.example.org/status" maxlength="2048" autocomplete="off"></label></div>
+            <div class="form-grid"><label>Game server (host and port)<input id="play-server" name="server" placeholder="play.example.org:36100" maxlength="255" autocomplete="off"></label><label>Status page (optional)<input id="play-status-url" name="status_url" type="url" placeholder="https://relay.example.org/status" maxlength="2048" autocomplete="off"></label></div>
             <details id="play-filters"><summary>Protocol filters</summary><div class="form-grid"><label>Title communication ID<input id="play-title-id" maxlength="12" autocomplete="off" placeholder="SYNTHETIC"></label><label>Board ID<input id="play-board-id" type="number" min="0" max="4294967295" step="1" value="0"></label><label class="checkbox"><input id="play-boards" type="checkbox">Include leaderboard request</label></div></details>
             <div class="actions"><button class="primary" type="submit" data-mutates>Save &amp; check server</button><button type="button" id="play-rl">RecompLauncher</button></div>
             <p class="muted" id="play-last-check"><span id="play-age">Not checked yet</span><span id="play-check-time"></span></p>
@@ -128,7 +128,7 @@
           <div id="play-doctor"><div class="panel" id="doctor-panel" aria-labelledby="doctor-title"><h2 id="doctor-title">Connection doctor</h2>
             <p class="muted" id="doctor-play-help">If your game cannot connect, this checks the saved game server step by step and says what to try. It contacts only that server: one name lookup, one game connection and a few small UDP messages. Many servers run with their relay off, so players must reach each other directly; the doctor shows what may stop that. It checks for the title communication ID under Protocol filters, or for your saved game on this server; without one it checks the server's default rules, and a game may have its own.</p>
             <p class="muted" id="doctor-server-help" hidden>Checks this saved server with a name lookup, one game connection and a few small UDP messages. It uses the title in Protocol filters, a title your games on this server agree on, or the server’s default rules.</p>
-            <p class="muted" id="doctor-game-help" hidden>This checks the saved server for this game with one name lookup, one game connection and a few small UDP messages. When no game ID is set, it uses the one other games on this server agree on, or the server’s default rules.</p>
+            <p class="muted" id="doctor-game-help" hidden>This checks the saved server for this game with one name lookup, one game connection and a few small UDP messages. When no title communication ID is set, it uses the one other games on this server agree on, or the server’s default rules.</p>
             <div class="actions"><button type="button" id="doctor-run" data-mutates>Run connection doctor</button></div>
             <p class="muted" id="doctor-dirty" hidden></p>
             <p class="muted" id="doctor-status" role="status" aria-live="polite"></p>
@@ -156,8 +156,8 @@
             <p class="muted" id="servers-history-note" hidden></p>
             <div id="play-server-editor"><div id="server-editor">
             <p class="callout" id="servers-link-note" role="status" aria-live="polite" hidden></p>
-            <form id="servers-form"><div class="form-grid"><label>Name<input id="server-name" maxlength="64" autocomplete="off" placeholder="Friends' server"></label><label>Address (host and port)<input id="server-address" maxlength="255" autocomplete="off" placeholder="play.example.org:36100"></label><label>Status page (optional)<input id="server-status-url" maxlength="2048" autocomplete="off" placeholder="https://play.example.org/status"></label></div>
-            <label class="checkbox"><input id="server-watch-rooms" type="checkbox" autocomplete="off">Show this server's rooms</label>
+            <form id="servers-form"><div class="form-grid"><label>Name<input id="server-name" maxlength="64" autocomplete="off" placeholder="Friends' server"></label><label>Game server (host and port)<input id="server-address" maxlength="255" autocomplete="off" placeholder="play.example.org:36100"></label><label>Status page (optional)<input id="server-status-url" maxlength="2048" autocomplete="off" placeholder="https://play.example.org/status"></label></div>
+            <label class="checkbox"><input id="server-watch-rooms" type="checkbox" autocomplete="off">Show this server's rooms (checked every 30 seconds)</label>
             <div class="actions"><button class="primary" type="submit" id="server-save" data-mutates>Add server</button><button type="button" id="server-edit-cancel" data-mutates hidden>Cancel</button><button type="button" id="server-preview" data-mutates hidden>Check without saving</button></div></form>
             <div id="preview-result" role="status" hidden><p id="preview-status"></p><ul id="preview-rooms" class="watched-rooms"></ul><ul id="preview-boards-list"></ul></div>
             </div></div></div>
@@ -167,7 +167,7 @@
             <label>Import a list<input type="file" id="servers-import-file" accept=".json,application/json" data-mutates></label></div></div>
           </div>
           <div class="panel table-panel" id="games-panel"><div class="panel-heading"><h2 id="games-title">Games</h2><span class="muted" id="games-count">0 of 64</span></div>
-            <div class="panel-pad"><p class="section-note">Remember which saved server each of your games uses, and the online ID to use there. The list stays on this computer. Use fills the Play server and your online ID and contacts nothing, and shows the line to give the game. To have Play start a game, set its program: the full path of the game or of a launcher you trust, checked on this computer when you save. Play shows the program and its arguments and asks before it first starts them, and again if either changes or the file is replaced or written to. A link can never set a program or start anything.</p>
+            <div class="panel-pad"><p class="section-note">Remember which saved server each of your games uses, and the online ID to use there. The list stays on this computer.</p><p class="section-note">Use fills the Play server and your online ID, shows the line to give the game, and contacts nothing.</p><p class="section-note">To have Play start a game, set its program: the full path of the game or of a launcher you trust, checked on this computer when you save. Play shows the program and its arguments and asks before it first starts them, and again if either changes or the file is replaced or written to. A link can never set a program or start anything.</p>
             <p class="callout" id="games-error" role="alert" hidden></p>
             <form id="games-form"><div class="form-grid"><label>Game<input id="game-name" maxlength="64" autocomplete="off" placeholder="My game"></label><label>Saved server<select id="game-server"><option value="">Choose a saved server</option></select></label><label id="game-new-box" hidden>New server address (host and port)<input id="game-new-address" maxlength="255" autocomplete="off" placeholder="play.example.org:36100"></label><label>Optional online ID for this game<input id="game-player" maxlength="16" autocomplete="off" placeholder="3 to 16 letters, digits, - or _"></label><label>Optional title communication ID<input id="game-title-id" maxlength="12" autocomplete="off" placeholder="Such as NPWR00860_00"></label><label>Launch through<select id="game-launch" autocomplete="off">
                 <option value="direct">Game or other program</option>
@@ -227,7 +227,7 @@
           <div class="page-heading"><h1 id="addserver-heading">Add server</h1></div>
           <div class="panel" id="addserver-editor">
             <p>Enter the address and port. Check without saving tries them once and leaves your settings alone.</p>
-            <p class="muted">Watching rooms asks the status page about every 30 seconds while this window is open.</p>
+            <p class="muted">Watching rooms asks the status page about every 30 seconds while this window is open. After a failed check it waits 1, then 2, then 5 minutes before trying again.</p>
           </div>
           <div id="addserver-lan"></div>
         </section>
@@ -239,7 +239,7 @@
             <div class="actions"><span id="server-result" role="status" aria-live="polite"></span><span id="server-age" class="muted"></span></div>
             <p id="server-hints" class="muted"></p>
             <p id="server-notice" class="callout server-notice" role="status" hidden></p>
-            <div class="actions"><label>Address<input id="server-endpoint" readonly></label><button type="button" id="server-copy" aria-label="Copy address">Copy</button><span class="tag" id="server-local" hidden></span></div>
+            <div class="actions"><label>Game server (host and port)<input id="server-endpoint" readonly></label><button type="button" id="server-copy" aria-label="Copy address">Copy</button><span class="tag" id="server-local" hidden></span></div>
             <div class="actions" id="server-status-box"><label>Status page<input id="server-url" readonly></label><button type="button" id="server-url-copy" aria-label="Copy status page address">Copy</button></div>
             <p id="server-copied" class="muted" role="status"></p>
             <dl class="facts"><div><dt>Ping</dt><dd id="server-ping"></dd></div><div><dt>Rooms</dt><dd id="server-room-count"></dd></div></dl>
@@ -248,8 +248,8 @@
           </div>
           <div class="panel">
             <h2>Public rooms</h2>
-            <label class="checkbox"><input id="server-watch" type="checkbox" data-mutates>Show this server's rooms</label>
-            <p class="muted">This choice saves immediately. Watching asks the status page about every 30 seconds while this window is open.</p>
+            <label class="checkbox"><input id="server-watch" type="checkbox" data-mutates>Show this server's rooms (checked every 30 seconds)</label>
+            <p class="muted">This choice saves immediately. Watching asks the status page about every 30 seconds while this window is open. After a failed check it waits 1, then 2, then 5 minutes before trying again.</p>
             <div class="form-grid" id="server-room-filter">
               <label>Filter by game or room<input type="search" id="server-room-text" maxlength="64" autocomplete="off"></label>
               <label class="checkbox"><input type="checkbox" id="server-room-free">Has free slots</label>
@@ -265,7 +265,7 @@
             <div class="actions"><button type="button" id="server-edit" data-mutates>Edit</button><button type="button" id="server-remove" data-mutates>Remove</button></div>
             <div id="server-page-editor"></div>
             <form class="panel" id="server-filters"><h2>Protocol filters</h2>
-              <p class="muted">The next check uses this game ID. The game connection needs it to request rooms or scores.</p>
+              <p class="muted">The next check uses this title communication ID. The game connection needs it to request rooms or scores.</p>
               <div class="form-grid">
                 <label>Title communication ID<input id="server-title-id" maxlength="12" autocomplete="off"></label>
                 <label>Board ID<input id="server-board-id" type="number" min="0" max="4294967295" step="1" value="0"></label>
@@ -336,7 +336,7 @@
               <label class="checkbox"><input type="checkbox" id="game-room-free">Has free slots</label>
             </div>
             <p id="game-rooms-note" class="muted" role="status"></p>
-            <button type="button" id="game-set-id" data-mutates hidden>Set game ID</button>
+            <button type="button" id="game-set-id" data-mutates hidden>Set title communication ID</button>
             <ul id="game-rooms" class="watched-rooms"></ul>
             <div id="game-scores" hidden><h3>Leaderboards</h3><ul id="game-boards-list"></ul></div>
           </div>
@@ -355,8 +355,8 @@
           <div id="host-invite-slot"><div class="panel" id="host-invite" hidden aria-labelledby="host-invite-title"><h2 id="host-invite-title">What to give friends</h2><p id="host-invite-bind"></p><p class="callout invite-warning" id="host-invite-warning" role="status"></p><ul class="invite-list" id="host-invite-list"></ul><p class="muted" id="host-invite-list-note"></p><p class="muted" id="host-invite-copy-note" role="status"></p><p class="muted">Computers on your own network can use a private-network address. People outside it need your router to forward this port to this computer; the app changes no router or firewall settings. The project documentation on connecting says what to forward.</p><div class="actions"><button type="button" id="host-invite-refresh">Refresh addresses</button></div></div>
           </div>
           <div class="panel" id="host-status" hidden aria-labelledby="host-status-title"><h2 id="host-status-title">Host status</h2><p class="muted" id="host-status-note" role="status"></p><p id="host-status-summary" hidden></p><dl class="status-list" id="host-status-list"></dl><p class="muted">The app asks only your own host, on this computer, and only when you press the button. Everything here is what the host says about itself and the app has not checked it, except the running time, which this app timed itself. Numbers the host does not send are shown as not reported.</p><div class="actions"><button type="button" id="host-status-refresh">Refresh status</button></div></div>
-          <form id="host-form" class="panel"><h2>Host configuration</h2><div class="form-grid"><label>Listen on<input id="host-bind" placeholder="127.0.0.1:36100" maxlength="255" autocomplete="off"></label><label class="checkbox"><input id="host-relay" type="checkbox">Enable game traffic relay</label></div><p class="muted">Loopback is local to this computer. A LAN/public bind is an explicit choice; no firewall or router settings are changed.</p><div class="actions"><button class="primary" type="submit" id="host-start" data-mutates>Save &amp; start host</button><button type="button" id="host-stop" data-mutates>Stop owned host</button><button type="button" id="use-host" data-mutates>Use this host as Play target</button></div></form>
-          <aside class="callout"><strong>Ownership stays clear.</strong> Closing this tab leaves the app and its host running. Use Stop owned host or Stop app. A remote status-reader credential does not grant server control.</aside>
+          <form id="host-form" class="panel"><h2>Host configuration</h2><div class="form-grid"><label>Listen on<input id="host-bind" placeholder="127.0.0.1:36100" maxlength="255" autocomplete="off"></label><label class="checkbox"><input id="host-relay" type="checkbox">Enable game traffic relay</label></div><p class="muted">Loopback is local to this computer. A LAN/public bind is an explicit choice; no firewall or router settings are changed.</p><div class="actions"><button class="primary" type="submit" id="host-start" data-mutates>Save &amp; start host</button><button type="button" id="host-stop" data-mutates>Stop server</button><button type="button" id="use-host" data-mutates>Use this host as Play target</button></div></form>
+          <aside class="callout"><strong>Ownership stays clear.</strong> Closing this tab leaves the app and its host running. Use Stop server or Stop app. A remote status-reader credential does not grant server control.</aside>
         </section>
 
         <section id="page-trophies" class="page" aria-labelledby="trophies-title" hidden>
@@ -369,9 +369,9 @@
 
         <section id="page-friends" class="page" aria-labelledby="friends-title" hidden>
           <div class="page-heading"><h1 id="friends-title">Friends</h1><button type="button" id="friends-refresh" data-mutates>Refresh from relay</button></div>
-          <p class="lede">Every relay owns its own registrations, friendships and moderation. A portable identity can join more than one.</p>
+          <p class="lede">Every friends service keeps its own registrations, friendships and moderation. A portable identity can join more than one.</p>
           <div class="profile-needed callout" data-needs-profile><strong>Create a local profile first.</strong><p>Registration on a friend relay remains a separate choice.</p><button type="button" data-page="profile">Open Profile →</button></div>
-          <div class="panel"><div class="panel-heading"><h2>Selected friend relay</h2><span class="tag">Cached snapshot</span></div><p id="friend-origin" class="mono break">No friend relay selected</p><p id="friend-freshness" class="muted">No authenticated snapshot yet. Online presence is not provided.</p><div class="actions"><button type="button" id="friend-register" data-mutates>Register this identity</button><button type="button" data-page="settings">Choose relay / trust settings</button></div></div>
+          <div class="panel"><div class="panel-heading"><h2>Selected friends service</h2><span class="tag">Cached snapshot</span></div><p id="friend-origin" class="mono break">No friend relay selected</p><p id="friend-freshness" class="muted">No authenticated snapshot yet. Online presence is not provided.</p><div class="actions"><button type="button" id="friend-register" data-mutates>Register this identity</button><button type="button" data-page="settings">Choose relay / trust settings</button></div></div>
           <form id="friend-request-form" class="panel"><label>Friend's public account ID<input id="friend-id" placeholder="rp1-…" pattern="rp1-[a-f0-9]{64}" title="Use a full open-net public account ID" maxlength="68" autocomplete="off" spellcheck="false" required></label><div class="actions"><button type="submit" data-mutates>Send friend request</button><span class="muted">The recipient must accept.</span></div></form>
           <div class="friend-groups" id="friend-groups"></div>
         </section>
@@ -401,12 +401,12 @@
           </div>
           <form id="settings-form">
             <div class="panel"><h2>Appearance &amp; player</h2><div class="form-grid"><label>Appearance<select id="setting-theme"><option value="dark">Dark / project palette</option><option value="light">Light</option><option value="system">Follow system</option></select></label><label>Player display name<input id="setting-name" maxlength="16" autocomplete="off"></label></div><p class="muted">Host-only operation needs no player name or profile.</p></div>
-            <details class="panel"><summary>Details · Advanced Play target</summary><div class="form-grid"><label>Game server<input id="setting-server" maxlength="255" autocomplete="off" placeholder="play.example.org:36100"></label><label>Optional status URL<input id="setting-status-url" type="url" maxlength="2048" autocomplete="off" placeholder="https://relay.example.org/status"></label></div>
+            <details class="panel"><summary>Details · Advanced Play target</summary><div class="form-grid"><label>Game server (host and port)<input id="setting-server" maxlength="255" autocomplete="off" placeholder="play.example.org:36100"></label><label>Status page (optional)<input id="setting-status-url" type="url" maxlength="2048" autocomplete="off" placeholder="https://relay.example.org/status"></label></div>
               <div class="actions" data-personal><label>Saved server<select id="target-choice"></select></label>
                 <button type="button" id="target-use" data-mutates>Use as Play target</button></div>
               <p class="muted">This saves the target for Play, the terminal interface and check.</p>
             </details>
-            <div class="panel"><h2>Friend relay</h2><div class="form-grid"><label>HTTPS origin<input id="setting-social-origin" type="url" maxlength="2048" autocomplete="off" placeholder="https://relay.example.org:36443"></label><label>Optional private CA file on this computer<input id="setting-social-ca" maxlength="4096" autocomplete="off" spellcheck="false" placeholder="Leave empty for system trust"></label></div><p class="muted">Saving a relay does not register or contact it. Trust settings are not imported from a portable backup.</p></div>
+            <div class="panel"><h2>Friends service</h2><div class="form-grid"><label>HTTPS origin<input id="setting-social-origin" type="url" maxlength="2048" autocomplete="off" placeholder="https://relay.example.org:36443"></label><label>Optional private CA file on this computer<input id="setting-social-ca" maxlength="4096" autocomplete="off" spellcheck="false" placeholder="Leave empty for system trust"></label></div><p class="muted">Saving a relay does not register or contact it. Trust settings are not imported from a portable backup.</p></div>
             <div class="panel"><h2>Local host</h2><div class="form-grid"><label>Listen on<input id="setting-host-address" maxlength="255" autocomplete="off" placeholder="127.0.0.1:36100"></label><label class="checkbox"><input id="setting-host-relay" type="checkbox">Enable game traffic relay</label></div><p class="muted">Saved separately from your Play target. Start hosting explicitly from Host.</p></div>
             <div class="actions"><button class="primary" type="submit" data-mutates>Save settings</button><button type="button" id="settings-reset">Discard edits</button></div>
           </form>
@@ -434,7 +434,7 @@
       <details id="glossary" class="words">
         <summary id="nav-words">What do these words mean?</summary>
         <dl>
-          <dt>Game ID</dt><dd>The title communication ID used to match rooms, scores and trophy lists. A trophy list you choose does not change it.</dd>
+          <dt>Title communication ID</dt><dd>The ID used to match rooms, scores and trophy lists, such as NPWR00001_00. A trophy list you choose does not change it.</dd>
           <dt>Your name in this game</dt><dd>The online ID for this game, or your default name from Settings. It is not checked or protected by a password.</dd>
           <dt>Ready / No program / Server removed</dt><dd>Ready: the game has a program and a saved server. Play still checks the program before starting it. No program: set the program in the game's Details. Server removed: choose another saved server for the game. Ready says nothing about whether the server answers.</dd>
           <dt>Server answers / No answer at the last check / Not checked yet</dt><dd>Reachable, Unavailable or Not checked. A check is a snapshot, not a game session.</dd>
@@ -450,10 +450,10 @@
           <dt>Reachable</dt><dd>Your last check completed and the app got the server's snapshot. It does not mean a game is running, or that the server is still up now. Unavailable means the check failed or timed out; Not checked means you have not asked.</dd>
           <dt>Protocol filters, title communication ID</dt><dd>Optional. A title communication ID names one game (for example NPWR00001_00); with it set, the rooms and leaderboards shown are that game's only.</dd>
           <dt>Saved servers</dt><dd>A list you keep on this computer. A server in it is contacted only when you press Check, except one you chose to show rooms for, which the app asks about every 30 seconds or so while this window is open. "Local network address" means the entry is on your own network, so checking it reaches inside it.</dd>
-          <dt>Owned host</dt><dd>A game server this app started on your computer (the Host page). Stop owned host or Stop app ends it; a server you started yourself is never touched.</dd>
+          <dt>Local server</dt><dd>A game server this app started on your computer (the Host page). Stop server or Stop app ends it; a server you started yourself is never touched.</dd>
           <dt>Both</dt><dd>Keeps your Play target and your owned host separate. Use this host as Play target copies the host's address into the Play target when you press it.</dd>
           <dt>Relay (on a host)</dt><dd>An optional mode where a game server passes game traffic between players who cannot reach each other directly. It is off unless you enable it.</dd>
-          <dt>Friend relay</dt><dd>A different thing: an HTTPS service that keeps friend lists for people who register with it. Optional; saving one contacts nothing, and each one has its own registrations.</dd>
+          <dt>Friends service</dt><dd>A different thing from a relay: an HTTPS service (a friend relay, in the protocol docs) that keeps friend lists for people who register with it. Optional; saving one contacts nothing, and each one has its own registrations.</dd>
         </dl>
       </details>
       <button type="button" id="words-wizard" data-mutates>Run the setup wizard again</button>
@@ -545,7 +545,7 @@
     <p>Next saves this server on this computer. It does not check the address.</p>
     <p class="muted" id="wizard-saved-note" hidden>Leave these empty to choose one of your saved servers on the next screen.</p>
     <label>Name<input id="wizard-server-name" maxlength="64" autocomplete="off"></label>
-    <label>Address (host and port)<input id="wizard-address" maxlength="255" autocomplete="off" placeholder="play.example.org:36100"></label>
+    <label>Game server (host and port)<input id="wizard-address" maxlength="255" autocomplete="off" placeholder="play.example.org:36100"></label>
     <label>Status page (optional)<input id="wizard-url" maxlength="2048" autocomplete="off"></label>
     <p class="muted">A friend or community gives you this address. For public servers, see Servers you can try in the project documentation (docs/servers.md). The app never downloads a list.</p>
     <div class="actions"><button type="button" id="wizard-check" data-mutates>Check it</button><span id="wizard-check-result" role="status" aria-live="polite"></span></div>

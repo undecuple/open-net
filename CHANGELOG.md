@@ -329,6 +329,11 @@ All notable changes to this project are documented here. The format follows
   - `tools/loopback.py` reports its five required tests, not four.
   - The code map names the relay's `watchLeg` and `awaitAcceptOr`, and the lockstep kit's sources and CMake target.
   - The server drops an unused UDP punch constant.
+- App: clearer wording. The welcome heading is "Connect to a server, run one, or both." Every address box is
+  "Game server (host and port)" beside "Status page (optional)". The rooms checkbox says it checks every 30 seconds,
+  and its note gives the 1, 2 and 5 minute waits after a failed check. "Game ID" is "title communication ID" as in the
+  protocol filters, "Stop owned host" is "Stop server", and "Friend relay" is "Friends service". The Games note is
+  split into three short paragraphs.
 - Tests: gaps found by a review of the tests against the code.
   - The connection limit, request rate and trusted-proxy tests count a connection as closed only on end of file or a
     reset. Before, a read that timed out passed too, so a server that kept the connection open without answering passed.
