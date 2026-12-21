@@ -405,7 +405,7 @@ func analyzeDoctor(f doctorFacts, me func(netip.Addr) string) Doctor {
 
 	// 5. Whether the router kept the UDP port.
 	keep := DoctorStep{ID: "port", Title: "UDP port kept"}
-	const symmetric = " One server cannot show whether your router gives each other player a new port (symmetric NAT), which is what stops direct connections; the doctor does not guess."
+	const pathNote = " One server cannot predict the port another player will see or whether their packets get through; the doctor does not guess. Try connecting both players. If that fails, check whether the game and the server offer a relay."
 	switch {
 	case f.UDP != "answered" || !talked:
 		keep.Result, keep.Detail = "skipped", "Not tried: needs an answer to the UDP probe."
@@ -416,9 +416,9 @@ func analyzeDoctor(f doctorFacts, me func(netip.Addr) string) Doctor {
 	case !behindNAT:
 		keep.Result, keep.Detail = "unknown", "The server saw UDP port "+strconv.Itoa(int(f.UDPSeen.Port()))+", not "+strconv.Itoa(int(f.Local.Port()))+", although the address is unchanged. Could not tell why."
 	case f.UDPSeen.Port() == f.Local.Port():
-		keep.Result, keep.Detail = "pass", "Your router kept the UDP port number ("+strconv.Itoa(int(f.Local.Port()))+") when it translated the address. That is a good sign for direct connections, not proof."+symmetric
+		keep.Result, keep.Detail = "pass", "Your router kept the UDP port number ("+strconv.Itoa(int(f.Local.Port()))+") when it translated the address. That is a good sign for direct connections, not proof."+pathNote
 	default:
-		keep.Result, keep.Detail = "unknown", "Your router changed the UDP port number (this computer sent from "+strconv.Itoa(int(f.Local.Port()))+", the server saw "+strconv.Itoa(int(f.UDPSeen.Port()))+"). Many routers do this, and on its own it does not show whether direct connections will work."+symmetric
+		keep.Result, keep.Detail = "unknown", "Your router changed the UDP port number (this computer sent from "+strconv.Itoa(int(f.Local.Port()))+", the server saw "+strconv.Itoa(int(f.UDPSeen.Port()))+"). Many routers do this, and on its own it does not show whether direct connections will work."+pathNote
 		keep.Advice = []string{"If other players cannot connect to you, forward the game's UDP port on your router (see above) or play on a server whose relay is on."}
 	}
 	if keep.Result != "skipped" {
