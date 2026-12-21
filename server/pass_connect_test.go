@@ -1336,3 +1336,80 @@ func TestConnectNothingAnsweredAfterTheThirdRefusedPass(t *testing.T) {
 	let()
 	unauthClosedWithin(t, c, 3*time.Second)
 }
+
+// The same in relay-only pass mode (-require-pass relay): the player is signed in by HELLO and AUTH only adds the relay
+// scope. The third refused AUTH is still the last request answered: a valid relay pass, a GET_CAPS and a HEARTBEAT in
+// the same write as the third bad pass are read before the held-back close, none of them is answered, and the valid
+// pass gives the connection no account or scopes.
+func TestRelayPassNothingAnsweredAfterTheThirdRefusedPass(t *testing.T) {
+	p := newPassTool(t)
+	s := NewServer(10, false)
+	s.relay = true
+	s.pass.Store(p.cfg)
+	s.requireRelayPass = true
+	s.maxPerSub = 2
+	ln, pc, err := listenTestTCPUDP(randomTestPort, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	release := make(chan struct{})
+	var once sync.Once
+	let := func() { once.Do(func() { close(release) }) }
+	t.Cleanup(func() { let(); ln.Close(); pc.Close() })
+	go s.Serve(authHeldListener{ln, release})
+	go s.ServeUDP(pc)
+
+	a := join(t, ln.Addr().String(), "a")
+	c := a.c
+	for i := 1; i < maxAuthFails; i++ {
+		if rt, code := c.auth("garbage"); rt != msgError || code != errPass {
+			t.Fatalf("refusal %d: 0x%02X %d", i, rt, code)
+		}
+	}
+	const third = 1000
+	var burst bytes.Buffer
+	frame := func(typ byte, req uint32, body []byte) {
+		w := &writer{}
+		w.u32(req)
+		w.bytes(body)
+		writePacket(&burst, typ, w.b)
+	}
+	frame(msgAuth, third, authBody(passVersion, "garbage"))
+	frame(msgAuth, third+1, authBody(passVersion, p.good(time.Now())))
+	frame(msgGetCaps, third+2, nil)
+	frame(msgHeartbeat, third+3, nil)
+	if _, err := c.conn.Write(burst.Bytes()); err != nil {
+		t.Fatal(err)
+	}
+	// While the close is held back: the third refusal's answer and nothing else.
+	c.conn.SetReadDeadline(time.Now().Add(2 * time.Second))
+	for {
+		rt, payload, err := readPacket(c.conn)
+		if ne, ok := err.(net.Error); ok && ne.Timeout() {
+			break
+		}
+		if err != nil {
+			t.Fatalf("the connection ended before the server closed it: %v", err)
+		}
+		r := &reader{b: payload}
+		if req := r.u32(); req != third || rt != msgError || r.u32() != errPass {
+			t.Fatalf("after the third refused pass: reply 0x%02X to request %d", rt, req)
+		}
+	}
+	s.mu.Lock()
+	listed, accepted, accounts := len(s.clients), false, len(s.subConns)
+	for _, sc := range s.clients {
+		if sc.sub != "" || sc.passScopes != 0 {
+			accepted = true
+		}
+	}
+	s.mu.Unlock()
+	if listed == 0 {
+		t.Fatal("the player is no longer listed while its close is held back")
+	}
+	if accepted || accounts != 0 {
+		t.Fatal("a pass sent behind the third refused one was accepted")
+	}
+	let()
+	unauthClosedWithin(t, c, 3*time.Second)
+}
