@@ -156,7 +156,12 @@ test('on the real catalog, a topic word finds its guide first and a name finds i
 
 test('real symbols come before matching proposal headings and show exact locations', () => {
   const ui = load();
-  for (const [name, line] of [['PSNR_ROOM_RELAY_ONLY', 80], ['psnr_room_broadcast', 300]]) {
+  // The expected lines come from the header itself, so adding a line above a symbol does not break this test.
+  const header = fs.readFileSync(path.join(__dirname, '..', 'client', 'psnr_room.h'), 'utf8').split('\n');
+  const lineOf = re => header.findIndex(text => re.test(text)) + 1;
+  const symbols = [['PSNR_ROOM_RELAY_ONLY', lineOf(/^\s*PSNR_ROOM_RELAY_ONLY\s*=/)], ['psnr_room_broadcast', lineOf(/^int psnr_room_broadcast\(/)]];
+  assert.ok(symbols.every(([, line]) => line > 0));
+  for (const [name, line] of symbols) {
     const rows = ui.search(name.toUpperCase());
     assert.equal(rows[0].className, 'api');
     assert.equal(title(rows[0]), name);
