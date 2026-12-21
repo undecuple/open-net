@@ -337,6 +337,8 @@ All notable changes to this project are documented here. The format follows
 - Server: the status page (`/`) and `/api/stats` answer only `GET` and `HEAD`; other methods get 405 with
   `Allow: GET, HEAD`, as `/healthz`, `/metrics` and `/api/rooms` already did. `HEAD` no longer builds the page or the
   snapshot.
+- Website: the roadmap's first group is "In source" instead of "Done": a feature there is in the code, which may be
+  newer than the latest release.
 - Tests: gaps found by a review of the tests against the code.
   - The connection limit, request rate and trusted-proxy tests count a connection as closed only on end of file or a
     reset. Before, a read that timed out passed too, so a server that kept the connection open without answering passed.
