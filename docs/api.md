@@ -699,6 +699,36 @@ including a reverse proxy. See [listener setup](running.md#game-and-status-liste
 | `/metrics` | aggregate counts in the Prometheus text format when `-metrics` is on; see [Metrics](#metrics) |
 | `/healthz` | data-free local TCP/UDP readiness: 200 when ready, 503 otherwise; GET/HEAD only |
 
+### Status methods and caching
+
+Read every path with `GET`, or `HEAD` for the headers alone. What this server does with other methods, once a request
+passes the token check (`/api/rooms` has none when it is public):
+
+| Path | Other methods | `Cache-Control` on a successful read |
+|---|---|---|
+| `/` and `/api/stats` | not restricted: a `POST` also gets the page or the snapshot. Clients should not rely on this | `no-store` |
+| `/healthz` | 405 with `Allow: GET, HEAD` | `no-store` |
+| `/metrics` (with `-metrics`) | 405 with `Allow: GET, HEAD` | `no-store` |
+| `/api/rooms` (with `-public-rooms`) | 405 with `Allow: GET, HEAD` | `public, max-age=1`, or `no-store` when the URL has a `token` query parameter |
+
+A feed that is turned off behaves like an unknown path: 404 after the token check. The one-second snapshot the server keeps
+is separate from these cache headers.
+
+### Numbers and times in status responses
+
+Room IDs are opaque numbers from 1 to 2^53 - 1, so a reader that holds JSON numbers as doubles reads them exactly. Scores
+such as `boards[].best` use the whole signed 64-bit range: read them without converting to a double, as the
+[status page script](../server/status.js) does ([RFC 8259 section 6](https://www.rfc-editor.org/rfc/rfc8259.html#section-6)).
+Times use these forms:
+
+| Field | Form | Example |
+|---|---|---|
+| status `uptime` and room `age` | an elapsed time in Go's duration format, rounded to seconds | `1m5s` is 65 seconds |
+| RANKING `recorded_unix` (game protocol) | whole Unix seconds | |
+| pass `iat` and `exp` | whole Unix seconds | see [Sign-in passes](#sign-in-passes) |
+| the app's `unlocked_at` and `fetched_at` | Unix milliseconds | `60000` is one minute after the epoch |
+| the score file's `saved` and each entry's `at` | [RFC 3339](https://www.rfc-editor.org/rfc/rfc3339.html#section-5.6) with a zone, fractional seconds allowed | `2026-12-18T12:00:00.125Z` |
+
 ### Public rooms
 
 `-public-rooms` is off by default and needs `-http`. When enabled, anyone who can reach the status listener can read
@@ -706,11 +736,12 @@ including a reverse proxy. See [listener setup](running.md#game-and-status-liste
 `-http-token` still protects every other path. When disabled, `/api/rooms` behaves like an unknown path and returns 404
 after the usual token check.
 
-The JSON object contains exactly `version` (server version string), `clients` (the same connected-client count as
-`/api/stats`) and `rooms` (an array). Each room contains exactly `id`, `title` (communication ID), `label`, `max`
+The JSON object contains `version` (server version string), `clients` (the same connected-client count as
+`/api/stats`) and `rooms` (an array). Each room contains `id`, `title` (communication ID), `label`, `max`
 (capacity), `members` (online IDs), `tags` and `signed_in` (parallel to `members`; see [Display tags](#display-tags)), `age`
 (a duration string) and `compat_key` (the room's [compatibility key](#compatibility-keys), `""` for none; from 0.13.0, so a
-reader treats a missing field as none). Rooms in `/api/stats` have `compat_key`, `tags` and `signed_in` too. Room and
+reader treats a missing field as none). A room can also carry `xlive: true` (an [xlive](xlive.md) session) or `dev: true`
+(a development title); each is left out when false. A reader should ignore fields it does not know. Rooms in `/api/stats` have `compat_key`, `tags` and `signed_in` too. Room and
 member order and field values come from the
 same one-second snapshot as `/api/stats`. Invite-only rooms are excluded.
 
