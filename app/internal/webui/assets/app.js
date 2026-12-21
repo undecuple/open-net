@@ -513,8 +513,6 @@
     }
     return out;
   }
-  // Home's Check never reads the Play page's unsaved boxes: with unsaved or invalid edits it sends the person to Play instead.
-  const homeCheckGate = (dirty, valid) => dirty || !valid ? 'go-play' : 'check';
   // Only an explicit endpoint can be handed to another app. Reject user info, URL
   // delimiters, alternate numeric IPv4 spellings and missing or ambiguous ports.
   function partnerAddress(value, ipv6) {
@@ -571,7 +569,7 @@
     if (args[args.length - 2] !== '--play' || !id || catalogID(id) !== id) return null;
     return {mode: flatpak ? 'flatpak' : 'recomp', id};
   }
-  const exported = {catalogID, launcherArgs, savedLauncher, archipelagoTarget, recompOptions, homeCheckGate, noticeLine, filterRooms, buildWords, displayName, memberLabels, nowPlaying, nowPlayingWords, nowPlayingLine, copyAddressNote, copyAddressLabel, statusWord, hostWord, statusTone, pingWord, pingTone, gameLine, MAX_ARCHIVE, SESSION_KEY, personal, hosting, ageWords, historyLine, historySpark, historySparkLabel, historyAge, historyClearWords, setupSteps, roomsNote, failureHints, copyText, lanPortFrom, lanRows, lanNote, inviteKind, inviteLoopbackOnly, inviteWanted, statusUptime, statusSummary, statusRows, statusKey, readGuard, clean, fragmentToken, takeToken, openSession, windowKeyOf, windowOnlyNote, WINDOW_HEADER, WINDOW_ONLY_NOTE, catalogBody, base64, clientAddress, localBind, selectedRelay, responseBytes, makeAPI, serverFormBody, doctorWord, doctorSteps, doctorNote, addOfferFields, addOfferNote, addOfferElsewhere, LINK_REFUSED, joinOfferFields, joinOfferNote, joinLaunchNote, joinOfferElsewhere, linkedRoomWords, linkedRoomPendingWords, linkedRoomState, doctorGate, COLOUR_SLOTS, COLOUR_DERIVED, validColour, contrast, colourSet, colourWarnings, mixColour, colourVars, exportColours, importColours, joinPlayGames, joinPlayChoice, joinPlayProblem, joinPlayWait, playConfirmText, ALLOW_SHARED_OPTION, playStarts, playBody, playTitle, playRoom, gameFormBody};
+  const exported = {catalogID, launcherArgs, savedLauncher, archipelagoTarget, recompOptions, noticeLine, filterRooms, buildWords, displayName, memberLabels, homeCard, copyAddressNote, copyAddressLabel, statusWord, hostWord, statusTone, pingWord, pingTone, gameLine, MAX_ARCHIVE, SESSION_KEY, personal, hosting, ageWords, historyLine, historySpark, historySparkLabel, historyAge, historyClearWords, setupSteps, roomsNote, failureHints, copyText, lanPortFrom, lanRows, lanNote, inviteKind, inviteLoopbackOnly, inviteWanted, statusUptime, statusSummary, statusRows, statusKey, readGuard, clean, fragmentToken, takeToken, openSession, windowKeyOf, windowOnlyNote, WINDOW_HEADER, WINDOW_ONLY_NOTE, catalogBody, base64, clientAddress, localBind, selectedRelay, responseBytes, makeAPI, serverFormBody, doctorWord, doctorSteps, doctorNote, addOfferFields, addOfferNote, addOfferElsewhere, LINK_REFUSED, joinOfferFields, joinOfferNote, joinLaunchNote, joinOfferElsewhere, linkedRoomWords, linkedRoomPendingWords, linkedRoomState, doctorGate, COLOUR_SLOTS, COLOUR_DERIVED, validColour, contrast, colourSet, colourWarnings, mixColour, colourVars, exportColours, importColours, joinPlayGames, joinPlayChoice, joinPlayProblem, joinPlayWait, playConfirmText, ALLOW_SHARED_OPTION, playStarts, playBody, playTitle, playRoom, gameFormBody};
   if (typeof module !== 'undefined' && module.exports) module.exports = exported;
   if (typeof document === 'undefined') return;
 
@@ -636,7 +634,6 @@
     off('host-start', blocked || state.host.running || !state.host.available);
     off('host-stop', blocked || !state.host.running);
     show('overview-host-stop', state.host.running); off('overview-host-stop', blocked || !state.host.running);
-    off('overview-check', blocked);
     if (currentPage === 'game') {
       const game = activeGame(), missing = !gameServer(game);
       off('game-play', blocked || missing);
@@ -975,23 +972,6 @@
     const q = String(text || '').trim().toLowerCase();
     return (rooms || []).filter(r => (!linkedRoom || String(r.id) === linkedRoom) && (!q || String(r.title || '').toLowerCase().includes(q) || String(r.id || '').toLowerCase().includes(q)) && (!freeOnly || r.current < r.max));
   }
-  // Players across the public rooms of the last Check; null when there is no snapshot.
-  function nowPlaying(rooms) {
-    if (!Array.isArray(rooms)) return null;
-    return {players: rooms.reduce((n, r) => n + (Number.isFinite(r.current) ? r.current : 0), 0), rooms: rooms.length};
-  }
-  function nowPlayingWords(np) {
-    if (!np) return 'Not checked';
-    return np.players + (np.players === 1 ? ' player in ' : ' players in ') + np.rooms + (np.rooms === 1 ? ' room' : ' rooms') + ' (from the last check)';
-  }
-  // The Home card line. Counts only when the last check was reachable and actually read a room list (a status page, or a
-  // title ID for the game connection; the same facts roomsNote uses), so a server that was not reached, or a check with
-  // no title ID or status URL, is never shown as an empty server.
-  function nowPlayingLine(p) {
-    if (!p || !p.checked_at) return 'Not checked';
-    const listed = p.status === 'reachable' && (p.source === 'status_page' || !!p.titled) && Array.isArray(p.rooms);
-    return listed ? nowPlayingWords(nowPlaying(p.rooms)) : 'No room list from the last check';
-  }
   function tableRows(id, rows, count, empty, cells) {
     const target = $(id), fragment = document.createDocumentFragment();
     for (const row of rows || []) { const tr = node('tr'); for (const value of cells(row)) { const td = node('td'); if (value instanceof Node) td.append(value); else td.textContent = clean(value); tr.append(td); } fragment.append(tr); }
@@ -1119,13 +1099,10 @@
     const p = state.play, key = JSON.stringify(p); if (key === playKey) return; playKey = key;
     const label = p.status === 'reachable' ? 'Server answers' : p.status === 'unavailable' ? 'No answer' : 'Not checked yet';
     text('play-badge', label); tone('play-badge', ('badge ' + statusTone(p.status)).trim());
-    text('overview-play-tag', statusWord(p.status)); tone('overview-play-tag', ('tag ' + statusTone(p.status)).trim());
     const ping = p.status === 'reachable' ? pingWord(p.round_trip_ms) : '';
-    text('overview-play-note', p.checked_at ? 'Checked ' + stamp(p.checked_at) + (ping ? ' · Ping ' + ping : '') : 'Check the address before starting a game.');
     text('play-check-time', p.checked_at ? '· ' + stamp(p.checked_at) + (ping ? ' · Ping ' + ping : '') : '');
     text('play-message', p.message || 'This is a snapshot check. Your game connects directly.');
     const notice = noticeLine(p.notice, Date.now()); text('play-server-notice', notice); show('play-server-notice', !!notice);
-    text('overview-now-playing', nowPlayingLine(p));
     renderRooms();
     const hints = failureHints(p), list = $('play-hints-list'); list.replaceChildren(...hints.map(h => node('li', h))); show('play-hints', hints.length > 0);
     const target = $('play-copy-text'); if (target.value !== clean(p.address)) target.value = clean(p.address); text('play-copy-note', ''); show('play-copy', !!p.address);
@@ -2015,15 +1992,17 @@
   });
   // Browsers blur a focused button when controls() disables it during a request.
   // Restore it only if the user has not moved on while waiting for the result.
-  async function checkInPlace(id, check) {
-    const button = $(id), focused = document.activeElement === button, page = currentPage;
-    const playing = id === 'game-play', name = playing && gameName;
+  // find gives the button again afterwards, for a list that may have been redrawn meanwhile (Home's cards); a focus
+  // left on a button the redraw removed counts as dropped.
+  async function checkInPlace(id, check, find = null) {
+    const button = typeof id === 'string' ? $(id) : id, focused = document.activeElement === button, page = currentPage;
+    const playing = id === 'game-play' || button.dataset.act === 'play', name = id === 'game-play' && gameName;
     await action(check);
-    if (!focused || page !== currentPage || button.disabled || (playing && gameName !== name)) return;
-    const dialog = $('confirm-dialog');
-    if (document.activeElement === document.body ||
-        (playing && !dialog.open && dialog.contains(document.activeElement))) {
-      button.focus({preventScroll: !playing});
+    const target = find ? find() : button;
+    if (!focused || !target || page !== currentPage || target.disabled || (id === 'game-play' && gameName !== name)) return;
+    const dialog = $('confirm-dialog'), lost = document.activeElement === document.body || !document.body.contains(document.activeElement);
+    if (lost || (playing && !dialog.open && dialog.contains(document.activeElement))) {
+      target.focus({preventScroll: !playing});
     }
   }
   function checkCurrentServer() {
@@ -2113,30 +2092,64 @@
     $('games-title').tabIndex = -1;
     $('games-title').focus();
   });
-  // Home opens the same saved game as the sidebar. Never launch from a list click.
+  // What a Home card shows for a saved game: its state and its server's last check, in the glossary's words, and which
+  // button it offers: play (the game page's Play), program (Set the program) or none when its server was removed.
+  function homeCard(game, server) {
+    const status = server && server.check ? server.check.status : '';
+    return {
+      state: !server ? ['✕ Server removed', 'tone-alert'] : game.program ? ['▶ Ready', 'tone-good'] : ['! No program', 'tone-warn'],
+      server: server ? [checkWords(status), statusTone(status)] : null,
+      act: !server ? '' : game.program ? 'play' : 'program'
+    };
+  }
+  const homeButton = (name, act) => [...$('home-games').querySelectorAll('button')].find(b => b.dataset.item === name && b.dataset.act === act);
+  // Home's buttons. Open game opens the same page as the sidebar. Play is the game page's Play: the same request and
+  // confirmation, and focus goes back to the card's Play afterwards. Set the program opens the game's Details with the
+  // program box focused, as the game page does. A click elsewhere on a card does nothing.
+  function homeAction(name, act) {
+    const game = savedGames().entries.find(g => g.name === name);
+    if (!game || busy) return;
+    if (act === 'open') { openGame(name); return; }
+    if (act === 'program') { openGame(name); if (gameName === name) action(() => editHere('game-program')); return; }
+    if (!game.program || !gameServer(game)) return;
+    checkInPlace(homeButton(name, 'play'), () => playGame(game), () => homeButton(name, 'play'));
+  }
+  let homeKey = '';
   function renderHomeGames(entries) {
-    const list = $('home-games'), limit = 3;
-    const focus = list.contains(document.activeElement) ? document.activeElement.dataset.item : null;
+    const list = $('home-games'), limit = 3, shown = entries.slice(0, limit);
+    const cards = shown.map(game => { const server = gameServer(game); return [game.name, server ? server.name + ' · ' + server.server : '', homeCard(game, server), savedLauncher(game) ? 1 : 0]; });
     show('home-empty', !entries.length);
     tone('home-add-game', entries.length ? '' : 'primary');
     show('home-all-games', entries.length > limit);
-    list.replaceChildren(...entries.slice(0, limit).map(game => {
-      const row = node('button', undefined, 'home-game'), name = clean(game.name);
-      row.type = 'button'; row.dataset.item = game.name;
-      const letter = node('span', (Array.from(name)[0] || '?').toUpperCase(), 'nav-letter');
+    // Redrawn only when a card's words change, so an idle poll leaves the cards and their focus alone.
+    const key = JSON.stringify(cards); if (key === homeKey) return; homeKey = key;
+    const active = document.activeElement, focus = list.contains(active) ? [active.dataset.item, active.dataset.act] : null;
+    list.replaceChildren(...cards.map(([name, where, card, launcher]) => {
+      const row = node('li', undefined, 'home-game'), shownName = clean(name);
+      const letter = node('span', (Array.from(shownName)[0] || '?').toUpperCase(), 'nav-letter');
       letter.setAttribute('aria-hidden', 'true');
-      const label = node('span');
-      label.append(node('strong', name), node('small', game.server_name ?
-        clean(game.server_name) + ' · ' + game.server : 'Choose a new server'));
-      row.append(letter, label, node('span', 'Open game ›', 'open-game'));
-      row.addEventListener('click', () => openGame(game.name));
+      const info = node('div', undefined, 'home-game-info'), state = node('p', undefined, 'home-game-state');
+      state.append(node('span', card.state[0], card.state[1]));
+      if (card.server) state.append(node('span', ' · '), node('span', card.server[0], card.server[1]));
+      info.append(node('strong', shownName), node('small', where || 'Choose a new server'), state);
+      const buttons = node('div', undefined, 'actions');
+      const button = (label, act, aria, className) => {
+        const b = node('button', label, className); b.type = 'button'; b.dataset.item = name; b.dataset.act = act;
+        b.setAttribute('aria-label', aria);
+        if (act !== 'open') b.dataset.mutates = '';
+        b.addEventListener('click', () => homeAction(name, act));
+        buttons.append(b);
+      };
+      if (card.act === 'play') button('▶ Play', 'play', 'Play ' + shownName + (launcher ? ' via RecompLauncher' : ''), 'primary');
+      if (card.act === 'program') button('Set the program', 'program', 'Set the program for ' + shownName);
+      button('Open game ›', 'open', 'Open ' + shownName);
+      row.append(letter, info, buttons);
       return row;
     }));
-    if (focus) ([...list.children].find(button => button.dataset.item === focus) || $('home-add-game')).focus();
+    if (focus) (homeButton(focus[0], focus[1]) || homeButton(focus[0], 'open') || $('home-add-game')).focus();
   }
   function renderGames() {
     const list = savedGames(), key = JSON.stringify(list); if (key === gamesKey) return; gamesKey = key;
-    renderHomeGames(list.entries);
     text('games-count', list.entries.length + ' of ' + list.max); text('games-error', list.error); show('games-error', !!list.error);
     tableRows('games-body', list.entries, 4, 'No games yet. Add one above.', e => {
       const open = node('button', e.name, 'game-open'); open.type = 'button';
@@ -2608,7 +2621,6 @@
     for (const e of document.querySelectorAll('[data-host]')) show(e, hosting(mode));
     for (const b of document.querySelectorAll('[data-role]')) if (b.getAttribute('aria-pressed') !== String(b.dataset.role === mode)) b.setAttribute('aria-pressed', String(b.dataset.role === mode));
     text('workspace-badge', mode === 'both' ? 'Play and host' : mode === 'host' ? 'Host only' : 'Play only');
-    text('overview-target', state.settings.server || 'No server selected');
     text('overview-host-tag', hostWord(state.host.running)); tone('overview-host-tag', state.host.running ? 'tag tone-good' : 'tag'); text('overview-host-address', state.host.address || state.settings.host_address || 'Not configured');
     text('overview-host-note', state.host.message || 'Start a server here to host a game for friends.'); text('host-message', state.host.message || 'No host is running.');
     tone('host-badge', state.host.running ? 'badge tone-good' : state.host.available ? 'badge' : 'badge tone-alert');
@@ -2619,7 +2631,7 @@
     text('profile-label', profile ? profile.label : 'Local profile'); $('profile-id').value = profile ? profile.account_id : '';
     text('profile-error', state.profile_error || ''); text('restore-note', profile ? 'A profile already exists here. Restore into a new private profile location using the CLI; this interface never replaces it.' : 'Restore into this new, empty profile. Remote registration and friendships are fetched from each relay after authentication.');
     text('grant-message', state.grant.message || (state.grant.active ? 'Game reporting is enabled. Keep this app running; revoke it when finished.' : 'Local game reporting is off.')); show('grant-path', state.grant.active && !!state.grant.path); text('grant-path', state.grant.active ? 'Private descriptor: ' + state.grant.path : '');
-    fillSettings(); fillColours(); renderPlay(); renderAge(); renderPartners(); renderServers(); renderPicker(); renderHistoryAges(); renderHistoryConfirm(); renderGames(); renderGameServers(); renderLan(); renderJoin(); renderTrophies(); renderFriends(); showPage(currentPage); controls(); renderSidebar();
+    fillSettings(); fillColours(); renderPlay(); renderAge(); renderPartners(); renderServers(); renderPicker(); renderHistoryAges(); renderHistoryConfirm(); renderGames(); renderHomeGames(savedGames().entries); renderGameServers(); renderLan(); renderJoin(); renderTrophies(); renderFriends(); showPage(currentPage); controls(); renderSidebar();
     text('bridge-state', 'Private app session · local state updated'); text('bridge-time', new Date().toLocaleTimeString());
   }
   async function readState(initial = false) {
@@ -2742,7 +2754,7 @@
     coloursEdited();
     text('colours-note', 'Colours filled in from the text' + (read.fellBack.length ? '; the default is used for ' + read.fellBack.join(', ') : '') + '. Press Save colours to keep them.');
   });
-  // One handler for the Play page's Save & check server and Home's Check, so both do the same thing.
+  // The Play page's Save & check server: save the two boxes, then check that server.
   const playCheck = async () => { const saved = await saveSettings({...state.settings, server: $('play-server').value.trim(), status_url: $('play-status-url').value.trim()}, false); if (!saved) return null; playDirty = false; render(saved); return api.post('/api/play', {title: $('play-title-id').value.trim(), board: Number($('play-board-id').value || 0), boards: $('play-boards').checked}); };
   submit('play-form', playCheck);
   const confirmPublicBind = address => confirm('Listen beyond this computer?', 'The game server will listen on ' + address + '. Other computers may reach this bind. No firewall or router settings will be changed.', 'Start on this address');
@@ -2751,11 +2763,6 @@
   const stopOwnedHost = async () => await confirm('Stop your hosted server?', 'Players using this owned server will be disconnected. Your remote Play target remains saved.', 'Stop owned host') ? api.post('/api/host/stop') : null;
   $('host-stop').addEventListener('click', () => action(stopOwnedHost));
   $('overview-host-stop').addEventListener('click', () => action(stopOwnedHost));
-  $('overview-check').addEventListener('click', () => {
-    if (busy || !authenticated || stopped || !state) return;
-    if (homeCheckGate(playDirty, $('play-form').checkValidity()) === 'check') { checkInPlace('overview-check', playCheck); return; }
-    navigate('play'); message('The Play page has unsaved or incomplete edits. Press Save & check server there.');
-  });
   $('use-host').addEventListener('click', () => action(() => saveSettings({...state.settings, server: clientAddress(state.host.address)}, true), 'Play target now uses your local host. Check it explicitly from Play.'));
   submit('profile-create-form', () => api.post('/api/profile/create', {label: $('profile-name').value.trim()}));
   $('catalog-file').addEventListener('change', async () => { const seq = ++catalogSequence; rawCatalog = ''; controls(); const file = $('catalog-file').files[0]; if (!file) { text('catalog-preview', 'No catalog selected.'); return; } try { if (file.size > 4 * 1024 * 1024) throw new Error('The catalog exceeds 4 MiB.'); const raw = await file.text(); catalogBody(raw); const preview = JSON.parse(raw); if (seq !== catalogSequence) return; rawCatalog = raw; text('catalog-preview', (preview.name || 'Catalog') + ' / ' + (preview.title_id || 'missing title ID') + ' · ' + (Array.isArray(preview.trophies) ? preview.trophies.length : 0) + ' trophy definitions. Backend validation still applies.'); } catch (error) { if (seq === catalogSequence) text('catalog-preview', error.message); } finally { controls(); } });

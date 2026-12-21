@@ -81,9 +81,13 @@ In Play or Both, open **Home** for the overview or **Play / connect** for the wh
 a [game page](#game-page), choose the game’s name in the sidebar. Choosing a server opens its [server page](#server-page). The **Servers** heading opens the whole list.
 **+ Add game** and **+ Add server** take you to the first box of the matching form. These shortcuts start nothing.
 
-**My games** on Home lists up to three saved games. **Open game** takes you to its server and launch controls.
-**View all games** opens the full list when you have more. **Server check** tests a separate address.
-Changing that address leaves your saved games alone.
+**My games** on Home shows up to three saved games as cards. Each card says whether the game is **▶ Ready**, has
+**! No program** or its server was removed (**✕ Server removed**), and its server's last check in the glossary's words:
+**✓ Server answers**, **✕ No answer at the last check** or **– Not checked yet**. **▶ Play** on a ready game is the game
+page's Play: the same request, and the same confirmation before a program first starts; focus returns to the card's
+Play afterwards. A game without a program offers **Set the program**, which opens its Details with the program box
+focused. **Open game** opens the game page. Nothing on a card checks a server or starts anything by itself.
+**View all games** opens the full list when you have more. **Servers ›** opens the Servers page, where you check a server.
 
 ![Home with My games above separate server check and hosting controls](img/app-overview.png)
 

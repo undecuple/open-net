@@ -95,7 +95,7 @@ test('the games panel has the ids the script uses, sits after the saved servers,
   const html = fs.readFileSync(path.join(__dirname, '../app/internal/webui/assets/index.html'), 'utf8'), js = fs.readFileSync(path.join(__dirname, '../app/internal/webui/assets/app.js'), 'utf8');
   for (const id of ['games-panel', 'games-title', 'games-count', 'games-error', 'games-form', 'game-name', 'game-server', 'game-player', 'game-title-id', 'game-program', 'game-args', 'game-args-add', 'game-args-none', 'game-save', 'game-edit-cancel', 'play-join-start', 'play-join-game', 'play-join-play', 'play-join-starts', 'games-line-box', 'games-line', 'games-line-copy', 'games-line-note', 'games-body']) assert.match(html, new RegExp('id="' + id + '"'));
   assert.ok(html.indexOf('id="servers-panel"') < html.indexOf('id="games-panel"'));
-  assert.match(html, /<input id="games-line" readonly>/); assert.match(js, /renderGames\(\); renderGameServers\(\);/);
+  assert.match(html, /<input id="games-line" readonly>/); assert.match(js, /renderGames\(\); renderHomeGames\(savedGames\(\)\.entries\); renderGameServers\(\);/);
   // The page never spawns, fetches or opens anything for a game: Play only asks the app, through its fixed local route.
   const games = js.slice(js.indexOf('// Games: a name'), js.indexOf('async function checkServer'));
   assert.doesNotMatch(games, /window\.open|location\.|fetch\(|spawn|exec/);
@@ -1547,15 +1547,14 @@ test('saved-server status and ping words carry a tone and never rely on colour',
   assert.match(html, /<th scope="col">Status<\/th><th scope="col">Last check<\/th><th scope="col">Ping<\/th><th scope="col">Rooms<\/th>/);
 });
 
-test('Play and Home show the last check\'s ping as a rounded word, only when reachable', () => {
+test('Play shows the last check\'s ping as a rounded word, only when reachable', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', 'app', 'internal', 'webui', 'assets', 'app.js'), 'utf8');
   assert.match(js, /const ping = p\.status === 'reachable' \? pingWord\(p\.round_trip_ms\) : '';/);
-  assert.match(js, /text\('overview-play-note', [^\n]*' · Ping ' \+ ping/);
   assert.match(js, /text\('play-check-time', [^\n]*' · Ping ' \+ ping/);
   assert.doesNotMatch(js, /p\.round_trip_ms \+ ' ms'/);
 });
 
-test('filterRooms narrows by title or room id and free slots; nowPlaying totals players', () => {
+test('filterRooms narrows by title or room id and free slots', () => {
   const rooms = [{id: 'R1', title: 'Alpha Race', current: 2, max: 4}, {id: 'zed9', title: 'Beta', current: 4, max: 4}, {id: 'R3', title: 'alpha duel', current: 0, max: 2}];
   assert.equal(ui.filterRooms(rooms, '', false).length, 3);
   assert.deepEqual(ui.filterRooms(rooms, ' ALPHA ', false).map(r => r.id), ['R1', 'R3']);
@@ -1563,30 +1562,12 @@ test('filterRooms narrows by title or room id and free slots; nowPlaying totals 
   assert.deepEqual(ui.filterRooms(rooms, '', true).map(r => r.id), ['R1', 'R3']);
   assert.deepEqual(ui.filterRooms(rooms, 'beta', true), []);
   assert.deepEqual(ui.filterRooms(null, 'x', true), []);
-  assert.deepEqual(ui.nowPlaying(rooms), {players: 6, rooms: 3});
-  assert.deepEqual(ui.nowPlaying([]), {players: 0, rooms: 0});
-  assert.equal(ui.nowPlaying(undefined), null);
-  assert.equal(ui.nowPlayingWords(null), 'Not checked');
-  assert.equal(ui.nowPlayingWords({players: 12, rooms: 3}), '12 players in 3 rooms (from the last check)');
-  assert.equal(ui.nowPlayingWords({players: 1, rooms: 1}), '1 player in 1 room (from the last check)');
 });
-test('room filter and now-playing ids exist and the filter sits outside the play form', () => {
+test('room filter ids exist and the filter sits outside the play form', () => {
   const html = fs.readFileSync(path.join(__dirname, '../app/internal/webui/assets/index.html'), 'utf8');
-  for (const id of ['rooms-filter', 'rooms-filter-text', 'rooms-filter-free', 'rooms-filter-note', 'overview-now-playing']) assert.match(html, new RegExp('id="' + id + '"'));
+  for (const id of ['rooms-filter', 'rooms-filter-text', 'rooms-filter-free', 'rooms-filter-note']) assert.match(html, new RegExp('id="' + id + '"'));
   const form = html.slice(html.indexOf('id="play-form"'), html.indexOf('</form>', html.indexOf('id="play-form"')));
   assert.doesNotMatch(form, /rooms-filter/);
-});
-
-test('nowPlayingLine counts only a reachable check that read a room list', () => {
-  const room = {id: 'a', current: 2, max: 4}, none = 'No room list from the last check';
-  assert.equal(ui.nowPlayingLine(null), 'Not checked');
-  assert.equal(ui.nowPlayingLine({status: 'unchecked'}), 'Not checked');
-  assert.equal(ui.nowPlayingLine({status: 'unavailable', checked_at: 1, rooms: []}), none);
-  assert.equal(ui.nowPlayingLine({status: 'reachable', checked_at: 1, source: 'game_connection', titled: false, rooms: []}), none);
-  assert.equal(ui.nowPlayingLine({status: 'reachable', checked_at: 1, source: 'status_page', rooms: []}), '0 players in 0 rooms (from the last check)');
-  assert.equal(ui.nowPlayingLine({status: 'reachable', checked_at: 1, source: 'game_connection', titled: true, rooms: [room]}), '2 players in 1 room (from the last check)');
-  assert.equal(ui.nowPlayingLine({status: 'reachable', checked_at: 1, source: 'status_page', rooms: [room, {...room, current: 1}]}), '3 players in 2 rooms (from the last check)');
-  assert.equal(ui.nowPlayingLine({status: 'reachable', checked_at: 1, source: 'status_page', rooms: [{...room, current: 1}]}), '1 player in 1 room (from the last check)');
 });
 
 test('filterRooms is pure and the filter row is outside the play form', () => {
@@ -1596,14 +1577,14 @@ test('filterRooms is pure and the filter row is outside the play form', () => {
   assert.ok(!form.includes('rooms-filter'));
 });
 
-test('Home has a Check button and a Stop host button that reuse the Play and Host handlers', () => {
+test('Home has no separate server check, links to Servers, and its Stop host reuses the Host handler', () => {
   const root = path.join(__dirname, '../app/internal/webui/assets'), html = fs.readFileSync(path.join(root, 'index.html'), 'utf8'), js = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
-  assert.match(html, /<button type="button" id="overview-check" data-mutates>Check server<\/button>/);
+  const home = html.slice(html.indexOf('<section id="page-home"'), html.indexOf('<section id="page-play"'));
+  assert.doesNotMatch(home, /overview-check|overview-target|Server check|No server selected/);
+  assert.doesNotMatch(js, /overview-check|overview-target|overview-play|homeCheckGate|nowPlaying/);
+  assert.match(home, /<button type="button" id="home-servers" data-page="servers">Servers ›<\/button>/);
   assert.match(html, /<button type="button" id="overview-host-stop" data-mutates hidden>Stop host<\/button>/);
   assert.match(js, /submit\('play-form', playCheck\);/);
-  const handler = js.slice(js.indexOf("$('overview-check').addEventListener"));
-  assert.match(handler, /homeCheckGate\(playDirty, \$\('play-form'\)\.checkValidity\(\)\) === 'check'\) \{ checkInPlace\('overview-check', playCheck\)/);
-  assert.match(handler.slice(0, 500), /navigate\('play'\); message\('The Play page has unsaved or incomplete edits\. Press Save & check server there\.'\)/);
   assert.match(js, /\$\('host-stop'\)\.addEventListener\('click', \(\) => action\(stopOwnedHost\)\)/);
   assert.match(js, /\$\('overview-host-stop'\)\.addEventListener\('click', \(\) => action\(stopOwnedHost\)\)/);
   assert.match(js, /const stopOwnedHost = async \(\) => await confirm\('Stop your hosted server\?'/);
@@ -1611,11 +1592,15 @@ test('Home has a Check button and a Stop host button that reuse the Play and Hos
   assert.equal((js.match(/'\/api\/host\/stop'/g) || []).length, 2); // the route list and the one shared handler
 });
 
-test('homeCheckGate checks only a clean, valid Play form and otherwise sends the person to Play', () => {
-  assert.equal(ui.homeCheckGate(false, true), 'check');
-  assert.equal(ui.homeCheckGate(true, true), 'go-play');
-  assert.equal(ui.homeCheckGate(false, false), 'go-play');
-  assert.equal(ui.homeCheckGate(true, false), 'go-play');
+test('a Home card words the game state and its server\'s last check as the glossary does', () => {
+  const game = {name: 'G', program: '/games/g'}, server = status => ({name: 'S', server: 'play.example.org:1', check: {status}});
+  assert.deepEqual(ui.homeCard(game, server('reachable')), {state: ['▶ Ready', 'tone-good'], server: ['✓ Server answers', 'tone-good'], act: 'play'});
+  assert.deepEqual(ui.homeCard(game, server('unavailable')).server, ['✕ No answer at the last check', 'tone-alert']);
+  assert.deepEqual(ui.homeCard(game, server('unchecked')).server, ['– Not checked yet', '']);
+  assert.deepEqual(ui.homeCard({name: 'G'}, server('reachable')), {state: ['! No program', 'tone-warn'], server: ['✓ Server answers', 'tone-good'], act: 'program'});
+  assert.deepEqual(ui.homeCard(game, undefined), {state: ['✕ Server removed', 'tone-alert'], server: null, act: ''});
+  const html = fs.readFileSync(path.join(__dirname, '../app/internal/webui/assets/index.html'), 'utf8');
+  for (const words of ['Ready', 'Server answers / No answer at the last check / Not checked yet']) assert.match(html, new RegExp('<dt>' + words));
 });
 
 // Run the browser helpers against a small fake DOM, as in the saved-server picker tests.
@@ -3229,8 +3214,63 @@ test('Home opens a saved game without checking or launching it, and hides hostin
   assert.ok(page('host').hidden);
   assert.ok($('home-games').children.length > 0 && $('home-games').children.length <= 3);
   $('home-games').firstChild.click();
+  assert.ok($('page-game').hidden, 'a click on the card itself does nothing');
+  $('home-games').firstChild.querySelector('[data-act="open"]').click();
   assert.equal($('game-heading-name').textContent, state.games.entries[0].name);
   assert.ok(!$('page-game').hidden);
+  assert.deepEqual(calls, []);
+});
+
+test('Home cards show the game state and server status, with Play only for a ready game and Open game on each', () => {
+  const {$, page, state, app} = gameHarness();
+  page('home').click();
+  const cards = $('home-games').children, words = card => card.querySelector('.home-game-state').children.map(c => c.textContent).join('');
+  assert.equal(cards.length, 3);
+  assert.deepEqual(cards.map(words), ['▶ Ready · ✓ Server answers', '! No program · ✕ No answer at the last check', '✕ Server removed']);
+  assert.deepEqual(cards.map(c => c.querySelectorAll('button').map(b => b.dataset.act)), [['play', 'open'], ['program', 'open'], ['open']]);
+  assert.deepEqual(cards.map(c => c.querySelectorAll('button').map(b => b.getAttribute('aria-label'))),
+    [['Play Amber', 'Open Amber'], ['Set the program for Blue', 'Open Blue'], ['Open Cyan']]);
+  assert.ok(cards[0].querySelector('[data-act="play"]').dataset.mutates !== undefined);
+  const before = cards[0];
+  app.render(state);
+  assert.equal($('home-games').firstChild, before, 'an unchanged poll keeps the cards');
+  state.servers.entries[0].check.status = 'unavailable'; app.render(state);
+  assert.equal(words($('home-games').firstChild), '▶ Ready · ✕ No answer at the last check');
+});
+
+test('Home Play uses the game page\'s Play request and confirmation and returns focus to the card', async () => {
+  const {$, page, app, game, calls, state, document} = gameHarness();
+  game.launch_key = game.name;
+  const request = {name: game.name, program: game.program, server: game.server, launch_key: game.launch_key, title: game.title_id, room: '', link: false, confirm: ''};
+  app.api.post = (url, body) => {
+    calls.push([url, body]);
+    return body.confirm ? state : {confirm: 'yes', program: game.program, args: game.args, allow_shared: true};
+  };
+  page('home').click();
+  const play = () => $('home-games').firstChild.querySelector('[data-act="play"]');
+  play().focus(); play().click(); await settled();
+  assert.deepEqual(calls, [['/api/games/play', request]]);
+  assert.equal($('confirm-dialog').open, true);
+  assert.equal($('confirm-description').textContent, ui.playConfirmText(game.name, game.program, game.args, true));
+  document.activeElement = $('confirm-accept');
+  $('confirm-dialog').querySelector('[value="cancel"]').click(); await settled();
+  assert.equal(calls.length, 1);
+  assert.equal(document.activeElement, play(), 'focus goes back to the card\'s Play');
+  assert.ok(!$('page-home').hidden);
+  play().click(); await settled();
+  $('confirm-accept').click(); await settled();
+  assert.deepEqual(calls.slice(1), [['/api/games/play', request], ['/api/games/play', {...request, confirm: 'yes'}]]);
+  assert.equal(document.activeElement, play());
+});
+
+test('Home Set the program opens the game\'s Details with the program box focused and sends nothing', async () => {
+  const {$, page, calls, document, games} = gameHarness();
+  page('home').click();
+  $('home-games').children[1].querySelector('[data-act="program"]').click(); await settled();
+  assert.equal($('game-heading-name').textContent, 'Blue');
+  assert.equal(games()[1].getAttribute('aria-current'), 'page');
+  assert.equal($('game-details').hidden, false);
+  assert.equal(document.activeElement, $('game-program'));
   assert.deepEqual(calls, []);
 });
 
