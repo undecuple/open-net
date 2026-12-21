@@ -42,7 +42,7 @@ try {
  const started=await c.evaluate(`document.querySelector('#host-started').textContent`);
  await click('.navigation [data-page="settings"]');await click('#page-settings [data-role="both"]');await c.waitFor(`document.querySelector('#workspace-badge').textContent==='Play and host'`);
  await click('button[data-page="play"]');await fill('#play-server',playAddress);await submit('play-form');
- await c.waitFor(`document.querySelector('#play-badge').textContent==='Reachable'`);
+ await c.waitFor(`document.querySelector('#play-badge').classList.contains('tone-good')`);
  eq(await c.evaluate(`document.querySelector('#host-bind').value`),hostAddress,'Both keeps separate host bind');
  eq(await c.evaluate(`document.querySelector('#play-server').value`),playAddress,'Both keeps selected remote target');
  await click('button[data-page="profile"]');await fill('#profile-name','Synthetic browser profile');await submit('profile-create-form');await c.waitFor(`!document.querySelector('#profile-details').hidden`);

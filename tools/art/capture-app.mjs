@@ -92,7 +92,8 @@ await page('play');
 await fill('#play-server', playAddr);
 await fill('#play-status-url', statusUrl);
 await c.evaluate(`document.querySelector('#play-form').requestSubmit()`);
-await c.waitFor(`document.querySelector('#play-badge').textContent === 'Reachable'`);
+// Wait on the badge's tone class, not its words: tone-good is set only when the server answered.
+await c.waitFor(`document.querySelector('#play-badge').classList.contains('tone-good')`);
 await idle();
 await shotTo('app-play', '#play-copy');
 
@@ -104,14 +105,16 @@ const save = async (name, addr, status, watch) => {
   await c.waitFor(`[...document.querySelectorAll('#servers-body tr')].some(r => r.textContent.includes(${JSON.stringify(name)}))`);
   await idle();
 };
+// The history sparkline has one mark per check, and a cross for a check without an answer, so a row whose sparkline is
+// n marks long with no cross has answered its last n checks. This reads the history's state, not its sentence.
+const answered = n => `(x => { const s = x.querySelector('.history .spark'); return !!s && [...s.textContent].length === ${n} && !s.textContent.includes('✕'); })`;
 await save('Alice test server', playAddr, statusUrl, false);
 await save('Bob test server', watchAddr, watchStatusUrl, true);
 for (let i = 0; i < 3; i++) {
   await click('#servers-check-all');
   await c.waitFor(`document.querySelector('#confirm-dialog').open`);
   await click('#confirm-accept');
-  const done = i === 0 ? 'Reachable at the one check' : `of last ${i + 1}`;
-  try { await c.waitFor(`[...document.querySelectorAll('#servers-body tr')].every(r => r.textContent.includes(${JSON.stringify(done)}))`); }
+  try { await c.waitFor(`[...document.querySelectorAll('#servers-body tr')].every(r => ${answered(i + 1)}(r))`); }
   catch (e) { console.error(await c.evaluate(`[...document.querySelectorAll('#servers-body tr')].map(r => r.textContent).join('\\n') + '\\nERR:' + document.querySelector('#error').textContent + '\\nNOTE:' + document.querySelector('#servers-error').textContent`)); throw e; }
   await idle();
 }
@@ -123,12 +126,12 @@ await resize(1280, 1100);
 
 await page('servers');
 await c.evaluate(`[...document.querySelectorAll('#servers-list button')].find(b => b.textContent.includes('Bob test server')).click()`);
-await c.waitFor(`!document.querySelector('#page-server').hidden && document.querySelector('#server-result').textContent.includes('Server answers')`);
+await c.waitFor(`!document.querySelector('#page-server').hidden && document.querySelector('#server-result').classList.contains('tone-good')`);
 await idle();
 await checkByKeyboard('server-check');
 // The previous batch already populated this view. Wait for the keyboard
 // check itself to be reflected in both the history and the room list.
-await c.waitFor(`document.querySelector('#server-history').textContent.includes('Reachable 4 of last 4') &&
+await c.waitFor(`${answered(4)}(document.querySelector('#server-history')) &&
   document.querySelector('#server-rooms').textContent.includes('1234567890123456')`);
 await idle();
 await shotTo('app-server', '#server-boards-list', true);
@@ -169,7 +172,7 @@ await c.evaluate(`document.querySelector('#games-form').requestSubmit()`);
 await c.waitFor(`!document.querySelector('#page-game').hidden && document.querySelector('#game-play').textContent === 'Play via RecompLauncher'`);
 await idle();
 await checkByKeyboard('game-check');
-await c.waitFor(`document.querySelector('#game-status').textContent.includes('Server answers')`);
+await c.waitFor(`document.querySelector('#game-status').classList.contains('tone-good')`);
 await shotTo('app-game', '#game-scores', true);
 await resize(390, 844);
 await settle();
