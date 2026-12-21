@@ -167,8 +167,8 @@ sits behind one mutex (`Server.mu`, `server/server.go:90`); the score store has 
   AppImage and window icons and the README divider. `tools/art/test_ui.py` checks the generated resources.
 - `site/` holds the hand-written front end (`terminal.js`, `action.js`, `discuss.js`, `nav.js`, `style.css`).
   The pages, `site/data.json` and `favicon.svg` are generated. The favicon uses the same mark as the desktop.
-- Checkers: `tools/repo_check.py` (tracked layout, links, and the old-name rule: the pre-rename project name, `OLD_NAME`, only where
-  `OLD_NAME_ALLOWED` lists it; policy in `tools/repo_layout.json`),
+- Checkers: `tools/repo_check.py` (tracked layout, links, the old-name rule: the pre-rename project name, `OLD_NAME`, only where
+  `OLD_NAME_ALLOWED` lists it, and no repeated entry under one CHANGELOG version; policy in `tools/repo_layout.json`),
   `tools/check_conformance.py` (requires named Go tests to pass), `tools/loopback.py`, `tools/check_fail2ban.py`,
   `tools/desync_compare.py` (the first differing frame of two lockstep hash logs; tested by `tools/test_desync_compare.py`),
   `tools/privacy_scan.py` (identities, attribution lines, private terms and gitleaks over a commit range; settings in
@@ -358,7 +358,7 @@ Commands run from the repository root. [BUILDING.md](../BUILDING.md) and [testin
 | Fuzz | `FuzzReadPacket`, `FuzzHandle` in `server/fuzz_test.go`; in `server/fuzz_wire_test.go` `FuzzReadPacketLimit`, `FuzzReader`, `FuzzSendInvite`, `FuzzRoomRequests`, `FuzzMatching2Requests`, `FuzzScoreRequests`, `FuzzSessionRequests`, `FuzzRelayLeg`, `FuzzUDPDatagram`, `FuzzXLiveStream`, `FuzzProxyHeader`, `FuzzTitleRules` and `FuzzSmallParsers`; in `server/fuzz_auth_test.go` `FuzzPassCheck`, `FuzzPassClaims` and `FuzzAuthRequest` (AUTH and the pass parser, with a signing key made in each run); `FuzzAdminAuth` in `server/admin_test.go`, `FuzzReadProxyHeader` in `server/proxy_test.go` | `go test -fuzz` by hand |
 | Store backends | `server/store/store_test.go` runs `storetest.Run` (`server/store/storetest/storetest.go`) against the memory and file backends; `file_test.go`, `file_unix_test.go` and `memory_limit_test.go` test each backend's own behaviour | part of `go test ./...` |
 | Pass vectors | `TestPassVectors`, `TestPassVectorsFileIsCurrent` (rewrite with `PASS_VECTORS_UPDATE=1`) | part of `go test ./...` |
-| Repo layout, links and the old name | `python3 tools/repo_check.py` (the old-name rule: `OLD_NAME_ALLOWED`, tested in `tools/test_repo_check.py`) | `ci.yml` job `test` |
+| Repo layout, links, the old name and CHANGELOG repeats | `python3 tools/repo_check.py` (the old-name rule: `OLD_NAME_ALLOWED`, tested in `tools/test_repo_check.py`) | `ci.yml` job `test` |
 | Generated files current | `tools/features.py --check`, `tools/badges.py --check` | `ci.yml` job `test` |
 | Website builds | `python3 tools/site.py` (not compared with the committed `site/`) | `ci.yml` job `test`, `nightly-ui.yml` |
 | Website regenerated | `python3 tools/site.py`, then the site: regenerate pull request | `site-regenerate.yml`, after each push to `nightly` |

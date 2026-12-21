@@ -33,6 +33,10 @@ workflow are executed and no external links are fetched.
 Old-name rule: no tracked text file may contain re-psn, re_psn, RE_PSN or re:psn (the name before the open-net rename,
 docs/renamed.md) except where OLD_NAME_ALLOWED says so. Each allowlist entry names a file, a directory or a pattern
 inside a file, and carries a one-line reason. Matches are reported as file:line. Files that are not UTF-8 text are skipped.
+
+Changelog rule: under one version heading of CHANGELOG.md, no entry may say the same as an earlier one. Entries are
+compared without their leading label ("Server:", "App, fix:", "**Fixed (C client):**"), bold markers, case and line
+breaks, so a copy that a rebase carried back in under another label is caught too.
 """
 
 import argparse
@@ -51,6 +55,8 @@ from urllib.parse import unquote, urlsplit
 
 POLICY = "tools/repo_layout.json"
 DOCS_INDEX = "docs/README.md"
+CHANGELOG = "CHANGELOG.md"
+CHANGELOG_LABEL = re.compile(r"[^:.]{0,40}:\s+")
 LABEL = re.compile(r"(?<!\\)\[((?:\\.|[^\[\]\\]|\[[^\[\]]*\])*)\]")
 DEFINITION = re.compile(r"^ {0,3}\[([^\]]+)\]:[ \t]*(.*)$", re.MULTILINE)
 LINK_TAIL = re.compile(r'''\s*(?:(?:"[^"\n]*"|'[^'\n]*'|\([^\n]*\))\s*)?\)''')
@@ -581,6 +587,7 @@ class Checker:
                     else:
                         self.target(name, line, value, base=base, glob=True)
         self.docs_index()
+        self.changelog()
         return sorted(self.errors)
 
     def old_name(self, name, path):
@@ -628,6 +635,37 @@ class Checker:
         for name in sorted(self.files):
             if posixpath.dirname(name) == "docs" and name.endswith(".md") and name != DOCS_INDEX and name not in linked:
                 self.error(DOCS_INDEX, 1, f"docs index does not link {name}; add it under the section for its readers")
+
+
+    def changelog(self):
+        """Report a CHANGELOG.md entry that repeats an earlier entry under the same version heading."""
+        if CHANGELOG not in self.files:
+            return
+        heading, entry, seen = None, None, {}
+
+        def close():
+            if entry:
+                line, parts = entry
+                text = " ".join(part.strip() for part in parts)[2:].replace("**", "")
+                label = CHANGELOG_LABEL.match(text)
+                key = re.sub(r"\s+", " ", text[label.end():] if label else text).strip().lower()
+                if key in seen:
+                    self.error(CHANGELOG, line, f"entry repeats line {seen[key]} under {heading or 'the top'}; keep one")
+                else:
+                    seen[key] = line
+
+        for number, line in enumerate((self.root / CHANGELOG).read_text(encoding="utf-8").splitlines(), 1):
+            if line.startswith("- "):
+                close()
+                entry = (number, [line])
+            elif line.startswith("  ") and entry:
+                entry[1].append(line)
+            else:
+                close()
+                entry = None
+                if line.startswith("## "):
+                    heading, seen = line[3:].strip(), {}
+        close()
 
 
 def main(argv=None):

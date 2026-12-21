@@ -87,6 +87,44 @@ class RepoCheckTest(unittest.TestCase):
         self.track()
         self.good()
 
+    def test_changelog_entry_repeated_under_one_version(self):
+        self.write("CHANGELOG.md", """# Changelog
+
+## [Unreleased]
+
+- Server: a new flag.
+- Server: a fix that spans
+  two lines.
+- Server: a fix that spans
+  three lines.
+
+## [1.0.0] - 2026-01-01
+
+- Server: a new flag.
+""")
+        self.track()
+        self.good()  # same first line with other text, and the same entry under another version
+        self.write("CHANGELOG.md", """## [Unreleased]
+
+- Server: a new flag.
+- App: something else.
+
+- Server: a new   flag.
+""")
+        self.track()
+        self.bad("CHANGELOG.md:6: entry repeats line 3 under [Unreleased]; keep one")
+
+    def test_changelog_entry_repeated_under_another_label(self):
+        self.write("CHANGELOG.md", """## [Unreleased]
+
+- **Fixed (Go client library): a reply could be lost.** A call now takes it
+  first.
+- Client (Go), fix: **a reply could be lost.** A call now takes it first.
+""")
+        self.track()
+        err = self.bad("CHANGELOG.md:5: entry repeats line 3 under [Unreleased]; keep one")
+        self.assertEqual(err.count("entry repeats"), 1)
+
     def test_docs_index_ignores_subfolders_and_is_optional(self):
         self.write("docs/sub/page.md", "# Sub\n")
         self.track()
