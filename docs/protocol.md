@@ -94,8 +94,13 @@ A server reads `req` first. A request whose payload is shorter than 4 bytes is d
 connection stays open, and the frame still counts toward the request rate limit (untested). A client SHOULD drop a
 reply frame (type 0x80 or higher, not 0xA0 to 0xAF) whose payload is shorter than 4 bytes; a server MUST NOT send one.
 
-Bytes after the last field of a request are ignored by every handler except AUTH, which refuses them. A client MAY
-therefore rely on a server ignoring extra bytes at the end of a request, but SHOULD NOT send any.
+A client SHOULD send only the fields listed for the request. Most handlers ignore bytes after the last field.
+AUTH refuses any bytes after the pass. Two requests use the remaining length to decide whether an option is present:
+
+- SEARCH_ROOMS reads the filter only with exactly 8 bytes after `max`. A ninth byte turns the filter off.
+- GET_USERS reads `flags` only with exactly 1 byte after the names. A second byte gives plain USERS entries.
+
+HEARTBEAT reads `rtt_ms` with at least 2 bytes after `req`, and GET_CAPS reads `want` with at least 4. Both ignore the rest.
 
 A client MUST ignore push types it does not know. A client MUST ignore bits it does not know in HELLO_ACK `flags`, ROUTE
 `flags` and CAPS `bits`.
@@ -874,8 +879,8 @@ being exactly these.
    ERROR 1 as "not supported". The server never closes the connection for an unknown type.
 4. **A server MAY add push types in 0xA0 to 0xAF, and new reply types, without a version change.** A client MUST ignore
    unknown pushes. The Go client hands them on as raw bytes.
-5. **Requests can grow at the end.** A server ignores trailing bytes on every request except AUTH, so a later version can
-   add a field there. Replies and pushes are different: every parse function of the C client (`psnr_room_joined_parse`,
+5. **Requests can grow at the end.** A server ignores trailing bytes on most requests, so a later version can add a field
+   there. AUTH refuses them, and on SEARCH_ROOMS and GET_USERS an extra byte turns an option off ([section 3](#3-framing)). Replies and pushes are different: every parse function of the C client (`psnr_room_joined_parse`,
    `psnr_room_list_parse`, `psnr_ranking_parse`, `psnr_caps_parse` and the typed decoders for the other replies and pushes,
    such as `psnr_route_parse` and `psnr_room_msg_parse`) returns failure when bytes follow the last field, so a server MUST NOT
    grow those messages without a capability bit a client has to ask for. `client/test_decoders.c` runs this on every decoder
