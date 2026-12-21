@@ -1146,6 +1146,8 @@ th{
 #server-details>summary{display:inline-flex;align-items:center;min-height:var(--control-height);padding:.5rem .875rem;
   border:1px solid var(--frame);border-radius:var(--radius);background:var(--panel);color:var(--strong);font-size:.9rem;font-weight:600;list-style:none}
 #server-details>summary::-webkit-details-marker{display:none}
+#server-details>summary{flex-wrap:wrap;gap:0 .6rem}
+#server-details>summary .summary-note{font-weight:400;color:var(--muted)}
 #server-details>summary::before{content:"▸\00a0"}
 #server-details[open]>summary::before{content:"▾\00a0"}
 #server-details>summary:hover{border-color:var(--accent);background:var(--hover)}

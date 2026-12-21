@@ -2480,6 +2480,31 @@ test('server and game Details use the same three last check phrases as the game 
   }
 });
 
+test('the server page keeps its main facts on top and Protocol filters and the doctor inside a closed Details', async () => {
+  const html = fs.readFileSync(path.join(__dirname, '../app/internal/webui/assets/index.html'), 'utf8');
+  const page = html.slice(html.indexOf('<section id="page-server"'), html.indexOf('<section id="page-game"'));
+  const details = page.indexOf('<details id="server-details">'), end = page.indexOf('</details>', details);
+  assert.ok(details > 0 && end > details);
+  for (const id of ['server-check', 'server-result', 'server-endpoint', 'server-copy', 'server-url', 'server-url-copy', 'server-ping', 'server-room-count', 'server-history', 'server-watch', 'server-rooms', 'server-games']) {
+    const at = page.indexOf('id="' + id + '"');
+    assert.ok(at > 0 && at < details, id + ' is above Details');
+  }
+  for (const id of ['server-edit', 'server-remove', 'server-filters', 'server-title-id', 'server-board-id', 'server-boards', 'server-doctor']) {
+    const at = page.indexOf('id="' + id + '"');
+    assert.ok(at > details && at < end, id + ' is inside Details');
+  }
+  assert.match(page, /<summary>Details <span class="summary-note">Edit, troubleshoot or remove this server<\/span><\/summary>/);
+  const {$, servers, pair, calls, click} = libraryHarness();
+  servers()[0].click();
+  assert.equal($('server-details').open, false);
+  assert.ok($('server-details').contains($('server-filters')) && $('server-details').contains($('doctor-panel')));
+  assert.ok($('server-doctor').contains($('doctor-panel')));
+  assert.deepEqual(calls, [], 'opening the page runs no check and no doctor');
+  await click('server-check');
+  assert.deepEqual(calls, [['/api/servers/check', pair]], 'Check server works with Details closed');
+  assert.equal($('server-details').open, false);
+});
+
 test('server watch and edit use the original pair, Remove asks and restores sidebar focus', async () => {
   const {$, servers, click, calls, pair, document, setRefusal} = libraryHarness();
   servers()[0].click();
