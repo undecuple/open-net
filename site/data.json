@@ -125,11 +125,11 @@
    "id": "limits-requests",
    "area": "Limits",
    "feature": "Request and connection limits",
-   "detail": "`-max-rooms`, `-max-player-rooms`, `-max-conns-per-addr`, `-max-req-rate` (requests per second per connection) and a size cap on room data. A request over a limit is refused; a connection over the rate is closed. Each refusal is logged at warn level.",
+   "detail": "`-max-rooms`, `-max-player-rooms`, `-max-conns-per-addr`, `-max-req-rate` (requests per second per connection) and a size cap on room data. A request over a limit is refused; a connection over the rate is closed. Each refusal is logged at warn level. `-max-room-members` (16 by default) lowers a larger room to its size instead.",
    "status": "available",
    "since": "0.2.0",
-   "evidence": "server/limits_test.go, TestBlobLimit, TestPlayerRoomLimit, TestConnLimitPerAddr, TestRequestRateLimit, TestLogHelloAndRefusals",
-   "note": "These limits cover TCP. Main also has bounded UDP admission and drop counters; see the partial net-guardrails row.",
+   "evidence": "server/limits_test.go, TestBlobLimit, TestPlayerRoomLimit, TestConnLimitPerAddr, TestRequestRateLimit, TestLogHelloAndRefusals, TestMaxRoomMembersDefault",
+   "note": "These limits cover TCP. Main also has bounded UDP admission and drop counters; see the partial net-guardrails row. The room size cap is in source after v0.17.0.",
    "status_label": "available",
    "status_class": "ok"
   },
@@ -1540,6 +1540,12 @@
    "description": "Rooms one player may be in at once (0: no limit)"
   },
   {
+   "flag": "-max-room-members",
+   "variable": "OPEN_NET_MAX_ROOM_MEMBERS",
+   "default": "16",
+   "description": "The largest room, 2 to 255 members including the owner; a room asked for larger gets this size"
+  },
+  {
    "flag": "-max-conns",
    "variable": "OPEN_NET_MAX_CONNS",
    "default": "4096",
@@ -1663,7 +1669,7 @@
    "flag": "-title-rules",
    "variable": "OPEN_NET_TITLE_RULES",
    "default": "none",
-   "description": "File of per-title rules (JSON, version 1, mode 0600, read again on SIGHUP). peer and relay false turn those off for a title (never on); max_rooms, max_room_size and max_player_rooms apply, never above the server's own limits; max_players is shown only, not applied. See [title rules](docs/running.md#title-rules-and-development-builds)"
+   "description": "File of per-title rules (JSON, version 1, mode 0600, read again on SIGHUP). peer and relay false turn those off for a title (never on); max_rooms, max_room_size and max_player_rooms apply, never above the server's own limits (max_room_size never above -max-room-members); max_players is shown only, not applied. See [title rules](docs/running.md#title-rules-and-development-builds)"
   },
   {
    "flag": "-pass-key-file",
