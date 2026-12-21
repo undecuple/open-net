@@ -197,4 +197,4 @@ the title, so those made under `DEVL00001_00` do not carry over.
   game's own communication ID, not `PSNR_TITLE`; `open-net dev` accepts that too (any title is accepted), so `DEVL` titles are for
   games that choose their own ID.
 - [Integrating](integrating.md): the other ways to add online play.
-- [The room kit](room-kit.md) supports up to eight players. Use its [chat example](../client/examples/pair/room_chat.c) for membership and routing, or use the [C client](sdk-guide.md) directly for custom room handling.
+- [The room kit](room-kit.md) supports up to 16 players. Use its [chat example](../client/examples/pair/room_chat.c) for membership and routing, or use the [C client](sdk-guide.md) directly for custom room handling.

@@ -54,7 +54,7 @@ distinguishes packages from source. For each item, [feature evidence](docs/featu
 **Available from source after v0.17.0**
 
 - [client-pair] Connect two peers by code with direct UDP or a relay fallback.
-- [client-room] Manage datagrams and events for up to eight players. Nightly adds a [C++ roster snapshot](docs/room-kit.md).
+- [client-room] Manage datagrams and events for up to 16 players. Nightly adds a [C++ roster snapshot](docs/room-kit.md).
 - [client-lockstep] Exchange inputs for two deterministic simulations with delay and desync reporting. Nightly adds rollback.
 - [dev-local] Start a disposable server with `open-net dev` and a development title.
 - [rooms-matching2] Update member data and query visible rooms and users.

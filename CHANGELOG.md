@@ -26,6 +26,13 @@ All notable changes to this project are documented here. The format follows
   between players on command through a control file, and lets the server's datagrams through. The Godot test
   `test_failover.gd` uses it to cut the direct path both ways, then not, then one way, and checks that `member_path_changed`
   moves both links to the relay and back while datagrams keep flowing ([Testing failover](client/godot/README.md#testing-failover)).
+- Changed: the [room kit](docs/room-kit.md) takes rooms of up to 16 members (`PSNR_ROOMKIT_MAX_MEMBERS` was 8; the default is
+  still 4), for games that need up to 16 players; `OpenNetRoom.MAX_MEMBERS` follows. No protocol or server change: CREATE_ROOM
+  already carried any size up to 255. No public C struct changes size (the kit's handle is opaque), but
+  `psnr_room_member_count` can now return up to 15, so rebuild a game that sizes its own arrays from the macro. The C++
+  roster snapshot (`room_snapshot.hpp`) holds 15 peers and is larger, and the RmlUi room menu pages through up to four roster
+  pages. [Cost per member](docs/room-kit.md#cost-per-member) gives the kit's traffic for a full room; `TestCClientRoomSize`
+  runs rooms of 10 and 16 on direct and relayed links.
 - The optional [RmlUi room menu](client/overlay/README.md) ships as source with a controller-driven
   reference host. It uses a copy of the existing room roster.
 - The Godot extension supports a preset public server with online play off by default: `public_host()`, `DEFAULT_PORT`

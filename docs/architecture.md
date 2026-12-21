@@ -114,7 +114,7 @@ profile. The [Medius scope and profile](medius-scope.md) separates source observ
 
 With the main protocol a member learns peer addresses and advertised ports through the room.
 A port can use its own sockets or start with the [pair kit](pair-kit.md) for two players or the
-[room kit](room-kit.md) for up to eight. The [lockstep kit](lockstep-kit.md) adds input synchronization
+[room kit](room-kit.md) for up to 16. The [lockstep kit](lockstep-kit.md) adds input synchronization
 for two deterministic simulations. The xlive listener is separate and handles session discovery only.
 
 A UDP probe tells the server the observed endpoint. Both players try to establish a direct path from

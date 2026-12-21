@@ -5,7 +5,7 @@ work. The server has no account of its own: run your own server on loopback whil
 For what the messages mean see [Protocol](api.md); for wiring a client into a recompiled game see
 [Integrating open-net into a recompiled game](integrating.md). For two-player sessions in a few calls (a room by code, UDP
 punching, relay fallback, a build check) see the [pair kit](pair-kit.md). For two deterministic simulations
-add [lockstep](lockstep-kit.md). For three to eight peers use the [room kit](room-kit.md).
+add [lockstep](lockstep-kit.md). For three to 16 peers use the [room kit](room-kit.md).
 These kits require [source after v0.17.0](README.md#which-build-to-use). Build the headers, library and examples from one revision.
 For a Godot 4 game, the [Godot extension](godot.md) wraps the client and the room kit for GDScript.
 For a C++17 port with RmlUi, the optional [in-game overlay](../client/overlay/README.md) displays a
@@ -84,7 +84,7 @@ A ps3recomp port already compiles its own copy of `psnr.c`; do not add `psnr::so
 For the [pair kit](pair-kit.md), link `psnr::pair_sources` instead: it adds `psnr_pair.c` and the shared `psnr_peer.c` on top of `psnr::sources`.
 For input exchange with desync detection in a deterministic game, the [lockstep kit](lockstep-kit.md) sits on the pair kit:
 link `psnr::lockstep_sources`.
-For the [room kit](room-kit.md) (up to 8 members) link `psnr::room_sources` the same way.
+For the [room kit](room-kit.md) (up to 16 members) link `psnr::room_sources` the same way.
 Winsock linking through `psnr::sources` has not been tested with MSVC on Windows.
 
 The [FetchContent example](../client/examples/fetchcontent/CMakeLists.txt) needs CMake 3.28 or newer so it can

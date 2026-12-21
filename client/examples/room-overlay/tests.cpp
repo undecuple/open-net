@@ -323,6 +323,22 @@ void fixtures(Host& host, Pad& pad)
     menu.publish(state);
     pad.tap(right);
     check(contains(host, "Player 8") && contains(host, "Wrong build"), "second roster page");
+    // A full room of PSNR_ROOMKIT_MAX_MEMBERS: four rows to a page, left and right wrap.
+    state.room.count = PSNR_ROOMKIT_MAX_MEMBERS - 1;
+    for (int i = 7; i < state.room.count; ++i)
+        state.room.peers[i] = {std::uint16_t(i + 2), PSNR_ROOM_LINK_RELAY, 40 + i, false};
+    menu.publish(state);
+    check(contains(host, "Page 2 of 4"), "full roster page count");
+    pad.tap(right);
+    pad.tap(right);
+    check(contains(host, "Player 16") && contains(host, "Page 4 of 4"), "last roster page");
+    pad.tap(right);
+    check(contains(host, "Page 1 of 4"), "roster pages wrap forward");
+    pad.tap(SDL_CONTROLLER_BUTTON_DPAD_LEFT);
+    check(contains(host, "Page 4 of 4") && contains(host, "Player 16"), "roster pages wrap back");
+    state.room.count = 7;
+    menu.publish(state);
+    check(contains(host, "Page 2 of 2") && contains(host, "Player 8"), "page kept within a smaller roster");
     pad.tap(down);
     pad.tap(a);
     check(contains(host, "ABCD"), "reveal");

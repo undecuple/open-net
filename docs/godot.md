@@ -5,7 +5,7 @@ the lobby and the game traffic:
 
 - `OpenNetClient` handles the lobby. It connects, signs in, creates, searches and joins rooms, and handles room data,
   room messages, member data, invites and scores. It wraps [`psnr.h`](../client/psnr.h).
-- `OpenNetRoom` handles game traffic for up to 8 players. It uses room codes, direct UDP links with a relay fallback,
+- `OpenNetRoom` handles game traffic for up to 16 players. It uses room codes, direct UDP links with a relay fallback,
   a build check and unreliable datagrams. It wraps the [room kit](room-kit.md).
 - `OpenNetLockstep` runs a two-player deterministic game in lockstep: delay-based, or rollback with input prediction.
   It wraps the [pair kit](pair-kit.md) and the [lockstep kit](lockstep-kit.md).
@@ -186,7 +186,7 @@ The options are:
 | `title` | `ROOM00000_00` | The title ID (`comm_id`) |
 | `compat_key` | zeros | 32 bytes that must match between members: a hash of the build, region and mods |
 | `relay` | `RELAY_FALLBACK` | `RELAY_FALLBACK` tries a direct link and uses the relay after `fallback_ms`, `RELAY_ONLY` always uses the relay, `DIRECT_ONLY` never does |
-| `max_members` | 4 | The host's room size, from 2 to 8, the host included |
+| `max_members` | 4 | The host's room size, from 2 to 16 (`OpenNetRoom.MAX_MEMBERS`), the host included |
 | `public` | false | Host a listed room that players join by ID; the default is invite-only with a code |
 | `fallback_ms`, `timeout_ms`, `connect_ms` | the kit's defaults | The room kit's timers ([room kit](room-kit.md)) |
 | `max_per_poll` | 1024 | The most datagrams one `poll()` delivers |
@@ -401,7 +401,7 @@ is full), `rolled_back(frame, frames)` (frames replayed from `frame`), `desync(f
 - IPv4 only, like the C client.
 - Game traffic is unreliable and unordered. Datagrams can be lost, duplicated or late, and nothing is resent. Build
   reliability and ordering into the game protocol if it needs them.
-- At most 8 players in a room-kit room, this player included. `OpenNetLockstep` is for two players only.
+- At most 16 players in a room-kit room (`MAX_MEMBERS`), this player included; the kit's own traffic grows with the square of the room size ([cost per member](room-kit.md#cost-per-member)). `OpenNetLockstep` is for two players only.
 - The rollback Callables run GDScript on every replayed frame: keep the state small and `advance_frame` cheap.
 - A datagram is at most `OpenNetRoom.MAX_PAYLOAD` (65489) bytes. Keep it under about 1200 bytes to avoid IP
   fragmentation. Relayed datagrams count against the server's per-address rate (`-max-udp-rate`; see

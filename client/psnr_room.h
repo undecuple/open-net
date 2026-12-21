@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MIT (see LICENSE) */
 /**
  * @file psnr_room.h
- * @brief psnr_room.h - the room kit: up to 8 players, one session, unreliable datagrams to any member (docs/room-kit.md).
+ * @brief psnr_room.h - the room kit: up to 16 players, one session, unreliable datagrams to any member (docs/room-kit.md).
  *
  * The pair kit (psnr_pair.h) generalised: one player hosts an invite-only room and shows its code, the others join by it,
  * and every member gets its own link to every other member: a hello carrying a 32-byte compat key, UDP punching, a fall back
@@ -42,7 +42,7 @@ extern "C" {
 
 /**
  * @defgroup psnr_room_kit Room kit
- * @brief Up to 8 players: rooms, per-member punching with relay fallback, a build check and datagrams.
+ * @brief Up to 16 players: rooms, per-member punching with relay fallback, a build check and datagrams.
  * @{
  */
 
@@ -50,8 +50,8 @@ extern "C" {
 #define PSNR_ROOMKIT_KEY_LEN 32
 /** @brief Length of an invite code in characters, without the NUL (psnr_room_config::code has one more byte for it). */
 #define PSNR_ROOMKIT_CODE_LEN 8
-/** @brief Largest room: members including this player. */
-#define PSNR_ROOMKIT_MAX_MEMBERS 8
+/** @brief Largest room: members including this player. Traffic grows with its square (docs/room-kit.md, Cost per member). */
+#define PSNR_ROOMKIT_MAX_MEMBERS 16
 /** @brief Bytes a game datagram grows by on the direct path (the tag byte). */
 #define PSNR_ROOMKIT_OVERHEAD_DIRECT 1
 /** @brief Bytes a game datagram grows by on the relay path (the tag byte and the relay's 17-byte header). */
@@ -146,7 +146,7 @@ typedef struct psnr_room_config {
     uint64_t room;                               /**< join: the room ID, 1 to PSNR_ROOM_MAX; clear this for invite-only input */
     char     code[PSNR_ROOMKIT_CODE_LEN + 1];    /**< join: the invite code (JOIN_BY_CODE), 8 characters, any case; empty: use room */
     int      public_room;                        /**< host: 1 lists the room and joins it by ID; 0 requires confirmed invite-only access (default) */
-    int      max_members;                        /**< host: room capacity including the host, 2 to 8; 0 = 4 */
+    int      max_members;                        /**< host: room capacity including the host, 2 to 16; 0 = 4 */
     uint8_t  compat_key[PSNR_ROOMKIT_KEY_LEN];   /**< the game's build and settings hash; members with another key are not linked */
     int      relay;                              /**< PSNR_ROOM_RELAY_FALLBACK, _ONLY or PSNR_ROOM_DIRECT_ONLY */
     int      fallback_ms;                        /**< per link: punch this long before relaying; 0 = 6000 */
@@ -183,7 +183,7 @@ void psnr_room_config_init(psnr_room_config* cfg);
  *
  * PSNR_SERVER, PSNR_TITLE and PSNR_ROOM are the variables the desktop app's Play sets (see psnr_env_server); a valid PSNR_ROOM
  * (a code or decimal digits, psnr_room_parse_text) makes the role PSNR_ROOM_JOIN. PSNR_PAIR_RELAY (the pair kit's name, kept so
- * one setting forces a path for both kits) is "fallback", "only" or "direct". PSNR_ROOM_MAX is the member count, 2 to 8, for a
+ * one setting forces a path for both kits) is "fallback", "only" or "direct". PSNR_ROOM_MAX is the member count, 2 to 16, for a
  * host (this is an environment variable; it is not the PSNR_ROOM_MAX macro of psnr.h). The name and the compat key are the
  * game's to set. getenv is not thread-safe: call it before starting threads.
  *

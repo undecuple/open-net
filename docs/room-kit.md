@@ -1,4 +1,4 @@
-# The room kit: up to 8 players, datagrams to any member
+# The room kit: up to 16 players, datagrams to any member
 
 `client/psnr_room.h` and `client/psnr_room.c` are the [pair kit](pair-kit.md) for a whole room. One player hosts an invite-only
 room and shows its 8-character code, the others join by it, and every member gets **its own link to every other member**: a
@@ -65,7 +65,7 @@ invitation. If the code is empty after entry, call `psnr_room_close` and tell th
 Use `public_room = 1` to list a room and accept joins by ID. `psnr_room_parse_text` reads a code or
 a room number. Setting `PSNR_ROOM` uses that parser and selects the join role. For an invite-only
 field, set `cfg.room = 0` and pass `NULL` for the parser's ID output, including for eight digits.
-`max_members` includes the host and ranges from 2 to 8, with a default of 4. The environment variable
+`max_members` includes the host and ranges from 2 to 16 (`PSNR_ROOMKIT_MAX_MEMBERS`), with a default of 4. The environment variable
 `PSNR_ROOM_MAX` sets this capacity independently of the C macro of the same name.
 
 ## Members and links
@@ -202,13 +202,53 @@ reached. `psnr_room_recv(r, &from, buf, cap, timeout_ms)` returns the length, 0 
 ## Limits
 
 - Unreliable datagrams only: no streams, no reliability, no ordering, no fragmentation of its own.
-- At most 8 members, this player included. IPv4 only.
+- At most 16 members (`PSNR_ROOMKIT_MAX_MEMBERS`), this player included. IPv4 only. A room another client made larger can be
+  joined, but only the first 15 other members get a link and events.
 - **The relay's per-address datagram rate.** Everything a source address sends to the server, its probes and every relayed
   datagram, counts against `-max-udp-rate` (1000 a second by default) in total ("What the relay carries" in [Protocol](api.md)),
-  and players behind one router share it. In a relayed room a broadcast to 7 members is 7 datagrams from the sender; four members
-  at 60 datagrams a second to each other are about 720 a second from one household. Relayed bytes also count against the server's
-  `-relay-rate` caps. Send per-member only what that member needs.
+  and players behind one router share it. In a relayed room a broadcast to 15 members is 15 datagrams from the sender; four
+  members at 60 datagrams a second to each other are about 720 a second from one household. Relayed bytes also count against the
+  server's `-relay-rate` caps. Send per-member only what that member needs. [Cost per member](#cost-per-member) has the numbers
+  for a full room.
 - One thread per room; call `psnr_room_recv` every frame.
+
+## Cost per member
+
+Every member keeps a link to every other member, so a room of n members has n(n-1) directed links and the kit's own traffic
+grows with the square of n. These are the kit's numbers for a full room of 16 (15 links per player), from the constants in
+`psnr_room.c`; the relayed total was measured with `TestCClientRoomSize` (below).
+
+| What | Per player | Whole room of 16 |
+|---|---|---|
+| Idle, every link direct: a ping a second on each link (5 bytes) and a pong for each member's ping | 30 datagrams/s sent, 30 received | 480/s, none through the server |
+| Idle, every link relayed (relay-only mode) | 30 datagrams/s to the server (22 bytes each with the relay header), 30 from it | 480/s into the server and 480/s out (measured: 480/s) |
+| Idle, fallback mode with a link on the relay: the same pings and pongs, plus a hello (53 bytes) and a ping sent direct once a second to see whether direct works again | 2 more direct datagrams/s per relayed link | - |
+| Joining: per link not yet up, every 250 ms a punch (9 bytes) and a hello direct, and a hello through the relay once it is in use (after `fallback_ms`, or at once in relay-only mode), and one answer to each hello | a new member: up to 180 datagrams/s for its 15 links until they are up, plus the answers; the others: up to 12/s for the one new link | measured on the relay only: about 1000 relayed datagrams in the second all 16 joined |
+| Keep-alive probe to the server | one every 15 s | - |
+| A broadcast of the game's at B a second | 15B datagrams/s sent (each through the server when relayed), 15B received | 240B/s |
+
+Against the server's defaults:
+
+- **`-max-udp-rate`** (1000 datagrams a second per source address, `max-udp-rate` in [UDP guardrails](udp-guardrails.md)): a
+  player on its own address with all 15 links relayed uses 30/s at idle, and can broadcast up to about 60 a second (30 + 15 x 64
+  = 990). Players behind one router share the limit: 16 of them with every link relayed use 480/s at idle, which leaves room for
+  only about 2 broadcasts a second each. A datagram over the limit is dropped, not queued.
+- **`-relay-rate`** (1 MiB/s of relayed payload per player's datagrams by default) counts payload bytes. At idle a player's
+  pings and pongs are 150 bytes a second. A player broadcasting a 1000-byte state 60 times a second to 15 relayed members sends
+  about 0.9 MB/s, just under it.
+- **`-relay-rate-room`** (off by default) caps a room's relayed bytes, all members together: the room's 16 x 15 x B x (payload + 1)
+  bytes a second when every link is relayed. **`-relay-rate-total`** caps the whole relay. An operator who sets either should
+  size it for the largest rooms the titles use.
+- **Work per call.** Each `psnr_room_recv` reads at most 64 datagrams from the socket before it returns, and `live_tick` walks
+  the 16 member slots; a full room at 60 broadcasts a second brings each player about 900 game datagrams a second, about 15 a
+  frame at 60 frames a second.
+
+`TestCClientRoomSize` (`server/client_room_size_test.go`, `client/test_room_size.c`) runs rooms of 10 and 16 members on
+loopback (direct, and 16 on the relay only): every link comes up, one more join is refused with `PSNR_ROOM_E_FULL`, a
+datagram from each member reaches every other, and after one member leaves the rest stay linked and exchange again. On
+loopback every link of a 16-member room was up about 0.26 s after the last member entered the room on direct, and about
+0.76 s on the relay only. All the members there share 127.0.0.1, so the relay case also shows that 16 players behind one
+address stay under the default per-address limit at idle.
 
 ## Known limits
 

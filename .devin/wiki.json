@@ -73,7 +73,7 @@
     },
     {
       "title": "Room Kit",
-      "purpose": "Use client/psnr_room.h and docs/room-kit.md for rooms of up to eight players, membership events, peer links and a copied roster for a game menu. See client/overlay/README.md for the optional RmlUi integration and reference host.",
+      "purpose": "Use client/psnr_room.h and docs/room-kit.md for rooms of up to 16 players, membership events, peer links and a copied roster for a game menu. See client/overlay/README.md for the optional RmlUi integration and reference host.",
       "parent": "C Client"
     },
     {

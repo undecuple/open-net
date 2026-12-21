@@ -370,7 +370,7 @@ Compare your logs with the server and client output, then check the room and sco
 
 - **C client:** [client/psnr.c](client/psnr.c) and `psnr.h` (MIT), built with make or CMake ([client quick start](docs/sdk.md));
   the [SDK guide](docs/sdk-guide.md) covers every call.
-- **Kits on top of it:** the [pair kit](docs/pair-kit.md) (two players), the [room kit](docs/room-kit.md) (up to 8) and the
+- **Kits on top of it:** the [pair kit](docs/pair-kit.md) (two players), the [room kit](docs/room-kit.md) (up to 16) and the
   [lockstep kit](docs/lockstep-kit.md) (delay-based lockstep).
 - **In-game menus on nightly.** The optional [RmlUi room overlay](client/overlay/README.md) reads a copy of
   the active room. The port supplies rendering, input and the connection. The reference host includes

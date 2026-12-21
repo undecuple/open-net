@@ -117,4 +117,6 @@ func run(args: PackedStringArray) -> void:
 	check(x.connect_to_server(HOST, 0, TITLE, "x") == OpenNetClient.E_ARG, "port 0: E_ARG")
 	var y := OpenNetRoom.new()
 	check(y.host_room(HOST, port, "y", {"compat_key": PackedByteArray([1, 2, 3])}) == OpenNetRoom.E_ARG, "a compat key that is not 32 bytes: E_ARG")
-	check(y.host_room(HOST, port, "y", {"max_members": 9}) == OpenNetRoom.E_ARG, "9 members: E_ARG")
+	check(OpenNetRoom.MAX_MEMBERS == 16, "OpenNetRoom.MAX_MEMBERS is 16: %d" % OpenNetRoom.MAX_MEMBERS)
+	check(y.host_room(HOST, port, "y", {"max_members": 17}) == OpenNetRoom.E_ARG, "17 members: E_ARG")
+	check(y.host_room(HOST, port, "y", {"max_members": 1}) == OpenNetRoom.E_ARG, "1 member: E_ARG")
