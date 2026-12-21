@@ -489,7 +489,7 @@ relay streams and their existing idle/write limits.
 |---|---|---|
 | 36100 | TCP and UDP | every player (the only port the server needs reachable). UDP carries the players' address probes. |
 | 36101 | TCP | you, and only when `-http` is set. The page shows public-room members and leaderboard leaders. Keep it private. Set `-http-token` even on loopback on shared hosts. |
-| each player's P2P port (3658 unless `PS3_NET_P2P_PORT` says otherwise) | UDP and TCP | the other players. The game opens this port itself; titles use both (Simpsons Arcade sends its game setup over TCP). |
+| each player's P2P port (3658 unless the game or its runtime sets another; ps3recomp reads `PS3_NET_P2P_PORT`) | UDP and TCP | the other players. The game opens this port itself; titles use both (Simpsons Arcade sends its game setup over TCP). |
 
 Players on the same LAN or tailnet need nothing forwarded. Across the internet,
 the server's machine must accept TCP and UDP 36100, and each player must accept the
