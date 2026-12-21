@@ -2,10 +2,13 @@
 # library), so gomod only matters if one is added; the desktop app module in /app is watched separately, and so is the
 # Rust crate of the desktop window (app/shell/Cargo.toml and its Cargo.lock). The Go version in go.mod and the Dockerfile base image tags (docker/ and lab/) are bumped by hand
 # unless Dependabot proposes the image. Security updates are a repository setting and are already on.
+# Version updates target nightly, where all changes merge first; main moves only on a release. (GitHub opens security
+# updates against the default branch whatever target-branch says.)
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
+    target-branch: nightly
     schedule:
       interval: weekly
     commit-message:
@@ -15,6 +18,7 @@ updates:
         patterns: ["*"]
   - package-ecosystem: gomod
     directory: /
+    target-branch: nightly
     schedule:
       interval: weekly
     commit-message:
@@ -24,6 +28,7 @@ updates:
         patterns: ["*"]
   - package-ecosystem: gomod
     directory: /app
+    target-branch: nightly
     schedule:
       interval: weekly
     commit-message:
@@ -33,6 +38,7 @@ updates:
         patterns: ["*"]
   - package-ecosystem: docker
     directories: [/docker, /lab]
+    target-branch: nightly
     schedule:
       interval: weekly
     commit-message:
@@ -42,6 +48,7 @@ updates:
         patterns: ["*"]
   - package-ecosystem: cargo
     directory: /app/shell
+    target-branch: nightly
     schedule:
       interval: weekly
     commit-message:
