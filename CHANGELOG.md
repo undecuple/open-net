@@ -43,6 +43,10 @@ All notable changes to this project are documented here. The format follows
   remain visible.
 - Development pull requests to `nightly` now run CI and CodeQL. Manual release rehearsals stay dry even
   on tag refs. Published-asset checks use the original archive names through v0.17.0.
+- CI: pull requests no longer commit the generated website files in `site/`. CI checks that `tools/site.py` builds, and after
+  each push to `nightly` a workflow opens or updates one "site: regenerate" pull request ([how](docs/website.md#how-site-is-updated)).
+  The desktop checks report on every pull request to `nightly` (skipped as passed when no desktop path changes), and the
+  room overlay job is named `room-overlay`.
 - The [build comparison](docs/README.md#which-build-to-use) separates packages, main and nightly.
   The SDK examples now explain room visibility, one-use invitations, capability checks and score replacement.
 - The [guide index](docs/README.md) groups documentation by task. Local and website search can narrow results by topic.
