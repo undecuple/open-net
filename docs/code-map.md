@@ -385,7 +385,7 @@ Commands run from the repository root. [BUILDING.md](../BUILDING.md) and [testin
 | Container image | amd64 smoke test (version in log, uid 10001), then push | `container.yml` |
 | fail2ban filter | `python3 tools/check_fail2ban.py --out FRESHDIR` (needs `fail2ban-regex` and `fail2ban-client`) | manual offline test |
 | Native client and app loopback | `python3 tools/loopback.py` | by hand; see [testing.md](testing.md) |
-| Browser acceptance | `tools/site_browser_check.mjs` (with `site_browser_cdp.mjs`), `status_browser_check.mjs`, `client_browser_check.mjs`, `launcher_browser_check.mjs` | Site checks run manually. The nightly desktop workflow runs the other checks on relevant pull requests. |
+| Browser acceptance | `tools/site_browser_check.mjs` (with `site_browser_cdp.mjs`), `status_browser_check.mjs`, `client_browser_check.mjs`, `launcher_browser_check.mjs` | Site checks run manually. The nightly desktop workflow runs the other checks on relevant pull requests. `site_browser_cdp.mjs` sends a command again, at most three tries in all, when Chromium answers "No data found for resource" (a response body not stored yet), and logs each retry; `site_browser_cdp.test.js` tests that bound. |
 
 Local library builds: `make` in `client/` (`libpsnr.a`, `psnr.pc`) or the CMake project in `client/CMakeLists.txt`;
 server builds with `go build` in `server/` (see `setup.sh`, `Setup.cmd`); `nix develop` gives a toolchain shell.

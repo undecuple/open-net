@@ -1,6 +1,25 @@
 // Optional browser-test support using the Chromium DevTools Protocol; Node built-ins only.
 import {writeFile} from 'node:fs/promises';
 
+// Chromium can answer a read of a response body (Network.getResponseBody) with this error although the response has
+// arrived, when the body is not stored yet. Such a command is sent again, up to NO_DATA_TRIES times in all, with a short
+// wait that grows each time, and each retry is logged. Any other error, and this one on the last try, is thrown as before.
+export const NO_DATA = 'No data found for resource with given identifier';
+export const NO_DATA_TRIES = 3;
+
+export async function retryNoData(send, method, {tries = NO_DATA_TRIES, delayMs = 100, log = console.error} = {}) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await send();
+    } catch (error) {
+      if (attempt >= tries || !String(error?.message).includes(NO_DATA)) throw error;
+      const wait = delayMs * attempt;
+      log(`cdp: ${method}: "${NO_DATA}" (try ${attempt} of ${tries}); trying again in ${wait} ms`);
+      await new Promise(resolve => setTimeout(resolve, wait));
+    }
+  }
+}
+
 export async function connect(port) {
   const page = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, {method:'PUT',signal:AbortSignal.timeout(10000)})).json();
   const ws = new WebSocket(page.webSocketDebuggerUrl);
@@ -25,12 +44,13 @@ export async function connect(port) {
     for(const p of pending.values()) {clearTimeout(p.timer);p.reject(new Error('Browser connection closed'));}
     pending.clear();
   });
-  const call = (method, params = {}) => new Promise((resolve, reject) => {
+  const send = (method, params) => new Promise((resolve, reject) => {
     const id = ++next;
     const timer=setTimeout(()=>{pending.delete(id);reject(new Error('Browser command timed out: '+method));},10000);
     pending.set(id, {resolve, reject, timer});
     ws.send(JSON.stringify({id, method, params}));
   });
+  const call = (method, params = {}) => retryNoData(() => send(method, params), method);
   const evaluate = async expression => {
     const r = await call('Runtime.evaluate', {expression, returnByValue: true, awaitPromise: true});
     if (r.exceptionDetails) throw new Error(JSON.stringify(r.exceptionDetails));

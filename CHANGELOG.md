@@ -35,6 +35,8 @@ All notable changes to this project are documented here. The format follows
 - The Godot extension supports a preset public server with online play off by default: `public_host()`, `DEFAULT_PORT`
   and `parse_server()`, plus a [guide](docs/godot.md#presetting-the-public-server-online-off-until-the-player-turns-it-on).
   A test shows that the classes open no socket before a connect.
+- CI: the browser captures and checks send a DevTools command again, at most three tries in all, when Chromium answers
+  "No data found for resource" for a response body it has not stored yet. Each retry is logged; any other error fails as before.
 - CI: pull requests no longer commit the generated website files in `site/`. CI checks that `tools/site.py` builds, and after
   each push to `nightly` a workflow opens or updates one "site: regenerate" pull request ([how](docs/website.md#how-site-is-updated)).
   The desktop checks report on every pull request to `nightly` (skipped as passed when no desktop path changes), and the
