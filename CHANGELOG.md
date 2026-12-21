@@ -346,6 +346,9 @@ All notable changes to this project are documented here. The format follows
 - Docs: docs/releasing.md describes the release order as it is done: the bump goes into `nightly` (without `site/`,
   which the site: regenerate pull request updates), `main` is fast-forwarded to that commit, and the tag goes on `main`.
   The steps also cover the Summary line and recapturing the screenshots. docs/website.md agrees.
+- App: the local server the desktop app starts no longer inherits the user's settings under the old `RE_PSN_*` names,
+  as it already did not inherit `OPEN_NET_*` or `PSNR_*`. The server still reads those names until 1.0, so a
+  setting the app does not pass itself (such as `RE_PSN_MAX_CONNS`) could reach it.
 - Tests: `scripts/check-mingw.sh` cross-compiles the C client with MinGW-w64 (every source at five optimisation levels with `-Wall -Wextra -Werror`, and the single header as strict c99) and, when Wine is available, runs eight of the test programs, three of them against a loopback server; docs/testing.md says what is and is not covered.
 - CI: development pull requests to `nightly` now run CI and CodeQL. Manual release rehearsals stay dry even
   on tag refs. Published-asset checks use the original archive names through v0.17.0.

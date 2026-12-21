@@ -94,6 +94,8 @@ OLD_NAME_ALLOWED = [
      "the documented old setting-name pattern, which the server still reads (also as the site's HTML writes it)"),
     (None, re.escape('"RE_PSN_"') + "|" + re.escape("`RE_PSN_*`") + "|" + re.escape('"RE_PSN_DB"'),
      "test and tool children drop the old setting names too, since the server still reads them until 1.0"),
+    ("app/internal/host/host_test.go", re.escape('"RE_PSN_MAX_CONNS"'),
+     "checks that a setting under the old name does not reach the server the app starts"),
     # named lines
     (".github/workflows/release-check.yml", re.escape("s/open-net-/re-psn-/g"), "checks the original archive names on already-published tags"),
     ("server/release_scripts_test.go", re.escape('strings.Replace(name, "open-net-", "re-psn-", 1)'), "recreates the archived asset names in the release metadata fixture"),

@@ -244,6 +244,9 @@ func TestManagerRealLifecycleAuthenticatedStatusAndRestart(t *testing.T) {
 	t.Setenv("OPEN_NET_HTTP_TOKEN", "synthetic-inherited-token")
 	t.Setenv("OPEN_NET_ADMIN", "192.0.2.1:1")
 	t.Setenv("OPEN_NET_REPLACE", "true")
+	// The server still reads its settings under the name from before the rename (RE_PSN_<FLAG>, until 1.0), so those must
+	// not reach it either. -max-conns is one the host never passes, and the status page reports it.
+	t.Setenv("RE_PSN_MAX_CONNS", "7")
 	m := New(binary)
 	defer m.Close()
 	if v := m.View(); !v.Available || v.Running {
@@ -279,9 +282,15 @@ func TestManagerRealLifecycleAuthenticatedStatusAndRestart(t *testing.T) {
 	var stats struct {
 		Version string `json:"version"`
 		Relay   bool   `json:"relay"`
+		Limits  struct {
+			MaxConns int `json:"max_conns"`
+		} `json:"limits"`
 	}
 	if code != 200 || json.Unmarshal(body, &stats) != nil || stats.Version == "" || stats.Relay {
 		t.Fatal("authenticated source/overrides failed", code)
+	}
+	if stats.Limits.MaxConns == 7 {
+		t.Fatal("an inherited setting under the old name reached the started server")
 	}
 	if hello(t, address).Relay() {
 		t.Fatal("inherited relay option escaped sanitization")

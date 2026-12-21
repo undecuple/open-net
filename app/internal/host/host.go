@@ -126,7 +126,8 @@ func (m *Manager) Start(ctx context.Context, address string, relay bool) error {
 	for _, entry := range os.Environ() {
 		name, _, _ := strings.Cut(entry, "=")
 		upper := strings.ToUpper(name)
-		if !strings.HasPrefix(upper, "OPEN_NET_") && !strings.HasPrefix(upper, "PSNR_") {
+		// The middle prefix is the one from before the rename, which the server still reads until 1.0.
+		if !strings.HasPrefix(upper, "OPEN_NET_") && !strings.HasPrefix(upper, "RE_PSN_") && !strings.HasPrefix(upper, "PSNR_") {
 			cmd.Env = append(cmd.Env, entry)
 		}
 	}
