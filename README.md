@@ -425,6 +425,8 @@ desktop apps and more) is in [ROADMAP.md](ROADMAP.md) too.
 The next design goal is a shared browser for compatible sessions across independently run hubs.
 Hosts would decide whether to publish listings. Players could start with the project hub, choose a community hub
 or connect by address. See the [hub proposal](docs/hubs.md) and the [roadmap](ROADMAP.md).
+Today you connect to a server you select. Each port still needs an integration, and compatibility depends on the
+build and mode.
 The [feature list](docs/features.md) tracks current evidence separately.
 
 ### About this project
