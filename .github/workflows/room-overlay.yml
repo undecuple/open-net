@@ -36,6 +36,9 @@ jobs:
           cache: false
       - name: Build reference host and loopback server
         run: |
+          # packages.microsoft.com comes preset on GitHub's Ubuntu runners; nothing below is installed from it, and its
+          # 403s have failed apt-get update. Drop it first: everything installed here comes from the Ubuntu archive.
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends libsdl2-dev libsdl2-image-dev libfreetype-dev fonts-dejavu-core xvfb xauth libgl1-mesa-dri ninja-build
           cmake -S client/examples/room-overlay -B "$RUNNER_TEMP/overlay" -G Ninja \

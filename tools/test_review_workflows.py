@@ -7,6 +7,8 @@ import unittest
 WORKFLOWS = Path(__file__).resolve().parents[1] / ".github" / "workflows"
 # The workflows whose checks are required on nightly (and so must run on its merge queue).
 REQUIRED = ("ci", "codeql", "nightly-ui", "nightly-desktop-check")
+DROP_MICROSOFT = ("sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list "
+                  "/etc/apt/sources.list.d/microsoft-prod.sources")
 
 
 def workflow(name):
@@ -60,6 +62,24 @@ class ReviewWorkflows(unittest.TestCase):
                         self.assertIn("github.event.merge_group.", line)
                     self.assertNotRegex(line, r"github\.(base_ref|head_ref)\b")
         self.assertIsNone(event("site-regenerate", "merge_group"))
+
+    def test_apt_never_reads_the_microsoft_source(self):
+        # packages.microsoft.com is preset on the Ubuntu runners and nothing is installed from it; its 403s fail apt-get update.
+        updates = 0
+        for path in sorted(WORKFLOWS.glob("*.yml")):
+            lines = path.read_text(encoding="utf-8").splitlines()
+            for i, line in enumerate(lines):
+                if "apt-get update" not in line or line.lstrip().startswith("#"):
+                    continue
+                updates += 1
+                with self.subTest(workflow=path.name, line=i + 1):
+                    block = []
+                    for before in reversed(lines[:i]):
+                        if re.match(r" *(- )?run: *[|>]", before):
+                            break
+                        block.append(before.strip())
+                    self.assertIn(DROP_MICROSOFT, block)
+        self.assertGreater(updates, 0)
 
     def test_desktop_checks_always_report(self):
         self.assertNotIn("paths:", event("nightly-desktop-check", "pull_request"))

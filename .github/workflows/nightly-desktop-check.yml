@@ -68,6 +68,9 @@ jobs:
           cache: false
       - name: Prepare a disposable desktop
         run: |
+          # packages.microsoft.com comes preset on GitHub's Ubuntu runners; nothing below is installed from it, and its
+          # 403s have failed apt-get update. Drop it first: everything installed here comes from the Ubuntu archive.
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-0 libayatana-appindicator3-1 xvfb xauth xdotool dbus-x11 dbus-bin
           python3 -m pip install 'pillow==12.2.0'
