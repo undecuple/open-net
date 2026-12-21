@@ -110,9 +110,7 @@ func metricsText(st statsJSON) []byte {
 
 // serveMetrics answers /metrics; the token was checked before it is reached.
 func (s *Server) serveMetrics(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet && r.Method != http.MethodHead {
-		w.Header().Set("Allow", "GET, HEAD")
-		w.WriteHeader(http.StatusMethodNotAllowed)
+	if !readOnly(w, r) {
 		return
 	}
 	w.Header().Set("Content-Type", metricsContentType)
