@@ -18,7 +18,7 @@ func TestVerifiedPlayerCount(t *testing.T) {
 		t.Fatalf("before any probe: players %d, rooms %+v", st.VerifiedPlayers, st.Rooms)
 	}
 	var sb strings.Builder
-	if err := page.Execute(&sb, st); err != nil || strings.Contains(roomsTable(sb.String()), " verified)") {
+	if err := page.Execute(&sb, st); err != nil || strings.Contains(roomsTable(sb.String()), "UDP check passed") {
 		t.Errorf("page shows a verified count with none: err %v", err)
 	}
 
@@ -38,7 +38,7 @@ func TestVerifiedPlayerCount(t *testing.T) {
 		t.Errorf("/api/stats lacks the counts: %s", j)
 	}
 	sb.Reset()
-	if err := page.Execute(&sb, st); err != nil || !strings.Contains(roomsTable(sb.String()), "2/4 (1 verified)") {
+	if err := page.Execute(&sb, st); err != nil || !strings.Contains(roomsTable(sb.String()), "2/4 (UDP check passed for 1)") {
 		t.Errorf("page lacks the verified count: err %v", err)
 	}
 	if strings.Contains(string(j), "alice") && !strings.Contains(string(j), `"members":["alice","bob"]`) {

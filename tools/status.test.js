@@ -1,6 +1,6 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
-const {contrast, colourError, settings, parseStats, displayName, memberParts, leaderText} = require('../server/status.js');
+const {contrast, colourError, settings, parseStats, displayName, memberParts, roomCount, leaderText} = require('../server/status.js');
 const colours = {page:'#000000', surface:'#111111', text:'#ffffff', muted:'#dddddd', accent:'#eeeeee', good:'#eeeeee', warn:'#eeeeee', bad:'#eeeeee'};
 test('status polling preserves signed scores and unsigned identifiers beyond the safe integer range', () => {
   for (const number of ['9007199254740993', '9223372036854775807', '-9223372036854775808', '18446744073709551615']) {
@@ -53,4 +53,14 @@ test('the status page shows every hostile name by the allow list, so none forges
 test('leaderboard leaders are shown by the same rule', () => {
   for (const [name, shown] of nameAttacks) assert.equal(leaderText({entries: 1, leader: name, best: 7}), shown + ' (7)', name);
   assert.equal(leaderText({entries: 0, leader: 'x'}), 'No scores yet');
+});
+
+test('the room count names a UDP check, never an identity, the same way as the server page', () => {
+  const room = {members: ['a', 'b'], max: 4};
+  assert.equal(roomCount(room), '2/4');
+  assert.equal(roomCount({...room, verified: 0}), '2/4');
+  assert.equal(roomCount({...room, verified: '1'}), '2/4');
+  for (const n of [1, 2]) assert.equal(roomCount({...room, verified: n}), `2/4 (UDP check passed for ${n})`);
+  const page = require('node:fs').readFileSync(require('node:path').join(__dirname, '../server/status.html'), 'utf8');
+  assert.ok(page.includes('{{if .Verified}} (UDP check passed for {{.Verified}}){{end}}'));
 });

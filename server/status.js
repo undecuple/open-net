@@ -102,9 +102,15 @@
       rtt: Array.isArray(room.rtt_ms) && Number.isInteger(room.rtt_ms[i]) ? ` (${room.rtt_ms[i]} ms)` : ''
     }));
   }
+  // A room's member count as the server renders it: "2/4", then "(UDP check passed for N)" when N members' UDP probes
+  // were accepted. The count says nothing about who the players are or whether two of them can reach each other.
+  function roomCount(room) {
+    const passed = Number.isSafeInteger(room.verified) && room.verified > 0 ? ` (UDP check passed for ${room.verified})` : '';
+    return `${(room.members || []).length}/${room.max}${passed}`;
+  }
   // A leaderboard's leader cell: the leader's name by the display rule and the best score.
   function leaderText(board) { return board.entries ? `${displayName(board.leader)} (${board.best})` : 'No scores yet'; }
-  if (typeof module !== 'undefined' && module.exports) module.exports = {tabTarget, contrast, colourError, settings, parseStats, hostRows, ruleTable, displayName, memberParts, leaderText};
+  if (typeof module !== 'undefined' && module.exports) module.exports = {tabTarget, contrast, colourError, settings, parseStats, hostRows, ruleTable, displayName, memberParts, roomCount, leaderText};
   if (typeof document === 'undefined') return;
 
   const root = document.documentElement;
@@ -241,7 +247,7 @@
   };
   // The members cell: the count, then each member as its own element, separated by commas, as the server renders it.
   function membersCell(room) {
-    const td = cell(`${(room.members || []).length}/${room.max}${room.verified ? ` (${room.verified} verified)` : ''} `), list = document.createElement('span');
+    const td = cell(roomCount(room) + ' '), list = document.createElement('span');
     list.className = 'muted';
     memberParts(room).forEach((part, i) => {
       if (i) list.append(', ');
