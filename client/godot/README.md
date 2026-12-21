@@ -57,8 +57,8 @@ Copy `addons/open_net/` with its `bin/` into the game project as `res://addons/o
 | Platform | State |
 |---|---|
 | Linux x86_64 | Built, debug and release. All tests pass on Godot 4.7.2 (headless), and the demo scenes ran on it |
-| Windows x86_64 | Cross-built with MinGW (below). The DLL links only system DLLs. Not run: no Windows test yet |
-| Linux arm64 | Listed in `open_net.gdextension`. Not built |
+| Windows x86_64 | Cross-built with MinGW (below), and by CI. The DLL links only system DLLs (CI checks it). Not run: no Windows test yet |
+| Linux arm64 | Built by CI on an arm64 runner. Not run: no arm64 test yet |
 | macOS | `scons platform=macos` on a Mac should give `bin/libopen_net.macos.<target>.framework`. Not built or tested; macOS also needs signing for export |
 | Android, iOS, web | Not supported. The web cannot open raw UDP and TCP sockets |
 
@@ -76,6 +76,9 @@ MCF_DEV=$(nix build --no-link --print-out-paths nixpkgs#pkgsCross.mingwW64.windo
 CPATH=$MCF_DEV/include MINGW_LDFLAGS=-L$MCF/lib \
   nix shell nixpkgs#scons nixpkgs#pkgsCross.mingwW64.stdenv.cc -c scons platform=windows use_mingw=yes
 ```
+
+A prebuilt add-on for these three platforms, `open-net-godot-addon-nightly.zip`, comes with each nightly build
+([releasing.md](../../docs/releasing.md#nightly-builds)); `.github/workflows/godot-addon.yml` builds it.
 
 ## Tests
 

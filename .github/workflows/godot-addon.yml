@@ -1,0 +1,151 @@
+# Builds the Godot add-on (client/godot, the open_net GDExtension) for the platforms its open_net.gdextension lists, except
+# macOS: Linux x86_64 and arm64 natively, Windows x86_64 cross-built with MinGW-w64 (posix threads) as client/godot/README.md
+# describes. Each platform gets the debug and the release library; `package` puts them with open_net.gdextension and
+# LICENSE.md into one zip, open-net-godot-addon-LABEL.zip, kept as a run artifact. Nothing is published here:
+# nightly-build.yml calls this and publishes the zip.
+# Checks: every library the .gdextension names for these platforms is there; a Linux library needs only libc, libm and the
+# loader; a Windows DLL imports no MinGW runtime DLL (lib*.dll), so a game ships it alone.
+# Not checked here: loading the add-on in Godot (client/godot/tests/run.sh does that locally) and macOS (not built).
+name: godot-addon
+on:
+  pull_request:
+    branches: [nightly]
+    paths:
+      - 'client/godot/**'
+      - 'client/*.c'
+      - 'client/*.h'
+      - '.github/workflows/godot-addon.yml'
+  workflow_call:
+    inputs:
+      ref:
+        description: "The commit or branch to build (empty: the event's ref)"
+        type: string
+        default: ''
+      label:
+        description: "The zip's name part: open-net-godot-addon-LABEL.zip"
+        type: string
+        default: dev
+permissions:
+  contents: read
+concurrency:
+  group: godot-addon-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - {runner: ubuntu-24.04, platform: linux, arch: x86_64, ext: so, packages: ''}
+          - {runner: ubuntu-24.04-arm, platform: linux, arch: arm64, ext: so, packages: ''}
+          - {runner: ubuntu-24.04, platform: windows, arch: x86_64, ext: dll, packages: 'g++-mingw-w64-x86-64-posix gcc-mingw-w64-x86-64-posix binutils-mingw-w64-x86-64'}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref }}
+      - name: Build tools
+        env:
+          PACKAGES: ${{ matrix.packages }}
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          # packages.microsoft.com comes preset on GitHub's Ubuntu runners; nothing below is installed from it, and its
+          # 403s have failed apt-get update. Drop it first: everything installed here comes from the Ubuntu archive.
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
+          sudo apt-get update
+          # shellcheck disable=SC2086 # PACKAGES is a list
+          sudo apt-get install -y --no-install-recommends scons $PACKAGES
+          if [ "$PLATFORM" = windows ]; then
+            # The posix-threads compilers: the extension uses std::thread.
+            sudo update-alternatives --set x86_64-w64-mingw32-gcc /usr/bin/x86_64-w64-mingw32-gcc-posix
+            sudo update-alternatives --set x86_64-w64-mingw32-g++ /usr/bin/x86_64-w64-mingw32-g++-posix
+          fi
+      - name: Fetch godot-cpp (pinned tag and commit)
+        run: sh client/godot/fetch-godot-cpp.sh
+      - name: Build the debug and release libraries
+        working-directory: client/godot
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -eu
+          extra=''
+          [ "$PLATFORM" = windows ] && extra=use_mingw=yes
+          for target in template_debug template_release; do
+            # shellcheck disable=SC2086 # extra is empty or one word
+            scons platform="$PLATFORM" arch="$ARCH" target="$target" $extra -j"$(nproc)"
+          done
+      - name: Check the libraries' dependencies, and keep them
+        working-directory: client/godot
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          ARCH: ${{ matrix.arch }}
+          EXT: ${{ matrix.ext }}
+        run: |
+          set -eu
+          mkdir -p "$RUNNER_TEMP/bin"
+          for target in template_debug template_release; do
+            f="addons/open_net/bin/libopen_net.$PLATFORM.$target.$ARCH.$EXT"
+            [ -s "$f" ] || { echo "::error::$f was not built"; exit 1; }
+            if [ "$PLATFORM" = windows ]; then
+              deps="$(x86_64-w64-mingw32-objdump -p "$f" | sed -n 's/^[[:space:]]*DLL Name: //p')"
+              bad="$(printf '%s\n' "$deps" | grep -i '^lib' || true)"
+            else
+              deps="$(readelf -d "$f" | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p')"
+              bad="$(printf '%s\n' "$deps" | grep -Ev '^(libc\.so\.6|libm\.so\.6|ld-linux-[a-z0-9_-]+\.so\.[0-9]+)$' || true)"
+            fi
+            echo "$f needs: $(printf '%s\n' "$deps" | tr '\n' ' ')"
+            [ -z "$bad" ] || { echo "::error::$f needs a library a game would have to ship too: $bad"; exit 1; }
+            cp "$f" "$RUNNER_TEMP/bin/"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: godot-addon-bin-${{ matrix.platform }}-${{ matrix.arch }}
+          path: ${{ runner.temp }}/bin/
+          if-no-files-found: error
+          retention-days: 3
+
+  package:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      LABEL: ${{ inputs.label || 'dev' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          pattern: godot-addon-bin-*
+          path: ${{ runner.temp }}/bin
+          merge-multiple: true
+      - name: Every library the .gdextension lists is here (macOS is not built)
+        working-directory: client/godot/addons/open_net
+        run: |
+          set -eu
+          mkdir bin
+          cp "$RUNNER_TEMP"/bin/* bin/
+          want="$(sed -n 's#^\(linux\|windows\)\.[a-z0-9_.]* = "res://addons/open_net/\(bin/[^"]*\)"$#\2#p' open_net.gdextension | sort)"
+          [ "$(printf '%s\n' "$want" | wc -l)" -eq 6 ] || { echo "::error::expected six Linux and Windows libraries in open_net.gdextension"; exit 1; }
+          got="$(find bin -type f | sort)"
+          [ "$got" = "$want" ] || { echo "::error::bin/ does not match open_net.gdextension"; printf 'want:\n%s\ngot:\n%s\n' "$want" "$got"; exit 1; }
+      - name: Zip the add-on
+        working-directory: client/godot
+        run: |
+          set -eu
+          mkdir -p "$RUNNER_TEMP/out"
+          # The commit's time on every entry and sorted names, so the same libraries give the same zip.
+          find addons/open_net -exec touch -h -d "@$(git log -1 --format=%ct)" {} +
+          find addons/open_net | LC_ALL=C sort | zip -qX -@ "$RUNNER_TEMP/out/open-net-godot-addon-$LABEL.zip"
+          unzip -l "$RUNNER_TEMP/out/open-net-godot-addon-$LABEL.zip"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: godot-addon
+          path: ${{ runner.temp }}/out/
+          if-no-files-found: error
+          retention-days: 14

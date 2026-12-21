@@ -14,12 +14,17 @@
 # holds the licence texts of the Go standard library and of the Go modules in the programs; it is copied into every server
 # archive and every app archive, and the build fails when an archive lacks it.
 # Used by .github/workflows/release.yml and runnable locally.
+# The nightly build (.github/workflows/nightly-build.yml) passes the tag `nightly` with --version VERSION+nightly.YYYYMMDD.SHA
+# (the commit's date and 7 to 12 hex digits of its hash): the archives are named open-net-nightly-..., the programs report that
+# version, and no AppImage is built (--appimage-tools is refused with it).
 # usage: scripts/release-build.sh vX.Y.Z --go-licence-file FILE [--appimage-tools DIR] [--shell-dir DIR --licence-file FILE]
+#        scripts/release-build.sh nightly --version V --go-licence-file FILE [--shell-dir DIR --licence-file FILE]
 set -euo pipefail
-usage="usage: scripts/release-build.sh vX.Y.Z --go-licence-file FILE [--appimage-tools DIR] [--shell-dir DIR --licence-file FILE]"
+usage="usage: scripts/release-build.sh vX.Y.Z|nightly [--version V] --go-licence-file FILE [--appimage-tools DIR] [--shell-dir DIR --licence-file FILE]"
 tag="${1:?$usage}"
 shift
 tools=''
+nightly_version=''
 shells=''
 licence=''
 golicence=''
@@ -27,6 +32,8 @@ while [ "$#" -gt 0 ]; do
   [ "$#" -ge 2 ] && [ -n "$2" ] || { echo "$usage" >&2; exit 2; }
   if [ "$1" = --licence-file ] || [ "$1" = --go-licence-file ]; then
     [ -s "$2" ] || { echo "release-build: $2 is missing or empty" >&2; exit 2; }
+  elif [ "$1" = --version ]; then
+    :
   else
     [ -d "$2" ] || { echo "$2 is not a directory" >&2; exit 2; }
   fi
@@ -35,13 +42,23 @@ while [ "$#" -gt 0 ]; do
     --shell-dir) shells="$(cd "$2" && pwd)" ;;
     --licence-file) licence="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")" ;;
     --go-licence-file) golicence="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")" ;;
+    --version) nightly_version="$2" ;;
     *) echo "$usage" >&2; exit 2 ;;
   esac
   shift 2
 done
-case "$tag" in v[0-9]*.[0-9]*.[0-9]*) ;; *) echo "tag '$tag' is not vMAJOR.MINOR.PATCH" >&2; exit 1 ;; esac
-case "$tag" in *[!0-9v.]*) echo "tag '$tag' has odd characters" >&2; exit 1 ;; esac
-version="${tag#v}"
+if [ "$tag" = nightly ]; then
+  # bash's =~ matches the whole string (a grep -x would pass a value with a second line).
+  [[ "$nightly_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+\+nightly\.[0-9]{8}\.[0-9a-f]{7,12}$ ]] ||
+    { echo "release-build: nightly needs --version X.Y.Z+nightly.YYYYMMDD.SHA, not '$nightly_version'" >&2; exit 2; }
+  [ -z "$tools" ] || { echo "release-build: the nightly build has no AppImage; drop --appimage-tools" >&2; exit 2; }
+  version="$nightly_version"
+else
+  [ -z "$nightly_version" ] || { echo "release-build: --version is only for the nightly build" >&2; exit 2; }
+  case "$tag" in v[0-9]*.[0-9]*.[0-9]*) ;; *) echo "tag '$tag' is not vMAJOR.MINOR.PATCH" >&2; exit 1 ;; esac
+  case "$tag" in *[!0-9v.]*) echo "tag '$tag' has odd characters" >&2; exit 1 ;; esac
+  version="${tag#v}"
+fi
 root="$(cd "$(dirname "$0")/.." && pwd)"
 dist="$root/dist"
 if [ -n "$shells" ]; then

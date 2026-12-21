@@ -59,6 +59,11 @@ All notable changes to this project are documented here. The format follows
   skipping nightly builds and suffixed tags (v1.2.3-rc1) instead of failing on them. The Discord release message and the
   published-release check skip those tags too. Scripts from v0.17.0 and earlier still pick the newest release of any tag:
   pass `--version` (`-Version`) to them.
+- Releases: a nightly build. Once a day, `nightly-build.yml` builds the `nightly` branch: the server and desktop app archives
+  (`open-net-nightly-*`, version `X.Y.Z+nightly.YYYYMMDD.SHA`) and the Godot add-on as one zip (Linux x86_64 and arm64,
+  Windows x86_64), with checksums and provenance attestations. It replaces the one `nightly-build` pre-release, but only
+  while the newest release is v0.18.0 or later; a manual run without `publish` is a dry run. `godot-addon.yml` also builds
+  the add-on on pull requests that change it. See [releasing.md](docs/releasing.md#nightly-builds).
 - The [build comparison](docs/README.md#which-build-to-use) separates packages, main and nightly.
   The SDK examples now explain room visibility, one-use invitations, capability checks and score replacement.
 - The [guide index](docs/README.md) groups documentation by task. Local and website search can narrow results by topic.
