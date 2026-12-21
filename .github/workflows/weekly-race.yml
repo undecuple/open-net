@@ -1,0 +1,65 @@
+# A weekly race-detector run on `nightly`: the server and app suites, each three times over with -race, to catch data
+# races and timing flakes that one pass in CI rarely shows. It reports results only: a failed run is the signal, and it
+# publishes, comments and files nothing.
+# How it runs, the same way as nightly-build.yml: the weekly schedule runs on `main` (GitHub runs schedules only there)
+# and its one job, `start`, asks for a run of this workflow on `nightly`. So `nightly`'s code runs only in `nightly`'s
+# own context and cache scope. A manual run (workflow_dispatch) runs on the branch it is started on.
+# GitHub starts a schedule or a manual run only when this file is on `main`, so both start once a release carries it.
+# Under -race the server package takes about 5 minutes a pass on a 2026 desktop, so each job raises go test's
+# -timeout (10 minutes by default) for the three passes.
+name: weekly-race
+on:
+  schedule:
+    - cron: '41 7 * * 0'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: weekly-race-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # The schedule's only job: a run of this workflow on `nightly`. It checks out and runs nothing from the repository.
+  start:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Start the race run on nightly
+        run: gh workflow run weekly-race.yml --repo "$GITHUB_REPOSITORY" --ref nightly
+
+  server:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5  # v7.1.0
+        with:
+          go-version: '1.22'
+      - name: race, three passes
+        run: go test -race -count=3 -timeout 90m ./...
+
+  app:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5  # v7.1.0
+        with:
+          go-version: '1.26'
+          cache-dependency-path: app/go.sum
+      - name: race, three passes
+        run: go test -mod=readonly -race -count=3 -timeout 60m ./...

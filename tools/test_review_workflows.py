@@ -181,6 +181,33 @@ class ReviewWorkflows(unittest.TestCase):
             self.assertNotIn("inputs.ref", workflow(name), name)
             self.assertNotRegex(workflow(name), r"(?m)^\s+ref: ", name)
 
+    def test_weekly_race_runs_nightly_code_only_on_nightly(self):
+        # The weekly race run follows nightly-build's pattern: the schedule (which GitHub runs on main) only asks for a
+        # run on nightly, so nightly's code runs only in its own context. The run reports results and publishes nothing.
+        text = workflow("weekly-race")
+        self.assertIn("\npermissions:\n  contents: read\n", text)
+        self.assertRegex(event("weekly-race", "schedule"), r"cron: '\d+ \d+ \* \* 0'")
+        self.assertIsNotNone(event("weekly-race", "workflow_dispatch"))
+        for trigger in ("push", "pull_request", "merge_group", "release"):
+            self.assertIsNone(event("weekly-race", trigger), trigger)
+        jobs = dict((j.split(":", 1)[0], j) for j in re.split(r"(?m)^  (?=[a-z-]+:\n)", text.split("\njobs:\n", 1)[1]) if re.match(r"[a-z-]+:\n", j))
+        start = jobs.pop("start")
+        self.assertIn("    if: github.event_name == 'schedule'\n", start)
+        self.assertNotIn("uses:", start)
+        self.assertEqual(re.findall(r"(?m)^\s+run: (.*)$", start),
+                         ['gh workflow run weekly-race.yml --repo "$GITHUB_REPOSITORY" --ref nightly'])
+        self.assertIn("actions: write", start)
+        self.assertEqual(sorted(jobs), ["app", "server"])
+        for name, job in jobs.items():
+            self.assertIn("    if: github.event_name == 'workflow_dispatch'\n", job, name)
+            self.assertNotIn("actions: write", job, name)
+            self.assertRegex(job, r"go test [^\n]*-race -count=3 -timeout \d+m", name)
+            self.assertIn("persist-credentials: false", job, name)
+        self.assertNotIn("inputs.ref", text)
+        self.assertNotRegex(text, r"(?m)^\s+ref: ")
+        for word in ("contents: write", "gh release", "gh issue", "gh pr", "secrets."):
+            self.assertNotIn(word, text, word)
+
     def test_release_workflow_builds_the_nightly_without_a_draft(self):
         text = workflow("release")
         self.assertIsNotNone(event("release", "workflow_call"))
