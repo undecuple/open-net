@@ -15,8 +15,10 @@ All notable changes to this project are documented here. The format follows
   saves a snapshot per frame within a window of up to 16 frames, replays from the snapshot before a wrong guess, gives a
   frame-advantage estimate with an idle hint, and checks confirmed frames for desyncs. New: `psnr_lockstep_set_window`,
   `psnr_lockstep_predicted`, `psnr_lockstep_rollback_stats`, the `STALLED` and `ROLLBACK` events and `PSNR_LS_E_STATE`.
-  Delay mode is unchanged; a rollback peer refuses a delay-mode peer at once. Tested directly, relayed and through
-  `open-net netem` (`TestCClientRollback`), and over a simulated network (`TestCClientRollbackCore`).
+  Delay mode is unchanged; a rollback peer refuses a delay-mode peer at once. With an automatic delay, a rollback side
+  whose first round trip is late starts when the peer's first inputs arrive, so the peer does not stall a second at the
+  start. Tested directly, relayed and through `open-net netem` (`TestCClientRollback`), and over a simulated network
+  (`TestCClientRollbackCore`).
 - `OpenNetLockstep` brings lockstep and rollback to [Godot](docs/godot.md#lockstep-and-rollback-opennetlockstep), with
   GDScript Callables for the snapshots.
 - The optional [RmlUi room menu](client/overlay/README.md) ships as source with a controller-driven

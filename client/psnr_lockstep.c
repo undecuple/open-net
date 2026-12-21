@@ -165,6 +165,15 @@ static void core_begin(psnr_lockstep* ls, int delay)
     ls->need_send = 1;
 }
 
+/* Whether psnr_lockstep_open, choosing the delay, still waits for the pair's first round trip (rtt_ms < 0). Rollback stops
+ * waiting once the peer's first inputs arrive: the peer's frames run from then on, and every moment more is a stall once its
+ * window is full (the pair pings once a second, so one lost ping or answer would hold this side back a second). The delay
+ * is then the one for an unknown round trip, which rollback absorbs. Delay mode keeps waiting: its delay is the session's lag. */
+static int core_rtt_wait(const psnr_lockstep* ls, int rtt_ms)
+{
+    return rtt_ms < 0 && !(ls->rb && ls->remote_next != 0);
+}
+
 static int is_hash_frame(const psnr_lockstep* ls, uint32_t frame)
 {
     return frame != 0 && frame % (uint32_t)ls->cfg.hash_every == 0;
@@ -636,7 +645,7 @@ int psnr_lockstep_open(psnr_pair* pair, const psnr_lockstep_config* cfg, const p
     if (delay == 0) {
         /* Wait for the first round trip, taking in what the peer sends meanwhile (frames wait in the ring). */
         uint64_t end = now_ms() + AUTO_RTT_WAIT_MS;
-        while (psnr_pair_rtt_ms(pair) < 0 && now_ms() < end && !ls->peer_gone) pump(ls, SLICE_MS);
+        while (core_rtt_wait(ls, psnr_pair_rtt_ms(pair)) && now_ms() < end && !ls->peer_gone) pump(ls, SLICE_MS);
         if (ls->peer_gone) { free(ls); return PSNR_LS_E_PAIR; }
         delay = psnr_lockstep_delay_for_rtt(psnr_pair_rtt_ms(pair));
         if (ls->rb) delay--;   /* rollback covers the rest */
