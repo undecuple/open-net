@@ -120,9 +120,9 @@ between steps:
 
 | Step | Mode | Both sides expect |
 |---|---|---|
-| 1 | `both` | `member_path_changed` to relay within 6 s of the cut, then 25 more datagrams within 3 s |
+| 1 | `both` | `member_path_changed` to relay within 6 s of the cut, then 25 more datagrams within 3 s. Each side waited at least 2 s for a datagram at some point, so the cut held until the move |
 | 2 | `none` | `member_path_changed` back to direct within 5 s, and never more than 1.5 s without a datagram |
-| 3 | `out` | The relay again within 6 s. The host, whose receive is not cut, never waits more than 1.5 s for a datagram |
+| 3 | `out` | The relay again within 6 s. The host, whose receive is not cut, never waits more than 1.5 s for a datagram. The joiner, which gets nothing from the host until it moves, waits at least 2 s |
 
 Each side prints a `MEASURE` line per step with the time from the cut to its path change, in its log in the work folder.
 The kit gives up on direct 3.5 s after the last round trip on it (`DIRECT_SILENCE_MS`), so between about 2.5 and 3.5 s
