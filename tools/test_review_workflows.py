@@ -65,8 +65,15 @@ class ReviewWorkflows(unittest.TestCase):
 
     def test_required_checks_can_be_dispatched(self):
         # Pushes made with GITHUB_TOKEN start no pull_request workflows, so site-regenerate.yml starts these on its branch.
+        # Every workflow that runs on each pull request to nightly (no paths: filter) can carry a required check, so each
+        # one is dispatched; a path-filtered one (godot-addon, room-overlay) cannot be required and is not.
         dispatched = re.search(r"(?m)^ +DISPATCH: (.*)$", workflow("site-regenerate"))[1].split()
-        self.assertEqual(sorted(dispatched), ["ci.yml", "codeql.yml", "nightly-desktop-check.yml", "nightly-ui.yml"])
+        every_pr = sorted(
+            path.name for path in WORKFLOWS.glob("*.yml")
+            if (on_pr := event(path.stem, "pull_request")) is not None
+            and re.search(r"(?m)^    branches: \[.*\bnightly\b.*\]", on_pr) and "paths:" not in on_pr)
+        self.assertEqual(sorted(dispatched), every_pr)
+        self.assertEqual(every_pr, ["ci.yml", "codeql.yml", "nightly-desktop-check.yml", "nightly-ui.yml", "privacy-scan.yml"])
         for name in dispatched:
             with self.subTest(name=name):
                 self.assertIsNotNone(event(name.removesuffix(".yml"), "workflow_dispatch"))

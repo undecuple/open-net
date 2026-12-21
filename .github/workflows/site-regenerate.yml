@@ -10,8 +10,8 @@
 #
 # Pushes and pull requests made with GITHUB_TOKEN start no pull_request or push workflows (only workflow_dispatch and
 # repository_dispatch), so the required checks would never run on the bot's pull request. After a push this job starts
-# them itself with `gh workflow run <file> --ref site/regenerate`: ci.yml, codeql.yml, nightly-ui.yml and
-# nightly-desktop-check.yml each accept workflow_dispatch and run the same jobs, under the same names, on the branch's
+# them itself with `gh workflow run <file> --ref site/regenerate`: ci.yml, codeql.yml, nightly-ui.yml,
+# nightly-desktop-check.yml and privacy-scan.yml each accept workflow_dispatch and run the same jobs, under the same names, on the branch's
 # head commit, which is the commit the pull request's required checks read. Add a workflow to DISPATCH below when its
 # checks become required.
 #
@@ -44,7 +44,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          DISPATCH: ci.yml codeql.yml nightly-ui.yml nightly-desktop-check.yml
+          DISPATCH: ci.yml codeql.yml nightly-ui.yml nightly-desktop-check.yml privacy-scan.yml
         run: |
           set -euo pipefail
           branch=site/regenerate
