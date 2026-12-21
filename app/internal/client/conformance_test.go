@@ -187,7 +187,7 @@ func tryStart(t *testing.T, addr string, flags []string) (string, bool) {
 func cleanEnv() []string {
 	var env []string
 	for _, kv := range os.Environ() {
-		if !strings.HasPrefix(kv, "OPEN_NET_") && !strings.HasPrefix(kv, "PSNR_") {
+		if !strings.HasPrefix(kv, "OPEN_NET_") && !strings.HasPrefix(kv, "RE_PSN_") && !strings.HasPrefix(kv, "PSNR_") {
 			env = append(env, kv)
 		}
 	}

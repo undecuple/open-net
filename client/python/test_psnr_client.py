@@ -42,8 +42,9 @@ class ServerCase(unittest.TestCase):
             binary = os.path.join(cls.tmp, "server")
             built = subprocess.run(["go", "build", "-buildvcs=false", "-o", binary, "./server"],
                                    cwd=ROOT, capture_output=True, text=True)
-            if built.returncode:
-                raise unittest.SkipTest("server build failed: " + built.stderr[-300:])
+            if built.returncode:  # a broken server is a failure, not a reason to skip (CI has go on PATH)
+                shutil.rmtree(cls.tmp, ignore_errors=True)
+                raise RuntimeError("server build failed: " + built.stderr[-300:])
         if not binary:
             raise unittest.SkipTest("no PSNR_SERVER and no go on PATH")
         cls.port = free_port()

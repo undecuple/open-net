@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"net"
 	"testing"
 	"time"
@@ -22,7 +23,7 @@ func connsServer(t *testing.T, max, perAddr int) (*Server, string) {
 	return s, ln.Addr().String()
 }
 
-// connsRefused dials and reports whether the server closed the connection without answering.
+// connsRefused dials, sends a HELLO and reports whether the server closed the connection without answering it.
 func connsRefused(t *testing.T, addr string) bool {
 	t.Helper()
 	conn, err := net.Dial("tcp", addr)
@@ -30,9 +31,36 @@ func connsRefused(t *testing.T, addr string) bool {
 		t.Fatal(err)
 	}
 	defer conn.Close()
-	conn.SetReadDeadline(time.Now().Add(2 * time.Second))
-	_, _, err = readPacket(conn)
-	return err != nil
+	w := &writer{}
+	w.u32(1)
+	w.str("NPWR00001_00", 12)
+	w.str("refused", 16)
+	w.u16(3700)
+	writePacket(conn, msgHello, w.b) // a refused connection may already be closed; the read below tells
+	return closedByServer(t, conn)
+}
+
+// closedByServer reads from conn and reports whether the server closed it (end of file or a reset). Any frame means the
+// connection was served. A read that only times out means the server kept it open without answering, which a test of a
+// refusal or a drop must not count as one: a server that ignored the connection would pass.
+func closedByServer(t *testing.T, conn net.Conn) bool {
+	t.Helper()
+	conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+	for {
+		rt, _, err := readPacket(conn)
+		if err == nil {
+			if isPushType(rt) {
+				continue
+			}
+			return false
+		}
+		var ne net.Error
+		if errors.As(err, &ne) && ne.Timeout() {
+			t.Logf("connection still open after 5 s, neither answered nor closed")
+			return false
+		}
+		return true
+	}
 }
 
 func connsOpen(s *Server) int {

@@ -59,16 +59,20 @@ The full Linux CI suite also requires `TestCClientStreamDeadline`, `TestCClientC
 deadline, and two native C clients exchanging binary bytes through the real TCP relay. The pair test checks blocking
 socket mode and cleanup after either leg closes; it does not run a game or exercise a router's NAT behavior.
 
-The same suite also requires `TestCClientAuth`, `TestCClientCall`, `TestCClientEnv`, `TestCClientHardening`,
-`TestPassVectors`, `TestConnectGateRefusesEveryRequestBeforeAuth` and `TestConnectGateOpensAfterAuth`, so a skip or a rename
-of the sign-in pass vectors, the C client's sign-in, call, environment and hardening checks, or the connect-mode gate fails
-the build instead of passing quietly.
+The same suite also requires `TestPassVectors`, `TestConnectGateRefusesEveryRequestBeforeAuth` and
+`TestConnectGateOpensAfterAuth`, and every `TestCClient*` test in `server/` (they skip where no C compiler is on PATH, and
+the Linux runner has one). So a skip or a rename of the sign-in pass vectors, any C client check, or the connect-mode gate
+fails the build instead of passing quietly. `tools/test_review_workflows.py` fails when a `TestCClient*` test is missing
+from the list in `ci.yml`.
+
+The Python client's tests (`client/python/test_psnr_client.py`) build the server from this tree. A failed build is an
+error, not a skip; they skip only when neither `PSNR_SERVER` nor `go` is available.
 
 ### Isolation and cleanup
 
 The existing fixtures explicitly bind loopback: the C test uses `127.0.0.1`, and the app tests select free TCP/UDP
-loopback ports and disable the HTTP status page. The runner removes `OPEN_NET_*` and legacy `PSNR_*` settings from child
-environments, so personal server settings are not applied. Test files and server binaries use temporary directories.
+loopback ports and disable the HTTP status page. The runner removes `OPEN_NET_*` and the older `RE_PSN_*` and `PSNR_*`
+settings from child environments, so personal server settings are not applied. Test files and server binaries use temporary directories.
 
 The fixtures stop their servers on normal completion. Each phase also has a process deadline: on POSIX the runner
 creates its own process group and kills remaining group members on completion, timeout or interruption. On Windows it

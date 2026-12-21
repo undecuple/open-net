@@ -187,7 +187,7 @@ func TestDBNotLogged(t *testing.T) {
 		defer cancel()
 		cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestMainProcess$")
 		for _, e := range os.Environ() {
-			if !strings.HasPrefix(e, "OPEN_NET_") && !strings.HasPrefix(e, "PSNR_") {
+			if !strings.HasPrefix(e, "OPEN_NET_") && !strings.HasPrefix(e, "RE_PSN_") && !strings.HasPrefix(e, "PSNR_") {
 				cmd.Env = append(cmd.Env, e)
 			}
 		}
