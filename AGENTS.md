@@ -79,7 +79,8 @@ CI fails when an output is out of date (`--check` for features, site, badges and
 
 The project is called open-net, but some names match upstream on purpose, so changes can still go back to it. Do not rename:
 the Go module path `github.com/sp00nznet/psnr`, the `psnr_*` C functions and `client/psnr.c`, the UDP magic `PSNR` and the
-wire format. Settings are `OPEN_NET_<FLAG>`; `PSNR_<FLAG>` is a deprecated alias that still works.
+wire format. Server settings are `OPEN_NET_<FLAG>`; `RE_PSN_<FLAG>` and, for older flags, `PSNR_<FLAG>` are deprecated aliases
+that still work ([docs/renamed.md](docs/renamed.md)). Games still read `PSNR_SERVER`, `PSNR_TITLE` and `PSNR_ROOM`.
 
 ## Before you commit
 
