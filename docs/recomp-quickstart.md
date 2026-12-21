@@ -59,7 +59,8 @@ so a port started from the template adds it:
 /* libs/network/np_psnr.c; from C++ declare it extern "C". */
 void np_psnr_setup(const char* username, const char* server);
 
-/* Your port's own reader for its repsn.ini ([repsn] server, name, p2p_port);
+/* The port's own settings file, not the desktop app's.
+ * Your port's own reader for its repsn.ini ([repsn] server, name, p2p_port);
  * it leaves a value untouched when the key is missing. */
 int read_repsn_ini(const char* path, char* server, size_t server_len,
                    char* name, size_t name_len, char* p2p, size_t p2p_len);

@@ -15,7 +15,8 @@ maintainers do with the request. open-net is unofficial fan work and is not affi
 
 The server does not know games. A title is a string: its NP communication ID (such as `NPWR00001_00`), which the client
 sends in HELLO. The ID scopes rooms and leaderboards, so two titles never see each other's ([protocol](api.md)). Any
-client that sends an ID and speaks the protocol gets rooms and scores. No row is needed for that.
+client that sends an ID and speaks the protocol gets rooms and scores, except that `DEVL` IDs need
+[development titles](dev-server.md#development-titles) turned on. No row is needed for that.
 
 Two files make a title special:
 
