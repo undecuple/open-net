@@ -5,7 +5,8 @@ Recommended settings for an open-net server that is open to the internet, not on
 not change that. It lists what to set, what to leave off and what stays your problem when anyone can connect. The flags
 are in [running.md](running.md); this page only recommends values.
 
-This is for a host who chooses to expose their own server. The project's own public test server, `play.undecuple.com:36100`, is run the same way; its rules and what it logs are on the project website, [open-net.undecuple.com](https://open-net.undecuple.com/).
+This is for a host who chooses to expose their own server. The project's own public game server, `play.undecuple.com:36100`, is run the same way; its rules are on the project's
+website, [open-net.undecuple.com](https://open-net.undecuple.com/).
 
 After setup, see [Operating a public server](operating.md) for room watching, moderation and day-to-day checks.
 
