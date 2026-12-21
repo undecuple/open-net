@@ -63,6 +63,9 @@ lab/run.sh cone samelan    # some
 | `symmetric-norelay` | the same, with the server run without `-relay` | **fail**: what the relay is for |
 | `samelan` | alice and carol in the same home | pass: pings and the stream go direct over their LAN addresses |
 
+The scenario names are labels for these lab setups. On a real network, report the observed mapping, filtering and
+direct or relayed result separately: a test against one server cannot classify a router.
+
 ## What the routers model
 
 - **Masquerading**, as home routers do. Linux keeps a socket's source port

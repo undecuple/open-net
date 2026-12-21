@@ -3154,7 +3154,9 @@ void probe_keepalive(const player* p, uint64_t* last_ms)
 }
 ```
 
-**Cadence.** Send a probe after HELLO and repeat it until a reply arrives. Once online, send one about every 15 seconds.
+**Cadence.** Send a probe once you hold a nonzero token (after HELLO, or after AUTH under connect mode) and repeat it
+until a reply arrives or a setup deadline passes; the kits retry every 250 ms for up to 5 seconds. Once online, send one
+about every 15 seconds.
 The 15 seconds is guidance, not a protocol rule: some home gateways drop an idle UDP mapping after about 30 seconds.
 The probe also shares the server's per-source UDP budget (`-max-udp-rate`, 1000 packets per second with the same burst, by
 default), which is shared by every player behind one public address, so do not probe in a busy loop.
@@ -3228,8 +3230,9 @@ int punch_once(const player* p, const uint8_t ip[4], uint16_t port)
 }
 ```
 
-A player whose router picks a new public port for each destination (a "symmetric NAT") cannot be punched, because the port
-the server saw is not the port the other player would reach. Probing and punching do not help there; the relay does.
+A router that gives each destination a different public port, or drops packets from a peer it has not sent to, can stop
+punching: the port the server saw is not always the port the other player reaches. Check whether the peer answers, and
+use the relay when the direct path fails.
 The repository's Docker NAT lab (`lab/run.sh`, scenarios cone, symmetric, symmetric-norelay and samelan) reproduces these
 cases with the real C client; see `lab/README.md`.
 
@@ -4398,7 +4401,7 @@ This extends the short table in [integrating.md](integrating.md#troubleshooting)
 | `psnr_connect` returns `NULL` | a comm_id over 12 bytes or an online_id over 16 (not cut, refused); the connect policy refused (`psnr_connect_error()` is 1000); the name is taken (8); DNS or TCP failure; no HELLO_ACK in the time allowed | `psnr_connect_error()`, then the server log for `hello refused`; use a numeric IPv4 host |
 | Connected, probe never answered | probe sent from another socket than the announced one; wrong or zero token (connect mode before AUTH); the UDP source differs from the TCP address; the title is in `-no-peer-titles` or has a `-title-rules` entry with `peer` false; UDP blocked; rate limit | `udp_drops`, the WARN `UDP probe refused`, `verified` on the room, DEBUG `P2P socket seen` |
 | Peers see `127.0.0.1` or a wrong address | a loopback connection; the member had not probed when you read its entry; an IPv6 client (address `0.0.0.0`) | the member-endpoint rule in section 11.3; read the entry again after the peer's probe |
-| A direct packet never arrives | the peer did not punch; a symmetric NAT; the filter dropped it before the game saw it | the receive order in section 11.5; try the relay |
+| A direct packet never arrives | the peer did not punch; the router changed the port or filtered the packet; the filter dropped it before the game saw it | the receive order in section 11.5; try the relay |
 | A relayed datagram never arrives | the target never probed; no shared room; no `-relay`; a missing pass; a wrong or stale token; source mismatch | `udp_drops` (`unauthorized`, `relay_disabled`, `relay_no_pass`, `source_mismatch`); `relay_bytes` flat |
 | Relayed data arrives but `from_user` is unexpected | you used `psnr_relay_unwrap` without a source check | switch to `psnr_relay_unwrap_from` with the `recvfrom` address |
 | `unwrap_from` rejects every relayed datagram | the server's UDP port differs from its TCP port, or you passed the wrong source | `psnr_server_addr` against the datagram's source |

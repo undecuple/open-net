@@ -557,10 +557,12 @@ with the four bytes `PSNR` and a type byte.
 | 0x04 | DISCOVER | client → server (broadcast) | `nonce u32` then zero padding, 64 bytes in all (opt-in, `-discover`) |
 | 0x84 | DISCOVER_REPLY | server → client | `nonce u32` `tcp_port u16` `udp_port u16` `flags u8` `players u16` `name [24]` `version [12]` (52 bytes) |
 
-- **PROBE.** Sent from the P2P socket after HELLO, repeated until a
-  PROBE_REPLY arrives, and then about every 15 seconds while the title is online, because some home gateways drop an idle
+- **PROBE.** Sent from the P2P socket once the client holds a nonzero `token` (from HELLO_ACK, or under connect mode from
+  the OK to AUTH), repeated until a PROBE_REPLY arrives or a setup deadline passes (the reference kits retry every 250 ms
+  for up to 5 seconds), and then about every 15 seconds while the title is online, because some home gateways drop an idle
   UDP mapping after 30 seconds (a 2010 measurement study of home gateways, Haetoenen et al., IMC 2010, reported a minimum near 30 seconds and a median
-  near 3 minutes; RFC 4787 asks for at least 2 minutes). Send it from the title's own P2P socket. `user_id` and `token` come from HELLO_ACK; a probe with the wrong
+  near 3 minutes; RFC 4787 asks for at least 2 minutes; [RFC 8085 section 3.5](https://www.rfc-editor.org/rfc/rfc8085.html#section-3.5) asks
+  for keep-alives no more often than every 15 seconds). Send it from the title's own P2P socket. A probe with the wrong
   token is ignored, so nobody can move another player's endpoint. The probe
   must also come from the same IP address as the player's TCP connection; one
   from another address gets no PROBE_REPLY and changes nothing (the server's
@@ -580,12 +582,15 @@ with the four bytes `PSNR` and a type byte.
   `version` are ASCII padded with NUL (the name is at most 24 bytes, the version is cut at 12). The reply is never larger
   than the request. With `-discover` off, or for a datagram of any other length, type 0x04 is an unknown type: it is
   dropped without a reply and counted as `malformed`.
-- **Receiving.** Anything starting with `PSNR` is a control packet; the
-  runtime drops it before the title sees it.
+- **Receiving.** Anything starting with `PSNR` is a control or relay packet. The runtime handles it first (a relayed
+  datagram is unwrapped and only its payload reaches the title) and never passes the packet itself to the title; see
+  [the receive order](sdk-guide.md#115-what-to-do-with-every-datagram-you-receive).
 
-A player whose router picks a new public port for every destination
-("symmetric NAT") can't be reached this way. [lab/](../lab/README.md) reproduces all of this in
-Docker.
+**Mapping and filtering.** A router can give the same socket a different public port for each destination, and it can
+drop packets from a peer it has not sent to. A probe to one server shows neither, so the endpoint the server saw may not
+work for a peer. Test real peer traffic, and use the relay when the game and the server support it. See
+[RFC 4787 sections 4 and 5](https://www.rfc-editor.org/rfc/rfc4787.html#section-4) for the terms;
+[lab/](../lab/README.md) reproduces these cases in Docker.
 
 ## Relay
 
@@ -665,8 +670,8 @@ that cannot move its host simply ends. The room's `room_id` is the same for ever
 Member ids count up in join order and are not reused within a room, so a player index can follow them.
 
 **Direct, hole-punched or relayed.** Peers send directly to the endpoints they were given; a few PUNCH packets from both sides
-open the routers first, and the 15 second PROBE keeps the mapping alive. A player behind a router that picks a new public port per
-destination cannot be punched. When two players cannot reach each other and the server runs `-relay` (HELLO_ACK flags bit 0,
+open the routers first, and the 15 second PROBE keeps the mapping to the server alive. When a router maps each destination to
+a different public port, or filters the peer's packets, punching may not open a path. When two players cannot reach each other and the server runs `-relay` (HELLO_ACK flags bit 0,
 GET_CAPS bit 5), a title may send through it with `psnr_relay_wrap` and read with `psnr_relay_unwrap_from`. The client decides:
 the server never reroutes a datagram by itself, so a title that must not relay simply never wraps, and one that shows the path to
 the player knows which it is using.

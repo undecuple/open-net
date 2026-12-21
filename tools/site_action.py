@@ -61,8 +61,8 @@ SCENARIOS = (
     },
     {
         "id": "relayed",
-        "title": "Relayed: one player behind a symmetric NAT",
-        "summary": "B's router picks a new port for every destination, so the punch cannot work. A server run with -relay carries "
+        "title": "Relayed: the direct path fails",
+        "summary": "In this example B's router picks a new port for every destination, so the punch does not get through. A server run with -relay carries "
                    "the game traffic instead. The room steps are as in the scenarios above and are left out here; the server sends ROUTE to both "
                    "players, and only A's copy is shown.",
         "edges": {"AS": ("tcp", "TCP 36100"), "BS": ("tcp", "TCP 36100"), "AB": ("blocked", "direct path: blocked"),
