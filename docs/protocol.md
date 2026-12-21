@@ -162,7 +162,7 @@ the blob.
 
 `user` (USERS): `online_id [16]` (as requested) `online u8` (0 or 1) `in_room_count u8`. It is 18 bytes.
 
-`row` (RANKING): `rank u32` `online_id [16]` `score s64` `comment blob` `recorded_unix u64`.
+`row` (RANKING): `rank u32` `online_id [16]` `score s64` `comment blob` `recorded_unix u64` (whole Unix seconds).
 
 Types 0x92, 0x95 and 0x9A to 0x9F are unassigned.
 
@@ -197,7 +197,7 @@ Sent by the server with no request. They carry no `req`.
 | 0xAB | INVITE | `from [16]` `room_id u64` `subject blob` `body blob` `data blob` | 28 + subject + body + data |
 
 ROUTE `flags` bit 0: a stream to that user goes through the relay. NOTICE is sent only to a client that asked for it
-([6.6](#66-notice-0xa9)). MEMBER_DATA answers a SET_MEMBER_DATA ([7.6](#76-matching2-calls)). INVITE is sent only to a client that asked for it ([7.7](#77-invites)). Types 0xA0 and 0xAC to 0xAF are unassigned. A client
+([6.6](#66-notice-0xa9)). MEMBER_DATA goes to the other members after a SET_MEMBER_DATA; the sender gets OK ([7.6](#76-matching2-calls)). INVITE is sent only to a client that asked for it ([7.7](#77-invites)). Types 0xA0 and 0xAC to 0xAF are unassigned. A client
 SHOULD treat any type from 0xA0 to 0xAF as a push with no `req`, and any other type as a reply with one.
 
 ### 4.4 Type map
@@ -209,7 +209,7 @@ SHOULD treat any type from 0xA0 to 0xAF as a push with no `req`, and any other t
 | 0x20 to 0x22 | score requests |
 | 0x30 to 0x31 | stream legs |
 | 0x81, 0x8F | HELLO_ACK, ERROR |
-| 0x90 to 0x99 | room, caps and stream replies |
+| 0x90 to 0x91, 0x93 to 0x94, 0x96 to 0x99 | room, OK, caps and stream replies (0x92 and 0x95 are unassigned) |
 | 0xA1 to 0xAA | pushes |
 | 0xB0 to 0xB1 | score replies |
 
@@ -361,8 +361,8 @@ not give.
 After `req`: `version u8` (1; 2 is reserved and refused) and `pass blob` (1 to 2048 bytes). The payload MUST contain
 nothing after the blob; extra bytes refuse the pass.
 
-Reply: OK (4 payload bytes; 8 under connect mode on the first AUTH, with the `token u32` appended; a refresh returns the
-same token), or ERROR 10, 1, 8, 7. The third refusal in a row is the exception: the server queues the ERROR and closes the
+Reply: OK, or ERROR 10, 1, 8, 7. OK holds the 4-byte `req`. Under connect mode every accepted AUTH, the first and each
+refresh, appends `token u32`, for 8 payload bytes; a refresh returns the same token. The third refusal in a row is the exception: the server queues the ERROR and closes the
 connection at once, so a client may read the ERROR or only end of stream, and MUST be ready for the close (in testing
 no ERROR was read).
 
@@ -671,9 +671,12 @@ P2P socket so the server sees that socket's public mapping.
 
 ### 9.2 PROBE
 
-1. After HELLO_ACK, the client sends PROBE with its `user_id` and `token`, and `local_ip` set to its own LAN address. It
-   repeats until a PROBE_REPLY arrives, and SHOULD repeat about every 15 s while online to keep the router mapping
-   open. This interval is guidance, not a protocol rule.
+1. Once it holds a nonzero `token`, the client sends PROBE from its P2P socket with its `user_id` and `token`, and
+   `local_ip` set to its own LAN address. The token comes from HELLO_ACK, or under connect mode from the OK to AUTH
+   ([6.5](#65-auth-0x05)); a probe sent before then is dropped. During setup the client repeats the probe until a
+   PROBE_REPLY arrives or a deadline passes, and SHOULD repeat it while online to keep the router mapping open. The
+   reference kits use 250 ms setup retries with a 5 s deadline and a 15 s refresh. These intervals are guidance, not
+   protocol rules; see [the UDP guide](api.md#udp).
 2. The server accepts the probe when: it is at least 17 bytes (bytes after 17 are ignored), the user is registered, the
    token matches, the title is not in `-no-peer-titles` (nor has a `-title-rules` entry with `peer` false), and the source IPv4 address equals the player's TCP address
    (unless `-udp-any-source`). It then records the probe's source address and port and `local_ip` for the player and
@@ -759,8 +762,10 @@ from_user payload`, sent from the server's UDP port to the target's probe endpoi
 bytes. Drops are counted by reason: `malformed`, `relay_disabled`, `relay_no_pass`, `unauthorized`, `source_mismatch`,
 `relay_rate`, `write_error`, `rate_limit`, `source_capacity`, `discover_refused`.
 
-On IPv4 an UDP datagram holds at most 65507 bytes, so the largest payload a client can relay is 65490. A client SHOULD
-keep relayed datagrams well below the path's MTU.
+On IPv4 a UDP datagram holds at most 65507 payload bytes (65535 less a 20-byte IPv4 header and an 8-byte UDP header).
+Less the 17-byte RELAY (up) header, the largest payload a client can relay is 65490. A client SHOULD size relayed
+datagrams to fit the path MTU, headers included, so they are not fragmented
+([RFC 8085 section 3.2](https://www.rfc-editor.org/rfc/rfc8085.html#section-3.2)).
 
 A client that accepts relayed datagrams MUST check that they came from the server's address and port; the relay is the
 only voucher for who sent them.
