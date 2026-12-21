@@ -53,11 +53,13 @@
           <div id="nav-home"><button type="button" data-page="home"><svg class="icon" data-icon="home" aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9"><path d="M3 10 12 3 21 10V21H15V14H9V21H3Z"></path></svg>Home</button></div>
           <button type="button" data-page="play" data-personal><svg class="icon" data-icon="play" aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9"><path d="M7 4 20 12 7 20Z"></path></svg>Play / connect</button>
           <div data-personal>
-            <h2 class="nav-label" id="nav-games-title">Games</h2>
+            <h2 class="nav-label" id="nav-games-title"><button type="button" data-page="games" data-group="Games">Games</button></h2>
             <ul id="nav-games" aria-labelledby="nav-games-title"></ul>
+            <button type="button" id="nav-all-games" class="nav-all" data-page="games" data-group="Games" hidden>All games</button>
             <button type="button" id="add-game">+ Add game</button>
             <h2 class="nav-label" id="nav-servers-title"><button type="button" data-page="servers" data-group="Servers">Servers</button></h2>
             <ul id="nav-servers" aria-labelledby="nav-servers-title"></ul>
+            <button type="button" id="nav-all-servers" class="nav-all" data-page="servers" data-group="Servers" hidden>All servers</button>
             <button type="button" id="add-server">+ Add server</button>
           </div>
           <button type="button" data-page="host" data-host><svg class="icon" data-icon="host" aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9"><path d="M3 4H21V10H3ZM3 14H21V20H3ZM7 7h1M7 17h1"></path></svg>Your server <span id="nav-host"></span></button>
@@ -200,8 +202,24 @@
             <p>See <a href="#server-guide">Servers you can try</a> for help finding an address.</p>
             <p class="muted" id="server-guide" tabindex="-1">Open Servers you can try in the project documentation (docs/servers.md), or ask a friend for the server address and port. The app never downloads a list.</p>
           </div>
-          <ul id="servers-list" class="watched-rooms"></ul>
+          <div class="list-tools" id="servers-tools">
+            <label>Search servers <input id="servers-search" type="search" autocomplete="off" placeholder="Search by name or address" aria-describedby="servers-matches"></label>
+          </div>
+          <p id="servers-matches" class="muted" role="status"></p>
+          <ul id="servers-list" class="watched-rooms" aria-label="Saved servers"></ul>
           <div class="panel" id="servers-list-slot"><h2>Manage list</h2></div>
+        </section>
+
+        <section id="page-games" class="page" aria-labelledby="games-heading" hidden>
+          <div class="page-heading"><h1 id="games-heading">Games</h1><span id="games-total" class="badge"></span></div>
+          <div class="actions"><button type="button" class="primary" id="games-add">+ Add game</button></div>
+          <p id="games-none" hidden>No saved games yet. Add a game and choose the server you want to use with it.</p>
+          <div class="list-tools" id="games-tools">
+            <label>Search games <input id="games-search" type="search" autocomplete="off" placeholder="Search by name or server" aria-describedby="games-matches"></label>
+            <label>Order <select id="games-sort"><option value="recent">Most recent first</option><option value="name">By name</option></select></label>
+          </div>
+          <p id="games-matches" class="muted" role="status"></p>
+          <ul id="games-list" class="watched-rooms" aria-label="Saved games"></ul>
         </section>
 
         <section id="page-addserver" class="page" aria-labelledby="addserver-heading" hidden>

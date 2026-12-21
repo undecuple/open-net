@@ -152,6 +152,17 @@ func (st *gameStore) edit(change func(*games.List) error) error {
 	return nil
 }
 
+// names lists the saved games' names.
+func (st *gameStore) names() []string {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	out := make([]string, 0, len(st.list.Entries))
+	for _, e := range st.list.Entries {
+		out = append(out, e.Name)
+	}
+	return out
+}
+
 func (st *gameStore) find(name string) (games.Entry, bool) {
 	st.mu.Lock()
 	defer st.mu.Unlock()
@@ -274,6 +285,10 @@ func (s *Server) gameAction(w http.ResponseWriter, r *http.Request) error {
 			}
 		} else if err := s.games.edit(func(l *games.List) error { return l.Add(e) }); err != nil {
 			return err
+		}
+		// A game added or saved under a new name counts as recent, so it joins the sidebar's short list.
+		if q.Replace == "" || from != e.Name {
+			s.recentGameNow(e.Name)
 		}
 		return s.games.chooseTrophy(from, e.Name, q.TrophyID)
 	case "/api/games/remove":
@@ -456,6 +471,7 @@ func (s *Server) playGame(w http.ResponseWriter, r *http.Request) error {
 		return errors.New(sentence(err.Error()))
 	}
 	s.games.remember(g.TitleID, g.Name)
+	s.recentGameNow(g.Name)
 	writeJSON(w, s.state())
 	return nil
 }

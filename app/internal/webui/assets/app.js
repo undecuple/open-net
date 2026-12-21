@@ -6,7 +6,7 @@
   // Check all runs 4 servers at a time with 5 s each; 64 unreachable ones take 80 s.
   const CHECK_ALL_MS = 100000;
   const SESSION_KEY = 'open-net-ui-token-v1';
-  const ROUTES = new Set(['/api/settings', '/api/play', '/api/play/preview', '/api/host/start', '/api/host/stop', '/api/host/invite', '/api/host/status', '/api/lan/find', '/api/doctor', '/api/profile/create', '/api/catalog', '/api/grant', '/api/revoke', '/api/friends', '/api/profile/export', '/api/profile/restore', '/api/shutdown', '/api/servers/add', '/api/servers/remove', '/api/servers/check', '/api/servers/check-all', '/api/servers/use', '/api/servers/export', '/api/servers/preview', '/api/servers/import', '/api/servers/clear-history', '/api/games/add', '/api/games/remove', '/api/games/use', '/api/colours', '/api/games/play']);
+  const ROUTES = new Set(['/api/settings', '/api/play', '/api/play/preview', '/api/host/start', '/api/host/stop', '/api/host/invite', '/api/host/status', '/api/lan/find', '/api/doctor', '/api/profile/create', '/api/catalog', '/api/grant', '/api/revoke', '/api/friends', '/api/profile/export', '/api/profile/restore', '/api/shutdown', '/api/servers/add', '/api/servers/remove', '/api/servers/check', '/api/servers/check-all', '/api/servers/use', '/api/servers/export', '/api/servers/preview', '/api/servers/import', '/api/servers/clear-history', '/api/games/add', '/api/games/remove', '/api/games/use', '/api/colours', '/api/games/play', '/api/recent']);
   const personal = mode => mode === 'play' || mode === 'both';
   const hosting = mode => mode === 'host' || mode === 'both';
   function readGuard() { let generation = 0; return {capture: () => generation, invalidate: () => {generation++;}, current: value => value === generation}; }
@@ -425,7 +425,7 @@
       } catch (error) { if (controller.signal.aborted) throw new Error('The local action timed out. Refresh to check its outcome before retrying.'); throw error; }
       finally { clearTimeout(deadline); }
     }
-    return {state: () => request('/api/state'), post: (path, body = {}) => request(path, body), export: passphrase => request('/api/profile/export', {passphrase}, true)};
+    return {state: () => request('/api/state'), post: (path, body = {}) => request(path, body), recent: body => request('/api/recent', body), export: passphrase => request('/api/profile/export', {passphrase}, true)};
   }
   // The line to give a game, from a server address and an optional online ID, or '' when the address is not a plain host name or
   // address and port: such an address is never put in a line meant for a shell. The app never runs the line.
@@ -569,7 +569,7 @@
     if (args[args.length - 2] !== '--play' || !id || catalogID(id) !== id) return null;
     return {mode: flatpak ? 'flatpak' : 'recomp', id};
   }
-  const exported = {catalogID, launcherArgs, savedLauncher, archipelagoTarget, recompOptions, noticeLine, filterRooms, buildWords, displayName, memberLabels, homeCard, copyAddressNote, copyAddressLabel, statusWord, hostWord, statusTone, pingWord, pingTone, gameLine, MAX_ARCHIVE, SESSION_KEY, personal, hosting, ageWords, historyLine, historySpark, historySparkLabel, historyAge, historyClearWords, setupSteps, roomsNote, failureHints, copyText, lanPortFrom, lanRows, lanNote, inviteKind, inviteLoopbackOnly, inviteWanted, statusUptime, statusSummary, statusRows, statusKey, readGuard, clean, fragmentToken, takeToken, openSession, windowKeyOf, windowOnlyNote, WINDOW_HEADER, WINDOW_ONLY_NOTE, catalogBody, base64, clientAddress, localBind, selectedRelay, responseBytes, makeAPI, serverFormBody, doctorWord, doctorSteps, doctorNote, addOfferFields, addOfferNote, addOfferElsewhere, LINK_REFUSED, joinOfferFields, joinOfferNote, joinLaunchNote, joinOfferElsewhere, linkedRoomWords, linkedRoomPendingWords, linkedRoomState, doctorGate, COLOUR_SLOTS, COLOUR_DERIVED, validColour, contrast, colourSet, colourWarnings, mixColour, colourVars, exportColours, importColours, joinPlayGames, joinPlayChoice, joinPlayProblem, joinPlayWait, playConfirmText, ALLOW_SHARED_OPTION, playStarts, playBody, playTitle, playRoom, gameFormBody};
+  const exported = {catalogID, launcherArgs, savedLauncher, archipelagoTarget, recompOptions, noticeLine, filterRooms, buildWords, displayName, memberLabels, homeCard, recentKeys, copyAddressNote, copyAddressLabel, statusWord, hostWord, statusTone, pingWord, pingTone, gameLine, MAX_ARCHIVE, SESSION_KEY, personal, hosting, ageWords, historyLine, historySpark, historySparkLabel, historyAge, historyClearWords, setupSteps, roomsNote, failureHints, copyText, lanPortFrom, lanRows, lanNote, inviteKind, inviteLoopbackOnly, inviteWanted, statusUptime, statusSummary, statusRows, statusKey, readGuard, clean, fragmentToken, takeToken, openSession, windowKeyOf, windowOnlyNote, WINDOW_HEADER, WINDOW_ONLY_NOTE, catalogBody, base64, clientAddress, localBind, selectedRelay, responseBytes, makeAPI, serverFormBody, doctorWord, doctorSteps, doctorNote, addOfferFields, addOfferNote, addOfferElsewhere, LINK_REFUSED, joinOfferFields, joinOfferNote, joinLaunchNote, joinOfferElsewhere, linkedRoomWords, linkedRoomPendingWords, linkedRoomState, doctorGate, COLOUR_SLOTS, COLOUR_DERIVED, validColour, contrast, colourSet, colourWarnings, mixColour, colourVars, exportColours, importColours, joinPlayGames, joinPlayChoice, joinPlayProblem, joinPlayWait, playConfirmText, ALLOW_SHARED_OPTION, playStarts, playBody, playTitle, playRoom, gameFormBody};
   if (typeof module !== 'undefined' && module.exports) module.exports = exported;
   if (typeof document === 'undefined') return;
 
@@ -719,13 +719,14 @@
   }
   function showPage(page) {
     if (!state) return;
-    if (['play', 'game', 'server', 'servers', 'addserver', 'trophies', 'friends', 'profile'].includes(page) && !personal(state.settings.mode)) page = 'home';
+    if (['play', 'game', 'games', 'server', 'servers', 'addserver', 'trophies', 'friends', 'profile'].includes(page) && !personal(state.settings.mode)) page = 'home';
     if (page === 'host' && !hosting(state.settings.mode)) page = 'home';
     if (page === 'game' && !activeGame()) page = 'play';
     if (page === 'server' && !activeServer()) page = 'servers';
     if (currentPage === 'game' && page !== 'game') leaveGame();
     if (currentPage === 'server' && page !== 'server') serverKey = '';
     currentPage = page;
+    filterSidebar();
     placePanels();
     if (page === 'game') renderGamePage();
     if (page === 'server') renderServerPage();
@@ -778,16 +779,94 @@
     sidebarScreen(true);
     moveTo(following ? following.firstChild : add);
   }
+  // The short sidebar lists (design decision 9). An item's time is the newest of: when it was last opened, added or (a
+  // game) started, from the app's recent.json and this session; and, for a server, its last saved check. The app records
+  // an opened page with /api/recent, which changes no list and contacts nothing.
+  const SHORT_LIST = 4, opened = new Map();
+  const itemKey = (group, e) => group === 'Games' ? e.name : JSON.stringify(ref(e));
+  function recentTime(group, e) {
+    const recent = state && state.recent || {}, at = opened.get(group + '\n' + itemKey(group, e)) || 0;
+    if (group === 'Games') return Math.max(at, Number((recent.games || {})[e.name]) || 0);
+    const saved = (recent.servers || []).find(s => s.server === e.server && (s.status_url || '') === (e.status_url || ''));
+    return Math.max(at, saved ? Number(saved.at) || 0 : 0, Number(e.check && e.check.checked_at) || 0);
+  }
+  // The keys of the `size` most recent items, newest first. Equal times put the later saved item first, so a new item
+  // counts as recent. The active item is always kept: it takes the last place when it is not already among them.
+  function recentKeys(keys, times, active = null, size = keys.length) {
+    const top = keys.map((key, i) => i).sort((a, b) => times[b] - times[a] || b - a).map(i => keys[i]).slice(0, size);
+    if (active !== null && size > 0 && keys.includes(active) && !top.includes(active)) top[top.length - 1] = active;
+    return top;
+  }
+  const recentList = (group, entries, size = entries.length, active = null) =>
+    recentKeys(entries.map(e => itemKey(group, e)), entries.map(e => recentTime(group, e)), active, size);
+  // Opening a saved game or server makes it recent now, here and in recent.json. A refused or failed record only loses
+  // the hint, so it is not reported.
+  function noteRecent(group, key) {
+    opened.set(group + '\n' + key, Date.now());
+    const body = group === 'Games' ? {game: key} : JSON.parse(key);
+    try { Promise.resolve(api.recent(body)).catch(() => {}); } catch {}
+  }
+  function allLink(id, word, count) {
+    show(id, count > SHORT_LIST);
+    text(id, 'All ' + word + ' (' + count + ') ›');
+    const label = 'All ' + word + ', ' + count + ' saved';
+    if ($(id).getAttribute('aria-label') !== label) $(id).setAttribute('aria-label', label);
+  }
+  // With no search the sidebar shows each list's short part; a search covers every saved item.
   function filterSidebar() {
-    const query = search.value.trim().toLowerCase();
+    const query = search.value.trim().toLowerCase(), player = !!state && personal(state.settings.mode);
+    const gameList = player ? savedGames().entries : [], serverList = player ? savedServers().entries : [];
+    const short = {
+      Games: new Set(recentList('Games', gameList, SHORT_LIST, currentPage === 'game' ? gameName : null)),
+      Servers: new Set(recentList('Servers', serverList, SHORT_LIST, currentPage === 'server' ? serverKey : null))
+    };
     let matches = 0;
     for (const button of nav.querySelectorAll('[data-name]')) {
-      const hide = !button.dataset.name.toLowerCase().includes(query);
+      const hide = query ? !button.dataset.name.toLowerCase().includes(query) : !short[button.dataset.group].has(button.dataset.item);
       if (button.parentNode.hidden !== hide) button.parentNode.hidden = hide;
       if (!hide) matches++;
     }
     text('nav-matches', query ? matches + (matches === 1 ? ' match' : ' matches') : '');
+    allLink('nav-all-games', 'games', gameList.length);
+    allLink('nav-all-servers', 'servers', serverList.length);
     syncNavigation();
+  }
+  // A list page's own search: by the words each row keeps in data-find.
+  function filterList(list, input, note) {
+    const query = $(input).value.trim().toLowerCase();
+    let matches = 0;
+    for (const li of $(list).children) {
+      const hide = !!query && !li.dataset.find.includes(query);
+      show(li, !hide);
+      if (!hide) matches++;
+    }
+    text(note, query ? matches + (matches === 1 ? ' match' : ' matches') : '');
+  }
+  // The Games list page: every saved game, most recent first or by name, with its own search.
+  let gamesPageKey = '';
+  function renderGamesPage() {
+    const list = savedGames(), entries = list.entries || [];
+    text('games-total', entries.length + ' of ' + (list.max || 64));
+    show('games-none', !entries.length && !list.error);
+    const order = $('games-sort').value === 'name' ? [...entries].sort((a, b) => a.name.localeCompare(b.name)) :
+      recentList('Games', entries).map(name => entries.find(e => e.name === name));
+    const rows = order.map(e => [e.name, e.server_name || '', ...gameMark(e)]), key = JSON.stringify(rows);
+    if (key !== gamesPageKey) {
+      gamesPageKey = key;
+      const active = document.activeElement, kept = $('games-list').contains(active) ? active.dataset.item : null;
+      $('games-list').replaceChildren(...rows.map(([name, server, mark, words, tone]) => {
+        const li = node('li'), open = node('button', clean(name), 'game-open');
+        open.type = 'button'; open.dataset.item = name;
+        open.setAttribute('aria-label', clean(name) + ', ' + (server ? 'server ' + clean(server) + ', ' : '') + words);
+        open.addEventListener('click', () => openGame(name));
+        li.dataset.find = (name + ' ' + server).toLowerCase();
+        li.append(open, node('span', ' ' + (server ? clean(server) : 'Server removed') + ' · ', 'muted'), node('span', mark, tone));
+        return li;
+      }));
+      const again = kept && [...$('games-list').querySelectorAll('button')].find(b => b.dataset.item === kept);
+      if (again) again.focus();
+    }
+    filterList('games-list', 'games-search', 'games-matches');
   }
   function gameMark(game) {
     if (!game.server_name) return ['✕ server removed', 'server removed', 'tone-alert'];
@@ -1860,8 +1939,10 @@
       button.type = 'button';
       button.addEventListener('click', () => openServer(JSON.stringify(ref(e))));
       li.append(button, node('span', ' ' + checkWords(e.check.status), statusTone(e.check.status)));
+      li.dataset.find = (e.name + ' ' + e.server + ' ' + (e.status_url || '')).toLowerCase();
       return li;
     }));
+    filterList('servers-list', 'servers-search', 'servers-matches');
     text('servers-count', list.entries.length + ' of ' + list.max); text('servers-error', list.error); show('servers-error', !!list.error);
     text('servers-history-note', list.history_error || ''); show('servers-history-note', !!list.history_error);
     tableRows('servers-body', list.entries, 8, 'No saved servers yet. Add one above.', e => {
@@ -1910,7 +1991,9 @@
   function openServer(key) {
     const button = [...$('nav-servers').children].find(li => li.firstChild.dataset.item === key)?.firstChild;
     if (!button) return;
-    if (button.parentNode.hidden) { search.value = ''; filterSidebar(); }
+    // The page's item is always shown: showPage filters the sidebar again once it is the open item.
+    noteRecent('Servers', key);
+    if (button.parentNode.hidden) search.value = '';
     serverKey = key;
     $('server-details').open = false;
     $('server-room-text').value = '';
@@ -2087,11 +2170,11 @@
   }
   function gameButton(label, entry, run) { const b = node('button', label); b.type = 'button'; b.dataset.mutates = ''; b.addEventListener('click', () => action(() => run(entry), null)); return b; }
   $('home-add-game').addEventListener('click', () => $('add-game').click());
-  $('home-all-games').addEventListener('click', () => {
-    navigate('play');
-    $('games-title').tabIndex = -1;
-    $('games-title').focus();
-  });
+  $('home-all-games').addEventListener('click', () => navigate('games'));
+  $('games-add').addEventListener('click', () => $('add-game').click());
+  $('games-sort').addEventListener('change', renderGamesPage);
+  $('games-search').addEventListener('input', () => filterList('games-list', 'games-search', 'games-matches'));
+  $('servers-search').addEventListener('input', () => filterList('servers-list', 'servers-search', 'servers-matches'));
   // What a Home card shows for a saved game: its state and its server's last check, in the glossary's words, and which
   // button it offers: play (the game page's Play), program (Set the program) or none when its server was removed.
   function homeCard(game, server) {
@@ -2116,7 +2199,8 @@
   }
   let homeKey = '';
   function renderHomeGames(entries) {
-    const list = $('home-games'), limit = 3, shown = entries.slice(0, limit);
+    // The three most recent games, in their saved order.
+    const list = $('home-games'), limit = 3, recent = new Set(recentList('Games', entries, limit)), shown = entries.filter(e => recent.has(e.name));
     const cards = shown.map(game => { const server = gameServer(game); return [game.name, server ? server.name + ' · ' + server.server : '', homeCard(game, server), savedLauncher(game) ? 1 : 0]; });
     show('home-empty', !entries.length);
     tone('home-add-game', entries.length ? '' : 'primary');
@@ -2218,7 +2302,8 @@
   function openGame(name) {
     const button = [...$('nav-games').children].find(li => li.firstChild.dataset.item === name)?.firstChild;
     if (!button) return;
-    if (button.parentNode.hidden) { search.value = ''; filterSidebar(); }
+    noteRecent('Games', name);
+    if (button.parentNode.hidden) search.value = '';
     restoreGameForm();
     gameName = name;
     gameDetails(false);
@@ -2631,7 +2716,7 @@
     text('profile-label', profile ? profile.label : 'Local profile'); $('profile-id').value = profile ? profile.account_id : '';
     text('profile-error', state.profile_error || ''); text('restore-note', profile ? 'A profile already exists here. Restore into a new private profile location using the CLI; this interface never replaces it.' : 'Restore into this new, empty profile. Remote registration and friendships are fetched from each relay after authentication.');
     text('grant-message', state.grant.message || (state.grant.active ? 'Game reporting is enabled. Keep this app running; revoke it when finished.' : 'Local game reporting is off.')); show('grant-path', state.grant.active && !!state.grant.path); text('grant-path', state.grant.active ? 'Private descriptor: ' + state.grant.path : '');
-    fillSettings(); fillColours(); renderPlay(); renderAge(); renderPartners(); renderServers(); renderPicker(); renderHistoryAges(); renderHistoryConfirm(); renderGames(); renderHomeGames(savedGames().entries); renderGameServers(); renderLan(); renderJoin(); renderTrophies(); renderFriends(); showPage(currentPage); controls(); renderSidebar();
+    fillSettings(); fillColours(); renderPlay(); renderAge(); renderPartners(); renderServers(); renderPicker(); renderHistoryAges(); renderHistoryConfirm(); renderGames(); renderHomeGames(savedGames().entries); renderGameServers(); renderLan(); renderJoin(); renderTrophies(); renderFriends(); showPage(currentPage); controls(); renderSidebar(); renderGamesPage();
     text('bridge-state', 'Private app session · local state updated'); text('bridge-time', new Date().toLocaleTimeString());
   }
   async function readState(initial = false) {

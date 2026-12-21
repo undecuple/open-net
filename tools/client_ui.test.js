@@ -738,7 +738,7 @@ test('Home is the first page, every nav button has its page, and the status word
   for (const page of new Set(nav)) assert.match(html, new RegExp('<section id="page-' + page + '" class="page"'), page);
   assert.ok(nav.includes('home') && !nav.includes('overview'));
   const sidebar = html.match(/<nav [^>]*aria-label="Workspace sections">([\s\S]*?)<\/nav>/)[1];
-  assert.deepEqual([...sidebar.matchAll(/data-page="([a-z]+)"/g)].map(m => m[1]), ['home', 'play', 'servers', 'host', 'trophies', 'friends', 'profile', 'settings']);
+  assert.deepEqual([...sidebar.matchAll(/data-page="([a-z]+)"/g)].map(m => m[1]), ['home', 'play', 'games', 'games', 'servers', 'servers', 'host', 'trophies', 'friends', 'profile', 'settings']);
   assert.doesNotMatch(html, /page-overview|overview-title/);
   assert.match(html, /<button type="button" data-page="home"><svg [^>]*aria-hidden="true"[^>]*>.*?<\/svg>Home<\/button>/);
   assert.match(js, /currentPage = 'home'/);
@@ -854,15 +854,16 @@ function sidebarHarness(mode = 'both', width = 1200) {
   };
   const end = src.indexOf('  (async () => {\n    let offer = null');
   assert.ok(end > src.indexOf("$('shutdown').addEventListener") && end > 0);
-  const start = new Function('document', 'Node', 'matchMedia', 'fetch', 'module', 'initial', 'navigator',
+  const start = new Function('document', 'Node', 'matchMedia', 'fetch', 'module', 'initial', 'navigator', 'recentCall',
     src.slice(0, end).replace('(() => {', 'return (() => {') +
-    'authenticated = true; api = {post: fetch, state: fetch}; render(initial); return {render, draftSettings, afterRemove, api, firstRun, applyJoinOffer, applyAddOffer}; })();');
-  const copies = [];
-  const app = start(document, Element, matchMedia, (...args) => calls.push(args), undefined, state, {clipboard: {writeText: value => copies.push(value)}});
+    'authenticated = true; api = {post: fetch, state: fetch, recent: recentCall}; render(initial); return {render, draftSettings, afterRemove, api, firstRun, applyJoinOffer, applyAddOffer}; })();');
+  const copies = [], recents = [];
+  // Opening a page records it as recent through its own local route, kept apart from calls: it is not an action.
+  const app = start(document, Element, matchMedia, (...args) => calls.push(args), undefined, state, {clipboard: {writeText: value => copies.push(value)}}, body => { recents.push(body); return Promise.resolve({}); });
   const items = () => $('navigation').querySelectorAll('button, summary').filter(el => !el.closest('[hidden]'));
   const page = name => document.querySelector('[data-page="' + name + '"]');
   const games = () => $('nav-games').querySelectorAll('button'), servers = () => $('nav-servers').querySelectorAll('button');
-  return {document, $, state, app, items, page, games, servers, calls, media, copies};
+  return {document, $, state, app, items, page, games, servers, calls, media, copies, recents};
 }
 
 test('sidebar lists every saved game and server with letter marks, status words and one spoken label', () => {
@@ -898,6 +899,123 @@ test('sidebar search filters names only, announces the count, clears with Escape
   assert.deepEqual(names(), []); assert.equal($('nav-matches').textContent, '0 matches');
   search.fire('keydown', 'Escape');
   assert.equal(search.value, ''); assert.equal(names().length, 6);
+  assert.deepEqual(calls, []);
+});
+
+test('recentKeys keeps the newest items, puts a later saved item first on a tie and always keeps the active one', () => {
+  const keys = ['a', 'b', 'c', 'd', 'e', 'f'];
+  assert.deepEqual(ui.recentKeys(keys, [5, 0, 9, 0, 0, 0], null, 4), ['c', 'a', 'f', 'e']);
+  assert.deepEqual(ui.recentKeys(keys, [5, 0, 9, 0, 0, 0], 'b', 4), ['c', 'a', 'f', 'b']);
+  assert.deepEqual(ui.recentKeys(keys, [5, 0, 9, 0, 0, 0], 'a', 4), ['c', 'a', 'f', 'e'], 'an active item already shown keeps its place');
+  assert.deepEqual(ui.recentKeys(keys, [5, 0, 9, 0, 0, 0], 'gone', 4), ['c', 'a', 'f', 'e']);
+  assert.deepEqual(ui.recentKeys(['a', 'b'], [0, 0], null, 4), ['b', 'a']);
+  assert.deepEqual(ui.recentKeys(keys, [1, 2, 3, 4, 5, 6]), ['f', 'e', 'd', 'c', 'b', 'a']);
+});
+
+test('the recent route is a fixed local POST', async () => {
+  const calls = [], api = ui.makeAPI(token, async (url, options) => {calls.push([url, options]); return json({});});
+  await api.recent({game: 'Amber'});
+  assert.equal(calls[0][0], '/api/recent'); assert.equal(calls[0][1].method, 'POST'); assert.equal(calls[0][1].credentials, 'omit');
+  assert.deepEqual(JSON.parse(calls[0][1].body), {game: 'Amber'});
+});
+
+// Seven games and six servers: more than the four the sidebar shows of each.
+function manyHarness() {
+  const h = sidebarHarness('play'), {state, app} = h;
+  state.servers.entries = Array.from({length: 6}, (_, i) => ({name: 'Server ' + i, server: 's' + i + '.example.org:1', check: {status: 'unchecked'}}));
+  state.servers.entries[4].check = {status: 'reachable', checked_at: 900};
+  state.games.entries = Array.from({length: 7}, (_, i) => ({name: 'Game ' + i, server_name: 'Server 0', server: 's0.example.org:1', program: 'demo'}));
+  state.recent = {games: {'Game 1': 500, 'Game 5': 400}, servers: [{server: 's2.example.org:1', status_url: '', at: 300}]};
+  app.render(state);
+  const shown = () => h.items().filter(b => b.dataset.name).map(b => b.dataset.name);
+  return {...h, shown};
+}
+
+test('the sidebar shows the four most recent games and servers in saved order, then All links with their counts', () => {
+  const {$, shown, calls, recents, items} = manyHarness();
+  // Games by last opened, added or started; servers by that or their last check; a tie puts the later saved item first.
+  assert.deepEqual(shown(), ['Game 1', 'Game 4', 'Game 5', 'Game 6', 'Server 2', 'Server 3', 'Server 4', 'Server 5']);
+  assert.equal($('nav-all-games').hidden, false); assert.equal($('nav-all-games').textContent, 'All games (7) ›');
+  assert.equal($('nav-all-games').getAttribute('aria-label'), 'All games, 7 saved');
+  assert.equal($('nav-all-servers').textContent, 'All servers (6) ›');
+  assert.equal($('nav-all-servers').getAttribute('aria-label'), 'All servers, 6 saved');
+  assert.ok(items().includes($('nav-all-games')) && items().includes($('nav-all-servers')), 'the All links are in the sidebar keyboard order');
+  // The search covers every saved item, not just the four shown.
+  $('nav-search').value = 'game'; $('nav-search').fire('input');
+  assert.equal(shown().length, 7); assert.equal($('nav-matches').textContent, '7 matches');
+  $('nav-search').value = 's0.example'; $('nav-search').fire('input');
+  assert.deepEqual(shown(), [], 'the sidebar search is by name only');
+  $('nav-search').value = 'server 0'; $('nav-search').fire('input');
+  assert.deepEqual(shown(), ['Server 0']);
+  $('nav-search').fire('keydown', 'Escape');
+  assert.equal(shown().length, 8);
+  assert.deepEqual([calls, recents], [[], []], 'showing and searching the lists sends nothing');
+});
+
+test('opening an item not among the four records it and puts it in the short list; the open item is always shown', () => {
+  const {$, shown, calls, recents, page, document, app, state, games} = manyHarness();
+  $('nav-search').value = 'game 0'; $('nav-search').fire('input');
+  games()[0].click();
+  assert.equal(document.activeElement, $('game-heading'));
+  assert.equal($('nav-search').value, 'game 0', 'a search that shows the item is kept');
+  $('nav-search').fire('keydown', 'Escape');
+  assert.deepEqual(shown().slice(0, 4), ['Game 0', 'Game 1', 'Game 5', 'Game 6']);
+  assert.equal(games()[0].getAttribute('aria-current'), 'page');
+  assert.deepEqual(recents, [{game: 'Game 0'}]);
+  // From the Servers page: a server that is not shown joins the list when opened.
+  page('servers').click();
+  $('servers-list').children[0].querySelector('button').click();
+  assert.deepEqual(recents.at(-1), {server: 's0.example.org:1', status_url: ''});
+  assert.deepEqual(shown().slice(4), ['Server 0', 'Server 2', 'Server 4', 'Server 5']);
+  // A later poll keeps the page's item shown, even when four others are newer.
+  state.recent = {games: {'Game 1': 9e15, 'Game 2': 9e15, 'Game 3': 9e15, 'Game 4': 9e15}, servers: []};
+  app.render(state);
+  assert.deepEqual(shown().slice(4), ['Server 0', 'Server 3', 'Server 4', 'Server 5']);
+  page('play').click(); games()[0].click();
+  assert.deepEqual(shown().slice(0, 4), ['Game 0', 'Game 2', 'Game 3', 'Game 4'], 'the open game takes the fourth place');
+  assert.deepEqual(calls, [], 'recording is not an action');
+});
+
+test('All games opens a Games page with every game, its own search and order, and + Add game', () => {
+  const {$, page, document, calls, recents, state, app} = manyHarness();
+  const rows = () => $('games-list').children.filter(li => !li.hidden).map(li => li.firstChild.dataset.item);
+  $('nav-all-games').click();
+  assert.equal($('page-games').hidden, false); assert.equal(document.activeElement, $('games-heading'));
+  assert.equal(page('games').getAttribute('aria-current'), 'page');
+  assert.equal($('games-total').textContent, '7 of 64');
+  assert.deepEqual(rows(), ['Game 1', 'Game 5', 'Game 6', 'Game 4', 'Game 3', 'Game 2', 'Game 0'], 'most recent first');
+  assert.equal($('games-list').children[0].firstChild.getAttribute('aria-label'), 'Game 1, server Server 0, ready to play');
+  $('games-sort').value = 'name'; $('games-sort').fire('change');
+  assert.deepEqual(rows(), ['Game 0', 'Game 1', 'Game 2', 'Game 3', 'Game 4', 'Game 5', 'Game 6']);
+  $('games-search').value = 'GAME 3'; $('games-search').fire('input');
+  assert.deepEqual(rows(), ['Game 3']); assert.equal($('games-matches').textContent, '1 match');
+  app.render(state);
+  assert.deepEqual(rows(), ['Game 3'], 'a poll keeps the search');
+  $('games-search').value = 'server 0'; $('games-search').fire('input');
+  assert.equal(rows().length, 7, 'the page search also matches the server name');
+  $('games-add').click(); assert.equal(document.activeElement, $('game-name'));
+  page('home').click(); $('home-all-games').click();
+  assert.equal($('page-games').hidden, false); assert.equal(document.activeElement, $('games-heading'));
+  assert.deepEqual([calls, recents], [[], []]);
+});
+
+test('Home shows the three most recent games in saved order', () => {
+  const {$} = manyHarness();
+  assert.deepEqual($('home-games').children.map(li => li.querySelector('strong').textContent), ['Game 1', 'Game 5', 'Game 6']);
+  assert.equal($('home-all-games').hidden, false);
+});
+
+test('the Servers page search finds servers by name or address and announces the count', () => {
+  const {$, page, calls} = manyHarness();
+  const rows = () => $('servers-list').children.filter(li => !li.hidden).length;
+  page('servers').click();
+  assert.equal(rows(), 6);
+  $('servers-search').value = 's3.example'; $('servers-search').fire('input');
+  assert.equal(rows(), 1); assert.equal($('servers-matches').textContent, '1 match');
+  $('servers-search').value = 'server'; $('servers-search').fire('input');
+  assert.equal(rows(), 6); assert.equal($('servers-matches').textContent, '6 matches');
+  $('servers-search').value = ''; $('servers-search').fire('input');
+  assert.equal($('servers-matches').textContent, '');
   assert.deepEqual(calls, []);
 });
 
@@ -982,7 +1100,7 @@ test('one Tab stop and Up, Down, Home, End and Enter navigate visible sidebar co
   // The arrows stop at the ends of the list rather than wrap round: Home and End are the way to the other end.
   press('Home', page('home')); press('ArrowUp', page('home')); press('ArrowDown', page('play'));
   $('nav-search').value = 'missing'; $('nav-search').fire('input');
-  press('ArrowDown', $('add-game')); press('ArrowDown', page('servers')); press('ArrowDown', $('add-server'));
+  press('ArrowDown', page('games')); press('ArrowDown', $('add-game')); press('ArrowDown', page('servers')); press('ArrowDown', $('add-server'));
   press('ArrowDown', page('host')); app.render(state); onlyStop(page('host'));
   document.activeElement.fire('keydown', 'Enter');
   assert.equal(document.activeElement, $('host-title'));
@@ -2329,6 +2447,7 @@ function libraryHarness(first = false, width = 1200) {
   state.host.available = true;
   const client = ui.makeAPI(token, async (url, options) => {
     const body = JSON.parse(options.body || '{}');
+    if (url === '/api/recent') { h.recents.push(body); return json({}); }
     calls.push([url, body]);
     if (url === h.refuse) return json({error: 'Refused by the app'}, 400);
     const {replace, ...fields} = body;

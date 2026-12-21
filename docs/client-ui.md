@@ -78,8 +78,26 @@ check is still not a game session.
 ## Sidebar
 
 In Play or Both, open **Home** for the overview or **Play / connect** for the whole Play page. To go straight to
-a [game page](#game-page), choose the game’s name in the sidebar. Choosing a server opens its [server page](#server-page). The **Servers** heading opens the whole list.
+a [game page](#game-page), choose the game’s name in the sidebar. Choosing a server opens its [server page](#server-page).
 **+ Add game** and **+ Add server** take you to the first box of the matching form. These shortcuts start nothing.
+
+The sidebar keeps its lists short: it shows the **4 most recent** games and the 4 most recent servers, in their saved
+order. A game is recent when you last opened its page, added it or started it with **Play**. A server is recent when
+you last opened its page, added it or checked it. With more than 4, **All games (N) ›** or **All servers (N) ›**
+follows the list (a screen reader says "All games, N saved"). The **Games** and **Servers** headings open the same
+pages. The page you have open always shows its item in the sidebar, and opening an item that was not shown makes it
+recent, so it joins the short list.
+
+**All games** opens the **Games** page: every saved game with its state, a search by name or server, **Order** (most
+recent first, or by name) and **+ Add game**. **All servers** opens the [Servers page](#servers-page), which has its own
+search by name or address. **View all games** on Home opens the Games page too.
+
+The times are kept in `recent.json` beside `open-net.ini`: `{"version": 1, "games": [{"name", "at"}], "servers":
+[{"server", "status_url", "at"}]}`, times in Unix milliseconds. It holds names, addresses and times only, mode 0600,
+replaced atomically, read strictly and only as a hint: an unreadable file counts as empty and is replaced at the next
+write. Removed games and servers leave it at the next write. Opening a page records its time through a local app
+request that changes no list and contacts nothing; `open-net.ini`, `games.json`, `servers.json`, `games-last.json`,
+`games-trophies.json` and the check history keep their formats, and an older app never reads `recent.json`.
 
 **My games** on Home shows up to three saved games as cards. Each card says whether the game is **▶ Ready**, has
 **! No program** or its server was removed (**✕ Server removed**), and its server's last check in the glossary's words:
@@ -87,7 +105,8 @@ a [game page](#game-page), choose the game’s name in the sidebar. Choosing a s
 page's Play: the same request, and the same confirmation before a program first starts; focus returns to the card's
 Play afterwards. A game without a program offers **Set the program**, which opens its Details with the program box
 focused. **Open game** opens the game page. Nothing on a card checks a server or starts anything by itself.
-**View all games** opens the full list when you have more. **Servers ›** opens the Servers page, where you check a server.
+Home shows your 3 most recent games (see below). **View all games** opens the Games page when you have more.
+**Servers ›** opens the Servers page, where you check a server.
 
 ![Home with My games above separate server check and hosting controls](img/app-overview.png)
 
@@ -100,8 +119,8 @@ focused. **Open game** opens the game page. Nothing on a card checks a server or
 - Below the rule, Play and Both also have **Trophies** (number reported), **Friends** (accepted friends in the
   cached list) and **Profile & backup**. The glossary and **Stop app** are at the bottom in every workspace.
 
-**Search games and servers** filters the two lists by name as you type and gives the number of matches. It contacts
-nothing. Press **/** outside a text box to search and **Escape** to clear the filter. From search, press **Tab**
+**Search games and servers** filters the two lists by name as you type and gives the number of matches. It covers
+every saved game and server, not just the 4 shown, and contacts nothing. Press **/** outside a text box to search and **Escape** to clear the filter. From search, press **Tab**
 once to reach the navigation buttons. Use **Up** and **Down** to move, **Home** and **End** for the first and last
 items, and **Enter** to open one. The skip link goes straight to the page heading.
 
@@ -203,7 +222,8 @@ See [Servers you can try](servers.md) for addresses you can copy and add by hand
 
 ### Servers page
 
-Choose **Servers** in the sidebar for the count (up to 64) and the whole list. Open a name for its page.
+Choose **Servers** in the sidebar for the count (up to 64) and the whole list. **Search servers** narrows the list by
+name or address and gives the number of matches. Open a name for its page.
 **Check all** asks before contacting the list. **Export list** downloads a JSON file. **Import a list**
 previews how many entries will be added or skipped. **Clear history** asks on the page before clearing
 all kept checks. An empty list offers **+ Add server** and **Find on my network**.

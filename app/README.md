@@ -43,7 +43,7 @@ The app is its own Go 1.26 module, `github.com/undecuple/open-net/app`. The game
 
 | Path | Purpose |
 |---|---|
-| `internal/webui/` | Embedded HTML/CSS/JavaScript and authenticated local actions; no frontend build or dependency |
+| `internal/webui/` | Embedded HTML/CSS/JavaScript and authenticated local actions; no frontend build or dependency; `recent.json` (when each saved game and server was last opened, added or started) |
 | `internal/desktop/` | Browser dispatch through a private temporary HTML launch file; advanced Linux terminal launch |
 | `internal/host/` | Explicit lifecycle control of this app's own server child |
 | `internal/appinstance/` | Per-settings ownership and authenticated reopening of a running UI |
@@ -69,6 +69,7 @@ Skip opens Getting started. Reopen the wizard from Settings or below the glossar
 **Play only**, **Host only** or **Play and host** in **Settings → Workspace**. After setup the app opens on **Home**. The [sidebar](../docs/client-ui.md#sidebar) replaces the tabs.
 Search filters saved names locally. Choose a game on Home, in the sidebar or in the Games table for its [game page](../docs/client-ui.md#game-page).
 Home's game cards show each game's state and its server's last check, with **▶ Play** (the game page's Play and its confirmation) and **Open game**.
+The sidebar shows the 4 most recent games and servers, then **All games (N) ›** and **All servers (N) ›** for list pages with their own search; recency is kept in `recent.json` (see [Sidebar](../docs/client-ui.md#sidebar)).
 **+ Add game** can save a new server first and opens the game after saving. Choose a server for its
 [server page](../docs/client-ui.md#server-page), **Servers** for list actions, or **+ Add server** for a
 new entry, a one-time check or confirmed network discovery. **Your server** opens Host. In Host alone, **Home** is beside the app

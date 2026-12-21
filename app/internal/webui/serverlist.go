@@ -291,6 +291,17 @@ func sentence(msg string) string {
 	return string(unicode.ToUpper(r)) + msg[n:]
 }
 
+// keys lists the saved servers' keys (servers.Key).
+func (st *serverStore) keys() []string {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	out := make([]string, 0, len(st.list.Entries))
+	for _, e := range st.list.Entries {
+		out = append(out, servers.Key(e))
+	}
+	return out
+}
+
 func (st *serverStore) find(key string) (servers.Entry, bool) {
 	st.mu.Lock()
 	defer st.mu.Unlock()
@@ -474,13 +485,18 @@ func (s *Server) serverAction(w http.ResponseWriter, r *http.Request) error {
 				return errors.New("A game uses this server, and a game's server must be a plain host name or address and a port; remove or change that game first")
 			}
 		}
+		var added servers.Entry
 		err := s.servers.edit(func(l *servers.List) error {
 			e := q.Entry
 			if q.Partner != nil {
 				e.Partner = *q.Partner
 			}
 			if q.Replace == nil {
-				return l.Add(e)
+				if err := l.Add(e); err != nil {
+					return err
+				}
+				added = l.Entries[len(l.Entries)-1]
+				return nil
 			}
 			original := servers.Normalize(servers.Entry{Server: q.Replace.Server, StatusURL: q.Replace.StatusURL})
 			i := l.Index(servers.Key(original))
@@ -500,6 +516,12 @@ func (s *Server) serverAction(w http.ResponseWriter, r *http.Request) error {
 			l.Entries[i] = e
 			return nil
 		})
+		// A server added, or moved to a new address pair, counts as recent, so it joins the sidebar's short list.
+		if err == nil && q.Replace == nil {
+			s.recentServerNow(added)
+		} else if err == nil && newKey != oldKey {
+			s.recentServerNow(moved)
+		}
 		if err != nil || q.Replace == nil || newKey == oldKey {
 			return err
 		}
