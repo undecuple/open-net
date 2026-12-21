@@ -116,7 +116,8 @@ HELLO must come first. Any other request before it gets ERROR 7. A connection se
 ROOM_MESSAGE) is at most 4096 bytes, else error 1. Game files do not go over the wire.
 The server refuses connections beyond `-max-conns` (default 4096) in total, and beyond `-max-conns-per-addr` (default 32) from one
 address (an IPv6 address counts as its /64) and closes a connection that sends more than `-max-req-rate` (default 200)
-requests in a second.
+requests in a second. A room is at most `-max-room-members` (default 16) members: a CREATE_ROOM `max` above it is lowered to it,
+not refused, and ROOM_JOINED carries the `max` the room got.
 
 **Timeout:** a connection that sends nothing for 90 seconds is dropped. The C
 client's `psnr_poll` sends a HEARTBEAT every 20 seconds.
@@ -805,7 +806,7 @@ scraper ignores ones it does not know.
 `/api/stats` also reports, for an operator watching a server: `version`, `relay` (whether `-relay` is on), `relay_bytes` (payload the
 relay has carried since start; not interface traffic, so it is not a bandwidth figure), `relay_throttled_bytes` (stream bytes a relay
 rate cap held back before passing them on; they are in `relay_bytes` too) and `relay_dropped_bytes` (relayed datagram payload dropped by a
-cap, also counted under `udp_drops.relay_rate`), `limits` (`max_rooms`, `max_player_rooms`,
+cap, also counted under `udp_drops.relay_rate`), `limits` (`max_rooms`, `max_player_rooms`, `max_room_members`,
 `max_conns`, `max_conns_per_addr`, `max_req_rate`, `max_udp_rate`, `relay_rate`, `relay_rate_total`, `relay_rate_room`; 0 means no limit, except for `max_rooms`, where 0 allows no rooms; with `-title-rules` also `title_rules_state`,
 `loaded` or `reload_failed`, `title_rules`, the rules as written, one entry per title plus one marked `defaults`, and
 `title_rules_shown_only`, the rule fields read and shown but not applied, now `["max_players"]`) and `tcp_refusals` (`conns`, connections turned

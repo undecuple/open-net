@@ -159,6 +159,7 @@ func newDevServer(o devOptions, logger *slog.Logger) (*Server, error) {
 	s.setRelayRates(defaultRelayRate, 0)
 	s.setRelayRateRoom(0)
 	s.maxPlayerRooms, s.maxConns, s.maxPerAddr, s.maxReqRate = 8, defaultMaxConns, 32, 200
+	s.maxRoomMembers = defaultMaxRoomMembers
 	s.maxUDPRate = defaultUDPRate
 	s.publicRooms = true // /api/rooms without a token: the status listener is loopback only
 	s.statsCache = &snapshotCache{ttl: statusSnapshotTTL}

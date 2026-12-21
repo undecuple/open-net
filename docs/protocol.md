@@ -446,7 +446,9 @@ protocol to send one.
 
 ### 7.2 Requests
 
-**CREATE_ROOM.** `max` is 1 to 255; 0 is ERROR 1. `flags` is stored and shown to searchers. The creator is member 1 and
+**CREATE_ROOM.** `max` is 1 to 255; 0 is ERROR 1. A server MAY give the room a smaller `max` than asked: open-net lowers it
+to `-max-room-members` (16 by default) instead of refusing. ROOM_JOINED carries the `max` the room got, and a client MUST
+take the room's capacity from there. `flags` is stored and shown to searchers. The creator is member 1 and
 the owner. A new room is public. ERROR 6 at the room limit or per-player room limit.
 
 **SEARCH_ROOMS.** `start` is a 0-based offset into the list of the caller's title's public rooms that are not full and
@@ -837,7 +839,7 @@ being exactly these.
 | Outbound queue per connection | 2048 frames or 128 KiB |
 | Request rate | 200 a second per connection (`-max-req-rate`) |
 | Connections | 4096 total (`-max-conns`), 32 per address (`-max-conns-per-addr`) |
-| Rooms | 1000 total (`-max-rooms`), 8 per player (`-max-player-rooms`); per title, lower with `-title-rules` (`max_rooms`, `max_room_size`, `max_player_rooms`) |
+| Rooms | 1000 total (`-max-rooms`), 8 per player (`-max-player-rooms`), 16 members each (`-max-room-members`; a larger CREATE_ROOM `max` is lowered); per title, lower with `-title-rules` (`max_rooms`, `max_room_size`, `max_player_rooms`) |
 | Wrong room codes | 5 per connection or 20 per address in 60 s |
 | Refused AUTH in a row | 3 |
 | Sign-in time (connect mode) | 30 s from accept |

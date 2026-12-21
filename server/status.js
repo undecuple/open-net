@@ -16,6 +16,7 @@
       ['Relay dropped by cap', bytes(data.relay_dropped_bytes)],
       ['Connection limit', limit(limits.max_conns)],
       ['Rooms per player', limit(limits.max_player_rooms)],
+      ['Members per room', limit(limits.max_room_members)],
       ['Requests / second', limit(limits.max_req_rate)],
       ['Refused connections', count(refusals.conns)],
       ['Per-address refusals', count(refusals.conns_per_addr)],

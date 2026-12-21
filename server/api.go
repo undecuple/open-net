@@ -134,6 +134,7 @@ type metricsCounts struct {
 type limitsJSON struct {
 	MaxRooms        int `json:"max_rooms"`
 	MaxPlayerRooms  int `json:"max_player_rooms"`
+	MaxRoomMembers  int `json:"max_room_members"` // the largest room a CREATE_ROOM or xlive REGISTER gets
 	MaxConns        int `json:"max_conns"`
 	MaxConnsPerAddr int `json:"max_conns_per_addr"`
 	MaxReqRate      int `json:"max_req_rate"`
@@ -150,7 +151,7 @@ type limitsJSON struct {
 
 // limitsInForce is the limits part of /api/stats and the admin state, without the title rules. The caller holds s.mu.
 func (s *Server) limitsInForce() limitsJSON {
-	return limitsJSON{MaxRooms: s.maxRooms, MaxPlayerRooms: s.maxPlayerRooms, MaxConns: s.maxConns, MaxConnsPerAddr: s.maxPerAddr,
+	return limitsJSON{MaxRooms: s.maxRooms, MaxPlayerRooms: s.maxPlayerRooms, MaxRoomMembers: s.maxRoomMembers, MaxConns: s.maxConns, MaxConnsPerAddr: s.maxPerAddr,
 		MaxReqRate: s.maxReqRate, MaxUDPRate: s.maxUDPRate, RelayRate: s.relayRate, RelayRateTotal: s.relayRateTotal, RelayRateRoom: s.relayRateRoom}
 }
 

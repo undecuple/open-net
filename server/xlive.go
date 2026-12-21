@@ -339,6 +339,10 @@ func (s *Server) xliveRegister(c *client, p []byte) []push {
 	if c.xl.hosted != nil {
 		replacing = 1 // the session this one replaces is not counted against the limits
 	}
+	if got := s.roomSize(max); got != max { // lowered to -max-room-members, as for CREATE_ROOM (roomSize)
+		s.log.Debug("xlive session size lowered", "client", c.id, "comm_id", c.commID, "asked", max, "max", got)
+		max = got
+	}
 	lim := s.limitsFor(c.commID)
 	if len(s.rooms)-replacing >= s.maxRooms || lim.rooms > 0 && s.titleRooms[c.commID]-replacing >= lim.rooms ||
 		lim.roomSize > 0 && int(max) > lim.roomSize {

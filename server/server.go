@@ -108,6 +108,7 @@ type Server struct {
 	tagRand    io.Reader      // a test aid: where display tags are drawn from; nil: crypto/rand (tags.go)
 
 	maxPlayerRooms int                        // rooms one player may be in at once
+	maxRoomMembers int                        // -max-room-members: the largest room a CREATE_ROOM or xlive REGISTER gets (rooms.go)
 	titleRooms     map[string]int             // open rooms per communication ID, under mu; kept by roomAdded and roomRemoved (title_rules.go)
 	maxConns       int                        // open connections in total, players and relay legs (0: no limit)
 	maxPerAddr     int                        // open connections per remote address
@@ -241,6 +242,7 @@ func NewServer(maxRooms int, verbose bool) *Server {
 		started:          time.Now(),
 
 		maxPlayerRooms: 8,
+		maxRoomMembers: defaultMaxRoomMembers,
 		maxConns:       defaultMaxConns,
 		relayIdle:      defaultRelayIdle,
 		relayRate:      defaultRelayRate,
