@@ -92,7 +92,8 @@ try {
     Compress-Archive -Path $wb -DestinationPath $wzip
     $wh = (Get-FileHash -Algorithm SHA256 -LiteralPath $wzip).Hash.ToLowerInvariant()
     [IO.File]::WriteAllText((Join-Path $F 'v0.11.0\SHA256SUMS'), "$wh  $wn.zip`n")
-    $script:releases = '[{"tag_name":"v9.9.9","draft":true},{"tag_name":"v0.4.0","draft":false,"prerelease":true},{"tag_name":"v0.3.0","draft":false}]' | ConvertFrom-Json
+    # v9.9.9 is a draft; nightly-build and v0.5.0-rc1 are published but not vX.Y.Z; all three are skipped for v0.4.0.
+    $script:releases = '[{"tag_name":"v9.9.9","draft":true},{"tag_name":"nightly-build","draft":false,"prerelease":true},{"tag_name":"v0.5.0-rc1","draft":false,"prerelease":true},{"tag_name":"v0.4.0","draft":false,"prerelease":true},{"tag_name":"v0.3.0","draft":false}]' | ConvertFrom-Json
     $script:calls = @()
     $script:userPathValue = 'C:\Other'
 

@@ -1,6 +1,7 @@
 name: release-notify
 
 # Posts one message to the project's Discord channel when a release is published (pre-releases too).
+# Only releases whose tag is exactly vX.Y.Z: the rolling nightly build (tag nightly-build) and other suffixed tags post nothing.
 # The webhook URL lives only in the repository secret DISCORD_RELEASE_WEBHOOK; without it (forks) the job does nothing.
 # The post pings only the project's own Discord role (ROLE, a public ID, not a secret); nothing else can be pinged.
 # The message text repeats the tag and the release link, because a forum card shows only that text and not the embed below it.
@@ -13,6 +14,8 @@ permissions: {}
 
 jobs:
   discord:
+    # The step below checks the exact vX.Y.Z shape too; this skips the job for the nightly build without starting a runner.
+    if: startsWith(github.event.release.tag_name, 'v') && !contains(github.event.release.tag_name, '-')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -26,6 +29,10 @@ jobs:
           ROLE: '1572342310191243445'
         run: |
           set -euo pipefail
+          if ! printf '%s\n' "$TAG" | grep -Eqx 'v[0-9]+\.[0-9]+\.[0-9]+'; then
+            echo "::notice::$TAG is not a vX.Y.Z release (a nightly build or a suffixed tag); no message sent."
+            exit 0
+          fi
           if [ -z "$WEBHOOK" ]; then
             echo "::notice::DISCORD_RELEASE_WEBHOOK is not set; no message sent."
             exit 0
