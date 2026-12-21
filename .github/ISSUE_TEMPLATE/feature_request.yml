@@ -20,6 +20,8 @@ body:
       options:
         - Server
         - C client
+        - Python client
+        - Desktop app
         - Security or privacy
         - Operations (Docker, CI, releases)
         - Docs
@@ -29,4 +31,4 @@ body:
     attributes:
       label: Protocol
       options:
-        - label: This would change the wire format (it then bumps the protocol version and `docs/api.md`)
+        - label: This would change the wire format (a new capability bit or message type, with `docs/protocol.md` and `docs/api.md` updated together)
