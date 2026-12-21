@@ -848,7 +848,7 @@ has them, only `open_net_relay_rooms_active`.
 players whose UDP PROBE the server has accepted on this connection: the token matched and, unless `-udp-any-source` is set, the
 probe came from the same address as the TCP connection. It shows that the player's UDP path was confirmed once, not that it works
 now: a title is advised to send probes about every 15 seconds, but the server does not require it, so there is no time window. A player that
-never probes, or probes with a wrong token, is not counted. The status page shows "(N verified)" after a room's member count when
+never probes, or probes with a wrong token, is not counted. The status page shows "(UDP check passed for N)" after a room's member count when
 N is above zero.
 
 ### Display tags

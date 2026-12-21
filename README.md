@@ -276,7 +276,7 @@ and [persistent scores](docs/running.md#storage).
   banned addresses and sign-in IDs until each ban expires (30 days at most). See [runtime metadata](docs/running.md#stopping-and-replacing).
 - **What other players learn:** everyone in a room receives the other members' IP addresses and P2P ports, because that is how they
   connect. The status page names the members of public rooms and each leaderboard's leader (who may be offline), and only
-  counts invite-only rooms and verified players. That is why it is off unless `-http` is set, and then stays on localhost
+  counts invite-only rooms and players whose UDP probe was accepted. That is why it is off unless `-http` is set, and then stays on localhost
   or behind a token.
 - **Game-protocol names:** names are self-asserted by default. Hosts can require a pass with `-require-pass connect` and their own issuer. The project supplies no issuer. Run it for people you would let onto your
   network.
