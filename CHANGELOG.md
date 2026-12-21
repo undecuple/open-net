@@ -235,6 +235,9 @@ All notable changes to this project are documented here. The format follows
 - App: the desktop window uses patched versions of `serde_json` (1.0.157) and `url` (2.5.9).
   CI now checks the window lockfile against RustSec and the registry for withdrawn versions. [Known warnings](KNOWN_ISSUES.md#dependency-advisories)
   remain visible.
+- Docs: the README's top is shorter (the facts table moved to [At a glance](README.md#at-a-glance), the direction
+  paragraph is left to [Project direction](README.md#project-direction)), it names the Godot extension under features,
+  client libraries and game types, it links the website once, and what 0.18.0 ships no longer says nightly.
 - Docs: the README is sorted by reader: Play (the desktop app, installing it, joining a server), Host (quick start,
   install, configuration, security and privacy), Build (for recomp and game developers, with a list of the client
   libraries), then the project itself. Its sections moved; none was removed, and the links into it still work.

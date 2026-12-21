@@ -18,28 +18,14 @@ rooms and leaderboards across ports through a game or runtime adapter.
 > **Bring your own game.** This repository has no game code, assets, keys, firmware or BIOS, and you need none from it. Play
 > only games you own. open-net is not affiliated with or endorsed by Sony Interactive Entertainment, Microsoft or Nintendo.
 
-**Where we’re headed.** We want players to find compatible sessions across console and PC environments in one place.
-The [hub proposal](docs/hubs.md) explains how project and community servers could share public listings by choice.
-Today you connect to a server you select. Each port still needs an integration, and compatibility depends on the build and mode.
-
-**Choose a build.** [Compare packages, main and nightly](docs/README.md#which-build-to-use).
-The examples use current source names. The desktop screenshots show `nightly`.
-
-Upgrading an earlier install? Check [the migration guide](docs/renamed.md) for filenames and supported aliases.
+**Choose a build:** [packages, main or nightly](docs/README.md#which-build-to-use). Upgrading an earlier install? See
+[the migration guide](docs/renamed.md).
 
 <p align="center"><sub>The <a href="docs/features.md">feature list</a> links each claim to its evidence. A passing SDK example only verifies that example. Sign-in passes have no login service yet. The host must supply an issuer.</sub></p>
 
 <p align="center">
   <img src="docs/project-facts.svg" alt="Project Facts: what open-net does, its limits and how to use it" width="624">
 </p>
-
-| | |
-|---|---|
-| **1** static server binary | the server uses only Go's standard library; the optional desktop app uses third-party modules ([app/README.md](app/README.md)) |
-| **1** default game port | The main protocol uses TCP and UDP 36100 ([ports](docs/running.md#ports)) |
-| **1** core C source file | The core client has no third-party dependencies ([client/psnr.c](client/psnr.c)) |
-| **Linux and Windows** | amd64 and arm64 on Linux, amd64 on Windows ([releases](https://github.com/undecuple/open-net/releases)) |
-| **1** optional desktop app | a native window or local browser for saved games, server checks, optional hosting, trophies and friends; advanced terminal controls remain available ([client guide](docs/client-ui.md)) |
 
 [Play with friends](#play-for-players) · [Host a server](#host-run-a-server) · [Add support to a game](#start-here) · [Contribute to open-net](CONTRIBUTING.md)
 
@@ -48,7 +34,7 @@ Upgrading an earlier install? Check [the migration guide](docs/renamed.md) for f
 - [Play: for players](#play-for-players): [desktop app](#desktop-app), [companion projects](#companion-projects), [install the app](#install-the-app), [join a server](#join-a-server)
 - [Host: run a server](#host-run-a-server): [quick start](#quick-start-host-a-server), [install](#install), [configuration](#configuration), [security and privacy](#security-and-privacy)
 - [Build: for recomp and game developers](#build-for-recomp-and-game-developers): [start here](#start-here), [overview](#overview), [example](#example), [client libraries](#client-libraries)
-- [The project](#the-project): [why use open-net](#why-use-open-net), [what makes it different](#what-makes-it-different), [features](#features), [direction](#project-direction), [about](#about-this-project), [more](#more), [website](#website), [credits](#credits), [licence](#licence), [testing](#testing)
+- [The project](#the-project): [why use open-net](#why-use-open-net), [at a glance](#at-a-glance), [what makes it different](#what-makes-it-different), [features](#features), [direction](#project-direction), [about](#about-this-project), [more](#more), [website](#website), [credits](#credits), [licence](#licence), [testing](#testing)
 
 <p align="center"><img src="docs/img/divider.svg" alt="" width="660"></p>
 
@@ -59,7 +45,7 @@ Check that your game build supports open-net and that your group uses compatible
 ### Desktop app
 
 The optional [Windows/Linux app](app/README.md) opens a local browser interface with `open-net-app` or
-`open-net-app ui`. The `nightly` client groups saved games and servers in a searchable sidebar.
+`open-net-app ui`. It groups saved games and servers in a searchable sidebar.
 Choose a game to check its server, browse rooms or launch it. On a saved server, use **Check server**
 or open **Games that use this server**. To change servers with a running Linux RecompLauncher,
 review [Restart and play](docs/integrations.md#set-the-game-server) first. Settings offers Dark, Light, System
@@ -67,7 +53,7 @@ and custom colours. Run `open-net-app tui` for the terminal interface.
 App archives from v0.8.0 include `open-net-window`. Keep it beside `open-net-app` to open the interface in
 [its own window](docs/client-ui.md#the-native-window).
 
-![Home in the nightly desktop client with a checked game server and a separate server running on this computer](docs/img/app-overview.png)
+![Home in the desktop app with a checked game server and a separate server running on this computer](docs/img/app-overview.png)
 
 In the [setup wizard](docs/client-ui.md#first-run-setup-wizard), choose **Play games online**, **Run a server for friends** or **Both**. You can skip setup
 or change your workspace later in Settings. To join friends, save their game address and choose a compatible
@@ -87,7 +73,7 @@ when moving to another computer.
 
 ### Companion projects
 
-Open **Companion projects** in the `nightly` desktop client, including during first-run setup.
+Open **Companion projects** in the desktop app, including during first-run setup.
 Each tool is optional and installed separately.
 
 | Project | When to use it | Where to start |
@@ -260,7 +246,7 @@ Ports still use the `psnr_*` client API and `PSNR_SERVER`.
 #### Ports
 
 Allow TCP and UDP on 36100 for players. The optional status page lists player names. Keep it
-on loopback with `-http 127.0.0.1:36101`. Other binds require `OPEN_NET_HTTP_TOKEN` on nightly. See [ports and firewall rules](docs/running.md#ports)
+on loopback with `-http 127.0.0.1:36101`. Other binds require `OPEN_NET_HTTP_TOKEN`. See [ports and firewall rules](docs/running.md#ports)
 for player connections and other listeners.
 
 #### Reverse proxy, status page, limits and storage
@@ -358,6 +344,7 @@ Leaderboards use the control connection. See [architecture](docs/architecture.md
 |---|---|
 | A runtime or PC port | [Write an adapter](docs/runtime-adapter.md) or evaluate the [pair](docs/pair-kit.md) and [room](docs/room-kit.md) kits. |
 | A PS3 port built with ps3recomp | Use [the existing NP bridge](docs/recomp-quickstart.md). The upstream bridge needs [ps3recomp#200](https://github.com/sp00nznet/ps3recomp/pull/200) or a compatible build. Its settings include `PS3_NET_ONLINE=1` and `PSNR_SERVER=host[:port]`. |
+| A Godot 4 game | Use the [Godot extension](docs/godot.md): the lobby, rooms of up to 16 players and lockstep from GDScript. |
 | An Xbox 360 port using xlive | Check the [session listener and its limits](docs/xlive.md) before planning gameplay tests. |
 | Achievements | [Choose a reporter](docs/integrations.md#achievements-and-local-trophies) or integrate the [local trophy SDK](docs/app-framework.md#recomp-developer-contract) separately. |
 
@@ -371,8 +358,10 @@ Compare your logs with the server and client output, then check the room and sco
 - **C client:** [client/psnr.c](client/psnr.c) and `psnr.h` (MIT), built with make or CMake ([client quick start](docs/sdk.md));
   the [SDK guide](docs/sdk-guide.md) covers every call.
 - **Kits on top of it:** the [pair kit](docs/pair-kit.md) (two players), the [room kit](docs/room-kit.md) (up to 16) and the
-  [lockstep kit](docs/lockstep-kit.md) (delay-based lockstep).
-- **In-game menus on nightly.** The optional [RmlUi room overlay](client/overlay/README.md) reads a copy of
+  [lockstep kit](docs/lockstep-kit.md) (two players, delay-based or rollback).
+- **Godot 4 extension** (MIT): `OpenNetClient` for the lobby, `OpenNetRoom` for game traffic with up to 16 players and
+  `OpenNetLockstep` for two-player lockstep or rollback, from GDScript ([guide](docs/godot.md), [build](client/godot/README.md)).
+- **In-game menus:** the optional [RmlUi room overlay](client/overlay/README.md) reads a copy of
   the active room. The port supplies rendering, input and the connection. The reference host includes
   controller and keyboard navigation.
 - **Python client:** one file, [client/python/psnr_client.py](client/python/psnr_client.py).
@@ -395,6 +384,16 @@ Compare your logs with the server and client output, then check the room and sco
 For a game that already offers LAN play, an overlay may be enough. For a different integration, compare
 [the alternatives](docs/alternatives.md). Existing platforms and game-specific services can still be the best fit.
 
+### At a glance
+
+| | |
+|---|---|
+| **1** static server binary | the server uses only Go's standard library; the optional desktop app uses third-party modules ([app/README.md](app/README.md)) |
+| **1** default game port | The main protocol uses TCP and UDP 36100 ([ports](docs/running.md#ports)) |
+| **1** core C source file | The core client has no third-party dependencies ([client/psnr.c](client/psnr.c)) |
+| **Linux and Windows** | amd64 and arm64 on Linux, amd64 on Windows ([releases](https://github.com/undecuple/open-net/releases)) |
+| **1** optional desktop app | a native window or local browser for saved games, server checks, optional hosting, trophies and friends; advanced terminal controls remain available ([client guide](docs/client-ui.md)) |
+
 ### What makes it different
 
 | Claim | Proof |
@@ -409,11 +408,11 @@ For a game that already offers LAN play, an overlay may be enough. For a differe
 
 See [feature status and evidence](docs/features.md) for the first release or source branch of each feature.
 
-- **Rooms** support search, member data, messages, owner handoff and eight-character codes. Nightly can deliver an [online invitation](docs/api.md#invites) to a player who opted in.
-- **Leaderboards** keep best scores by default. Nightly adds a latest-score mode. Hosts can persist boards with `-db file:PATH`.
+- **Rooms** support search, member data, messages, owner handoff and eight-character codes. A server can deliver an [online invitation](docs/api.md#invites) to a player who opted in.
+- **Leaderboards** keep best scores by default, or each player's latest score for a rating board. Hosts can persist boards with `-db file:PATH`.
 - **Networking** supports address probes, UDP hole punching and an optional relay with per-stream, per-room and total limits. [Peer keys](docs/api.md#peer-keys) are opt-in and travel over plain TCP.
 - **Hosting** includes a private status dashboard, an optional public room feed, metrics and a separate admin listener. [Review access settings](SECURITY.md) before opening ports.
-- **Clients** include the core C library, session kits, a Python control client and the optional desktop app. [Choose a path](docs/integrating.md#choose-an-integration-path) for each port.
+- **Clients** include the core C library, session kits, a [Godot 4 extension](docs/godot.md), a Python control client and the optional desktop app. [Choose a path](docs/integrating.md#choose-an-integration-path) for each port.
 - **Checks** include protocol conformance, race tests, sanitizer runs, the NAT lab, source analysis and dependency checks. See [testing](docs/testing.md).
 
 Partial, unverified and planned work (release archives and the AppImage, the nginx and HAProxy examples, storage backends, the
@@ -452,7 +451,7 @@ It is an unofficial fan community with no affiliation to Sony.
 ### Website
 
 The project page is built from `site/` by [tools/site.py](tools/site.py) out of the features list, `VERSION`, the [server settings table](docs/running.md#flags) and
-[CHANGELOG.md](CHANGELOG.md). It works without script; `site/terminal.js` (no dependencies) adds a terminal-style interface with commands such as `features`, `settings` and `install`, and the `plain view` link switches it off. Nothing is loaded from another site, and the only request is for `data.json` on the same site. It is published at <https://undecuple.github.io/open-net/>.
+[CHANGELOG.md](CHANGELOG.md). It works without script; `site/terminal.js` (no dependencies) adds a terminal-style interface with commands such as `features`, `settings` and `install`, and the `plain view` link switches it off. Nothing is loaded from another site, and the only request is for `data.json` on the same site. It is the **Website** link at the top of this page.
 
 Command output has a file header, line-number gutter and syntax-style colours. See [docs/website.md](docs/website.md) for controls and contributor browser checks.
 
