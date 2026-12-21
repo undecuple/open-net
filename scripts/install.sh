@@ -6,8 +6,9 @@
 # What it does, in order:
 #   1. Checks the system: Linux on amd64 (x86_64) or arm64 (aarch64). macOS and other systems have no release
 #      builds; it says so and exits 1. It refuses to run as root unless --allow-root is given.
-#   2. Picks the release: --version or OPEN_NET_VERSION, else the newest release that is not a draft, pre-releases
-#      included (every release is a pre-release for now). That one lookup reads
+#   2. Picks the release: --version or OPEN_NET_VERSION, else the newest release that is not a draft and whose tag is
+#      exactly vX.Y.Z, pre-releases included (every release is a pre-release for now); the nightly build and other
+#      suffixed tags are skipped. That one lookup reads
 #      https://api.github.com/repos/undecuple/open-net/releases; with a pinned version it is skipped.
 #   3. Downloads open-net-vX.Y.Z-linux-<arch>.tar.gz (with --appimage, open-net-vX.Y.Z-x86_64.AppImage; with --app,
 #      open-net-app-vX.Y.Z-linux-<arch>.tar.gz, which releases after v0.4.0 carry) and
@@ -220,7 +221,8 @@ trap 'exit 1' HUP INT TERM
 # 2. The release.
 if [ -z "$version" ]; then
   fetch_api "$tmp/releases.json" "$api" || die "could not read the release list from $api"
-  # Split the JSON at , { } [ ] and take the first tag_name whose release has "draft": false. Every release
+  # Split the JSON at , { } [ ] and take the first tag_name whose release has "draft": false and whose tag is
+  # exactly vMAJOR.MINOR.PATCH, so nightly builds and other suffixed tags (v1.2.3-rc1) are skipped. Every release
   # object has tag_name before draft, neither key appears in its nested objects, and a quote inside a string
   # is escaped, so text in the release notes cannot match.
   version="$(awk '
@@ -228,7 +230,7 @@ if [ -z "$version" ]; then
       for (i = 1; i <= n; i++) {
         k = kv[i]
         if (k ~ /^[ \t]*"tag_name"[ \t]*:/) { sub(/^[^:]*:[ \t]*"/, "", k); sub(/".*$/, "", k); t = k }
-        else if (k ~ /^[ \t]*"draft"[ \t]*:[ \t]*false/ && t != "") { print t; exit }
+        else if (k ~ /^[ \t]*"draft"[ \t]*:[ \t]*false/ && t ~ /^v[0-9]+\.[0-9]+\.[0-9]+$/) { print t; exit }
         else if (k ~ /^[ \t]*"draft"[ \t]*:/) t = ""
       } }' "$tmp/releases.json")"
   [ -n "$version" ] || die "no published release found at $api"

@@ -1,6 +1,10 @@
 """Check the repository's block-style event filters without a YAML dependency."""
 from pathlib import Path
+import os
 import re
+import shutil
+import subprocess
+import tempfile
 import unittest
 
 
@@ -13,6 +17,30 @@ DROP_MICROSOFT = ("sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list "
 
 def workflow(name):
     return (WORKFLOWS / (name + ".yml")).read_text(encoding="utf-8")
+
+
+# Tags a published release can have that are not a vX.Y.Z release: the rolling nightly build and suffixed tags.
+NOT_RELEASES = ("nightly-build", "v0.5.0-rc1", "v0.18.0-nightly.20261221")
+# The job-level guard both release workflows use; the expression language has no regex, so it rejects any "-".
+RELEASE_TAG_GUARD = "startsWith(github.event.release.tag_name, 'v') && !contains(github.event.release.tag_name, '-')"
+
+
+def run_block(name, step):
+    """The shell text of one step's `run: |` block, dedented."""
+    text = workflow(name)
+    start = text.index(f"- name: {step}\n")
+    body = text[start:].split("        run: |\n", 1)[1]
+    lines = []
+    for line in body.splitlines():
+        if line and not line.startswith("          "):
+            break
+        lines.append(line[10:])
+    return "\n".join(lines) + "\n"
+
+
+def guard_allows(tag):
+    """GUARD evaluated in Python, the way GitHub evaluates it."""
+    return tag.startswith("v") and "-" not in tag
 
 
 def event(name, trigger):
@@ -87,3 +115,29 @@ class ReviewWorkflows(unittest.TestCase):
             with self.subTest(job=job):
                 self.assertRegex(workflow("nightly-desktop-check"),
                                  rf"(?m)^  {job}:\n    needs: changes\n    if: needs.changes.outputs.relevant == 'true'\n")
+
+    def test_nightly_builds_are_not_announced_or_checked_as_releases(self):
+        self.assertIn(f"    if: {RELEASE_TAG_GUARD}\n", workflow("release-notify"))
+        self.assertIn(f"    if: github.event_name != 'release' || ({RELEASE_TAG_GUARD})\n", workflow("release-check"))
+        for tag in NOT_RELEASES:
+            self.assertFalse(guard_allows(tag), tag)
+        self.assertTrue(guard_allows("v0.18.0"))
+
+    @unittest.skipUnless(shutil.which("bash") and shutil.which("grep"), "needs bash and grep")
+    def test_release_notify_step_posts_only_vxyz_tags(self):
+        # Runs the real step with fake jq and curl that only record that they ran; no network.
+        script = run_block("release-notify", "Post the release to Discord")
+        with tempfile.TemporaryDirectory() as d:
+            fake = Path(d, "bin"); fake.mkdir()
+            for tool in ("jq", "curl"):
+                (fake / tool).write_text(f"#!/bin/sh\necho {tool} >> \"$CALLS\"\n", encoding="utf-8")
+                (fake / tool).chmod(0o755)
+            for tag, posts in [(t, False) for t in NOT_RELEASES] + [("v0.18.0", True)]:
+                with self.subTest(tag=tag):
+                    calls = Path(d, "calls"); calls.write_text("", encoding="utf-8")
+                    env = dict(os.environ, PATH=f"{fake}{os.pathsep}{os.environ.get('PATH', '')}", CALLS=str(calls),
+                               WEBHOOK="https://discord.invalid/hook", TAG=tag, URL="https://example.invalid/r",
+                               PRERELEASE="true", BODY="notes", ROLE="1")
+                    out = subprocess.run(["bash", "-c", script], cwd=d, env=env, capture_output=True, text=True)
+                    self.assertEqual(out.returncode, 0, out.stderr)
+                    self.assertEqual("curl" in calls.read_text(encoding="utf-8"), posts)

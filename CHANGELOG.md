@@ -55,6 +55,10 @@ All notable changes to this project are documented here. The format follows
   room overlay job is named `room-overlay`.
 - CI: the required checks also run on `merge_group`, for the merge queue on `nightly`, and the Linux jobs drop the
   preset packages.microsoft.com apt source before `apt-get update`, since its errors failed runs and nothing comes from it.
+- Install: `install.sh` and `install.ps1`, run without a version, install the newest release whose tag is exactly vX.Y.Z,
+  skipping nightly builds and suffixed tags (v1.2.3-rc1) instead of failing on them. The Discord release message and the
+  published-release check skip those tags too. Scripts from v0.17.0 and earlier still pick the newest release of any tag:
+  pass `--version` (`-Version`) to them.
 - The [build comparison](docs/README.md#which-build-to-use) separates packages, main and nightly.
   The SDK examples now explain room visibility, one-use invitations, capability checks and score replacement.
 - The [guide index](docs/README.md) groups documentation by task. Local and website search can narrow results by topic.

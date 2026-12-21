@@ -28,12 +28,15 @@ names() {
   done | LC_ALL=C sort | tr '\n' ' '
 }
 
-# The fake release: v9.9.9 is a draft and must be skipped; v0.4.0 is the newest published one.
+# The fake release: v9.9.9 is a draft, and nightly-build and v0.5.0-rc1 are published but not vX.Y.Z; all three
+# must be skipped, so v0.4.0 is the newest release to install.
 F="$T/fake"
 mkdir -p "$F"
 cat > "$F/releases.json" <<'EOF'
 [
   {"tag_name": "v9.9.9", "name": "draft", "draft": true, "prerelease": true, "assets": [{"name": "x", "uploader": {"login": "a"}}]},
+  {"tag_name": "nightly-build", "name": "Nightly build", "draft": false, "prerelease": true},
+  {"tag_name": "v0.5.0-rc1", "name": "v0.5.0-rc1", "draft": false, "prerelease": true},
   {"tag_name": "v0.4.0", "name": "v0.4.0", "draft": false, "prerelease": true, "body": "notes, with \"tag_name\": \"v1.0.0\" in them"},
   {"tag_name": "v0.3.0", "name": "v0.3.0", "draft": false, "prerelease": true}
 ]

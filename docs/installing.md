@@ -107,10 +107,12 @@ that the file was built by this repository's release workflow, and from which co
 
 These options and paths describe the [current script](../scripts/install.sh). Use the matching version of the
 script for the [older archive names](renamed.md#what-does-not-change). Omitting the version selects the newest
-published release, including pre-releases. Pin it when following the instructions above.
+published release whose tag is exactly vX.Y.Z, including pre-releases; nightly builds are skipped. Scripts from v0.17.0
+and earlier pick the newest release of any tag and stop on a nightly build, so pin the version with those. Pin it when
+following the instructions above.
 
 ```sh
-sh install.sh                     # the newest release, pre-releases included, into ~/.local/bin
+sh install.sh                     # the newest vX.Y.Z release (pre-releases included, nightly builds skipped), into ~/.local/bin
 sh install.sh --version vX.Y.Z    # a pinned release (or set OPEN_NET_VERSION)
 sh install.sh --dir ~/bin         # another folder (or OPEN_NET_INSTALL_DIR)
 sh install.sh --appimage          # open-net.AppImage instead of the binary (x86_64 only)
@@ -160,7 +162,7 @@ These examples use PowerShell 7 and the paths from the [current script](../scrip
 Pin the same version as the downloaded script. See [earlier filenames](renamed.md#what-does-not-change).
 
 ```powershell
-pwsh -NoProfile -File install.ps1               # the newest release, into %LOCALAPPDATA%\open-net\bin
+pwsh -NoProfile -File install.ps1               # the newest vX.Y.Z release (nightly builds skipped), into %LOCALAPPDATA%\open-net\bin
 pwsh -NoProfile -File install.ps1 -Version vX.Y.Z
 pwsh -NoProfile -File install.ps1 -AddToPath    # also add that folder to the user PATH
 pwsh -NoProfile -File install.ps1 -App           # the desktop app (open-net-app.exe) instead of the server

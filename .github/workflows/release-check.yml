@@ -1,5 +1,6 @@
 # Read-only check of a published release: fails when the release and its files disagree. Triggers: a published release, and a
-# manual run (input: tag). Nothing is written. Checks: tag shape, published as a pre-release while the version is 0.x,
+# manual run (input: tag). A published release whose tag is not vX.Y.Z (the rolling nightly build, tag nightly-build, or a
+# suffixed tag) is skipped: those have their own files. Nothing is written. Checks: tag shape, published as a pre-release while the version is 0.x,
 # title equals the tag, the assets are exactly the ten (the three server archives, the three desktop app archives, the x86_64 AppImage,
 # install.sh, install.ps1 and SHA256SUMS), that sha256sum -c passes on the downloaded files, and that install.sh and install.ps1 are byte for byte
 # the files at the tag (read through the contents API).
@@ -23,6 +24,7 @@ concurrency:
 
 jobs:
   check:
+    if: github.event_name != 'release' || (startsWith(github.event.release.tag_name, 'v') && !contains(github.event.release.tag_name, '-'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:

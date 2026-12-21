@@ -7,8 +7,9 @@ usage: powershell -ExecutionPolicy Bypass -File install.ps1 [-Version vX.Y.Z] [-
 What it does, in order:
   1. Checks the system: Windows on amd64. There is no Windows ARM64 build; on Linux use install.sh, and macOS has
      no builds at all.
-  2. Picks the release: -Version or OPEN_NET_VERSION, else the newest release that is not a draft, pre-releases
-     included (every release is a pre-release for now). That one lookup reads
+  2. Picks the release: -Version or OPEN_NET_VERSION, else the newest release that is not a draft and whose tag is
+     exactly vX.Y.Z, pre-releases included (every release is a pre-release for now); the nightly build and other
+     suffixed tags are skipped. That one lookup reads
      https://api.github.com/repos/undecuple/open-net/releases; with a pinned version it is skipped.
   3. Downloads open-net-vX.Y.Z-windows-amd64.zip (with -App, open-net-app-vX.Y.Z-windows-amd64.zip, which releases
      after v0.4.0 carry) and SHA256SUMS from
@@ -108,8 +109,9 @@ function Get-ReleaseList {
 }
 
 function Select-Newest($releases) {
+    # Only exact vX.Y.Z tags: the nightly build and other suffixed tags (v1.2.3-rc1) are skipped.
     foreach ($r in @($releases)) {
-        if (-not $r.draft) { return (Get-Tag ([string]$r.tag_name)) }
+        if (-not $r.draft -and ([string]$r.tag_name) -cmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') { return (Get-Tag ([string]$r.tag_name)) }
     }
     throw "no published release found at $Api"
 }
