@@ -87,6 +87,7 @@ nix shell nixpkgs#godot_4 nixpkgs#scons -c client/godot/tests/run.sh   # on NixO
 | sign-in (`test_signin.gd`) | A server runs with `-require-pass connect` and throwaway keys from `tests/passgen`. With no pass, the client reports that online play is unavailable and refuses requests locally. Then `sign_in` succeeds. A pass signed by another key fails with `E_PASS`, and a good pass signs in during the connect |
 | direct, relay (`test_room_peer.gd`) | Two Godot processes, a host and a joiner, send 100 datagrams each way. The test checks the path, direct or relay-only, and the host sees `member_left` when the joiner leaves |
 | errors (`test_errors.gd`) | It covers a wrong code, no server, a TCP listener that never answers (frames keep running), oversize and empty datagrams, and a server stopped mid-session, which gives `disconnected` and `room_closed` |
+| offline (`test_offline.gd`) | Online off means no network. The classes are instanced, refuse requests locally and are polled for 120 frames: no signal fires and every state stays idle. On Linux, `run.sh` counts the sockets in `/proc/<pid>/fd` of three waiting processes: Godot without the extension, with it loaded, and with the classes in use. The counts must match. It also checks `parse_server`, `DEFAULT_PORT` and `public_host()` |
 
 Every wait has a time limit. A test that hangs fails, and `GODOT_TEST_LIMIT` (default 120 s) kills any Godot run
 that goes past it. Temporary files go to `GODOT_TEST_WORK` (default: a new `mktemp -d`).

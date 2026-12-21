@@ -342,6 +342,11 @@ String OpenNetRoom::error_text(int code)
     }
 }
 
+String OpenNetRoom::public_host()
+{
+    return String(open_net::PUBLIC_HOST);
+}
+
 /* ---- binding ---------------------------------------------------------------------------------------------------- */
 
 #define ON_CONST(name, value) ClassDB::bind_integer_constant(get_class_static(), "", name, value)
@@ -377,6 +382,7 @@ void OpenNetRoom::_bind_methods()
     ClassDB::bind_static_method("OpenNetRoom", D_METHOD("parse_room_text", "text"), &OpenNetRoom::parse_room_text);
     ClassDB::bind_static_method("OpenNetRoom", D_METHOD("link_name", "link"), &OpenNetRoom::link_name);
     ClassDB::bind_static_method("OpenNetRoom", D_METHOD("error_text", "code"), &OpenNetRoom::error_text);
+    ClassDB::bind_static_method("OpenNetRoom", D_METHOD("public_host"), &OpenNetRoom::public_host);
 
     const PropertyInfo member(Variant::INT, "member_id");
     const PropertyInfo name(Variant::STRING, "name");
@@ -389,6 +395,8 @@ void OpenNetRoom::_bind_methods()
     ADD_SIGNAL(MethodInfo("member_left", member, name));
     ADD_SIGNAL(MethodInfo("owner_changed", member));
     ADD_SIGNAL(MethodInfo("datagram_received", member, PropertyInfo(Variant::PACKED_BYTE_ARRAY, "data")));
+
+    ON_CONST("DEFAULT_PORT", PSNR_DEFAULT_PORT);
 
     ON_CONST("STATE_IDLE", STATE_IDLE);
     ON_CONST("STATE_CONNECTING", PSNR_ROOM_CONNECTING_SERVER);

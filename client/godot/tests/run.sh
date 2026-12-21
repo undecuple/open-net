@@ -15,6 +15,8 @@
 #   direct   two processes, a room kit host and a joiner (test_room_peer.gd), 100 datagrams each way on the direct path
 #   relay    the same with the kit's relay-only setting: the path must be the relay
 #   errors   test_errors.gd: a wrong code, no server, a silent server, a server stopped mid-session, oversize datagrams
+#   offline  test_offline.gd: the classes instanced and polled with online off fire nothing and open no socket
+#            (counted in /proc/<pid>/fd against Godot without the extension); parse_server, DEFAULT_PORT, public_host
 # It prints one line per test and exits 1 if any failed. Logs stay in the work folder (GODOT_TEST_WORK, or a new
 # temporary folder) for a failure; it is removed when everything passed. (Not OPEN_NET_ names: `open-net dev`
 # refuses to start when one is in the environment.)
@@ -123,6 +125,48 @@ done
 kill "$doomed_pid" 2>/dev/null
 wait "$errors"
 record errors $?
+
+# offline: online off must mean no network. test_offline.gd instances and polls the classes without a connect; three
+# processes report their PIDs and wait while this counts the sockets in /proc/<pid>/fd: Godot without the extension,
+# Godot with it loaded but the classes untouched, and with the classes in use. All three counts must match. Off Linux
+# (no /proc) only the checks inside the script run.
+dir="$work/offline"
+mkdir -p "$dir/noext"
+if [ ! -d /proc/self/fd ]; then
+    godot_run "$dir/classes.log" test_offline.gd classes -
+    record "offline (sockets not counted: no /proc)" $?
+else
+    cp "$here/tests/project.godot" "$here/tests/test_offline.gd" "$dir/noext/"
+    offline_counts=()
+    for run in "noext $dir/noext" "bare $here/tests" "classes $here/tests"; do
+        set -- $run
+        timeout "$LIMIT" "$GODOT" --headless --path "$2" --script res://test_offline.gd -- "$1" "$dir/$1" > "$dir/$1.log" 2>&1 &
+        runner=$!
+        for i in $(seq 1 300); do
+            [ -s "$dir/$1.pid" ] && break
+            kill -0 "$runner" 2>/dev/null || break
+            sleep 0.1
+        done
+        n=none
+        pid=$(cat "$dir/$1.pid" 2>/dev/null || true)
+        if [ -n "$pid" ] && [ -d "/proc/$pid/fd" ]; then
+            n=0
+            for fd in "/proc/$pid/fd"/*; do
+                case "$(readlink "$fd" 2>/dev/null)" in socket:*) n=$((n + 1)) ;; esac
+            done
+        fi
+        touch "$dir/$1.done"
+        wait "$runner"
+        record "offline $1" $?
+        offline_counts+=("$n")
+    done
+    set -- "${offline_counts[@]}"
+    if [ "$1" != none ] && [ "$1" = "$2" ] && [ "$1" = "$3" ]; then
+        record "offline sockets (without the extension $1, loaded $2, classes in use $3)" 0
+    else
+        record "offline sockets (without the extension $1, loaded $2, classes in use $3: must match)" 1
+    fi
+fi
 set -e
 
 printf '%s\n' "${results[@]}"

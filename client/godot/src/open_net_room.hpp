@@ -77,6 +77,7 @@ public:
     static Dictionary parse_room_text(const String& text);
     static String link_name(int link);
     static String error_text(int code);
+    static String public_host();   /* the same as OpenNetClient.public_host(); DEFAULT_PORT is its port */
 
 protected:
     static void _bind_methods();

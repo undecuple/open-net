@@ -35,6 +35,10 @@ inline godot::String utf8(const char* s)
     return godot::String::utf8(s, static_cast<int64_t>(std::strlen(s)));
 }
 
+/* The public open-net server that games may preset (shown to the player, changeable, and contacted only once the game
+ * calls a connect). The port is the C client's default, PSNR_DEFAULT_PORT. */
+constexpr const char* PUBLIC_HOST = "play.undecuple.com";
+
 /* Why a connection was lost (psnr_dead_reason). */
 inline const char* dead_text(int reason)
 {
