@@ -51,7 +51,7 @@
 #define T_BYE 2
 #define RESEND_MS 40
 #define WAITING_EVENT_MS 250
-#define AUTO_RTT_WAIT_MS 1500   /* the pair pings once a second */
+#define AUTO_RTT_WAIT_MS 1500   /* the pair pings at READY and 100, 300 and 700 ms after it until one is answered */
 #define SLICE_MS 20
 #define DEFAULT_HASH_EVERY 30
 #define DEFAULT_WAIT_TIMEOUT_MS 10000
@@ -167,8 +167,9 @@ static void core_begin(psnr_lockstep* ls, int delay)
 
 /* Whether psnr_lockstep_open, choosing the delay, still waits for the pair's first round trip (rtt_ms < 0). Rollback stops
  * waiting once the peer's first inputs arrive: the peer's frames run from then on, and every moment more is a stall once its
- * window is full (the pair pings once a second, so one lost ping or answer would hold this side back a second). The delay
- * is then the one for an unknown round trip, which rollback absorbs. Delay mode keeps waiting: its delay is the session's lag. */
+ * window is full (a lost ping or answer holds this side back until a later one is answered: the pair pings again 100, 300 and
+ * 700 ms after READY). The delay is then the one for an unknown round trip, which rollback absorbs. Delay mode keeps waiting:
+ * its delay is the session's lag. */
 static int core_rtt_wait(const psnr_lockstep* ls, int rtt_ms)
 {
     return rtt_ms < 0 && !(ls->rb && ls->remote_next != 0);

@@ -19,6 +19,9 @@ All notable changes to this project are documented here. The format follows
   whose first round trip is late starts when the peer's first inputs arrive, so the peer does not stall a second at the
   start. Tested directly, relayed and through `open-net netem` (`TestCClientRollback`), and over a simulated network
   (`TestCClientRollbackCore`).
+- The [pair kit](docs/pair-kit.md#what-goes-on-the-wire) pings again 100, 300 and 700 ms after READY until a round trip is
+  measured, so a lost first ping or answer delays `psnr_pair_rtt_ms`, and a delay-mode lockstep start with an automatic
+  delay, by about a tenth of a second instead of a second. No wire format change.
 - `OpenNetLockstep` brings lockstep and rollback to [Godot](docs/godot.md#lockstep-and-rollback-opennetlockstep), with
   GDScript Callables for the snapshots.
 - `OpenNetRoom` emits `member_path_changed(id, name, link)` when the room kit moves a link between direct and the relay.

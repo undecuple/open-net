@@ -11,8 +11,10 @@ import (
 	"time"
 )
 
-// TestCClientPairCore runs client/test_pair_core.c: the pair kit's elapsed-time helper with no network. A time stamped
-// after the caller read the clock counts as no time passed, never as a wrapped huge value.
+// TestCClientPairCore runs client/test_pair_core.c: the pair kit's timing helpers with no network. A time stamped after the
+// caller read the clock counts as no time passed, never as a wrapped huge value. On a simulated clock, the pings after READY
+// follow their schedule: one at READY, early ones 100, 300 and 700 ms after it until a round trip is measured, then one a
+// second; a lost first ping or answer is measured from an early ping, and a pong counts only for one of the last four pings.
 func TestCClientPairCore(t *testing.T) {
 	cc := nativeCC(t, "client/test_pair_core.c")
 	exe := filepath.Join(t.TempDir(), "test_pair_core")

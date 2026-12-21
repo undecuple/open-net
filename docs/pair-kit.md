@@ -124,8 +124,8 @@ it. In fallback mode with a relay it can change at any time while READY:
 - On direct, it moves to the relay after 3.5 s without a round trip on the direct path, that is, without a pong over direct to
   one of its own pings sent direct (three ping intervals and half a second for the round trip). Datagrams from the peer that
   arrive directly are not enough: they prove only one direction.
-- On the relay, it sends a hello and a ping directly once a second. The first pong that comes back directly moves it to
-  direct. A direct path that works one way only is never used.
+- On the relay, it sends a hello and a ping directly with each of its pings (once a second, more often just after READY:
+  see [What goes on the wire](#what-goes-on-the-wire)). The first pong that comes back directly moves it to direct. A direct path that works one way only is never used.
 
 Each side decides for itself and accepts datagrams on both paths at all times, so the two sides may change a moment apart
 without losing any. A lockstep game waits for the change and then plays on. `psnr_pair_recv` and `psnr_pair_send` do this
@@ -169,7 +169,12 @@ A game datagram costs 1 byte directly and 18 relayed (the tag and the relay's 17
 `PSNR_PAIR_MAX_PAYLOAD`, 65489 bytes, though anything over about 1200 bytes is fragmented by IP. The kit accepts a datagram only
 from the other player's endpoint (the first hello must come from the IP address the server gave; its port is then learned and
 fixed) or from the server, unwrapped with `psnr_relay_unwrap_from` and from the other player's user id. `psnr_pair_rtt_ms` is the round trip of
-the kit's own ping, one a second, measured on the pair channel: the path between the two players, not to the server.
+the kit's own ping, measured on the pair channel: the path between the two players, not to the server. The kit pings at READY
+and, until one is answered, again 100, 300 and 700 ms after READY, then once a second; a pong to any of its last four pings
+counts. A lost first ping or answer therefore delays the first measurement by a tenth of a second or so, not a second. The
+early pings are ordinary 5-byte pings: the wire format is the same, and a peer with an older kit answers them.
+`TestCClientPairCore` checks the schedule on a simulated clock, and `TestCClientPairPaths` with each side's first ping, then
+its first pong, dropped.
 
 ## Limits
 
