@@ -48,7 +48,7 @@ covers what. Start there; search by symbol name, since line numbers drift. Quick
 | Profiles, trophies, friends | `app/framework/`; the game side is `client/psnr_app.c` |
 | Website | `tools/site.py` (+ `tools/site_action.py`, and `tools/docs_index.py` for the docs search), `site/*.js`, `site/style.css` |
 | README art | `tools/art/make_art.py` (banner, social preview), `tools/art/capture*.sh` (screenshots, transcripts) |
-| Release | `scripts/bump-version.sh`, `scripts/release-build.sh`, `.github/workflows/release.yml`; `docs/releasing.md` |
+| Release | `scripts/bump-version.sh`, `scripts/release-build.sh`, `.github/workflows/release.yml`, `.github/workflows/nightly-build.yml`, `.github/workflows/godot-addon.yml`; `docs/releasing.md` |
 
 Conventions that help a search:
 

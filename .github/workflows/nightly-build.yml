@@ -1,0 +1,182 @@
+# The public nightly build: once a day, the head of `nightly` is built with the release jobs (release.yml, called with
+# channel: nightly) and the Godot add-on (godot-addon.yml), and published as one pre-release with the tag `nightly-build`,
+# which replaces the previous one. It is not a release: it is development code, built without review between releases.
+# When it publishes: on the daily schedule, or by hand with `publish` ticked; never from a pull request. A day on which
+# nightly has not moved since the published build builds nothing. It publishes only while the newest vX.Y.Z release is
+# v0.18.0 or later, whose install scripts skip this tag (install scripts from v0.17.0 and earlier pick the newest release of
+# any tag). A run that may not publish builds and keeps the files as run artifacts: a dry run.
+# The schedule runs from the default branch's copy of this file, so it starts once this file is on `main`.
+# Files: the three server archives and the three desktop app archives (named open-net-nightly-..., version
+# X.Y.Z+nightly.YYYYMMDD.SHA, from VERSION and the commit), open-net-godot-addon-nightly.zip (Linux x86_64 and arm64,
+# Windows x86_64; no macOS) and SHA256SUMS. No AppImage and no install scripts. Every file has a build provenance
+# attestation (release.yml's `attest` for the archives, `attest-addon` here for the zip).
+# Permissions: read at the top; id-token and attestations only for the attesting jobs, contents: write only on `publish`.
+# A release made with this workflow's token starts no other workflow, and release-notify.yml and release-check.yml skip the
+# tag anyway.
+name: nightly-build
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish the nightly-build release (unticked: a dry run that keeps the files as run artifacts)"
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: nightly-build
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+    outputs:
+      build: ${{ steps.gate.outputs.build }}
+      publish: ${{ steps.gate.outputs.publish }}
+      sha: ${{ steps.gate.outputs.sha }}
+      version: ${{ steps.gate.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          ref: nightly
+      - name: What to build, and whether to publish
+        id: gate
+        env:
+          EVENT: ${{ github.event_name }}
+          PUBLISH_INPUT: ${{ inputs.publish }}
+        run: |
+          set -euo pipefail
+          sha="$(git rev-parse HEAD)"
+          day="$(TZ=UTC git log -1 --format=%cd --date=format-local:%Y%m%d)"
+          version="$(tr -d '\r\n' < VERSION)+nightly.$day.$(git rev-parse --short=12 HEAD)"
+          published="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/nightly-build" --jq .object.sha 2>/dev/null || true)"
+          build=true
+          if [ "$EVENT" = schedule ] && [ "$published" = "$sha" ]; then
+            build=false
+            echo "::notice::nightly is still at the published nightly build ($sha); nothing to build"
+          fi
+          newest="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=20" \
+            --jq '[.[] | select(.draft | not) | .tag_name | select(test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))][0] // ""')"
+          publish=false
+          if [ "$EVENT" = schedule ] || [ "$PUBLISH_INPUT" = true ]; then
+            if [ -n "$newest" ] && [ "$(printf '%s\n' v0.18.0 "$newest" | sort -V | head -n 1)" = v0.18.0 ]; then
+              publish=true
+            else
+              echo "::notice::the newest release (${newest:-none}) is older than v0.18.0, whose install scripts skip nightly builds; a dry run"
+            fi
+          fi
+          echo "Build $version from $sha: build=$build publish=$publish"
+          {
+            echo "build=$build"
+            echo "publish=$publish"
+            echo "sha=$sha"
+            echo "version=$version"
+          } >> "$GITHUB_OUTPUT"
+
+  release:
+    needs: gate
+    if: needs.gate.outputs.build == 'true'
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/release.yml
+    with:
+      channel: nightly
+      version: ${{ needs.gate.outputs.version }}
+      ref: ${{ needs.gate.outputs.sha }}
+
+  addon:
+    needs: gate
+    if: needs.gate.outputs.build == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/godot-addon.yml
+    with:
+      ref: ${{ needs.gate.outputs.sha }}
+      label: nightly
+
+  # The add-on zip's provenance attestation, in a job of its own so no build step holds the OIDC token.
+  attest-addon:
+    needs: addon
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: godot-addon
+          path: addon
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8  # v4.2.2
+        with:
+          subject-path: addon/open-net-godot-addon-nightly.zip
+
+  publish:
+    needs: [gate, release, attest-addon]
+    if: needs.gate.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SHA: ${{ needs.gate.outputs.sha }}
+      VERSION: ${{ needs.gate.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: release-nightly
+          path: built
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: godot-addon
+          path: built
+      - name: Check the files and write SHA256SUMS
+        run: |
+          set -euo pipefail
+          (cd built && sha256sum -c SHA256SUMS)
+          files="open-net-nightly-windows-amd64.zip open-net-nightly-linux-amd64.tar.gz open-net-nightly-linux-arm64.tar.gz
+            open-net-app-nightly-windows-amd64.zip open-net-app-nightly-linux-amd64.tar.gz open-net-app-nightly-linux-arm64.tar.gz
+            open-net-godot-addon-nightly.zip"
+          mkdir dist
+          for f in $files; do
+            [ -s "built/$f" ] || { echo "::error::$f is missing"; exit 1; }
+            cp "built/$f" dist/
+          done
+          # The install scripts install releases, not this build, so they are left out.
+          # shellcheck disable=SC2086 # files is a list
+          (cd dist && sha256sum $files > SHA256SUMS && sha256sum -c SHA256SUMS)
+      - name: Notes
+        run: |
+          {
+            echo "**Not a release.** A build of the \`nightly\` branch at $SHA, version \`$VERSION\`: development code, built"
+            echo "automatically and replaced by the next nightly build. Use a [release](https://github.com/$GITHUB_REPOSITORY/releases) for anything that matters."
+            echo "The install scripts never pick this build."
+            echo
+            echo "- \`open-net-nightly-*\`: the server, as in a release's server archives."
+            echo "- \`open-net-app-nightly-*\`: the desktop app with its host and window, as in a release's app archives."
+            echo "- \`open-net-godot-addon-nightly.zip\`: the Godot add-on (\`addons/open_net\`) for Linux x86_64 and arm64 and Windows x86_64; no macOS."
+            echo
+            echo "Check a download with \`sha256sum -c SHA256SUMS --ignore-missing\` and \`gh attestation verify FILE --repo $GITHUB_REPOSITORY\`."
+            echo
+            echo '```'
+            cat dist/SHA256SUMS
+            echo '```'
+          } > notes.md
+      - name: Replace the nightly-build release
+        run: |
+          set -euo pipefail
+          if gh release view nightly-build --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release delete nightly-build --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag
+          fi
+          gh release create nightly-build --repo "$GITHUB_REPOSITORY" --target "$SHA" --prerelease --latest=false \
+            --title "Nightly build $VERSION" --notes-file notes.md dist/*

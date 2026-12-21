@@ -1,5 +1,6 @@
 """Check the repository's block-style event filters without a YAML dependency."""
 from pathlib import Path
+import json
 import os
 import re
 import shutil
@@ -58,7 +59,7 @@ class ReviewWorkflows(unittest.TestCase):
         self.assertIn("bash .github/actions/server/test.sh", workflow("ci"))
 
     def test_review_does_not_publish(self):
-        for name in ("pages", "release", "release-check", "container", "release-notify"):
+        for name in ("pages", "release", "release-check", "container", "release-notify", "nightly-build"):
             with self.subTest(name=name):
                 self.assertNotRegex(workflow(name), r"(?m)^  pull_request(_target)?:")
 
@@ -141,3 +142,78 @@ class ReviewWorkflows(unittest.TestCase):
                     out = subprocess.run(["bash", "-c", script], cwd=d, env=env, capture_output=True, text=True)
                     self.assertEqual(out.returncode, 0, out.stderr)
                     self.assertEqual("curl" in calls.read_text(encoding="utf-8"), posts)
+
+    def test_nightly_build_publishes_only_from_its_publish_job(self):
+        text = workflow("nightly-build")
+        jobs = re.split(r"(?m)^  (?=[a-z-]+:\n)", text.split("\njobs:\n", 1)[1])
+        writers = [j.split(":", 1)[0] for j in jobs if "contents: write" in j]
+        self.assertEqual(writers, ["publish"])
+        self.assertIn("  publish:\n    needs: [gate, release, attest-addon]\n    if: needs.gate.outputs.publish == 'true'\n", text)
+        self.assertEqual(re.findall(r"gh release (?:create|delete) [^ ]+", text),
+                         ["gh release delete nightly-build", "gh release create nightly-build"])
+        self.assertIn("--prerelease --latest=false", text)
+        # The add-on build never writes.
+        self.assertNotRegex(workflow("godot-addon"), r": write\b")
+
+    def test_release_workflow_builds_the_nightly_without_a_draft(self):
+        text = workflow("release")
+        self.assertIsNotNone(event("release", "workflow_call"))
+        self.assertIn("  draft:\n    if: github.event_name == 'push' && github.ref_type == 'tag'\n", text)
+        self.assertIn("if: env.TAG != 'nightly'", text)
+
+    @unittest.skipUnless(shutil.which("bash") and shutil.which("git"), "needs bash and git")
+    def test_nightly_build_gate(self):
+        # The real gate step in a scratch repository with a fake gh that answers the two API reads.
+        script = run_block("nightly-build", "What to build, and whether to publish")
+        with tempfile.TemporaryDirectory() as d:
+            repo = Path(d, "repo"); repo.mkdir()
+            Path(repo, "VERSION").write_text("0.18.0\n", encoding="utf-8")
+            git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false"]
+            subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+            subprocess.run(git + ["add", "VERSION"], cwd=repo, check=True)
+            env0 = dict(os.environ, GIT_COMMITTER_DATE="2026-12-21T05:00:00Z", GIT_AUTHOR_DATE="2026-12-21T05:00:00Z")
+            subprocess.run(git + ["commit", "-q", "-m", "v"], cwd=repo, check=True, env=env0)
+            sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo, check=True, capture_output=True, text=True).stdout.strip()
+            fake = Path(d, "bin"); fake.mkdir()
+            (fake / "gh").write_text(
+                "#!/bin/sh\ncase \"$2\" in\n  */git/ref/tags/nightly-build) [ -n \"$PUBLISHED\" ] || exit 1; echo \"$PUBLISHED\" ;;\n"
+                "  */releases*) echo \"$NEWEST\" ;;\nesac\n", encoding="utf-8")
+            (fake / "gh").chmod(0o755)
+            cases = [
+                # event, publish input, published sha, newest release -> build, publish
+                ("schedule", "", "", "v0.18.0", "true", "true"),
+                ("schedule", "", sha, "v0.18.0", "false", "true"),
+                ("schedule", "", "0" * 40, "v0.18.1", "true", "true"),
+                ("schedule", "", "", "v0.17.0", "true", "false"),
+                ("schedule", "", "", "v0.9.0", "true", "false"),
+                ("schedule", "", "", "", "true", "false"),
+                ("schedule", "", "", "v1.0.0", "true", "true"),
+                ("workflow_dispatch", "false", sha, "v0.18.0", "true", "false"),
+                ("workflow_dispatch", "true", "", "v0.18.0", "true", "true"),
+                ("workflow_dispatch", "true", "", "v0.17.0", "true", "false"),
+            ]
+            for event_name, publish_input, published, newest, build, publish in cases:
+                with self.subTest(event=event_name, input=publish_input, published=bool(published), newest=newest):
+                    out_file = Path(d, "out"); out_file.write_text("", encoding="utf-8")
+                    env = dict(os.environ, PATH=f"{fake}{os.pathsep}{os.environ.get('PATH', '')}", EVENT=event_name,
+                               PUBLISH_INPUT=publish_input, PUBLISHED=published, NEWEST=newest,
+                               GITHUB_OUTPUT=str(out_file), GITHUB_REPOSITORY="o/r")
+                    run = subprocess.run(["bash", "-c", script], cwd=repo, env=env, capture_output=True, text=True)
+                    self.assertEqual(run.returncode, 0, run.stderr)
+                    got = dict(line.split("=", 1) for line in out_file.read_text(encoding="utf-8").splitlines())
+                    self.assertEqual((got["build"], got["publish"]), (build, publish))
+                    self.assertEqual(got["sha"], sha)
+                    self.assertEqual(got["version"], "0.18.0+nightly.20261221." + sha[:12])
+
+    @unittest.skipUnless(shutil.which("jq"), "needs jq")
+    def test_nightly_build_gate_reads_the_newest_vxyz_release(self):
+        # The gate's filter over GitHub's release list (newest first): drafts and other tags are skipped.
+        jq_filter = re.search(r"--jq '(\[\.\[\] \| select\(\.draft[^']*)'", workflow("nightly-build"))[1]
+        releases = [{"tag_name": "v0.19.0", "draft": True}, {"tag_name": "nightly-build", "draft": False},
+                    {"tag_name": "v0.18.1-rc1", "draft": False}, {"tag_name": "v0.18.0", "draft": False},
+                    {"tag_name": "v0.17.0", "draft": False}]
+        for given, want in [(releases, "v0.18.0"), (releases[:3], ""), ([], "")]:
+            with self.subTest(want=want):
+                out = subprocess.run(["jq", "-r", jq_filter], input=json.dumps(given), capture_output=True, text=True)
+                self.assertEqual(out.returncode, 0, out.stderr)
+                self.assertEqual(out.stdout.strip(), want)

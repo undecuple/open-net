@@ -191,6 +191,8 @@ sits behind one mutex (`Server.mu`, `server/server.go:90`); the score store has 
 | Review workflow checks | `tools/test_review_workflows.py` checks PR targets and deployment boundaries |
 | Release draft | `.github/workflows/release.yml` (tag push; creates a draft pre-release, never publishes; a manual run is a build-only dry run) |
 | After publish | `.github/workflows/release-check.yml`, `release-notify.yml`, `container.yml` |
+| Nightly build | `.github/workflows/nightly-build.yml` (daily from `main`'s copy; builds `nightly` with `release.yml` called as `channel: nightly` and `godot-addon.yml`, then replaces the `nightly-build` pre-release; a manual run without `publish` is a dry run) ([releasing.md](releasing.md#nightly-builds)) |
+| Godot add-on build | `.github/workflows/godot-addon.yml`: Linux x86_64 and arm64, Windows x86_64 (MinGW-w64), debug and release, packaged as one zip; also runs on pull requests that change `client/godot/` or the C client |
 | Pages | `.github/workflows/pages.yml`: a build job that uploads `site/` and a separate deploy job (only when the repository variable `PAGES_ENABLED` is `true`) |
 | Container | `docker/Dockerfile` (two-stage, non-root uid 10001); compose variants in `docker/` |
 | Examples | `deploy/` (env file, systemd unit, proxy configs, fail2ban); nothing there runs by itself |

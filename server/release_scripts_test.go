@@ -953,7 +953,107 @@ func TestManualReleaseStaysDry(t *testing.T) {
 	if !strings.Contains(spec, "  draft:\n    if: "+guard+"\n") {
 		t.Error("release draft must require a tag push")
 	}
-	if strings.Count(spec, "TAG: ${{ "+guard+" && github.ref_name || 'v0.0.0' }}") != 2 {
+	// A call from nightly-build.yml (channel: nightly) builds the tag nightly; otherwise a dispatch stays v0.0.0.
+	if strings.Count(spec, "TAG: ${{ inputs.channel == 'nightly' && 'nightly' || "+guard+" && github.ref_name || 'v0.0.0' }}") != 2 {
 		t.Error("build and attest must agree on the dry-run tag for a dispatch")
+	}
+}
+
+// The nightly build: `release-build.sh nightly` needs --version X.Y.Z+nightly.YYYYMMDD.SHA and refuses --appimage-tools,
+// and --version is refused for a vX.Y.Z build, each before anything is built. With a good version the archives are named
+// open-net-nightly-... and open-net-app-nightly-..., there is no AppImage, and both programs are built with that version.
+func TestReleaseBuildNightly(t *testing.T) {
+	needShell(t, "bash", "zip", "unzip", "tar", "sha256sum")
+	root := newTree(t, nil)
+	golicence := filepath.Join(t.TempDir(), "THIRD-PARTY-GO.txt")
+	if err := os.WriteFile(golicence, []byte("go licence texts\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	tools := t.TempDir()
+	const good = "0.18.0+nightly.20261221.abc1234def"
+	for _, c := range []struct {
+		tag  string
+		args []string
+		want string
+	}{
+		{"nightly", nil, "nightly needs --version"},
+		{"nightly", []string{"--version", "0.18.0"}, "nightly needs --version"},
+		{"nightly", []string{"--version", "0.18.0-nightly.20261221.abc1234"}, "nightly needs --version"},
+		{"nightly", []string{"--version", "0.18.0+nightly.2026122.abc1234"}, "nightly needs --version"},
+		{"nightly", []string{"--version", "0.18.0+nightly.20261221.ABC1234"}, "nightly needs --version"},
+		{"nightly", []string{"--version", "0.18.0+nightly.20261221.abc12"}, "nightly needs --version"},
+		{"nightly", []string{"--version", good + "\n"}, "nightly needs --version"},
+		{"nightly", []string{"--version", good, "--appimage-tools", tools}, "the nightly build has no AppImage"},
+		{"v0.3.1", []string{"--version", good}, "--version is only for the nightly build"},
+		{"nightly-build", nil, "is not vMAJOR.MINOR.PATCH"},
+	} {
+		args := append([]string{"scripts/release-build.sh", c.tag}, c.args...)
+		_, errout, err := run(t, root, "bash", append(args, "--go-licence-file", golicence)...)
+		if err == nil || !strings.Contains(errout, c.want) {
+			t.Fatalf("%s %q: want %q, got %v %q", c.tag, c.args, c.want, err, errout)
+		}
+		if _, e := os.Stat(filepath.Join(root, "dist")); e == nil {
+			t.Fatalf("%s %q: dist/ was made before the arguments were checked", c.tag, c.args)
+		}
+	}
+
+	// Success: stand-ins for go and the two check scripts; the fake go writes its arguments as the program.
+	for rel, body := range map[string]string{
+		"scripts/check-deploy.sh":  "#!/bin/sh\nexit 0\n",
+		"scripts/check-release.sh": "#!/bin/sh\nexit 0\n",
+		"LICENSE":                  "licence\n",
+		"LICENSE-MIT":              "mit licence\n",
+		"NOTICE.md":                "notice\n",
+		"deploy/example.txt":       "x\n",
+		"app/README.md":            "app\n",
+	} {
+		p := filepath.Join(root, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	bin := t.TempDir()
+	fakeGo := "#!/bin/sh\nout=''\nall=\"$*\"\nwhile [ \"$#\" -gt 0 ]; do\n  if [ \"$1\" = -o ]; then out=\"$2\"; fi\n  shift\ndone\nprintf '%s\\n' \"$all\" > \"$out\"\n"
+	if err := os.WriteFile(filepath.Join(bin, "go"), []byte(fakeGo), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command("bash", "scripts/release-build.sh", "nightly", "--version", good, "--go-licence-file", golicence)
+	cmd.Dir = root
+	cmd.Env = append(append([]string{}, gitEnv...), "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("release-build nightly: %v\n%s", err, out)
+	}
+	dist := filepath.Join(root, "dist")
+	entries, err := os.ReadDir(dist)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, e := range entries {
+		got = append(got, e.Name())
+	}
+	want := []string{"SHA256SUMS", "install.ps1", "install.sh",
+		"open-net-app-nightly-linux-amd64.tar.gz", "open-net-app-nightly-linux-arm64.tar.gz", "open-net-app-nightly-windows-amd64.zip",
+		"open-net-nightly-linux-amd64.tar.gz", "open-net-nightly-linux-arm64.tar.gz", "open-net-nightly-windows-amd64.zip"}
+	if strings.Join(got, " ") != strings.Join(want, " ") {
+		t.Fatalf("dist/ holds %q, want %q", got, want)
+	}
+	for _, c := range []struct{ archive, member string }{
+		{"open-net-nightly-linux-amd64.tar.gz", "open-net-nightly-linux-amd64/open-net"},
+		{"open-net-app-nightly-linux-arm64.tar.gz", "open-net-app-nightly-linux-arm64/open-net-app"},
+		{"open-net-nightly-windows-amd64.zip", "open-net-nightly-windows-amd64/open-net.exe"},
+	} {
+		var out string
+		if strings.HasSuffix(c.archive, ".zip") {
+			out, _, err = run(t, dist, "unzip", "-p", c.archive, c.member)
+		} else {
+			out, _, err = run(t, dist, "tar", "-xzOf", c.archive, c.member)
+		}
+		if err != nil || !strings.Contains(out, "-X main.version="+good+" ") && !strings.Contains(out, "-X main.version="+good+"\n") {
+			t.Fatalf("%s: want a build with main.version=%s, got %v %q", c.member, good, err, out)
+		}
 	}
 }

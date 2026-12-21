@@ -14,6 +14,7 @@ checked on the way. Pre-releases come often and on no schedule, whenever there i
 - [Versions and tags](#versions-and-tags)
 - [Cut a pre-release](#cut-a-pre-release)
 - [Rehearse a release](#rehearse-a-release)
+- [Nightly builds](#nightly-builds)
 - [The AppImage](#the-appimage)
 - [The container image](#the-container-image)
 - [Checked automatically](#checked-automatically)
@@ -173,6 +174,26 @@ The default run produces six archives, two installers and `SHA256SUMS`. On x86_6
 run `export WITH_APPIMAGE=1` before the block to fetch the pinned tools and include the tenth file.
 That also runs the AppImage smoke test and the ten-asset check. These local app archives omit the
 native window. For the complete window builds, licence files and attestations use the manual workflow.
+
+## Nightly builds
+
+`.github/workflows/nightly-build.yml` publishes a build of the `nightly` branch as one pre-release with the tag
+`nightly-build`, replacing the previous one. It is not a release: it is development code, built without review between
+releases.
+
+- **When.** Every day at 06:17 UTC, if `nightly` has moved since the published build. The schedule runs from `main`'s copy of
+  the workflow, so it starts once a release carries the file. It publishes only while the newest vX.Y.Z release is
+  v0.18.0 or later: from that release on, the install scripts skip the `nightly-build` tag. Scripts from v0.17.0 and earlier
+  take the newest release of any tag and stop on it, so pin a version with those.
+- **What.** The release workflow, called with `channel: nightly`, builds the three server and three desktop app archives
+  under the tag name `nightly` (`open-net-nightly-linux-amd64.tar.gz` and so on). The programs report the version
+  `X.Y.Z+nightly.YYYYMMDD.SHA`: `VERSION`, the commit's date (UTC) and 12 digits of its hash. `godot-addon.yml` builds
+  `open-net-godot-addon-nightly.zip`. There's no AppImage and no install script; `SHA256SUMS` lists the seven files.
+  Each file gets a build provenance attestation.
+- **Rehearse.** Run nightly-build by hand (Actions, nightly-build, Run workflow) with `publish` unticked: it builds
+  everything and keeps the files as run artifacts. Ticked, it publishes like the schedule, under the same v0.18.0 rule.
+- **Never.** It doesn't run on pull requests. The release it makes starts no other workflow (it uses the workflow's own
+  token), and `release-notify.yml` and `release-check.yml` skip the tag anyway.
 
 ## The AppImage
 
