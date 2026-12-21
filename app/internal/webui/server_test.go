@@ -106,6 +106,10 @@ func callUIHeaders(t *testing.T, f fixture, token, path string, body any, want i
 	if res.StatusCode != want {
 		t.Fatalf("%s status%d expected%d body%s", path, res.StatusCode, want, b)
 	}
+	// RFC 9110 section 15.5.2: a 401 carries a challenge. The UI's token is sent as a bearer token.
+	if got := res.Header.Get("WWW-Authenticate"); res.StatusCode == http.StatusUnauthorized && got != "Bearer" {
+		t.Fatalf("%s: 401 with WWW-Authenticate %q, want Bearer", path, got)
+	}
 	return b
 }
 func saveRole(t *testing.T, f fixture, mode string, extra map[string]any) {

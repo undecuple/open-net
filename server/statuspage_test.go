@@ -277,6 +277,10 @@ func TestStatusPageOn(t *testing.T) {
 				if resp.StatusCode != http.StatusUnauthorized {
 					t.Errorf("no token: %s, want 401", resp.Status)
 				}
+				// RFC 9110 section 15.5.2: a 401 carries a challenge, as the admin API's do.
+				if got := resp.Header.Get("WWW-Authenticate"); got != "Bearer" {
+					t.Errorf("no token: WWW-Authenticate %q, want Bearer", got)
+				}
 				url += "?token=" + c.token
 			}
 			resp, err := cl.Get(url)

@@ -132,6 +132,8 @@ All notable changes to this project are documented here. The format follows
   picks a free port) it logs that port, not port 0; a taken port still stops the server at start-up. The server's tests
   start the page on port 0 and read the port from that line, instead of probing for a free port that another process
   could take before the server bound it.
+- Server and app: a 401 from the status page and from the desktop app's local web UI now carries `WWW-Authenticate:
+  Bearer`, as the admin API's already did (RFC 9110 section 15.5.2). The two rows in docs/standards.md now read "meets".
 - Client (C): `psnr_room_max_members(r)` gives the room kit's room size as the server made it, from ROOM_JOINED, on every
   member. A server lowers a host's larger `max_members` to its `-max-room-members`, so a game shows and plans for this
   value. Godot: `OpenNetRoom.get_max_members()`. Tests: a host asking for 16 on a server capped at 6, and CREATE_ROOM

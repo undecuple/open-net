@@ -500,6 +500,8 @@ func (s *Server) HTTP() http.Handler {
 		if !s.authorized(r) {
 			// the path only: the token may be in the query string
 			s.log.Warn("status page refused", "addr", s.clientAddr(r), "path", r.URL.Path, "reason", "token missing or wrong")
+			// RFC 9110 section 15.5.2: a 401 carries a challenge. The token may also come as ?token=.
+			w.Header().Set("WWW-Authenticate", "Bearer")
 			http.Error(w, "token required", http.StatusUnauthorized)
 			return
 		}
