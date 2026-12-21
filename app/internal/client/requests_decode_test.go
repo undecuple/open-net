@@ -1,8 +1,12 @@
 package client
 
 import (
+	"context"
+	"errors"
+	"net"
 	"strings"
 	"testing"
+	"time"
 )
 
 // The decoders of the later replies against bytes a server should never send: a client reads what the network gives it.
@@ -16,7 +20,7 @@ func TestNormalizeRoomCode(t *testing.T) {
 			t.Errorf("%q: %q %v, want %q", in, got, ok, want)
 		}
 	}
-	for _, bad := range []string{"", "K7M2Q9X", "K7M2Q9XAB", "K7M2Q9XU", "K7M2Q9X!", "K7M2 9XA", "K7M2Q9X\x00", "ÄÄÄÄ", "ＫＫＫＫＫＫＫＫ"} {
+	for _, bad := range []string{"", "K7M2Q9X", "K7M2Q9XAB", "K7M2Q9XU", "K7M2Q9X!", "K7M2 9XA", "K7M2Q9X\x00", "ÄÄÄÄ", "ＫＫＫＫＫＫＫＫ", "AAAAAAı"} {
 		if got, ok := NormalizeRoomCode(bad); ok {
 			t.Errorf("%q accepted as %q", bad, got)
 		}
@@ -25,20 +29,104 @@ func TestNormalizeRoomCode(t *testing.T) {
 
 func TestDecodeRoomAccessRefusals(t *testing.T) {
 	code := []byte("K7M2Q9XA")
-	if a := decodeRoomAccess(&decoder{b: append([]byte{1}, code...)}); !a.InviteOnly || a.Code != "K7M2Q9XA" {
-		t.Errorf("invite-only: %+v", a)
+	private := &decoder{b: append([]byte{1}, code...)}
+	if a := decodeRoomAccess(private); private.err != nil || !a.InviteOnly || a.Code != "K7M2Q9XA" {
+		t.Errorf("invite-only: %+v, %v", a, private.err)
 	}
-	if a := decodeRoomAccess(&decoder{b: append([]byte{0}, make([]byte, 8)...)}); a.InviteOnly || a.Code != "" {
-		t.Errorf("public: %+v", a)
+	public := &decoder{b: make([]byte, 9)}
+	if a := decodeRoomAccess(public); public.err != nil || a.InviteOnly || a.Code != "" {
+		t.Errorf("public: %+v, %v", a, public.err)
 	}
 	for name, b := range map[string][]byte{
 		"mode 2": append([]byte{2}, code...), "short": {1, 'A'}, "empty": nil,
+		"public with code":          append([]byte{0}, code...),
+		"public with last byte set": []byte("\x00\x00\x00\x00\x00\x00\x00\x00A"),
+		"empty private code":        append([]byte{1}, make([]byte, 8)...),
+		"partial private code":      []byte("\x01ABC\x00EFGH"),
 	} {
 		d := &decoder{b: b}
 		decodeRoomAccess(d)
 		if d.err == nil {
 			t.Errorf("%s: accepted", name)
 		}
+	}
+}
+
+func TestRecordedRank(t *testing.T) {
+	nc, peer := net.Pipe()
+	c := newConn(nc)
+	defer c.Close()
+	defer peer.Close()
+	go func() {
+		for _, rank := range []uint32{0, 1} {
+			_, p, err := readFrame(peer)
+			if err != nil {
+				return
+			}
+			writeFrame(peer, typeScoreRecorded, (&wbuf{}).raw(p[:4]).u32(rank).b)
+		}
+	}()
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+	if rank, err := c.RecordScore(ctx, Score{}); err == nil {
+		t.Errorf("accepted recorded rank %d", rank)
+	}
+	if rank, err := c.RecordScore(ctx, Score{}); err != nil || rank != 1 {
+		t.Errorf("rank %d, %v, want 1", rank, err)
+	}
+}
+
+func TestRequestLimits(t *testing.T) {
+	if MaxScoreComment != 64 || MaxRankingRows != 100 || MaxMemberData != 4096 {
+		t.Fatal("client limits differ from the protocol")
+	}
+	// A request that gets as far as call sees ErrClosed.
+	c := &Conn{err: ErrClosed}
+	ctx := t.Context()
+	for _, extra := range []int{0, 1} {
+		_, comment := c.RecordScore(ctx, Score{Comment: make([]byte, 64+extra)})
+		_, rows := c.Ranking(ctx, 1, 1, uint16(100+extra))
+		member := c.SetMemberData(ctx, 1, make([]byte, 4096+extra))
+		for field, err := range map[string]error{"comment": comment, "rows": rows, "member": member} {
+			if err == nil || errors.Is(err, ErrClosed) != (extra == 0) {
+				t.Errorf("%s at limit + %d: %v", field, extra, err)
+			}
+		}
+	}
+}
+
+func TestFixedText(t *testing.T) {
+	const raw, want = "Zoë\x01\x1f\x7f", "Zoë???"
+	name := raw + "\x00junk"
+	m := decodeMember(&decoder{b: seedMember(1, name, 1, "\x01")})
+	if m.OnlineID != want || string(m.Data) != "\x01" {
+		t.Errorf("member %+v", m)
+	}
+	list := (&wbuf{}).u16(1).u16(1).u64(1).str(name, 16).u8(1).u8(2).u32(0).blob("").b
+	if got := decodeRoomList(&decoder{b: list}).Rooms[0].Owner; got != want {
+		t.Errorf("owner %q", got)
+	}
+	rows := (&wbuf{}).u32(0).u16(1).u32(0).str(name, 16).u64(0).blob("").u64(0).b
+	if got := decodeRanking(&decoder{b: rows}).Rows[0]; got.OnlineID != want || got.Rank != 0 {
+		t.Errorf("missing score %+v", got)
+	}
+	inv := (&wbuf{}).str(name, 16).u64(0).blob("").blob("").blob("").b
+	if p, err := decodePush(typeInvite, inv); err != nil || p.(*Invite).From != want {
+		t.Errorf("invite %+v, %v", p, err)
+	}
+	users := (&wbuf{}).str(name, 16).u8(0).u8(0).b
+	d := &decoder{b: users}
+	if got := decodeUsers(d, []string{raw}, false); d.err != nil || got[0].OnlineID != want {
+		t.Errorf("users %+v, %v", got, d.err)
+	}
+	d = &decoder{b: users}
+	decodeUsers(d, []string{want}, false)
+	if d.err == nil {
+		t.Error("accepted a different name with the same display text")
+	}
+	d = &decoder{b: []byte("\x01AB\x01\x1f\x7f\xffCD")}
+	if a := decodeRoomAccess(d); d.err != nil || a.Code != "AB????CD" {
+		t.Errorf("code %q, %v", a.Code, d.err)
 	}
 }
 

@@ -38,8 +38,9 @@ u8 type | u16 length | payload (length bytes)
 - **Pushes** (types `0xA0`–`0xAF`) are server-initiated events. They have no
   request id.
 - A request whose payload is under 4 bytes has no `req` to echo: the server drops it with no reply and leaves the connection open.
-- The Python client drops complete reply frames with fewer than four payload bytes and keeps waiting. A matching
-  reply with a truncated required field raises `ValueError`. A stream ending mid-frame is a connection error.
+- The Python and Go clients drop complete reply frames with fewer than four payload bytes and keep waiting. A
+  matching reply with a truncated required field fails the call (`ValueError` in Python). A stream ending mid-frame
+  is a connection error.
 
 Room replies and pushes for each control connection are queued in the order
 the server applies the corresponding room operations, including disconnects.
@@ -55,8 +56,8 @@ Field notation used below:
 - `[n]`: a fixed-width field, NUL-padded.
 - `member`: a room member entry.
 
-For fixed names, the Python client stops at the first NUL, keeps UTF-8 and replaces ASCII controls (0x01–0x1F and
-0x7F) with `?`. Use printable ASCII for names that must display the same in C. Raw pushes and blobs stay unchanged.
+For fixed names, the Python and Go clients stop at the first NUL, keep UTF-8 and replace ASCII controls (0x01–0x1F
+and 0x7F) with `?`. Use printable ASCII for names that must display the same in C. Raw pushes and blobs stay unchanged.
 
 `member` is 29 bytes followed by a `blob`:
 
@@ -99,8 +100,9 @@ are ignored. A HEARTBEAT without the field changes nothing: clients that do not 
 this field ignores the body of a HEARTBEAT, so a client that sends it works against older servers too. The C client times each request it
 sends until its reply is read (send to reply, so the server's own time is included), reports the smallest of the last eight from
 the last 60 seconds (0xFFFF when none is that recent) in the HEARTBEAT that `psnr_poll` sends, once a title opts in with `psnr_report_rtt(c, 1)`, which is recommended; the default is off. See `client/psnr.h`. The desktop app's
-Go client (`app/internal/client`) does the same: it times each call, and `Conn.ReportRTT(true)` makes `Heartbeat` carry the smallest of the
-last eight; the default is off.
+Go client (`app/internal/client`) times each call. With `Conn.ReportRTT(true)`, `Heartbeat` reports the smallest of the last
+eight samples at most 60 seconds old. Once all expire it sends 0xFFFF and `Conn.RTT()` returns `(0, false)`.
+Before the first sample or with reporting off (the default), the heartbeat omits the field.
 
 **HELLO fields:**
 - `comm_id` is the title's NP communication ID (`NPWR00001_00`), 1 to 12
@@ -380,9 +382,9 @@ These are modelled on sceNpMatching2 rooms.
   invite. JOIN_BY_CODE answers a wrong, expired or other-title code with error 2 and a malformed one with error 1; either counts as a
   miss on the connection and on its address (an IPv6 /64 counts as one address), and 5 misses on one connection or 20 on one address in 60
   seconds close the connection. The code is never logged or shown on the status page.
-  The Python client accepts only eight ASCII symbols before folding case. It refuses a ROOM_ACCESS whose code bytes
-  do not match the mode: eight NUL bytes for a public room, eight nonzero bytes for an invite-only one. It shows code
-  bytes outside 0x21–0x7E as `?`.
+  The Python and Go clients accept only eight ASCII symbols before folding case. They refuse a ROOM_ACCESS whose
+  code bytes do not match the mode: eight NUL bytes for a public room, eight nonzero bytes for an invite-only one.
+  They show code bytes outside 0x21–0x7E as `?`.
 - **JOIN_ROOM** on a room the caller is already in returns the room again
   instead of an error.
 - **Compatibility keys:** see [below](#compatibility-keys). A player that sent one finds and joins only rooms with the same
@@ -535,8 +537,9 @@ These are modelled on sceNpScore.
 - The first record sets the board direction. Higher wins for 0 or 2 and lower wins for 1 or 3.
   Later writes choose best or latest independently without changing direction. Other values act as 0.
   Servers without bit 13 also treat 2 and 3 as 0.
-  Python refuses a SCORE_RECORDED rank of 0, as the C decoder does.
-- **Local checks.** Python always checks member data and the number of names in a ranking lookup. Pass
+  Python and Go refuse a SCORE_RECORDED rank of 0, as the C decoder does.
+- **Local checks.** Go checks `MaxScoreComment` (64 bytes), `MaxRankingRows` (100), a positive start and
+  `MaxMemberData` (4096 bytes). Python always checks member data and the number of names in a ranking lookup. Pass
   `preflight=True` to `record_score` or `get_ranking` to check the comment length, or the start and count, before
   sending. By default the server still answers ERROR 1 for a 65-byte comment, a zero start or a count of 101.
 - **GET_RANKING `start`:** a 1-based rank; 0 is ERROR 1. A `start` past the end, or a `count` of 0, gets zero rows, not an error.

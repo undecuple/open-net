@@ -1,39 +1,85 @@
 package client
 
 import (
+	"encoding/binary"
 	"encoding/json"
 	"io"
+	"net"
 	"net/http"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
+func TestHeartbeatSampleAge(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		nc, peer := net.Pipe()
+		c := newConn(nc)
+		defer c.Close()
+		defer peer.Close()
+		check := func(want int) {
+			t.Helper()
+			done := make(chan error, 1)
+			go func() { done <- c.Heartbeat(t.Context()) }()
+			typ, p, err := readFrame(peer)
+			if err != nil || typ != typeHeartbeat || <-done != nil {
+				t.Fatalf("heartbeat: type %x, %v", typ, err)
+			}
+			if want < 0 && len(p) == 4 {
+				return
+			}
+			if len(p) != 6 || int(binary.BigEndian.Uint16(p[4:])) != want {
+				t.Errorf("heartbeat body %x, want %d", p[4:], want)
+			}
+		}
+		c.ReportRTT(true)
+		check(-1) // no reply timed yet
+		c.rtt.note(5 * time.Millisecond)
+		time.Sleep(30 * time.Second)
+		c.rtt.note(20 * time.Millisecond)
+		time.Sleep(30 * time.Second)
+		check(5) // exactly 60 seconds still counts
+		time.Sleep(time.Millisecond)
+		check(20)
+		time.Sleep(30 * time.Second)
+		check(0xFFFF)
+		if _, ok := c.RTT(); ok {
+			t.Error("expired RTT still current")
+		}
+		c.ReportRTT(false)
+		check(-1)
+		c.rtt.note(0)
+		c.ReportRTT(true)
+		check(0)
+	})
+}
+
 func TestRTTTrackerKeepsTheSmallestOfTheLastEight(t *testing.T) {
 	var r rttTracker
-	if _, ok := r.min(); ok {
+	if _, ok := r.report(); ok {
 		t.Fatal("a sample before any call")
 	}
 	r.note(40 * time.Millisecond)
 	r.note(15 * time.Millisecond)
 	r.note(90 * time.Millisecond)
-	if ms, ok := r.min(); !ok || ms != 15 {
+	if ms, ok := r.report(); !ok || ms != 15 {
 		t.Fatalf("min = %d %v, want 15", ms, ok)
 	}
 	// Too large and negative values are not samples.
 	r.note(maxRTT + time.Millisecond)
 	r.note(-time.Millisecond)
-	if ms, _ := r.min(); ms != 15 {
+	if ms, _ := r.report(); ms != 15 {
 		t.Fatalf("a rejected sample changed the minimum: %d", ms)
 	}
 	// The 15 ms sample leaves the window after eight newer ones.
 	for i := 0; i < rttSamples; i++ {
 		r.note(70 * time.Millisecond)
 	}
-	if ms, _ := r.min(); ms != 70 {
+	if ms, _ := r.report(); ms != 70 {
 		t.Fatalf("old sample still counted: %d", ms)
 	}
 	r.note(maxRTT)
-	if ms, _ := r.min(); ms != 70 {
+	if ms, _ := r.report(); ms != 70 {
 		t.Fatalf("min = %d", ms)
 	}
 }

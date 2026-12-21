@@ -21,7 +21,7 @@ func (c *Conn) Hello(ctx context.Context, h Hello) (HelloAck, error) {
 	return finish(op, d, decodeHelloAck(d))
 }
 
-// Caps sends GET_CAPS with the want bits (WantNotice, or 0 for none) and returns the server's capabilities. A server
+// Caps sends GET_CAPS with the want bits (WantNotice, WantInvite, both or 0) and returns the server's capabilities. A server
 // from before GET_CAPS answers ErrBadRequest; one from before the want field ignores it. A notice that is current when
 // the client asks arrives before the reply, so LastNotice already has it when Caps returns.
 func (c *Conn) Caps(ctx context.Context, want uint32) (Caps, error) {
@@ -62,11 +62,11 @@ func (c *Conn) Auth(ctx context.Context, pass []byte) (AuthReply, error) {
 }
 
 // Heartbeat sends HEARTBEAT, which keeps the connection alive and has no reply. After ReportRTT(true), and once a
-// call has been timed, it carries the round trip in milliseconds (rtt_ms); otherwise it has no body, as before.
+// call has been timed, it carries the round trip in milliseconds or 0xFFFF when all samples have expired.
 func (c *Conn) Heartbeat(ctx context.Context) error {
 	var body func(*encoder)
 	if c.reportRTT.Load() {
-		if ms, ok := c.rtt.min(); ok {
+		if ms, ok := c.rtt.report(); ok {
 			body = func(e *encoder) { e.u16(ms) }
 		}
 	}
@@ -183,24 +183,28 @@ func (c *Conn) SendInvite(ctx context.Context, inv OutInvite) error {
 }
 
 // RecordScore submits a score and returns the player's rank on the board
-// afterwards (their best stands if this one is worse).
+// afterwards. Check CapScoreLatest before using orders 2 or 3. Older servers treat both as order 0.
 func (c *Conn) RecordScore(ctx context.Context, s Score) (uint32, error) {
 	op := fmt.Sprintf("record score on board %d", s.Board)
-	if len(s.Comment) > maxComment {
-		return 0, fmt.Errorf("%s: comment of %d bytes is over %d", op, len(s.Comment), maxComment)
+	if len(s.Comment) > MaxScoreComment {
+		return 0, fmt.Errorf("%s: comment of %d bytes is over %d", op, len(s.Comment), MaxScoreComment)
 	}
 	d, err := c.call(ctx, op, typeRecordScore, typeScoreRecorded, s.encode)
 	if err != nil {
 		return 0, err
 	}
-	return finish(op, d, d.u32())
+	rank := d.u32()
+	if d.err == nil && rank == 0 {
+		d.err = fmt.Errorf("recorded rank is zero")
+	}
+	return finish(op, d, rank)
 }
 
 // Ranking reads count rows (at most 100) of a board from rank start (1-based).
 func (c *Conn) Ranking(ctx context.Context, board, start uint32, count uint16) (Ranking, error) {
 	op := fmt.Sprintf("get ranking of board %d", board)
-	if start == 0 || count > maxRows {
-		return Ranking{}, fmt.Errorf("%s: want start >= 1 and count <= %d", op, maxRows)
+	if start == 0 || count > MaxRankingRows {
+		return Ranking{}, fmt.Errorf("%s: want start >= 1 and count <= %d", op, MaxRankingRows)
 	}
 	d, err := c.call(ctx, op, typeGetRanking, typeRanking, func(e *encoder) {
 		e.u32(board)
@@ -216,8 +220,8 @@ func (c *Conn) Ranking(ctx context.Context, board, start uint32, count uint16) (
 // RankingByID reads one row per online ID (at most 100), in the order given.
 func (c *Conn) RankingByID(ctx context.Context, board uint32, ids []string) (Ranking, error) {
 	op := fmt.Sprintf("get ranking by id of board %d", board)
-	if len(ids) > maxRows {
-		return Ranking{}, fmt.Errorf("%s: %d ids, at most %d", op, len(ids), maxRows)
+	if len(ids) > MaxRankingRows {
+		return Ranking{}, fmt.Errorf("%s: %d ids, at most %d", op, len(ids), MaxRankingRows)
 	}
 	for _, id := range ids {
 		if len(id) > onlineIDLen {
@@ -347,7 +351,7 @@ func (c *Conn) GetRoomAccess(ctx context.Context, room uint64) (RoomAccess, erro
 func (c *Conn) JoinByCode(ctx context.Context, code string, memberData []byte) (Room, error) {
 	const op = "join by code"
 	norm, ok := NormalizeRoomCode(code)
-	if !ok {
+	if !ok || len(norm) != codeLen {
 		return Room{}, fmt.Errorf("%s: want a code of %d symbols from %s", op, codeLen, roomCodeAlphabet)
 	}
 	if err := blobsFit(memberData); err != nil {
