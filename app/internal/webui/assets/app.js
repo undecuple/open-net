@@ -262,7 +262,7 @@
     return [
       ['Players online', statusCount(s.clients)], ['Rooms on the public list', statusCount(s.rooms)], ['Rooms not on the list', statusCount(s.unlisted)],
       ['Running for (timed by this app)', statusUptime(s.uptime_seconds)],
-      ['Most rooms on the server', statusLimit(l.max_rooms)], ['Most rooms per player', statusLimit(l.max_player_rooms)], ['Most connections per address', statusLimit(l.max_conns_per_addr)],
+      ['Most rooms on the server', statusLimit(l.max_rooms)], ['Most rooms per player', statusLimit(l.max_player_rooms)], ['Most players per room', statusLimit(l.max_room_members)], ['Most connections per address', statusLimit(l.max_conns_per_addr)],
       ['Most requests per second', statusLimit(l.max_req_rate)], ['Most UDP packets per second', statusLimit(l.max_udp_rate)],
       ['Connections turned away (too many from one address)', statusCount(r.tcp_conns_per_addr)], ['Requests turned away (too fast)', statusCount(r.tcp_req_rate)], ['UDP packets dropped or turned away', statusCount(r.udp_dropped)]
     ];
@@ -271,7 +271,7 @@
   function statusSummary(status) {
     const l = (status && status.limits) || {}, num = v => Number.isInteger(v) && v >= 0, parts = [];
     const add = (v, one, many, any) => { if (num(v)) parts.push(v === 0 ? 'any number of ' + any : v + ' ' + (v === 1 ? one : many)); };
-    add(l.max_rooms, 'room in all', 'rooms in all', 'rooms in all'); add(l.max_player_rooms, 'room per player', 'rooms per player', 'rooms per player'); add(l.max_conns_per_addr, 'connection per address', 'connections per address', 'connections per address');
+    add(l.max_rooms, 'room in all', 'rooms in all', 'rooms in all'); add(l.max_player_rooms, 'room per player', 'rooms per player', 'rooms per player'); add(l.max_room_members, 'player per room', 'players per room', 'players per room'); add(l.max_conns_per_addr, 'connection per address', 'connections per address', 'connections per address');
     const out = [];
     if (parts.length) out.push('This server says it allows ' + (parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] : parts[0]) + '.');
     const up = statusUptime(status && status.uptime_seconds);

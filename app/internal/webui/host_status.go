@@ -15,6 +15,7 @@ type statsReader func(ctx context.Context, origin, tokenFile string) (*tui.HTTPS
 type HostLimits struct {
 	MaxRooms        *uint64 `json:"max_rooms"`
 	MaxPlayerRooms  *uint64 `json:"max_player_rooms"`
+	MaxRoomMembers  *uint64 `json:"max_room_members"`
 	MaxConnsPerAddr *uint64 `json:"max_conns_per_addr"`
 	MaxReqRate      *uint64 `json:"max_req_rate"`
 	MaxUDPRate      *uint64 `json:"max_udp_rate"`
@@ -68,7 +69,7 @@ func buildHostStatus(stats *tui.HTTPStats, err error, startedMS int64, now time.
 	clients, rooms, unlisted := stats.Clients, len(stats.Rooms), stats.Unlisted
 	out.Clients, out.Rooms, out.Unlisted = &clients, &rooms, &unlisted
 	l := stats.Server.Limits
-	if limits := (HostLimits{l.MaxRooms, l.MaxPlayerRooms, l.MaxConnsPerAddr, l.MaxReqRate, l.MaxUDPRate}); limits != (HostLimits{}) {
+	if limits := (HostLimits{l.MaxRooms, l.MaxPlayerRooms, l.MaxRoomMembers, l.MaxConnsPerAddr, l.MaxReqRate, l.MaxUDPRate}); limits != (HostLimits{}) {
 		out.Limits = &limits
 	}
 	t, u := stats.Server.TCP, stats.Server.UDP

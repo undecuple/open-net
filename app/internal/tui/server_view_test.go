@@ -13,7 +13,7 @@ import (
 const baseStats = `"uptime":"42s","clients":3,"connections_total":5,"unlisted_rooms":0,"rooms":[],"boards":[]`
 
 const fullStats = `{` + baseStats + `,"version":"v0.5.0","relay":true,"relay_bytes":1048576,
-"limits":{"max_rooms":0,"max_player_rooms":8,"max_conns_per_addr":4,"max_req_rate":0,"max_udp_rate":100},
+"limits":{"max_rooms":0,"max_player_rooms":8,"max_room_members":16,"max_conns_per_addr":4,"max_req_rate":0,"max_udp_rate":100},
 "tcp_refusals":{"conns_per_addr":2,"req_rate":3},
 "udp_drops":{"rate_limit":1,"source_capacity":2,"malformed":3,"unauthorized":4,"source_mismatch":5,"relay_disabled":6,"write_error":7,"discover_refused":8}}`
 
@@ -28,7 +28,7 @@ func TestDecodeServerStatsAllFields(t *testing.T) {
 	if s.Version == nil || *s.Version != "v0.5.0" || s.Relay == nil || !*s.Relay || s.RelayBytes == nil || *s.RelayBytes != 1048576 {
 		t.Fatalf("scalars: %+v", s)
 	}
-	if s.Limits.MaxRooms == nil || *s.Limits.MaxRooms != 0 || *s.Limits.MaxPlayerRooms != 8 || *s.Limits.MaxUDPRate != 100 {
+	if s.Limits.MaxRooms == nil || *s.Limits.MaxRooms != 0 || *s.Limits.MaxPlayerRooms != 8 || s.Limits.MaxRoomMembers == nil || *s.Limits.MaxRoomMembers != 16 || *s.Limits.MaxUDPRate != 100 {
 		t.Fatalf("limits: %+v", s.Limits)
 	}
 	if *s.TCP.ConnsPerAddr != 2 || *s.TCP.ReqRate != 3 || *s.UDP.RateLimit != 1 || *s.UDP.DiscoverRefused != 8 {
@@ -128,7 +128,7 @@ func serverModel(t *testing.T, token string, stats ...string) Model {
 func TestServerViewNewServer(t *testing.T) {
 	next := strings.Replace(fullStats, `"relay_bytes":1048576`, `"relay_bytes":1050624`, 1)
 	m := serverModel(t, "", fullStats, next)
-	mustShow(t, m, "[Server]", "Read-only", "v0.5.0", "42s", "Relay on", "Rooms none", "Player rooms 8", "TCP req/s none",
+	mustShow(t, m, "[Server]", "Read-only", "v0.5.0", "42s", "Relay on", "Rooms none", "Player rooms 8", "Room size 16", "TCP req/s none",
 		"per address 2", "request rate 3", "rate limit 1", "1.0 MiB", "Relay rate 1.0 KiB/s",
 		"payload carried by the relay", "not network bandwidth")
 	mustNotShow(t, m, "Server restarted")
@@ -137,7 +137,7 @@ func TestServerViewNewServer(t *testing.T) {
 func TestServerViewOldServer(t *testing.T) {
 	m := serverModel(t, "", `{`+baseStats+`}`)
 	mustShow(t, m, "older server", "Version not reported by this server", "Relay not reported by this server",
-		"Rooms not reported by this server", "TCP refused not reported by this server", "Relay bytes not reported by this server")
+		"Rooms not reported by this server", "Room size not reported by this server", "TCP refused not reported by this server", "Relay bytes not reported by this server")
 	mustNotShow(t, m, "Relay off", "Relay rate", "Rooms none", "UDP rate none", "Rooms 0")
 }
 
