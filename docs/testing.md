@@ -127,7 +127,8 @@ go test -run '^$' -fuzz '^FuzzDecodeReply$' -fuzztime 60s ./internal/client
 | `FuzzConnReplies` | arbitrary frames as the answer to one request on a pipe | the call ends, a well-formed CAPS reply is always taken, `Close` returns, the events channel closes |
 | `FuzzEncode` | arbitrary values for HELLO, CREATE_ROOM and RECORD_SCORE | a request that passes its own check fits a frame and reads back field by field; one within the limits is not refused |
 
-A reply may carry bytes after its last field; the Go decoders ignore them, as protocol.md allows for later versions
+A reply may carry bytes after its last field; the Go decoders ignore them (except in USERS, whose length must match the
+names asked), as protocol.md allows for later versions
 (the C client's decoders are stricter, see [Fuzzing the C client](#fuzzing-the-c-client)).
 
 **Calibration.** The targets were run against 20 planted faults in the decoders, encoders, frame reader, discovery
