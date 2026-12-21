@@ -12,6 +12,10 @@ nothing else. It is MIT, like the rest of `client/` ([LICENSE](../LICENSE)). The
 
 **API guide with GDScript examples: [docs/godot.md](../../docs/godot.md).**
 
+A game that presets the public server (`play.undecuple.com:36100`) with online play off until the player turns it
+on: see [Presetting the public server](../../docs/godot.md#presetting-the-public-server-online-off-until-the-player-turns-it-on).
+The extension opens nothing until the game calls a connect method, and it never reads `PSNR_*` environment variables.
+
 ## Layout
 
 | Path | What |

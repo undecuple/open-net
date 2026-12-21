@@ -13,6 +13,9 @@ All notable changes to this project are documented here. The format follows
 - A [Godot 4 extension](docs/godot.md) wraps the C client for GDScript: `OpenNetClient` for the lobby, `OpenNetRoom` for game traffic.
 - The optional [RmlUi room menu](client/overlay/README.md) ships as source with a controller-driven
   reference host. It uses a copy of the existing room roster.
+- The Godot extension supports a preset public server with online play off by default: `public_host()`, `DEFAULT_PORT`
+  and `parse_server()`, plus a [guide](docs/godot.md#presetting-the-public-server-online-off-until-the-player-turns-it-on).
+  A test shows that the classes open no socket before a connect.
 - The desktop window uses patched versions of `serde_json` (1.0.157) and `url` (2.5.9).
   CI now checks the window lockfile against RustSec and the registry for withdrawn versions. [Known warnings](KNOWN_ISSUES.md#dependency-advisories)
   remain visible.

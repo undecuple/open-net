@@ -204,6 +204,89 @@ yourself. It returns `{member, data}`, or `{}` when nothing is waiting. `close()
 The path is chosen when a link comes up. The kit has no switch from a direct link to the relay later in the session.
 A direct link that stops working is not moved to the relay, so do not plan on failover in the middle of a session.
 
+## Presetting the public server (online off until the player turns it on)
+
+A game can ship with the public open-net server, `play.undecuple.com` on port 36100, already filled in. The player
+sees the server in the game's options and can change it, and online play stays off until the player turns it on. The
+switch belongs to the game: the extension has no "enabled" setting. Instead, the extension opens nothing until the game
+calls one of its connect methods. The game makes no such call while online play is off.
+
+The extension gives the preset and a reader for what the player types:
+
+- `OpenNetClient.public_host()` returns `"play.undecuple.com"`. `OpenNetRoom.public_host()` returns the same.
+  It is a method because a GDExtension class constant can only be an integer.
+- `OpenNetClient.DEFAULT_PORT` and `OpenNetRoom.DEFAULT_PORT` are 36100, the C client's `PSNR_DEFAULT_PORT`.
+- `OpenNetClient.parse_server(text)` reads `host`, `host:port` or an IPv4 address with a port. It returns
+  `{ok, host, port, error}`. Without a port, `port` is `DEFAULT_PORT`. Spaces around the text are ignored, and a host
+  name comes back in lower case. On a refusal, `ok` is false and `error` says why in words an options screen can show:
+  no server given, a port outside 1 to 65535, or not a host name or IPv4 address. IPv6 addresses, bracketed or not,
+  are refused with their own message, because the C client connects over IPv4 only. The rules are those of
+  `PSNR_SERVER` (`psnr_server_parse` in [`psnr.h`](../client/psnr.h)).
+
+The game keeps the setting with its other options:
+
+```gdscript
+# online_settings.gd: saved with the game's options and shown in its options menu.
+class_name OnlineSettings
+extends Resource
+
+@export var online_enabled := false   # off until the player turns it on
+@export var server := "%s:%d" % [OpenNetClient.public_host(), OpenNetClient.DEFAULT_PORT]   # editable
+```
+
+The game creates nothing and calls nothing until the setting is on:
+
+```gdscript
+var client: OpenNetClient   # null while online play is off
+
+func apply_online(settings: OnlineSettings, pass_bytes: PackedByteArray) -> void:
+	if not settings.online_enabled:
+		if client:
+			client.disconnect_from_server()
+			client = null
+		return
+	var s := OpenNetClient.parse_server(settings.server)
+	if not s.ok:
+		show_online_error("Server: " + s.error)   # next to the server field in the options
+		return
+	var options := {"compat_key": "mygame-1.2-eu"}
+	if not pass_bytes.is_empty():
+		options["pass"] = pass_bytes
+	client = OpenNetClient.new()
+	client.connected.connect(_on_connected)
+	client.connect_failed.connect(func(_code, message): show_online_error(message))
+	client.connect_to_server(s.host, s.port, "DEVL00001_00", player_name, options)
+
+func _process(_delta: float) -> void:
+	if client:
+		client.poll()
+
+func _on_connected(info: Dictionary) -> void:
+	if not info.online_play_available:
+		show_online_error("Online play unavailable")   # the server needs a sign-in and there is no pass
+```
+
+The rules behind this pattern:
+
+- **What contacts the network.** Only five calls start network traffic: `OpenNetClient.connect_to_server`,
+  `OpenNetRoom.host_room` and `OpenNetRoom.join_room`, and, where the build has the lockstep class,
+  `OpenNetLockstep.host` and `OpenNetLockstep.join`. Every other method works on a connection that one of these
+  opened. Without such a connection, lobby requests return `E_NOT_CONNECTED` and `send` returns `E_NOT_IN_ROOM`, all
+  without a round trip. `poll()` on an object that was never started does nothing. `parse_server`, `public_host`,
+  `error_text`, `parse_room_text` and `link_name` only compute. `OpenNetClient.join_room` is a lobby request on an
+  open connection, so it is not one of the five.
+- **Loading and instancing open nothing.** Loading the extension registers the classes. Outside Windows it also
+  sets `SIGPIPE` to ignored if nothing handles it yet. `.new()` allocates the object and its buffers and nothing
+  else: no socket, no thread, no name lookup. The worker thread and the sockets come with the five calls. The `offline` test checks this
+  ([extension README](../client/godot/README.md#tests)).
+- **No environment variables.** The extension never reads `PSNR_*` (or `OPEN_NET_*`) environment variables. The C
+  client's `psnr_env_*` helpers and `psnr_room_config_from_env` are compiled in but never called, so a launcher's
+  `PSNR_SERVER` does not change the game's server. A game that wants to take the server from its launcher reads the
+  variable itself (`OS.get_environment("PSNR_SERVER")`) and passes the value through `parse_server`.
+- **Sign-in.** A server can require a sign-in ([Sign-in](#sign-in)). If the game has no pass for it, `connected`
+  fires with `online_play_available` false. The game then shows "Online play unavailable" and leaves the setting as
+  the player chose it. It does not retry in a loop or move to another server on its own.
+
 ## Limits
 
 - IPv4 only, like the C client.
