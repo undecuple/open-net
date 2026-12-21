@@ -17,7 +17,7 @@
 # for it. Check a download with `gh attestation verify FILE --repo undecuple/open-net` (docs/installing.md).
 # Not checked here: that the binaries run on Windows or arm64 (they are cross-built), signing (the exe and the AppImage
 # are unsigned).
-# Called by nightly-build.yml (workflow_call, channel: nightly): the same jobs build the named ref with the tag `nightly` and
+# Called by nightly-build.yml (workflow_call, channel: nightly): the same jobs build the caller's commit with the tag `nightly` and
 # the given version (X.Y.Z+nightly.YYYYMMDD.SHA), without the AppImage, and attest the files; the draft job never runs then
 # (it needs a tag push), and nightly-build.yml publishes.
 name: release
@@ -33,10 +33,6 @@ on:
         default: ''
       version:
         description: "The nightly build's version, X.Y.Z+nightly.YYYYMMDD.SHA"
-        type: string
-        default: ''
-      ref:
-        description: "The commit or branch to build (empty: the event's ref)"
         type: string
         default: ''
 permissions:
@@ -65,7 +61,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
-          ref: ${{ inputs.ref }}
       - name: Rust toolchain
         shell: bash
         run: |
@@ -106,7 +101,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
-          ref: ${{ inputs.ref }}
       - name: Rust toolchain
         shell: bash
         run: |
@@ -138,7 +132,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
-          ref: ${{ inputs.ref }}
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5  # v7.1.0
         with:
           go-version: '1.26'

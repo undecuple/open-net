@@ -155,6 +155,25 @@ class ReviewWorkflows(unittest.TestCase):
         # The add-on build never writes.
         self.assertNotRegex(workflow("godot-addon"), r": write\b")
 
+    def test_nightly_build_runs_nightly_code_only_on_nightly(self):
+        # The schedule runs on main; its one job asks for a run on nightly and runs nothing from the repository, so
+        # nightly's code never runs in main's context or cache scope. Nothing checks out a ref given as an input.
+        text = workflow("nightly-build")
+        jobs = dict((j.split(":", 1)[0], j) for j in re.split(r"(?m)^  (?=[a-z-]+:\n)", text.split("\njobs:\n", 1)[1]) if re.match(r"[a-z-]+:\n", j))
+        start = jobs["start"]
+        self.assertIn("    if: github.event_name == 'schedule'\n", start)
+        self.assertNotIn("uses:", start)
+        self.assertEqual(re.findall(r"(?m)^\s+run: (.*)$", start),
+                         ['gh workflow run nightly-build.yml --repo "$GITHUB_REPOSITORY" --ref nightly -f scheduled=true'])
+        self.assertEqual([n for n, j in jobs.items() if "actions: write" in j], ["start"])
+        self.assertIn("    if: github.event_name == 'workflow_dispatch'\n", jobs["gate"])
+        for name, job in jobs.items():
+            if name not in ("start", "gate"):
+                self.assertRegex(job, r"\n    needs: ", name)
+        for name in ("nightly-build", "release", "godot-addon"):
+            self.assertNotIn("inputs.ref", workflow(name), name)
+            self.assertNotRegex(workflow(name), r"(?m)^\s+ref: ", name)
+
     def test_release_workflow_builds_the_nightly_without_a_draft(self):
         text = workflow("release")
         self.assertIsNotNone(event("release", "workflow_call"))
@@ -180,25 +199,33 @@ class ReviewWorkflows(unittest.TestCase):
                 "  */releases*) echo \"$NEWEST\" ;;\nesac\n", encoding="utf-8")
             (fake / "gh").chmod(0o755)
             cases = [
-                # event, publish input, published sha, newest release -> build, publish
-                ("schedule", "", "", "v0.18.0", "true", "true"),
-                ("schedule", "", sha, "v0.18.0", "false", "true"),
-                ("schedule", "", "0" * 40, "v0.18.1", "true", "true"),
-                ("schedule", "", "", "v0.17.0", "true", "false"),
-                ("schedule", "", "", "v0.9.0", "true", "false"),
-                ("schedule", "", "", "", "true", "false"),
-                ("schedule", "", "", "v1.0.0", "true", "true"),
-                ("workflow_dispatch", "false", sha, "v0.18.0", "true", "false"),
-                ("workflow_dispatch", "true", "", "v0.18.0", "true", "true"),
-                ("workflow_dispatch", "true", "", "v0.17.0", "true", "false"),
+                # scheduled input, publish input, published sha, newest release -> build, publish
+                ("true", "false", "", "v0.18.0", "true", "true"),
+                ("true", "false", sha, "v0.18.0", "false", "true"),
+                ("true", "false", "0" * 40, "v0.18.1", "true", "true"),
+                ("true", "false", "", "v0.17.0", "true", "false"),
+                ("true", "false", "", "v0.9.0", "true", "false"),
+                ("true", "false", "", "", "true", "false"),
+                ("true", "false", "", "v1.0.0", "true", "true"),
+                ("false", "false", sha, "v0.18.0", "true", "false"),
+                ("false", "true", "", "v0.18.0", "true", "true"),
+                ("false", "true", "", "v0.17.0", "true", "false"),
             ]
-            for event_name, publish_input, published, newest, build, publish in cases:
-                with self.subTest(event=event_name, input=publish_input, published=bool(published), newest=newest):
-                    out_file = Path(d, "out"); out_file.write_text("", encoding="utf-8")
-                    env = dict(os.environ, PATH=f"{fake}{os.pathsep}{os.environ.get('PATH', '')}", EVENT=event_name,
-                               PUBLISH_INPUT=publish_input, PUBLISHED=published, NEWEST=newest,
-                               GITHUB_OUTPUT=str(out_file), GITHUB_REPOSITORY="o/r")
-                    run = subprocess.run(["bash", "-c", script], cwd=repo, env=env, capture_output=True, text=True)
+            def gate(scheduled, publish_input, published, newest, ref="refs/heads/nightly"):
+                out_file = Path(d, "out"); out_file.write_text("", encoding="utf-8")
+                env = dict(os.environ, PATH=f"{fake}{os.pathsep}{os.environ.get('PATH', '')}", SCHEDULED=scheduled,
+                           PUBLISH_INPUT=publish_input, PUBLISHED=published, NEWEST=newest, GITHUB_REF=ref,
+                           GITHUB_OUTPUT=str(out_file), GITHUB_REPOSITORY="o/r")
+                run = subprocess.run(["bash", "-c", script], cwd=repo, env=env, capture_output=True, text=True)
+                return run, out_file
+            for ref in ("refs/heads/main", "refs/heads/feature", "refs/tags/v0.18.0"):
+                with self.subTest(ref=ref):
+                    run, out_file = gate("true", "true", "", "v0.18.0", ref)
+                    self.assertNotEqual(run.returncode, 0)
+                    self.assertEqual(out_file.read_text(encoding="utf-8"), "")
+            for scheduled, publish_input, published, newest, build, publish in cases:
+                with self.subTest(scheduled=scheduled, input=publish_input, published=bool(published), newest=newest):
+                    run, out_file = gate(scheduled, publish_input, published, newest)
                     self.assertEqual(run.returncode, 0, run.stderr)
                     got = dict(line.split("=", 1) for line in out_file.read_text(encoding="utf-8").splitlines())
                     self.assertEqual((got["build"], got["publish"]), (build, publish))
