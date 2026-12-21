@@ -22,13 +22,13 @@ session discovery only. The [hub proposal](hubs.md) describes how independent co
 flowchart LR
   subgraph A["recompiled title (host A)"]
     direction TB
-    ga["guest code<br/>sceNpMatching2 / Score"] --> ha["ps3recomp HLE modules"]
+    ga["guest code<br/>(PS3: sceNpMatching2 / Score)"] --> ha["runtime online layer<br/>(PS3: ps3recomp HLE modules)"]
     ha --> ca["client/psnr.c"]
     sa["sys_net (host sockets)"]
   end
   subgraph B["recompiled title (host B)"]
     direction TB
-    gb["guest code<br/>sceNpMatching2 / Score"] --> hb["ps3recomp HLE modules"]
+    gb["guest code<br/>(PS3: sceNpMatching2 / Score)"] --> hb["runtime online layer<br/>(PS3: ps3recomp HLE modules)"]
     hb --> cb["client/psnr.c"]
     sb["sys_net (host sockets)"]
   end
