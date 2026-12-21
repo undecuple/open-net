@@ -22,6 +22,12 @@ reporting there too.
 - Licence: a change to `client/` is contributed under MIT ([client/LICENSE](client/LICENSE)); any other change under
   AGPL-3.0-or-later ([LICENSE](LICENSE)). [NOTICE.md](NOTICE.md) has the details.
 - A change to the wire format updates [docs/api.md](docs/api.md) and [docs/protocol.md](docs/protocol.md) in the same commit, keeps old clients working where it can ([docs/protocol.md](docs/protocol.md) section 13), and says so in `CHANGELOG.md`.
+- Do not commit the generated website files in `site/` (the pages, `data.json`, the badge, the favicon and `site/docs/`).
+  After your pull request is merged into `nightly`, CI runs `tools/site.py` and opens or updates one pull request,
+  "site: regenerate", that brings `site/` up to date; a maintainer merges it. Run `python3 tools/site.py` locally to
+  preview the site, then restore the generated files before you commit (the command is in
+  [docs/website.md](docs/website.md#how-site-is-updated)); CI checks that it builds. The hand-written files in `site/`
+  (`style.css` and the `.js` files) are committed as usual.
 - Commits: a plain subject line, then a short body saying what and why.
 - The [pull request template](.github/pull_request_template.md) asks for Why, Change, Tests, Evidence and Overlap.
 - Using an AI coding agent is fine; you remain responsible for what it submits, and the pull request should say so. [AGENTS.md](AGENTS.md) has the commands and rules for agents.

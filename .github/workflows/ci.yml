@@ -1,15 +1,19 @@
 # Checks pull requests to main and nightly, and pushes to main: formatting, vet, the Go tests with the race detector (on
 # Linux this includes the C client against the server), known vulnerabilities in the Go modules, the standard library
 # and the Rust lockfile, secrets in the full history, the NAT lab in Docker, that docs/features.md matches
-# docs/features.tsv, that the README art in docs/img/ matches a fresh render, and that site/ matches what tools/site.py
-# builds and its script tests pass. The desktop app module in app/ has its own job. It does not check Windows beyond the
-# tests. The C client is run only on Linux; on Windows it is compiled and linked with MSVC and not run.
+# docs/features.tsv, that the README art in docs/img/ matches a fresh render, and that tools/site.py builds site/ and its
+# script tests pass against that build. Pull requests do not commit site/, so the build is not compared with the committed
+# files; site-regenerate.yml brings site/ up to date after each push to nightly. The desktop app module in app/ has its
+# own job. It does not check Windows beyond the tests. The C client is run only on Linux; on Windows it is compiled and
+# linked with MSVC and not run. workflow_dispatch runs the same jobs on any branch: site-regenerate.yml uses it to check
+# its pull request, whose pushes start no pull_request workflows.
 name: CI
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main, nightly]
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
@@ -90,13 +94,15 @@ jobs:
         if: runner.os == 'Linux'
         run: bash .github/actions/server/test.sh
       # The features list: the generated page is current and the data is well formed (python3 is on the runner image).
+      # The website is built, not compared: tools/site.py must succeed, and it writes site/ into this checkout so that
+      # the unit tests and the site script tests below read this change's pages. No step checks the tree is clean.
       - name: features list
         if: runner.os == 'Linux'
         run: |
           python3 tools/repo_check.py
           python3 tools/features.py --check
           python3 tools/badges.py --check
-          python3 tools/site.py --check
+          python3 tools/site.py
           python3 -m unittest -v
       # The single-file Python client against a real server built from this tree (loopback only).
       - name: Python client tests

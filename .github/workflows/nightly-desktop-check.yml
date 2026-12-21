@@ -8,6 +8,7 @@ on:
       - 'server/status*'
       - 'tools/*browser*.mjs'
       - '.github/workflows/nightly-desktop-check.yml'
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:

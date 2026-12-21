@@ -61,7 +61,10 @@ Conventions that help a search:
 
 ## Generated files
 
-Do not edit these by hand; change the source and run the generator, then commit both.
+Do not edit these by hand; change the source and run the generator, then commit both. The exception is `site/`: do not
+commit the website's generated files in a pull request. After a merge into `nightly`, CI regenerates them and opens the
+"site: regenerate" pull request ([docs/website.md](docs/website.md#how-site-is-updated)); run `python3 tools/site.py`
+only to preview, then restore the generated files (the last command under [Before you commit](#before-you-commit)).
 
 | File | Source | Command |
 |---|---|---|
@@ -73,7 +76,8 @@ Do not edit these by hand; change the source and run the generator, then commit 
 | `docs/project-facts.svg` | `tools/project_facts.py` | `python3 tools/project_facts.py` |
 | `docs/img/banner.svg`, `banner.png`, `social.png`, `term-*.png`, `tools/art/art.json` | `tools/art/make_art.py`, `docs/art/` | see [docs/developers.md](docs/developers.md) (pinned Pillow) |
 
-CI fails when an output is out of date (`--check` for features, site, badges and art; a unit test for the facts label).
+CI fails when an output is out of date (`--check` for features, badges and art; a unit test for the facts label). For the
+site, CI runs `python3 tools/site.py` as a build check and does not compare it with the committed `site/`.
 
 ## Names that stay
 
@@ -89,10 +93,12 @@ gofmt -l server                  # prints nothing when formatted
 go vet ./...
 go test -race ./...
 python3 tools/repo_check.py
-python3 tools/features.py --check && python3 tools/site.py --check && python3 -m unittest
+python3 tools/features.py --check && python3 tools/site.py && python3 -m unittest   # site.py builds site/ for the tests
 bash scripts/check-deploy.sh     # when deploy/ or the flags changed (go test runs it too)
 (cd app && test -z "$(gofmt -l .)" && go vet ./... && go test -race ./...)   # when app/ changed
 for t in tools/*.test.js; do node --test "$t"; done                           # when site/ or the web UI changed
+# Do not commit the site build (CI regenerates site/ after the merge); this keeps hand edits to style.css and the .js files:
+git checkout -- site/index.html site/data.json site/action.html site/discuss.html site/favicon.svg site/discord-badge.svg site/docs
 ```
 
 `nix develop` gives a shell with Go and gcc. The NAT lab (`sh lab/run.sh`) needs Docker. A new tracked file at the root or
@@ -111,7 +117,7 @@ in a new folder must be allowed in `tools/repo_layout.json`.
   [docs/running.md](docs/running.md). Never log a setting's value, only its name.
 - **Features list:** edit `docs/features.tsv` and `ROADMAP.md`, then run `python3 tools/features.py` to regenerate
   `docs/features.md`. Do not edit the generated file by hand.
-- **Website:** `site/index.html`, `site/data.json` and the docs search in `site/docs/` are generated; run `python3 tools/site.py` after changing the features list, `VERSION`, the settings table in `docs/running.md`, `CHANGELOG.md`, a header in `client/` or a heading in `docs/` (or adding a page there), and commit the result. Plain script files in `site/`, each with no dependencies and a `node --test` file in `tools/` (CI runs them all), and nothing loaded from another site; no inline script or style, no `innerHTML`.
+- **Website:** `site/index.html`, `site/data.json` and the docs search in `site/docs/` are generated from the features list, `VERSION`, the settings table in `docs/running.md`, `CHANGELOG.md`, the headers in `client/` and the headings in `docs/`. Do not commit them: CI regenerates them after the merge in the "site: regenerate" pull request. `python3 tools/site.py` previews them locally. Plain script files in `site/`, each with no dependencies and a `node --test` file in `tools/` (CI runs them all), and nothing loaded from another site; no inline script or style, no `innerHTML`.
 - **Docs:** Markdown, one layout, diagrams in Mermaid. Update them in the same change as the behaviour, and
   [docs/code-map.md](docs/code-map.md) when a file is added, moved or removed.
 - **Licence:** new files outside `client/` are AGPL-3.0-or-later; new files in `client/` are MIT. Code taken from another

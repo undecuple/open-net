@@ -2,9 +2,13 @@
 
     python3 -m unittest            # from the repository root
 
+The tests of the real site read a build of this checkout made in memory (real_outputs), not the committed files in site/:
+pull requests do not regenerate site/; after a merge the site: regenerate pull request does (docs/website.md).
+
 The module is loaded by path under another name because "site" is also a standard library module.
 """
 import contextlib
+import functools
 import html
 import importlib.util
 import io
@@ -25,6 +29,19 @@ _spec.loader.exec_module(sitegen)
 import docs_index  # noqa: E402
 import features  # noqa: E402
 import site_action  # noqa: E402
+
+
+
+@functools.lru_cache(maxsize=None)
+def real_build():
+    """(data, outputs) of tools/site.py for this checkout, built in memory; outputs maps each generated path to its text."""
+    return sitegen.generate(ROOT)
+
+
+def real_outputs():
+    """The generated files of this checkout as bytes, as tools/site.py would write them."""
+    return {rel: text.encode("utf-8") for rel, text in real_build()[1].items()}
+
 
 HEAD = "\t".join(features.COLUMNS)
 ROWS = [
@@ -185,10 +202,14 @@ class SiteTest(unittest.TestCase):
         for url in re.findall(r"https?://[^\s'\"`)]+", js):
             self.assertTrue(url.startswith("https://github.com/"), url)
 
+    def test_real_favicon_is_the_package_mark(self):
+        dark = json.loads((ROOT / "docs/art/palette.json").read_text(encoding="utf-8"))["modes"]["dark"]
+        self.assertEqual(real_build()[1][sitegen.ICON], sitegen.mark(dark, 32) + "\n")
+
     def test_real_icon_is_valid(self):
-        out, err = io.StringIO(), io.StringIO()
         problems = []
         sitegen.check_icon(ROOT, problems)
+        sitegen.check_icon(ROOT, problems, sitegen.ICON, real_build()[1][sitegen.ICON])
         self.assertEqual(problems, [])
 
     def test_data_comes_from_sources(self):
@@ -294,12 +315,15 @@ class SiteTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("no settings table", err)
 
-    def test_real_repository_is_current(self):
-        # The same check CI runs, so a stale site/ fails here too.
-        out, err = io.StringIO(), io.StringIO()
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            code = sitegen.main(["--check", "--root", str(ROOT)])
-        self.assertEqual(code, 0, err.getvalue())
+    def test_real_repository_builds(self):
+        # CI runs python3 tools/site.py on every pull request as a build check; it does not compare the result with the
+        # committed site/, which the site: regenerate pull request brings up to date after a merge.
+        data, outputs = real_build()
+        self.assertEqual(sitegen.check_sources(ROOT, outputs), [])
+        self.assertEqual(set(outputs), {sitegen.OUT_HTML, sitegen.OUT_JSON, sitegen.OUT_ACTION, sitegen.OUT_DISCUSS,
+                                        sitegen.OUT_BADGE, sitegen.ICON, sitegen.OUT_DOCS, sitegen.OUT_DOCS_JSON,
+                                        sitegen.OUT_DOCS_JS})
+        self.assertTrue(data["features"])
 
 
 # ---------------------------------------------------------------- colour contrast (WCAG 2.x) from docs/art/palette.json and site/style.css
@@ -400,7 +424,6 @@ class DiscordBadgeTest(unittest.TestCase):
     def test_real_badge_is_current_safe_and_legible(self):
         problems = []
         text = sitegen.render_badge(ROOT)
-        self.assertEqual((ROOT / sitegen.OUT_BADGE).read_text(encoding="utf-8"), text)
         sitegen.check_icon(ROOT, problems, sitegen.OUT_BADGE, text)
         self.assertEqual(problems, [])
         dark = json.loads((ROOT / "docs/art/palette.json").read_text(encoding="utf-8"))["modes"]["dark"]
@@ -700,7 +723,7 @@ class DocsPageTest(unittest.TestCase):
         self.assertEqual(first, self.outputs())
         for rel, data in first.items():
             self.assertNotIn("Private draft", data.decode(), rel)
-        for root, files in ((self.f.root, first), (ROOT, {rel: (ROOT / rel).read_bytes() for rel in self.OUT})):
+        for root, files in ((self.f.root, first), (ROOT, {rel: real_outputs()[rel] for rel in self.OUT})):
             records = json.loads(files[sitegen.OUT_DOCS_JSON])["records"]
             self.assertFalse([r for r in records if r["kind"] == "proposal" or "label" in r], root)
             self.assertNotIn(docs_index.PROPOSAL, files[sitegen.OUT_DOCS].decode(), root)
@@ -714,7 +737,7 @@ class DocsPageTest(unittest.TestCase):
         self.assertIn("Git checkout", err)
 
     def test_no_absolute_paths(self):
-        for root, files in ((self.f.root, self.outputs()), (ROOT, {rel: (ROOT / rel).read_bytes() for rel in self.OUT})):
+        for root, files in ((self.f.root, self.outputs()), (ROOT, {rel: real_outputs()[rel] for rel in self.OUT})):
             text = b"".join(files.values()).decode()
             for private in (str(root), str(ROOT), "file:"):
                 self.assertNotIn(private, text, private)
@@ -775,7 +798,7 @@ class DocsPageTest(unittest.TestCase):
         self.assertFalse((ROOT / "site/docs-test").exists())
 
     def test_real_page_script_is_safe(self):
-        js = (ROOT / sitegen.OUT_DOCS_JS).read_text(encoding="utf-8")
+        js = real_build()[1][sitegen.OUT_DOCS_JS]
         for bad in ("innerHTML", "outerHTML", "insertAdjacentHTML", "eval(", "new Function", "document.write",
                     "XMLHttpRequest", "localStorage", "sessionStorage", "document.cookie", "sendBeacon", ".style.", "import("):
             self.assertNotIn(bad, js, bad)
@@ -783,7 +806,7 @@ class DocsPageTest(unittest.TestCase):
         self.assertEqual(re.findall(r"\bfetch\([^)]*\)", js), ["fetch('catalog.json', {credentials: 'same-origin'})"])
 
     def test_feature_tags_match_the_main_page(self):
-        js = (ROOT / sitegen.OUT_DOCS_JS).read_text(encoding="utf-8")
+        js = real_build()[1][sitegen.OUT_DOCS_JS]
         table = re.search(r"const STATUS_TAG = \{(.*?)\};", js, re.S)[1]
         self.assertEqual(dict(re.findall(r"'?([a-z-]+)'?: '([a-z]+)'", table)), sitegen.TAG_CLASS)
         self.assertEqual(set(sitegen.TAG_CLASS), set(features.STATUS))
@@ -861,7 +884,7 @@ class PlainLayoutTest(unittest.TestCase):
 
 class AutocompleteMarkupTest(unittest.TestCase):
     def test_listbox_is_made_by_script_only(self):
-        page = (ROOT / "site/index.html").read_text(encoding="utf-8")
+        page = real_build()[1][sitegen.OUT_HTML]
         for needle in ("combobox", "listbox", "tui-list", "tui-input", "aria-activedescendant"):
             self.assertNotIn(needle, page)
         js = (ROOT / "site/terminal.js").read_text(encoding="utf-8")
