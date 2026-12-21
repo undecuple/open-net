@@ -51,6 +51,7 @@ All notable changes to this project are documented here. The format follows
   each push to `nightly` a workflow opens or updates one "site: regenerate" pull request ([how](docs/website.md#how-site-is-updated)).
   The desktop checks report on every pull request to `nightly` (skipped as passed when no desktop path changes), and the
   room overlay job is named `room-overlay`.
+- CI: the required checks also run on `merge_group`, for the merge queue on `nightly`.
 - The [build comparison](docs/README.md#which-build-to-use) separates packages, main and nightly.
   The SDK examples now explain room visibility, one-use invitations, capability checks and score replacement.
 - The [guide index](docs/README.md) groups documentation by task. Local and website search can narrow results by topic.

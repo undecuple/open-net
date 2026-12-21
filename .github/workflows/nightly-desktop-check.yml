@@ -5,11 +5,15 @@
 # desktop and windows are skipped, and a job skipped by its `if` reports success to a required check (a workflow left out
 # by a paths filter reports nothing, and the pull request waits for it). workflow_dispatch compares the branch with
 # origin/nightly in the same way and runs both jobs when there is no difference (a manual run of nightly itself);
-# site-regenerate.yml uses it to check its pull request, whose pushes start no pull_request workflows.
+# site-regenerate.yml uses it to check its pull request, whose pushes start no pull_request workflows. On the merge queue
+# (merge_group) the changes job compares the group's head with the queue's base on nightly, so it covers this pull request
+# and any queued ahead of it.
 name: Nightly desktop verification
 on:
   pull_request:
     branches: [nightly]
+  merge_group:
+    types: [checks_requested]
   workflow_dispatch:
 permissions:
   contents: read
@@ -30,13 +34,16 @@ jobs:
       - id: diff
         name: Does the change touch the desktop paths?
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          HEAD_SHA: ${{ github.event.merge_group.head_sha }}
         run: |
           set -euo pipefail
           # A pull request's checkout is its merge commit, so base...HEAD is exactly what the pull request changes.
-          # A dispatched run has no pull request: compare with where the branch left nightly.
+          # A merge group's checkout is its head_sha, built on base_sha (nightly when the group was made).
+          # A dispatched run has neither: compare with where the branch left nightly.
           base=${BASE_SHA:-origin/nightly}
-          files=$(git diff --name-only "$base...HEAD")
+          head=${HEAD_SHA:-HEAD}
+          files=$(git diff --name-only "$base...$head")
           printf '%s\n' "$files"
           if [ -z "$files" ]; then
             relevant=true

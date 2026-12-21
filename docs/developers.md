@@ -138,6 +138,10 @@ CI runs these too, plus `tools/check_conformance.py`, `govulncheck`, a secret sc
 against temporary loopback servers ([testing.md](testing.md)). The NAT lab needs Docker. Say in the pull request which of
 these you did not run.
 
+Pull requests into `nightly` merge through a merge queue: the required checks run again on the queue's temporary branch,
+so every workflow with a required check (`ci.yml`, `codeql.yml`, `nightly-ui.yml`, `nightly-desktop-check.yml`) also runs
+on `merge_group`, and a new required check needs that trigger too.
+
 The native window has a separate [dependency check](../CONTRIBUTING.md#testing).
 Run a locked Cargo fetch before checking the lockfile. The withdrawal check needs a populated registry
 index, even with a local RustSec database. CI verifies the scanner checksum and records the advisory

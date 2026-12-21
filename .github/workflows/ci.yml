@@ -6,13 +6,16 @@
 # files; site-regenerate.yml brings site/ up to date after each push to nightly. The desktop app module in app/ has its
 # own job. It does not check Windows beyond the tests. The C client is run only on Linux; on Windows it is compiled and
 # linked with MSVC and not run. workflow_dispatch runs the same jobs on any branch: site-regenerate.yml uses it to check
-# its pull request, whose pushes start no pull_request workflows.
+# its pull request, whose pushes start no pull_request workflows. merge_group runs them on the merge queue's temporary
+# branch: the queue for nightly waits for the required checks there, so every workflow with a required check runs on it.
 name: CI
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main, nightly]
+  merge_group:
+    types: [checks_requested]
   workflow_dispatch:
 permissions:
   contents: read
