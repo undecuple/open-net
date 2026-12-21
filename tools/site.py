@@ -878,6 +878,34 @@ def check_icon(root, problems, rel=None, text=None):
                 problems.append(f"{path}: colour {v} is not in {PALETTE}")
 
 
+def generate(root):
+    """Every generated file as {path: text}, built in memory from the sources under root; nothing is written. Raises
+    SourceError, OSError or ValueError on a bad source. The tests use it to check what a build of the real repository
+    would publish, whatever is committed in site/."""
+    data = build_data(root)
+    badge = render_badge(root)
+    favicon = render_favicon(root)
+    docs_catalog = build_docs_catalog(root, data["version"])
+    docs_script = docs_index.script()
+    outputs = {OUT_HTML: render_page(data), OUT_JSON: render_json(data), OUT_ACTION: render_action_page(data),
+               OUT_DISCUSS: render_discuss_page(data), OUT_BADGE: badge, ICON: favicon,
+               OUT_DOCS: render_docs_page(data, docs_catalog), OUT_DOCS_JSON: docs_catalog + "\n", OUT_DOCS_JS: docs_script}
+    guard(outputs)
+    return data, outputs
+
+
+def check_sources(root, outputs):
+    """Problems with the hand-written files the generated pages depend on (stylesheet, icons, scripts)."""
+    problems = []
+    check_css(root, problems)
+    check_icon(root, problems)
+    check_icon(root, problems, OUT_BADGE, outputs[OUT_BADGE])
+    for js in (JS, "site/discuss.js", "site/nav.js"):
+        if not (root / js).exists():
+            problems.append(f"{js} is missing (a page loads it)")
+    return problems
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Generate site/index.html and site/data.json, or check them.")
     ap.add_argument("--check", action="store_true", help="write nothing; exit 1 if a file is missing or stale")
@@ -885,29 +913,11 @@ def main(argv=None):
     a = ap.parse_args(argv)
     root = pathlib.Path(a.root)
     try:
-        data = build_data(root)
-        badge = render_badge(root)
-        favicon = render_favicon(root)
-        docs_catalog = build_docs_catalog(root, data["version"])
-        docs_script = docs_index.script()
+        data, outputs = generate(root)
     except (SourceError, OSError, ValueError) as e:
         print(f"site: problems:\n  - {e}", file=sys.stderr)
         return 1
-    outputs = {OUT_HTML: render_page(data), OUT_JSON: render_json(data), OUT_ACTION: render_action_page(data),
-               OUT_DISCUSS: render_discuss_page(data), OUT_BADGE: badge, ICON: favicon,
-               OUT_DOCS: render_docs_page(data, docs_catalog), OUT_DOCS_JSON: docs_catalog + "\n", OUT_DOCS_JS: docs_script}
-    try:
-        guard(outputs)
-    except SourceError as e:
-        print(f"site: problems:\n  - {e}", file=sys.stderr)
-        return 1
-    problems = []
-    check_css(root, problems)
-    check_icon(root, problems)
-    check_icon(root, problems, OUT_BADGE, badge)
-    for js in (JS, "site/discuss.js", "site/nav.js"):
-        if not (root / js).exists():
-            problems.append(f"{js} is missing (a page loads it)")
+    problems = check_sources(root, outputs)
     if a.check:
         for rel, text in outputs.items():
             p = root / rel

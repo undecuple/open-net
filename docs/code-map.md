@@ -155,7 +155,7 @@ sits behind one mutex (`Server.mu`, `server/server.go:90`); the score store has 
 
 - [Local documentation index](docs-index.md) uses `tools/docs_index.py`, `tools/docs_index.html` and the search script `tools/docs_index.js` with `docs/Doxyfile.xml` or a header scan. Tests in `tools/test_docs_index.py` and `tools/docs_index.test.js` use `tools/testdata/doxygen/`. `tools/site.py` builds the same index (header scan) into `site/docs/` for the website; `tools/test_site.py` (`DocsPageTest`) covers it.
 - `tools/*.py` generators write checked-in outputs, and each takes `--check` to compare bytes: `tools/site.py` (the
-  five `site/` files and `site/docs/`), `tools/features.py` (`docs/features.md` from `docs/features.tsv`), `tools/badges.py`
+  five `site/` files and `site/docs/`; CI only builds them, and `site-regenerate.yml` commits them after a merge), `tools/features.py` (`docs/features.md` from `docs/features.tsv`), `tools/badges.py`
   (`docs/img/badges/`), `tools/project_facts.py` (`docs/project-facts.svg`), `tools/art/make_art.py` (`docs/img/banner.svg`,
   `banner.png`, `social.png`, `term-*.png` and `tools/art/art.json`). `tools/site_action.py` holds the script of
   `site/action.html` for `tools/site.py`. `tools/single_header.py` writes `psnr_single.h` (the C client and its kits in
@@ -182,6 +182,7 @@ sits behind one mutex (`Server.mu`, `server/server.go:90`); the score store has 
 | --- | --- |
 | CI for PRs to `nightly` and `main`, pushes to `main` | `.github/workflows/ci.yml`: jobs `test`, `app`, `shell`, `govulncheck`, `cargo-audit`, `secrets`, `nat-lab` |
 | Static analysis | `.github/workflows/codeql.yml` |
+| Website regeneration | `.github/workflows/site-regenerate.yml`: after each push to `nightly`, opens or updates the one site: regenerate pull request that brings `site/` up to date, and starts the required checks on it ([website.md](website.md#how-site-is-updated)) |
 | Desktop and status page | `nightly-ui.yml` compares independent renders and checked-in art. `nightly-desktop-check.yml` exercises browser and launcher paths on relevant changes |
 | In-game overlay | `room-overlay.yml` tests the optional C++ menu, virtual controller and local peer traffic on relevant changes |
 | Review workflow checks | `tools/test_review_workflows.py` checks PR targets and deployment boundaries |
@@ -327,7 +328,8 @@ flowchart LR
   dsrc["client/psnr*.h, tracked docs/*.md"] --> di["tools/docs_index.py"] --> site
   site --> out["site/index.html, data.json,<br/>action.html, discuss.html,<br/>discord-badge.svg, docs/"]
   out --> js["site/terminal.js, action.js<br/>fetch data.json"]
-  out --> chk["ci test: site.py --check"]
+  out --> chk["ci test: site.py builds"]
+  night["push to nightly"] --> regen["site-regenerate.yml<br/>runs site.py"] --> pr["pull request<br/>site: regenerate"]
   push["push to main touching site/**"] --> pg["pages.yml<br/>if PAGES_ENABLED is true"]
   pg --> dep["upload site/, deploy-pages"]
 ```
@@ -352,7 +354,9 @@ Commands run from the repository root. [BUILDING.md](../BUILDING.md) and [testin
 | Store backends | `server/store/store_test.go` runs `storetest.Run` (`server/store/storetest/storetest.go`) against the memory and file backends; `file_test.go`, `file_unix_test.go` and `memory_limit_test.go` test each backend's own behaviour | part of `go test ./...` |
 | Pass vectors | `TestPassVectors`, `TestPassVectorsFileIsCurrent` (rewrite with `PASS_VECTORS_UPDATE=1`) | part of `go test ./...` |
 | Repo layout, links and the old name | `python3 tools/repo_check.py` (the old-name rule: `OLD_NAME_ALLOWED`, tested in `tools/test_repo_check.py`) | `ci.yml` job `test` |
-| Generated files current | `tools/features.py --check`, `tools/badges.py --check`, `tools/site.py --check` | `ci.yml` job `test` |
+| Generated files current | `tools/features.py --check`, `tools/badges.py --check` | `ci.yml` job `test` |
+| Website builds | `python3 tools/site.py` (not compared with the committed `site/`) | `ci.yml` job `test`, `nightly-ui.yml` |
+| Website regenerated | `python3 tools/site.py`, then the site: regenerate pull request | `site-regenerate.yml`, after each push to `nightly` |
 | Python tools | `python3 -m unittest -v` | `ci.yml` job `test` |
 | Site and status scripts | `node --test` on `terminal`, `status`, `status_role`, `action`, `discuss`, `nav`, `docs_index` tests in `tools/` | `ci.yml` job `test` |
 | Desktop and status UI | `python3 tools/art/ui.py --check`, `sh tools/art/screens.sh --check` | `nightly-ui.yml` for the nightly branch |

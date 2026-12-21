@@ -58,14 +58,17 @@ which test covers what.
 3. **If the wire format changes,** follow [protocol.md section 13](protocol.md#13-versioning-and-compatibility): there is no protocol version number on the wire, so a change must stay compatible or come with a new capability bit or message type. Update [protocol.md](protocol.md) (the reference) and [api.md](api.md) in the same commit, then the C client (`client/`) and the Go client in `app/` so they still match.
 4. **If you add a flag,** add its `OPEN_NET_` variable, a line in `deploy/open-net.env.example`, a single row in the [server settings table](running.md#flags). Never log a setting's value.
 5. **Record the status.** Add or edit the row in `docs/features.tsv`. A row may say `available` only with evidence: a path, a test name or a pull request. Tag the item in `ROADMAP.md`.
-6. **Regenerate** the generated files (next section) and commit them with the change.
+6. **Regenerate** the generated files (next section) and commit them with the change, except `site/`: CI regenerates the
+   website after the merge ([How site/ is updated](website.md#how-site-is-updated)).
 7. **Add a line** under Unreleased in [CHANGELOG.md](../CHANGELOG.md).
 8. **Run the tests** below, then open the pull request.
 
 ## Generated files
 
 Edit the source, run the generator, commit both. Each generator has a `--check` mode that writes nothing and exits 1 on a
-difference; CI runs it.
+difference; CI runs it. The website is the exception: do not commit the `site/` outputs of `tools/site.py`. CI only checks
+that it builds, and after the merge the site: regenerate pull request brings `site/` up to date
+([How site/ is updated](website.md#how-site-is-updated)).
 
 | Source | Generator | Output |
 |---|---|---|
@@ -123,9 +126,12 @@ gofmt -l server                  # prints nothing when formatted
 go vet ./...
 go test -race ./...
 python3 tools/repo_check.py
-python3 tools/features.py --check && python3 tools/badges.py --check && python3 tools/site.py --check
+python3 tools/features.py --check && python3 tools/badges.py --check && python3 tools/site.py
 python3 -m unittest
 ```
+
+`tools/site.py` builds `site/` for the tests; restore the generated files before you commit
+([the command](website.md#how-site-is-updated)).
 
 CI runs these too, plus `tools/check_conformance.py`, `govulncheck`, a secret scan and the NAT lab; [CONTRIBUTING.md](../CONTRIBUTING.md#testing) says how to run the conformance wrapper. Also run `bash scripts/check-deploy.sh` when `deploy/` or a flag changed (`go test` runs it too), and the `app/` checks (`gofmt`, `go vet`,
 `go test -race` inside `app/`) when `app/` changed. `python3 tools/loopback.py` runs the C client and the Go app client

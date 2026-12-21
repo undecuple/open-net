@@ -54,8 +54,10 @@ class UIChecks(unittest.TestCase):
         self.assertCountEqual(used, ui.PATHS.keys())
 
     def test_favicon_matches_both_packages(self):
+        # site/favicon.svg is written by tools/site.py and regenerated after a merge, so tools/test_site.py checks the
+        # favicon that site.py builds against the same mark (test_real_favicon_is_the_package_mark).
         dark = json.loads((ROOT / "docs/art/palette.json").read_text())["modes"]["dark"]
-        for name, size in (("site/favicon.svg", 32), (ui.LINUX, 256), (ui.APPIMAGE, 256)):
+        for name, size in ((ui.LINUX, 256), (ui.APPIMAGE, 256)):
             self.assertEqual((ROOT / name).read_text(), ui.mark(dark, size) + "\n")
 
     def test_shared_controls_and_palette(self):

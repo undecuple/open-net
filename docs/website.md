@@ -42,21 +42,47 @@ the same folder, so the catalog is published once and the page itself stays smal
 
 It is the index of [the local documentation index](docs-index.md#on-the-website), built by `tools/site.py` with the header
 scan (no Doxygen), from files Git tracks only and with no proposals, and stamped with `VERSION`, so the output depends only
-on the repository's files. The price: changing a header in `client/`, a heading in `docs/` or the features list makes
-`python3 tools/site.py --check` fail until you run `python3 tools/site.py` and commit `site/docs/` with the change.
+on the repository's files. Changing a header in `client/`, a heading in `docs/` or the features list changes
+`site/docs/`; like the rest of the site it is regenerated after the merge ([How site/ is updated](#how-site-is-updated)).
+
+## How site/ is updated
+
+Pull requests do not commit the generated files in `site/`. After each push to `nightly`, the
+[site regenerate workflow](../.github/workflows/site-regenerate.yml) runs `python3 tools/site.py` on the new head. When
+`site/` differs from what is committed, it commits only `site/` on top of that head to the branch `site/regenerate`
+(recreated from `nightly` every time) and opens one pull request, **site: regenerate**, into `nightly`, or updates the one
+that is open. A maintainer merges it like any other pull request; the workflow never pushes to `nightly`. When `site/` is
+already current, it closes an open site: regenerate pull request with a comment and stops. The workflow starts the
+required checks on the branch itself, because pushes made with the workflow's token start no other workflows.
+
+The [Pages workflow](../.github/workflows/pages.yml) publishes `site/` from `main`, so merge an open site: regenerate pull
+request before `nightly` moves to `main`. The workflow watches `nightly` only: a maintainer's pull request straight into
+`main`, such as the [version bump](releasing.md#cut-a-pre-release), still runs `python3 tools/site.py` and commits `site/`.
+
+To preview the site, run `python3 tools/site.py` and serve `site/` (below). Then restore the generated files so they stay
+out of your commit; your edits to the hand-written files are kept:
+
+```sh
+git checkout -- site/index.html site/data.json site/action.html site/discuss.html site/favicon.svg site/discord-badge.svg site/docs
+```
 
 ## Contributor checks
 
 `tools/site.py` generates `site/index.html`, `site/action.html`, `site/discuss.html`, `site/data.json`, the footer's Discord badge, `site/discord-badge.svg`
-(drawn from the dark palette; the invite address is `DISCORD_URL` in the script), and the [docs search](#docs-search) in `site/docs/`. Edit their repository sources, then regenerate;
+(drawn from the dark palette; the invite address is `DISCORD_URL` in the script), and the [docs search](#docs-search) in `site/docs/`. Edit their repository sources;
+CI regenerates them after the merge ([How site/ is updated](#how-site-is-updated)).
 `site/style.css`, `site/terminal.js`, `site/action.js`, `site/discuss.js`, and `site/nav.js` are maintained directly. The generator also writes `site/favicon.svg`. Each page loads its own script, with no dependencies;
 `action.html`, `discuss.html` and `docs/index.html` also load the shared `nav.js`. Data comes only from the same origin. The one outside
 script is the giscus embed on the discussion page, which `discuss.js` loads only after the visitor presses
 **Load the discussion**.
 
+CI runs `python3 tools/site.py` on every pull request as a build check: it must succeed, and the unit and script tests
+then read the pages it built. It does not compare them with the committed `site/`. `python3 tools/site.py --check` still
+does that comparison, for a local look at whether `site/` is current.
+
 ```sh
 python3 tools/features.py --check
-python3 tools/site.py --check
+python3 tools/site.py
 python3 -m unittest
 node --test tools/terminal.test.js tools/status.test.js tools/status_role.test.js tools/action.test.js tools/discuss.test.js tools/nav.test.js tools/docs_index.test.js
 ```

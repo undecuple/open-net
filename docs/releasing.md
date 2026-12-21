@@ -59,8 +59,11 @@ old check still validates the asset count, checksums and, when present, the scri
    failure there leaves the five files changed. Use `git diff` to review them before retrying.
 3. Regenerate the files that state the version: `python3 tools/project_facts.py` (the README's Project Facts label,
    `docs/project-facts.svg`) and `python3 tools/site.py` (`site/index.html`, `site/data.json`, `site/action.html`,
-   `site/discuss.html`, and the version stamp of `site/docs/`). CI fails while they are stale. Review: `git diff` shows only those version places, the span, the
-   CHANGELOG move and the regenerated files. Then run the checks and read the notes:
+   `site/discuss.html`, and the version stamp of `site/docs/`). CI fails while the facts label is stale. CI does not
+   compare `site/`, but the bump is the one pull request that commits it: it goes to `main`, where the Pages workflow
+   publishes `site/` from and no site: regenerate pull request runs ([website.md](website.md#how-site-is-updated)).
+   Review: `git diff` shows only those version places, the span, the CHANGELOG move and the regenerated files. Then run
+   the checks and read the notes:
 
    ```sh
    scripts/check-release.sh
@@ -113,8 +116,9 @@ old check still validates the asset count, checksums and, when present, the scri
    `awk -F'\t' '$6=="main" || $6=="nightly" {print $1}' docs/features.tsv`. Compare each feature’s
    implementation and tests with the tag and its changelog section. Set `since` to the release number
    only for features present in that tag. Keep unshipped rows on the branch that actually carries them.
-   Refresh [the build comparison](README.md#which-build-to-use), run `python3 tools/features.py` and
-   `python3 tools/site.py`, then check the generated diff. The bump script leaves `since` alone.
+   Refresh [the build comparison](README.md#which-build-to-use), run `python3 tools/features.py` and, for a pull request
+   into `main`, `python3 tools/site.py`, then check the generated diff. Into `nightly`, leave `site/` to the site:
+   regenerate pull request. The bump script leaves `since` alone.
 
 > [!NOTE]
 > One bump is one commit, made by the maintainer. A fix found after the tag goes into the next pre-release, never into a
