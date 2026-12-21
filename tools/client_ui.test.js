@@ -171,7 +171,10 @@ test('ageWords gives plain elapsed time', () => {
   assert.equal(ui.ageWords(now + 5000, now), '0 s ago');
   assert.equal(ui.ageWords(now - 59000, now), '59 s ago');
   assert.equal(ui.ageWords(now - 180000, now), '3 min ago');
-  assert.equal(ui.ageWords(now - 3600000, now), 'over an hour ago');
+  assert.equal(ui.ageWords(now - 3600000, now), '1 h ago');
+  assert.equal(ui.ageWords(now - 86399000, now), '23 h ago');
+  assert.equal(ui.ageWords(now - 86400000, now), '1 day ago');
+  assert.equal(ui.ageWords(now - 3 * 86400000, now), '3 days ago');
 });
 test('historyLine says how a saved server did over its kept checks, or a dash', () => {
   assert.equal(ui.historyLine(undefined), '—');
@@ -873,8 +876,8 @@ test('sidebar lists every saved game and server with letter marks, status words 
   assert.deepEqual(games().map(b => b.children[1].textContent), ['▶ ready', '! no program', '✕ server removed']);
   assert.deepEqual(games().map(b => b.getAttribute('aria-label')), ['Amber, ready to play', 'Blue, no program', 'Cyan, server removed']);
   assert.deepEqual(servers().map(b => b.dataset.name), ['East', 'West', 'East']);
-  assert.deepEqual(servers().map(b => b.children[1].textContent), ['✓ answers · rooms', '✕ no answer', '– not checked']);
-  assert.match(servers()[0].getAttribute('aria-label'), /^East, server answers, checked .+, watching rooms$/);
+  assert.deepEqual(servers().map(b => b.children[1].textContent), ['✓ Answers · Watching', '✕ No answer', '– Not checked']);
+  assert.equal(servers()[0].getAttribute('aria-label'), 'East, server answers, watching rooms');
   assert.equal($('nav-host').textContent, '○ stopped');
   state.host.running = true;
   app.render(state);
@@ -1552,12 +1555,13 @@ test('late local state cannot revive a room cleared by an explicit check', async
 
 test('game page trophies match the title ID first and save a fallback list without changing the game ID', async () => {
   const {$, app, game, state, calls, games} = gameHarness();
-  const title = (name, id) => ({catalog: {title_id: id, name, trophies: [{id: 1, name: 'Example'}]}, unlocks: [{trophy_id: 1, unlocked: true}]});
+  const title = (name, id) => ({catalog: {title_id: id, name, trophies: [{id: 1, name: 'Example'}]}, unlocks: [{trophy_id: 1, unlocked: true, unlocked_at: Date.now() - 125000}]});
   state.profile = {titles: [title(game.name, 'Other.List'), title('Matching', game.title_id)]};
   app.render(state);
   assert.equal($('game-list-label').hidden, true);
   assert.equal($('game-trophies-note').textContent, 'Matching · 1 of 1 reported');
-  assert.match($('game-trophies').rows[0].children[2].textContent, /Reported/);
+  const reported = $('game-trophies').rows[0].children[2].firstChild;
+  assert.equal(reported.textContent, 'Reported 2 min ago'); assert.ok(reported.getAttribute('title'), 'the full date and time is the title');
   state.profile.titles.pop(); app.render(state);
   assert.equal($('game-list-label').hidden, false);
   assert.equal($('game-list').children[1].value, 'Other.List');
@@ -3491,4 +3495,89 @@ test('every copy field shares one helper that selects the text when the clipboar
   assert.deepEqual(events, ['focus', 'select']);
   assert.equal(notes.n, 'Copying was blocked here. The address is selected: press Ctrl+C (Cmd+C on a Mac) to copy it.');
   assert.equal(ui.copyAddressNote('blocked', 'x'), notes.n);
+});
+
+test('the sidebar says how many rooms a server lists, from its check or a newer feed, and only when known', () => {
+  const {servers, state, app} = sidebarHarness();
+  const marks = () => servers().map(b => [b.children[1].textContent, b.getAttribute('aria-label')]);
+  state.servers.entries[0].check = {status: 'reachable', checked_at: 1000, rooms: 3};
+  state.servers.entries[0].partner = false;
+  app.render(state);
+  assert.deepEqual(marks()[0], ['✓ Answers · 3 rooms', 'East, server answers, 3 rooms']);
+  state.servers.entries[0].check.rooms = 1; app.render(state);
+  assert.equal(marks()[0][0], '✓ Answers · 1 room');
+  state.servers.entries[0].check.no_room_list = true; app.render(state);
+  assert.deepEqual(marks()[0], ['✓ Answers', 'East, server answers'], 'no count when the server keeps no room list');
+  // A watched feed newer than the check gives the count; one that holds only part of the list does not.
+  state.servers.entries[0].partner = true;
+  state.partners = [{server: 'east.example.org:1', status_url: '', status: 'reachable', checked_at: 2000, rooms: [{id: 1}, {id: 2}]}];
+  app.render(state);
+  assert.deepEqual(marks()[0], ['✓ Answers · 2 rooms', 'East, server answers, 2 rooms, watching rooms']);
+  state.partners[0].more = true; app.render(state);
+  assert.deepEqual(marks()[0], ['✓ Answers · Watching', 'East, server answers, watching rooms']);
+  assert.deepEqual(marks().slice(1).map(m => m[0]), ['✕ No answer', '– Not checked']);
+  assert.ok(marks().every(([, label]) => !/\d{4}|checked /.test(label)), 'no time in the sidebar labels');
+});
+
+test('Home says in plain words when there is no friends service or no friends list yet', () => {
+  const {$, state, app} = sidebarHarness('play');
+  assert.equal($('overview-friends').textContent, 'No friends service set up');
+  state.settings.social_origin = 'https://friends.example.org'; app.render(state);
+  assert.equal($('overview-friends').textContent, 'No friends list yet: register or refresh on Friends');
+  const html = fs.readFileSync(path.join(__dirname, '../app/internal/webui/assets/index.html'), 'utf8');
+  const js = fs.readFileSync(path.join(__dirname, '../app/internal/webui/assets/app.js'), 'utf8');
+  assert.doesNotMatch(html + js, /No relay data yet|No relay selected/);
+});
+
+test('times are relative with the full local date and time as the title, never both in the text', () => {
+  const {$, state, app, servers} = libraryHarness();
+  const at = Date.now() - 125000, full = new Date(at).toLocaleString();
+  Object.assign(state.servers.entries[0].check, {status: 'reachable', checked_at: at, rooms: 0});
+  Object.assign(state.play, {status: 'reachable', checked_at: at, round_trip_ms: 18, address: 'east.example.org:1'});
+  state.host = {running: true, address: '127.0.0.1:36100', started_at: at, available: true};
+  app.render(state);
+  servers()[0].click();
+  assert.equal($('server-age').textContent, 'Checked 2 min ago'); assert.equal($('server-age').getAttribute('title'), full);
+  assert.equal($('play-age').textContent, 'Checked 2 min ago'); assert.equal($('play-age').getAttribute('title'), full);
+  assert.doesNotMatch($('play-check-time').textContent, /\d{4}|AM|PM/);
+  assert.equal($('host-started').textContent, '2 min ago'); assert.equal($('host-started').getAttribute('title'), full);
+  const cell = $('servers-body').rows[0].children[3].firstChild;
+  assert.equal(cell.textContent, '2 min ago'); assert.equal(cell.getAttribute('title'), full);
+  // A row that is not redrawn keeps its words current on the next poll.
+  cell.dataset.at = String(Date.now() - 3 * 3600000); app.render(state);
+  assert.equal(cell.textContent, '3 h ago');
+  state.servers.entries[0].check = {status: 'unchecked'}; app.render(state);
+  assert.equal($('server-age').textContent, ''); assert.equal($('server-age').getAttribute('title'), null);
+  const js = fs.readFileSync(path.join(__dirname, '../app/internal/webui/assets/app.js'), 'utf8');
+  assert.doesNotMatch(js, /stamp\([^)]*\) \+ ' · ' \+ ageWords/, 'no doubled time');
+});
+
+test('the game page Rooms hint offers Set game ID, which opens Details with the game ID box focused and sends nothing', async () => {
+  const {$, app, state, game, calls, document} = gameHarness();
+  assert.equal($('game-set-id').hidden, true, 'a game with a game ID needs no button');
+  game.title_id = ''; app.render(state);
+  assert.equal($('game-set-id').hidden, false);
+  assert.match($('game-rooms-note').textContent, /game ID/);
+  assert.equal($('game-details').hidden, true);
+  $('game-set-id').click(); await settled();
+  assert.equal($('game-details').hidden, false);
+  assert.equal(document.activeElement, $('game-title-id'));
+  assert.deepEqual(calls, []);
+  game.server = 'removed.example.org:1'; game.server_name = ''; app.render(state);
+  assert.equal($('game-set-id').hidden, true, 'without a server there are no rooms to match');
+});
+
+test('Friends sits beside Trophies on the game page, and Companion projects is in Home\'s footer', () => {
+  const {$, document} = sidebarHarness('play');
+  const friends = $('page-game').querySelector('[data-page="friends"]'), trophies = $('page-game').querySelector('[data-page="trophies"]');
+  assert.equal(friends.parentNode, trophies.parentNode);
+  assert.equal(friends.parentNode.parentNode.className, 'panel-heading');
+  assert.equal($('page-game').querySelectorAll('[data-page="friends"]').length, 1);
+  const html = fs.readFileSync(path.join(__dirname, '../app/internal/webui/assets/index.html'), 'utf8');
+  const home = html.slice(html.indexOf('<section id="page-home"'), html.indexOf('<section id="page-play"'));
+  assert.doesNotMatch(home.slice(0, home.indexOf('</h1>') + 20), /home-projects/, 'not in the top-right of Home');
+  assert.match(home, /<p class="home-footer muted" data-personal>[^<]*<button type="button" id="home-projects">Companion projects<\/button><\/p>\s*<\/section>/);
+  $('home-projects').click();
+  assert.equal($('projects-dialog').open, true);
+  assert.equal(document.querySelectorAll('[id="home-projects"]').length, 1);
 });

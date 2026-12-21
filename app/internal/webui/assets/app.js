@@ -291,7 +291,9 @@
     const seconds = Math.max(0, Math.floor((now - checkedAt) / 1000));
     if (seconds < 60) return seconds + ' s ago';
     if (seconds < 3600) return Math.floor(seconds / 60) + ' min ago';
-    return 'over an hour ago';
+    if (seconds < 86400) return Math.floor(seconds / 3600) + ' h ago';
+    const days = Math.floor(seconds / 86400);
+    return days + (days === 1 ? ' day ago' : ' days ago');
   }
   // Check history of one saved server, from the summary the app computes from the results it keeps on this computer. The
   // sparkline is one character per check, oldest first: a block by ping band (the same bands as pingWord) or a cross.
@@ -581,6 +583,21 @@
   const tone = (id, value) => { const target = $(id); if (target.className !== value) target.className = value; };
   const off = (target, disabled) => { const button = typeof target === 'string' ? $(target) : target; if (button.disabled !== !!disabled) button.disabled = !!disabled; };
   const stamp = ms => ms ? new Date(ms).toLocaleString() : 'Not checked';
+  // One time format: a time is shown relative ("2 min ago"), with the full local date and time as its title.
+  const titled = (target, ms) => {
+    const e = typeof target === 'string' ? $(target) : target, value = ms ? stamp(ms) : null;
+    if (e.getAttribute('title') !== value) { if (value === null) e.removeAttribute('title'); else e.setAttribute('title', value); }
+  };
+  // A relative time inside a row that is not redrawn on every poll; renderAges keeps its words current.
+  function ago(ms, prefix = '') {
+    const span = node('span', prefix + ageWords(ms, Date.now()));
+    span.dataset.at = String(ms); span.dataset.prefix = prefix; titled(span, ms);
+    return span;
+  }
+  function renderAges() {
+    const now = Date.now();
+    for (const span of document.querySelectorAll('[data-at]')) { const next = span.dataset.prefix + ageWords(Number(span.dataset.at), now); if (span.textContent !== next) span.textContent = next; }
+  }
   const node = (tag, value, className) => { const n = document.createElement(tag); if (value !== undefined) n.textContent = clean(value); if (className) n.className = className; return n; };
   // A room's members as one element holding one element per member, separated by commas, so a name cannot forge a neighbour.
   const memberList = (tag, room, className) => {
@@ -640,6 +657,7 @@
       for (const id of ['doctor-run', 'game-check', 'game-fill-play']) off(id, blocked || missing);
       off('game-pick', blocked || editingHere() || !savedServers().entries.length || (missing && editingGame === game?.name));
       off('game-list', blocked || missing || editingHere());
+      off('game-set-id', blocked || missing);
     } else if (currentPage === 'server') {
       off('doctor-run', blocked || !activeServer());
     } else {
@@ -872,12 +890,24 @@
     if (!game.server_name) return ['✕ server removed', 'server removed', 'tone-alert'];
     return game.program ? ['▶ ready', 'ready to play', 'tone-good'] : ['! no program', 'no program', 'tone-warn'];
   }
+  // How many public rooms a server lists, from its saved check or its watched room feed, whichever is newer; null when
+  // neither says (no answer, no room list, or a feed that holds only part of the list).
+  function serverRoomCount(server) {
+    const check = server.check || {}, feed = (state.partners || []).find(f => sameTarget(server, f.server, f.status_url || ''));
+    const counts = [];
+    if (check.status === 'reachable' && !check.no_room_list && Number.isInteger(check.rooms)) counts.push([check.checked_at || 0, check.rooms]);
+    if (feed && feed.status === 'reachable' && !feed.more && Array.isArray(feed.rooms)) counts.push([feed.checked_at || 0, feed.rooms.length]);
+    const newest = counts.sort((a, b) => b[0] - a[0])[0];
+    return newest ? newest[1] : null;
+  }
+  // The sidebar's words for a server: its last check and, when known, how many rooms it lists. The time is on its page.
   function serverMark(server) {
-    const check = server.check, status = check.status;
-    const [mark, words] = status === 'reachable' ? ['✓ answers', 'server answers'] :
-      status === 'unavailable' ? ['✕ no answer', 'no answer'] : ['– not checked', 'not checked'];
-    const when = check.checked_at ? ', checked ' + stamp(check.checked_at) : '';
-    return [mark + (server.partner ? ' · rooms' : ''), words + when + (server.partner ? ', watching rooms' : ''), statusTone(status)];
+    const status = server.check.status, rooms = status === 'reachable' ? serverRoomCount(server) : null;
+    const count = rooms === null ? '' : rooms + (rooms === 1 ? ' room' : ' rooms');
+    const [mark, words] = status === 'reachable' ? ['✓ Answers', 'server answers'] :
+      status === 'unavailable' ? ['✕ No answer', 'no answer'] : ['– Not checked', 'not checked'];
+    const extra = count ? ' · ' + count : server.partner ? ' · Watching' : '';
+    return [mark + extra, words + (count ? ', ' + count : '') + (server.partner ? ', watching rooms' : ''), statusTone(status)];
   }
   // Keep the same buttons across polls. A row is identified by game name or server address pair.
   function sidebarRows(list, group, entries, mark) {
@@ -932,7 +962,8 @@
     if ($('nav-host').parentNode.getAttribute('aria-label') !== hostLabel) $('nav-host').parentNode.setAttribute('aria-label', hostLabel);
     text('nav-reporting', state.grant.active ? 'Reporting for ' + state.grant.title_id : '');
     // The Play tables already compare these lists on each poll.
-    const games = player ? gamesKey : '', servers = player ? serversKey : '';
+    // A server's mark also follows its watched room feed.
+    const games = player ? gamesKey : '', servers = player ? serversKey + JSON.stringify(savedServers().entries.map(serverMark)) : '';
     if (games !== sidebarGames) sidebarRows($('nav-games'), 'Games', player ? savedGames().entries : [], gameMark);
     if (servers !== sidebarServers) sidebarRows($('nav-servers'), 'Servers', player ? savedServers().entries : [], serverMark);
     sidebarGames = games; sidebarServers = servers;
@@ -1179,7 +1210,7 @@
     const label = p.status === 'reachable' ? 'Server answers' : p.status === 'unavailable' ? 'No answer' : 'Not checked yet';
     text('play-badge', label); tone('play-badge', ('badge ' + statusTone(p.status)).trim());
     const ping = p.status === 'reachable' ? pingWord(p.round_trip_ms) : '';
-    text('play-check-time', p.checked_at ? '· ' + stamp(p.checked_at) + (ping ? ' · Ping ' + ping : '') : '');
+    text('play-check-time', p.checked_at && ping ? ' · Ping ' + ping : '');
     text('play-message', p.message || 'This is a snapshot check. Your game connects directly.');
     const notice = noticeLine(p.notice, Date.now()); text('play-server-notice', notice); show('play-server-notice', !!notice);
     renderRooms();
@@ -1324,7 +1355,7 @@
   // Runs on every render, outside renderPlay's early return, so the age moves with each poll. There is no timer.
   function renderAge() {
     const p = state.play, s = state.settings, status = NEXT_STEP[p.status] ? p.status : 'unchecked';
-    text('play-age', p.checked_at ? 'Checked ' + ageWords(p.checked_at, Date.now()) : 'Not checked yet');
+    text('play-age', p.checked_at ? 'Checked ' + ageWords(p.checked_at, Date.now()) : 'Not checked yet'); titled('play-age', p.checked_at);
     text('play-next', NEXT_STEP[status]);
     const noRooms = !s.status_url && !$('play-title-id').value.trim();
     const note = p.checked_at ? roomsNote(p) : noRooms ? 'Set a title ID or status URL to list rooms.' : '';
@@ -1924,7 +1955,8 @@
   // Runs on every render, so the age moves with each poll without rebuilding the table. There is no timer.
   function renderHistoryAges() {
     const now = Date.now();
-    for (const span of $('servers-body').querySelectorAll('[data-history-at]')) { const next = historyAge({last_at: Number(span.dataset.historyAt)}, now); if (span.textContent !== next) span.textContent = next; }
+    for (const span of $('servers-body').querySelectorAll('[data-history-at]')) { const next = historyAge({last_at: Number(span.dataset.historyAt)}, now); if (span.textContent !== next) span.textContent = next; titled(span, Number(span.dataset.historyAt)); }
+    renderAges();
   }
   function renderHistoryConfirm() { show('servers-history-confirm', historyConfirming); }
   function renderServers() {
@@ -1953,7 +1985,7 @@
       const edit = serverButton('Edit', e, editServer); edit.setAttribute('aria-label', 'Edit ' + clean(e.name));
       buttons.append(copyButton(e, addressText), serverButton('Check', e, checkServer), serverButton('Use', e, useServer), edit, serverButton('Remove', e, removeServer));
       if (historyCount(e.history)) { const clear = serverButton('Clear', e, clearServerHistory); clear.setAttribute('aria-label', 'Clear check history of ' + clean(e.name)); buttons.append(clear); }
-      return [name, address, serverStatus(e.check), e.check.status === 'unavailable' || e.check.status === 'reachable' ? stamp(e.check.checked_at) : 'Never', serverPing(e.check), e.check.status === 'reachable' && !e.check.no_room_list ? String(e.check.rooms) : '—', serverHistory(e.history), buttons];
+      return [name, address, serverStatus(e.check), (e.check.status === 'unavailable' || e.check.status === 'reachable') && e.check.checked_at ? ago(e.check.checked_at) : 'Never', serverPing(e.check), e.check.status === 'reachable' && !e.check.no_room_list ? String(e.check.rooms) : '—', serverHistory(e.history), buttons];
     });
     controls();
   }
@@ -2008,7 +2040,7 @@
     text('server-heading', server.name);
     text('server-result', checkWords(c.status));
     tone('server-result', statusTone(c.status));
-    text('server-age', c.checked_at ? 'Checked ' + stamp(c.checked_at) + ' · ' + ageWords(c.checked_at, Date.now()) : '');
+    text('server-age', c.checked_at ? 'Checked ' + ageWords(c.checked_at, Date.now()) : ''); titled('server-age', c.checked_at);
     text('server-hints', failureHints({...c, used_status_url: !!server.status_url}).join(' '));
     text('server-ping', answered && pingWord(c.round_trip_ms) || '—');
     tone('server-ping', answered ? pingTone(c.round_trip_ms) : '');
@@ -2422,11 +2454,13 @@
     const boards = (recent?.boards || []).filter(b => !game || (id && titleKey(b.title) === id));
     const notice = noticeLine(recent?.notice, Date.now());
     text(page + '-notice', notice); show(page + '-notice', !!notice);
-    const hint = !server ? 'No server selected for this game.' : game && !id ? 'Set the game ID in Details to match rooms.' :
+    if (game) show('game-set-id', !!server && !id);
+    const hint = !server ? 'No server selected for this game.' : game && !id ? 'Rooms are matched by the game ID, which this game does not have yet.' :
       game && !list ? 'Check server to look for rooms for this game.' :
       !list ? (feed?.status === 'unavailable' ? 'Watched rooms unavailable. ' : '') + 'No room list yet. Use Protocol filters in Details to check for a game.' :
-      (stale ? 'Out of date · ' : '') + 'Checked ' + stamp(list.checked_at) + (matching.length || list.more || linked ? '' : ' · No matching rooms listed.') + (list.more ? ' Only part of the list is shown.' : '');
+      (stale ? 'Out of date · ' : '') + 'Checked ' + ageWords(list.checked_at, Date.now()) + (matching.length || list.more || linked ? '' : ' · No matching rooms listed.') + (list.more ? ' Only part of the list is shown.' : '');
     text(page + '-rooms-note', pending ? '' : hint + (rooms.length < matching.length ? ' Showing ' + rooms.length + ' of ' + matching.length + '.' : ''));
+    titled(page + '-rooms-note', !pending && server && list && (!game || id) ? list.checked_at : 0);
     if (game) {
       show('game-room-filter', !!matching.length);
       show('game-there', !target && rooms.some(occupiedRoom));
@@ -2501,7 +2535,7 @@
     text('game-status', !server ? 'Server removed. Your game settings are saved.' : checkWords(status));
     tone('game-status', server ? statusTone(status) : 'tone-alert');
     const ping = answers && pingWord(check.round_trip_ms);
-    text('game-age', check?.checked_at ? 'Checked ' + ageWords(check.checked_at, Date.now()) + (ping ? ' · ' + ping : '') : '');
+    text('game-age', check?.checked_at ? 'Checked ' + ageWords(check.checked_at, Date.now()) + (ping ? ' · ' + ping : '') : ''); titled('game-age', check?.checked_at);
     text('game-check-detail', server ? [checkWords(status), ...failureHints(check)].join(' ') : 'Server removed from your saved servers.');
     text('game-online-name', game.player_name || 'Your default name' + (state.settings.name ? ' (' + state.settings.name + ')' : ''));
     text('game-path', game.program || 'No program set');
@@ -2557,6 +2591,8 @@
     else checkInPlace('game-recover', () => editHere('game-server'));
   });
   $('game-edit').addEventListener('click', () => action(() => editHere()));
+  // The Rooms hint's own button: open Details with the game ID box focused. It sends nothing.
+  $('game-set-id').addEventListener('click', () => action(() => editHere('game-title-id')));
   $('game-remove').addEventListener('click', () => action(() => removeGame(activeGame())));
   $('game-check').addEventListener('click', () => checkInPlace('game-check', () => {
     const game = activeGame();
@@ -2656,7 +2692,7 @@
       const name = node('span', t.name, 'trophy-name');
       if (t.description) name.append(node('span', t.description, 'trophy-description'));
       const u = unlocks.get(t.id);
-      return [name, t.grade, u && u.unlocked ? 'Reported ' + stamp(u.unlocked_at) : 'Locked'];
+      return [name, t.grade, u && u.unlocked ? (u.unlocked_at ? ago(u.unlocked_at, 'Reported ') : 'Reported') : 'Locked'];
     });
   }
   function renderTrophies(force = false) {
@@ -2673,9 +2709,11 @@
   function renderFriends() {
     const relay = selectedRelay(state), key = JSON.stringify([state.settings.social_origin, relay, !!state.profile]); if (key === friendsKey) return; friendsKey = key;
     text('friend-origin', state.settings.social_origin || relay && relay.origin || 'No friend relay selected');
-    text('friend-freshness', relay ? 'Cached authenticated snapshot · ' + stamp(relay.fetched_at) + '. Refresh to check changes; online presence is not provided.' : 'No authenticated snapshot yet. Register or refresh explicitly.');
+    text('friend-freshness', relay ? 'Cached authenticated snapshot · fetched ' + ageWords(relay.fetched_at, Date.now()) + '. Refresh to check changes; online presence is not provided.' : 'No authenticated snapshot yet. Register or refresh explicitly.');
+    titled('friend-freshness', relay && relay.fetched_at);
     const s = relay && relay.state || {}, count = (s.friends || []).length;
-    text('overview-friends', relay ? count + (count === 1 ? ' friend on this relay' : ' friends on this relay') : 'No relay data yet'); text('nav-friends', count);
+    text('overview-friends', relay ? count + (count === 1 ? ' friend on this relay' : ' friends on this relay') :
+      state.settings.social_origin ? 'No friends list yet: register or refresh on Friends' : 'No friends service set up'); text('nav-friends', count);
     const focused = document.activeElement, peer = focused && focused.dataset.peer, oldAction = focused && focused.dataset.friendAction;
     const fragment = document.createDocumentFragment();
     for (const [kind, heading, entries, buttons] of [
@@ -2709,7 +2747,7 @@
     text('overview-host-tag', hostWord(state.host.running)); tone('overview-host-tag', state.host.running ? 'tag tone-good' : 'tag'); text('overview-host-address', state.host.address || state.settings.host_address || 'Not configured');
     text('overview-host-note', state.host.message || 'Start a server here to host a game for friends.'); text('host-message', state.host.message || 'No host is running.');
     tone('host-badge', state.host.running ? 'badge tone-good' : state.host.available ? 'badge' : 'badge tone-alert');
-    text('host-badge', state.host.running ? 'Running' : state.host.available ? 'Not running' : 'Unavailable'); text('host-address', state.host.address || state.settings.host_address || 'Not configured'); text('host-started', state.host.started_at ? stamp(state.host.started_at) : '—');
+    text('host-badge', state.host.running ? 'Running' : state.host.available ? 'Not running' : 'Unavailable'); text('host-address', state.host.address || state.settings.host_address || 'Not configured'); text('host-started', state.host.started_at ? ageWords(state.host.started_at, Date.now()) : '—'); titled('host-started', state.host.started_at);
     const profile = state.profile;
     for (const e of document.querySelectorAll('[data-needs-profile]')) show(e, !profile);
     show('profile-details', !!profile); show('profile-create-form', !profile);

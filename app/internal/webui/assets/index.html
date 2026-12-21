@@ -74,7 +74,7 @@
 
       <div class="pages" id="pages" tabindex="-1">
         <section id="page-home" class="page" aria-labelledby="home-title">
-          <div class="page-heading"><div><p class="eyebrow"><span id="workspace-badge">Local</span></p><h1 id="home-title">Home</h1></div><button type="button" id="home-projects" data-personal>Companion projects</button></div>
+          <div class="page-heading"><div><p class="eyebrow"><span id="workspace-badge">Local</span></p><h1 id="home-title">Home</h1></div></div>
           <section class="home-library" aria-labelledby="home-library-title" data-personal>
             <div class="panel-heading"><h2 id="home-library-title">My games</h2>
               <button type="button" id="home-add-game">+ Add game</button></div>
@@ -91,10 +91,11 @@
               <button type="button" data-page="trophies">Open Trophies</button>
             </article>
             <article>
-              <div><h2>Friends</h2><p id="overview-friends">No relay selected</p></div>
+              <div><h2>Friends</h2><p id="overview-friends">No friends service set up</p></div>
               <button type="button" data-page="friends">Open Friends</button>
             </article>
           </div>
+          <p class="home-footer muted" data-personal>Use open-net with other projects, such as a game launcher: <button type="button" id="home-projects">Companion projects</button></p>
         </section>
 
         <section id="page-play" class="page" aria-labelledby="play-title" hidden>
@@ -335,16 +336,16 @@
               <label class="checkbox"><input type="checkbox" id="game-room-free">Has free slots</label>
             </div>
             <p id="game-rooms-note" class="muted" role="status"></p>
+            <button type="button" id="game-set-id" data-mutates hidden>Set game ID</button>
             <ul id="game-rooms" class="watched-rooms"></ul>
             <div id="game-scores" hidden><h3>Leaderboards</h3><ul id="game-boards-list"></ul></div>
           </div>
           <div class="panel">
-            <div class="panel-heading"><h2>Trophies for this game</h2><button type="button" data-page="trophies">Trophies →</button></div>
+            <div class="panel-heading"><h2>Trophies for this game</h2><div class="actions"><button type="button" data-page="trophies">Trophies →</button><button type="button" data-page="friends">Friends →</button></div></div>
             <label id="game-list-label" hidden>Choose a trophy list for this game<select id="game-list" data-mutates></select></label>
             <p id="game-trophies-note" class="muted" role="status"></p>
             <div class="table-scroll" id="game-trophy-table" hidden><table><thead><tr><th scope="col">Trophy</th><th scope="col">Grade</th><th scope="col">Status</th></tr></thead><tbody id="game-trophies"></tbody></table></div>
           </div>
-          <div class="actions"><button type="button" data-page="friends">Friends →</button></div>
         </section>
 
         <section id="page-host" class="page" aria-labelledby="host-title" hidden>
@@ -435,11 +436,13 @@
         <dl>
           <dt>Game ID</dt><dd>The title communication ID used to match rooms, scores and trophy lists. A trophy list you choose does not change it.</dd>
           <dt>Your name in this game</dt><dd>The online ID for this game, or your default name from Settings. It is not checked or protected by a password.</dd>
-          <dt>Ready</dt><dd>The game has a program and a saved server. Play still checks the program before starting it.</dd>
+          <dt>Ready / No program / Server removed</dt><dd>Ready: the game has a program and a saved server. Play still checks the program before starting it. No program: set the program in the game's Details. Server removed: choose another saved server for the game. Ready says nothing about whether the server answers.</dd>
           <dt>Server answers / No answer at the last check / Not checked yet</dt><dd>Reachable, Unavailable or Not checked. A check is a snapshot, not a game session.</dd>
           <dt>Status page</dt><dd>The optional status URL for public rooms and scores.</dd>
           <dt>Who can join</dt><dd>The listen address controls where the server accepts connections. This computer means loopback. Other computers cannot use that address.</dd>
-          <dt>Answers / no answer</dt><dd>Reachable / Unavailable at the last saved-server check. The rooms mark means you chose to watch this server.</dd>
+          <dt>Answers · 3 rooms / No answer / Not checked</dt><dd>The sidebar's short words for a saved server's last check: Reachable, Unavailable or Not checked. The number of rooms is shown only when the last check or watched room list says it. Watching means you chose to show this server's rooms.</dd>
+          <dt>Recent</dt><dd>The sidebar shows your 4 most recently opened, added or played games and your 4 most recently opened, added or checked servers. All games and All servers list every one.</dd>
+          <dt>2 min ago</dt><dd>Times are shown relative to now. Point at a time to see the full local date and time.</dd>
           <dt>Your server</dt><dd>The owned host. Running means this app has started it.</dd>
           <dt>Play target</dt><dd>The remote game server you connect to: its address and, optionally, its status URL. Saving it contacts nothing; you check it yourself.</dd>
           <dt>Game server</dt><dd>The address (host:port) your game connects to. The game connects on its own; this app does not carry game traffic.</dd>

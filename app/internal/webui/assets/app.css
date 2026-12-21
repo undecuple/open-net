@@ -425,9 +425,11 @@ h3{font-size:1rem}
   margin-bottom:1rem
 }
 .overview-grid .panel-heading{align-self:stretch}
-#home-projects{margin-left:auto}
+.home-footer{margin:1.5rem 0 0;padding-top:1rem;border-top:1px solid var(--line)}
+.home-footer button{margin-left:.4rem}
 .home-library{margin-bottom:1.5rem}
 .home-library .panel-heading{margin-bottom:.625rem}
+.panel-heading>.actions{margin-top:0}
 .home-library h2{margin:0}
 #home-games{display:grid;gap:.5rem;list-style:none;margin:0;padding:0}
 .home-game{

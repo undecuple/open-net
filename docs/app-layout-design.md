@@ -106,7 +106,7 @@ brand, the version and a search box. The activity line becomes small status mark
 |---|---|---|---|
 | Search | always | finds games and servers by name as you type, including those not shown in the short lists; contacts nothing | |
 | **Games** | Play, Both | the **4 most recent** saved games (by last opened or played; a newly added game counts as recent), each with its name and a status mark (`▶ ready`, `! no program`, `✕ server removed`); then **All games (N) ›** when there are more than 4 | **+ Add game** |
-| **Servers** | Play, Both | the **4 most recent** saved servers (by last opened or checked; a newly added server counts as recent), each with its name and the last check in words (`✓ answers`, `✕ no answer`, `– not checked`), and `rooms` when you watch it; then **All servers (N) ›** when there are more than 4 | **+ Add server** |
+| **Servers** | Play, Both | the **4 most recent** saved servers (by last opened or checked; a newly added server counts as recent), each with its name and the last check in words (`✓ Answers`, `✕ No answer`, `– Not checked`), with the room count when known (`✓ Answers · 3 rooms`) or `Watching` when you watch it (built); then **All servers (N) ›** when there are more than 4 | **+ Add server** |
 | **Your server** | Host, Both | one row: `● running` or `○ stopped` | |
 | (below a rule) | | **Trophies** (count), **Friends** (count), **Profile & backup**, **Settings** | |
 | (bottom) | | **What do these words mean?**, **Stop app** | |

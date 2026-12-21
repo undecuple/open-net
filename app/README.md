@@ -70,6 +70,8 @@ Skip opens Getting started. Reopen the wizard from Settings or below the glossar
 Search filters saved names locally. Choose a game on Home, in the sidebar or in the Games table for its [game page](../docs/client-ui.md#game-page).
 Home's game cards show each game's state and its server's last check, with **▶ Play** (the game page's Play and its confirmation) and **Open game**.
 The sidebar shows the 4 most recent games and servers, then **All games (N) ›** and **All servers (N) ›** for list pages with their own search; recency is kept in `recent.json` (see [Sidebar](../docs/client-ui.md#sidebar)).
+A server row reads like **✓ Answers · 3 rooms**, with the count only when it is known. Times read "2 min ago", with the full local date and time when you point at them.
+A game without a game ID offers **Set game ID** beside its Rooms hint, which opens Details at that box.
 **+ Add game** can save a new server first and opens the game after saving. Choose a server for its
 [server page](../docs/client-ui.md#server-page), **Servers** for list actions, or **+ Add server** for a
 new entry, a one-time check or confirmed network discovery. **Your server** opens Host. In Host alone, **Home** is beside the app
