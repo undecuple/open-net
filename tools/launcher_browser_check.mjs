@@ -9,6 +9,7 @@ const invited = mode?.endsWith('-room');
 const warm = mode?.startsWith('warm');
 const play = invited ? '#play-join-play' : '#game-play';
 // Only the disposable CI desktop may open the pinned package. Never use a personal library.
+// The failure report prints the app's error text into public CI logs; mask local paths there if this guard is ever loosened.
 if (process.env.GITHUB_ACTIONS !== 'true' || !['windows', 'cold', 'warm', 'cold-room', 'warm-room'].includes(mode) ||
     (invited ? !/^[1-9][0-9]*$/.test(room) || !Number.isSafeInteger(Number(room)) || room === '99' : room !== 'none') ||
     (warm && !/^[1-9][0-9]*$/.test(runningPID))) throw new Error('Expected a CI fixture');
@@ -17,6 +18,8 @@ const click = selector => c.evaluate(`document.querySelector(${JSON.stringify(se
 const fill = (selector, value) => c.evaluate(`{const x=document.querySelector(${JSON.stringify(selector)});x.value=${JSON.stringify(value)};for(const k of ['input','change'])x.dispatchEvent(new Event(k,{bubbles:true}));}`);
 const wait = selector => c.waitFor(`!!document.querySelector('${selector}')?.getClientRects().length && !document.querySelector('#refresh-state').disabled`);
 const exists=()=>access(marker).then(()=>true,()=>false);
+// The line the test game writes to the marker file when everything it checks holds.
+const expected = mode === 'windows' ? 'launcher=1 server=1 clean=1' : `launcher=1 server=1 title=1 room=${room} live=1`;
 async function openSession(path) {
   const url = (await readFile(path, 'utf8')).trim();
   if (!/^http:\/\/127\.0\.0\.1:\d+\/#token=[a-f0-9]{64}$/.test(url)) throw Error();
@@ -119,12 +122,14 @@ try {
   }
   await pause(250);
   const line = (await readFile(marker,'utf8')).trim();
-  const expected = mode === 'windows' ? 'launcher=1 server=1 clean=1' : `launcher=1 server=1 title=1 room=${room} live=1`;
   if (line !== expected) throw Error();
   console.log(mode, 'RecompLauncher started one test game with the verified environment', line);
   step='close browser tab'; await c.close(); console.log('Closed the browser tab'); process.exit(0);
 } catch (e) {
   const msg=await c.evaluate("['error','wizard-error','wizard-launch-error'].map(k=>document.getElementById(k)?.textContent || '').join(' ').toLowerCase()").catch(()=>'');
   console.log('Failed during',step,['client','invalid','program','name','path','permission','allowed','writable','catalog','confirm','server','change','hidden','session','bus','quit','restart','cancel','open','stopped'].filter(x=>msg.includes(x)));
+  // What the step saw, so a failure can be told apart (no game, a different result line, or an error shown by the app).
+  const seen=await readFile(marker,'utf8').then(t=>JSON.stringify(t.trim()),()=>'missing');
+  console.log('Diagnostics: result file', seen, 'expected', JSON.stringify(expected), 'app error', JSON.stringify(msg.replace(/\s+/g,' ').trim().slice(0,300)), e?.message ? 'exception '+JSON.stringify(e.message.slice(0,200)) : '');
   process.exit(1);
 }
