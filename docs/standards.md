@@ -159,8 +159,8 @@ answers, but they are HTTP and the same rules apply.
 |---|---|---|---|---|---|
 | Section 15.5.2 | `app/internal/webui/server.go`, `fail` | every 401 carries a JSON error and `WWW-Authenticate: Bearer` (decided by the maintainers; the token is sent as `Bearer`) | meets | every web UI test that expects a 401 checks the header (`callUIHeaders`) | none |
 | Section 11.1 | `app/internal/webui/server.go:558`, `:570`, `:598` | compares the whole header with `"Bearer " + token`, so the scheme's case matters | not met (no effect in practice: only the app's own page sends it) | read | **decision** |
-| Section 15.5.6 | `app/internal/webui/server.go:449`, `:476`, `:554`, `:608` | 405 with no `Allow` header | not met | read | **decision**: add `Allow` (`GET, HEAD` for the page files, `POST` for the API paths) |
-| Section 15.5.16 | `app/internal/webui/server.go:476`, `:554` (wrong `Content-Type` answered 405), `:619` (answered 400) | a request with the right method and the wrong media type is 405 on two paths and 400 on the action path | partly | read | **decision**: 415 for a wrong `Content-Type` |
+| Section 15.5.6 | `app/internal/webui/server.go`, `notAllowed` | every 405 carries `Allow`: `GET, HEAD` for the page files, `POST` for `/api/open`, `/api/reopen` and the action paths, `GET` for `/api/state` | meets | `TestMethodAndMediaTypeAnswers` | none |
+| Section 15.5.16 | `app/internal/webui/server.go:488`, `:570`, `:639` | a request with the right method and the wrong media type is 415 on every path | meets | `TestMethodAndMediaTypeAnswers` | none |
 | Section 9.1 | `app/internal/webui/server.go:448`, `:602` | the page files accept HEAD; `/api/state` accepts only GET and answers HEAD 405 | partly (a private API) | read | none needed |
 
 ## RFC 5737: documentation addresses

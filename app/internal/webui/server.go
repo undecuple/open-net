@@ -454,7 +454,7 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.URL.Path == "/" || r.URL.Path == "/app.css" || r.URL.Path == "/app.js" {
 		if r.Method != "GET" && r.Method != "HEAD" {
-			fail(w, 405, "Method unavailable")
+			notAllowed(w, "GET, HEAD", "Method unavailable")
 			return
 		}
 		name := strings.TrimPrefix(r.URL.Path, "/")
@@ -480,8 +480,12 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.URL.Path == "/api/reopen" {
-		if r.Method != "POST" || r.Header.Get("Content-Type") != "application/json" {
-			fail(w, 405, "Use the native reopen action")
+		if r.Method != "POST" {
+			notAllowed(w, "POST", "Use the native reopen action")
+			return
+		}
+		if r.Header.Get("Content-Type") != "application/json" {
+			fail(w, 415, "Use the native reopen action")
 			return
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, 4096)
@@ -558,8 +562,12 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.URL.Path == "/api/open" {
-		if r.Method != "POST" || r.Header.Get("Content-Type") != "application/json" {
-			fail(w, 405, "Use the app launch exchange")
+		if r.Method != "POST" {
+			notAllowed(w, "POST", "Use the app launch exchange")
+			return
+		}
+		if r.Header.Get("Content-Type") != "application/json" {
+			fail(w, 415, "Use the app launch exchange")
 			return
 		}
 		s.mu.Lock()
@@ -612,8 +620,12 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, s.state())
 		return
 	}
+	if r.URL.Path == "/api/state" {
+		notAllowed(w, "GET", "Read the state with GET")
+		return
+	}
 	if r.Method != "POST" {
-		fail(w, 405, "Use an explicit app action")
+		notAllowed(w, "POST", "Use an explicit app action")
 		return
 	}
 	// A copied session token is not enough for an action when the open-net window started the app: the request must also
@@ -624,7 +636,7 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 	}
 	kind, _, e := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if e != nil || kind != "application/json" {
-		fail(w, 400, "Expected JSON action")
+		fail(w, 415, "Expected JSON action")
 		return
 	}
 	// Recording an opened page is not an action: it changes no list and contacts nothing, so it never waits for one.
@@ -664,6 +676,13 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 		fail(w, code, err.Error())
 	}
 }
+
+// notAllowed answers 405 with the methods the resource takes (RFC 9110 section 15.5.6: a 405 carries Allow).
+func notAllowed(w http.ResponseWriter, allow, message string) {
+	w.Header().Set("Allow", allow)
+	fail(w, http.StatusMethodNotAllowed, message)
+}
+
 func fail(w http.ResponseWriter, status int, message string) {
 	w.Header().Set("Content-Type", "application/json")
 	if status == http.StatusUnauthorized {
