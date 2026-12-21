@@ -11,7 +11,8 @@ import (
 const (
 	// MaxTitleBytes is the longest title communication ID, the same as a saved game's.
 	MaxTitleBytes = 12
-	// maxRoomDigits is the most digits of a room ID: room IDs are unsigned 64-bit numbers counted up from 1.
+	// maxRoomDigits is the most digits of a room ID in a link: a decimal uint64. The server makes random IDs from 1 to
+	// 2^53-1 (server/rooms.go newRoomID), and Play launches only that range; treat an ID as opaque, never as a counter.
 	maxRoomDigits = 20
 )
 
@@ -96,8 +97,8 @@ func Title(s string) (string, error) {
 	return strings.ToUpper(s), nil
 }
 
-// Room checks a room ID: decimal digits without a sign or leading zero, from 1 to 18446744073709551615, as the server
-// numbers rooms and the app shows them.
+// Room checks the syntax of a room ID in a link: decimal digits without a sign or leading zero, from 1 to
+// 18446744073709551615. Play checks the smaller range the server uses before it launches a game.
 func Room(s string) (string, error) {
 	if s == "" || len(s) > maxRoomDigits || s[0] == '0' || strings.Trim(s, "0123456789") != "" {
 		return "", errors.New("the room must be a room number from 1 to 18446744073709551615")

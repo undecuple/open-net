@@ -8,7 +8,7 @@ Match the installer and checksums to the release you downloaded. The rename itse
 | Old | New | Old name works until |
 |---|---|---|
 | `RE_PSN_<FLAG>` server settings | `OPEN_NET_<FLAG>` | 1.0 (a warning names each old variable at start) |
-| `PSNR_<FLAG>` server settings (before re-psn) | `OPEN_NET_<FLAG>` | 1.0 |
+| `PSNR_<FLAG>` server settings (before re-psn), for flags that had one ([lookup order](running.md#environment-variables)) | `OPEN_NET_<FLAG>` | 1.0 |
 | `re-psn://add` and `re-psn://join` links | `open-net://` | 1.0 (the app opens and registers both) |
 | `re_psn_*` metrics on `/metrics` | `open_net_*` | served alongside in 0.18.x only; move dashboards and alerts now |
 | `ghcr.io/undecuple/re-psn` image | `ghcr.io/undecuple/open-net` | tagged with each 0.18.x release only |
