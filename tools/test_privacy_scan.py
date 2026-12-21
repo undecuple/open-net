@@ -22,11 +22,15 @@ import privacy_scan  # noqa: E402
 GOOD = ("undecuple", "125844332+undecuple@users.noreply.github.com")
 BOT = ("github-actions[bot]", "41898282+github-actions[bot]@users.noreply.github.com")
 STRANGER = ("Zebra Person", "zebra@example.invalid")
+DEPENDABOT = ("dependabot[bot]", "49699333+dependabot[bot]@users.noreply.github.com")
+WEB = ("GitHub", "noreply@github.com")  # the committer of Dependabot's commits on GitHub
 TERMS = "# invented test words\nzebra-host\n\nexample-secret\nre:quokka[0-9]+\n"
 # Every spelling of the terms above, and the lines that hold them, must stay out of the output.
 SECRET_WORDS = ["zebra-host", "example-secret", "quokka", "quokka[0-9]+", "zebra(host"]
 TRAILER = "Co-Authored" + "-By: Zebra Person <zebra@example.invalid>"
 GENERATED = "Generated" + " with an example tool"
+SIGNED_OFF = "Signed-off" + "-by: dependabot[bot] <support@github.com>"
+BUMP = "deps: bump example-module from 1.0.0 to 1.0.1\n\nBumps example-module.\n\n---\n"
 
 
 def clean_env(**extra):
@@ -114,6 +118,39 @@ class PrivacyScanTest(unittest.TestCase):
         code, out, _ = self.repo.scan()
         self.assertEqual(code, 1)
         self.assertIn("generated-with line", out)
+
+    def test_dependabot_signed_off_by_passes(self):
+        self.repo.commit({"go.mod": "module example\n"}, BUMP + SIGNED_OFF, author=DEPENDABOT, committer=WEB)
+        self.repo.commit({"go.sum": "example\n"}, BUMP + SIGNED_OFF, author=DEPENDABOT, committer=DEPENDABOT)
+        code, out, err = self.repo.scan(terms=TERMS)
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("result: clean", out)
+
+    def test_signed_off_by_fails_for_other_authors(self):
+        self.repo.commit({"a.txt": "a\n"}, BUMP + SIGNED_OFF)
+        code, out, _ = self.repo.scan()
+        self.assertEqual(code, 1)
+        self.assertRegex(out, r"FAIL attribution: commit [0-9a-f]{12} message line 6: signed-off-by trailer")
+        # The dependabot name with another address is neither an allowed identity nor exempt.
+        self.repo.commit({"b.txt": "b\n"}, BUMP + SIGNED_OFF, author=("dependabot[bot]", "zebra@example.invalid"))
+        code, out, err = self.repo.scan()
+        self.assertEqual(code, 1)
+        self.assertEqual(out.count("signed-off-by trailer"), 2)
+        self.assertIn("FAIL identity: the author of commit", out)
+        self.assertNothingPrivate(out, err, "zebra@example.invalid")
+
+    def test_dependabot_other_attribution_still_fails(self):
+        self.repo.commit({"go.mod": "module example\n"}, BUMP + SIGNED_OFF + "\n" + TRAILER, author=DEPENDABOT,
+                         committer=WEB)
+        code, out, _ = self.repo.scan()
+        self.assertEqual(code, 1)
+        self.assertRegex(out, r"FAIL attribution: commit [0-9a-f]{12} message line 7: attribution trailer")
+        self.assertNotIn("signed-off-by trailer", out)
+        # The exemption covers commit messages only, not lines added to files.
+        self.repo.commit({"notes.txt": SIGNED_OFF + "\n"}, BUMP + SIGNED_OFF, author=DEPENDABOT, committer=WEB)
+        code, out, _ = self.repo.scan()
+        self.assertEqual(code, 1)
+        self.assertIn("FAIL attribution: notes.txt:1", out)
 
     def test_attribution_in_added_line_fails(self):
         self.repo.commit({"docs/b.md": "text\n<!-- " + GENERATED + " -->\n"}, "b")

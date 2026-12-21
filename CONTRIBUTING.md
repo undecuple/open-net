@@ -98,6 +98,8 @@ or "Generated with" line is in a commit message or an added line; no private ter
 line or the path of an added or renamed file; and, when `gitleaks` is on `PATH`, no secret (with
 [.gitleaks.toml](.gitleaks.toml) and `--redact`). It exits 0 when clean, 1 on findings and 2 on a usage or
 configuration error.
+Dependabot's commits pass with their `Signed-off-by` line: `trailer_exempt_authors` in the same file exempts that one
+pattern, in commit messages only, for commits whose author is exactly Dependabot's identity; every other check applies.
 
 The private terms are never in the repository. Put them, one per line, in `.privacy-terms` at the top of your checkout
 (git-ignored; the scan refuses a term file that git tracks), pass another file with `--terms FILE`, or set the
