@@ -124,6 +124,9 @@ All notable changes to this project are documented here. The format follows
   per room, charged before `-relay-rate-total`, so one room cannot take the whole relay. A datagram it drops is counted as
   `relay_rate`; the value is in `limits.relay_rate_room`. A negative value stops the server at start.
 - Server, fix: **an abandoned relay stream is released at once.** A STREAM_CONNECT whose sender hung up before the target accepted kept its stream entry, its goroutine and its connection for the whole 10 s accept wait (a client cycling them used up its own connection slots); the server now watches the connecting leg and drops the stream when it closes. Bytes the leg sent before STREAM_READY (up to 64 KB) are delivered to the target first, as before.
+- Client (C): the room kit's links ping again 100, 300 and 700 ms after they come up until a round trip is measured, as
+  the pair kit does, so a lost first ping or answer leaves a member's `rtt_ms` at -1 for about a tenth of a second rather than a
+  second. The same 5-byte pings: no wire format change.
 - Client (C): the pair kit, `client/psnr_pair.h` and `psnr_pair.c` (MIT, POSIX and Windows), for a two-player session in a few
   calls. A host creates an invite-only room (SET_ROOM_ACCESS mode 1, so it is not in SEARCH_ROOMS or on the status page) and
   shows its 8-character code with `psnr_pair_room_text` or `psnr_pair_code`, a guest joins by it with JOIN_BY_CODE,

@@ -32,6 +32,12 @@
 #define HELLO_EVERY_MS 250
 #define HELLO_REPLY_MIN_MS 20
 #define PING_EVERY_MS 1000
+/* Until a link's round trip is measured, more pings follow the one when it comes up this long after it, so a lost ping or answer
+ * delays the first measurement by about a tenth of a second rather than a second. Then once a second. As in the pair kit. */
+static const unsigned early_ping_ms[] = { 100, 300, 700 };
+#define EARLY_PINGS ((int)(sizeof(early_ping_ms) / sizeof(early_ping_ms[0])))
+/* A pong measures the round trip if it answers one of our last PING_SLOTS pings on the link: the first and the early ones fit. */
+#define PING_SLOTS 4u
 /* A linked member on direct: this long without a round trip on the direct path (a pong over direct to one of our pings sent
  * direct) and the link moves to the relay: three ping intervals and half a second for the round trip. */
 #define DIRECT_SILENCE_MS (3 * PING_EVERY_MS + 500)
@@ -63,10 +69,14 @@ typedef struct {
     int sent_relay;                      /* a hello went out on the relay: the member's ACK no longer proves direct works */
     int path;                            /* PSNR_ROOM_LINK_DIRECT or _RELAY once ready */
     int rtt;
-    uint32_t ping_id;                    /* the ping whose pong measures rtt, 0 once answered */
+    int early;                           /* early pings still to send (EARLY_PINGS when linked, 0 once a round trip is measured) */
+    uint32_t ping_id[PING_SLOTS];        /* the pings whose pong measures rtt, by id % PING_SLOTS; 0 once answered */
+    uint64_t ping_at[PING_SLOTS];        /* when each went out */
     uint32_t ping_seq;                   /* the last ping id sent; never 0 */
     uint32_t direct_ping;                /* the id of the last ping sent on the direct path, 0 for none */
-    uint64_t ping_t, next_ping, next_hello, last_hello, t_punch;
+    uint64_t ping_t;                     /* when the last ping went out */
+    uint64_t t_ready;                    /* when the link came up: the early pings count from it */
+    uint64_t next_ping, next_hello, last_hello, t_punch;
     uint64_t direct_ok;                  /* ready: the last round trip on the direct path (or the link coming up) */
 } member;
 
@@ -314,10 +324,49 @@ static void maybe_ready(psnr_room_kit* r, member* m)
      * once a round trip proves it. */
     m->path = m->direct_seen && !m->sent_relay ? PSNR_ROOM_LINK_DIRECT : PSNR_ROOM_LINK_RELAY;
     m->link = m->path;
-    m->direct_ok = now_ms();
-    m->next_ping = 0;
+    m->direct_ok = m->t_ready = now_ms();
+    m->next_ping = 0;   /* the first ping goes out at once, the early ones after it */
+    m->early = EARLY_PINGS;
     push_event(r, PSNR_ROOM_EV_MEMBER_LINKED, m->id, m->name, m->path, 0);
     send_hello_all(r, m, 0);   /* carries READY: the member needs no more from us */
+}
+
+/* ---- pings ----------------------------------------------------------------------------------------------------- */
+
+/* When the ping after one sent at now is due: the next early ping still ahead while no round trip is measured (an early ping
+ * whose time passed while the game did not call the kit is skipped, not sent late), then once a second. */
+static uint64_t ping_after(member* m, uint64_t now)
+{
+    while (m->early > 0) {
+        uint64_t at = m->t_ready + early_ping_ms[EARLY_PINGS - m->early--];
+        if (at > now) return at;
+    }
+    return now + PING_EVERY_MS;
+}
+
+/* A new ping id on the link, remembered with its send time; the ping after it is scheduled. */
+static uint32_t ping_next(member* m, uint64_t now)
+{
+    if (++m->ping_seq == 0) m->ping_seq = 1;
+    m->ping_id[m->ping_seq % PING_SLOTS] = m->ping_seq;
+    m->ping_at[m->ping_seq % PING_SLOTS] = now;
+    m->ping_t = now;
+    m->next_ping = ping_after(m, now);
+    return m->ping_seq;
+}
+
+/* A pong to one of our last PING_SLOTS pings measures the link's round trip. The first measurement ends the early pings. */
+static void ping_answered(member* m, uint32_t id, uint64_t now)
+{
+    uint64_t d;
+    if (!id || m->ping_id[id % PING_SLOTS] != id) return;
+    m->ping_id[id % PING_SLOTS] = 0;
+    d = since(now, m->ping_at[id % PING_SLOTS]);
+    m->rtt = d > 60000u ? 60000 : (int)d;
+    if (m->early) {
+        m->early = 0;
+        m->next_ping = m->ping_t + PING_EVERY_MS;
+    }
 }
 
 static void incompatible(psnr_room_kit* r, member* m, int why, int tell)
@@ -381,11 +430,7 @@ static void on_kit(psnr_room_kit* r, member* m, const uint8_t* pkt, size_t len, 
             send_on(r, m, via_relay ? PSNR_ROOM_LINK_RELAY : PSNR_ROOM_LINK_DIRECT, pong, sizeof(pong));
         } else if (pkt[0] == PSNR_PEER_TAG_PONG && len == PSNR_PEER_PING_LEN) {
             uint32_t id = psnr_get32(pkt + 1);
-            if (m->ping_id && id == m->ping_id) {
-                uint64_t d = since(now_ms(), m->ping_t);
-                m->rtt = d > 60000u ? 60000 : (int)d;
-                m->ping_id = 0;
-            }
+            ping_answered(m, id, now_ms());
             if (!via_relay && id && m->direct_ping && (uint32_t)(m->direct_ping - id) < DIRECT_PROBES) {
                 m->direct_ok = now_ms();   /* a round trip on direct: both directions work */
                 set_path(r, m, PSNR_ROOM_LINK_DIRECT);
@@ -668,19 +713,16 @@ static void live_tick(psnr_room_kit* r, uint64_t now)
             }
             if (now >= m->next_ping) {
                 uint8_t ping[PSNR_PEER_PING_LEN];
-                m->next_ping = now + PING_EVERY_MS;
-                if (++m->ping_seq == 0) m->ping_seq = 1;
-                m->ping_id = m->ping_seq;
-                m->ping_t = now;
-                psnr_peer_ping_build(ping, m->ping_id);
+                uint32_t id = ping_next(m, now);
+                psnr_peer_ping_build(ping, id);
                 send_on(r, m, m->path, ping, sizeof(ping));
-                if (m->path == PSNR_ROOM_LINK_DIRECT) m->direct_ping = m->ping_id;
+                if (m->path == PSNR_ROOM_LINK_DIRECT) m->direct_ping = id;
                 else if (r->cfg.relay == PSNR_ROOM_RELAY_FALLBACK && addr_ok(m)) {
                     /* The probe: a hello, so a member that has never had a direct datagram from us learns our port, and the
                      * ping, whose pong over direct moves the link back (on_kit). */
                     send_hello(r, m, 0, 1, 0);
                     send_direct(r, m, ping, sizeof(ping));
-                    m->direct_ping = m->ping_id;
+                    m->direct_ping = id;
                 }
             }
             continue;

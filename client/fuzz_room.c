@@ -90,8 +90,8 @@ int main(int argc, char** argv)
             m->peer_acked = (int)fz_below(2);
             m->ready = (int)fz_below(2);
             m->path = fz_below(2) ? PSNR_ROOM_LINK_DIRECT : PSNR_ROOM_LINK_RELAY;
-            m->ping_id = fz_below(2) ? 7 : 0;
-            m->ping_t = now_ms() - fz_below(100);
+            m->ping_id[7 % PING_SLOTS] = fz_below(2) ? 7 : 0;   /* ping 7 awaits its pong, or was answered */
+            m->ping_t = m->ping_at[7 % PING_SLOTS] = now_ms() - fz_below(100);
         }
         for (i = 0; i < PSNR_ROOMKIT_MAX_MEMBERS; i++) incompatible_before[i] = r->m[i].used && r->m[i].link == PSNR_ROOM_LINK_INCOMPATIBLE;
 
@@ -124,7 +124,7 @@ int main(int argc, char** argv)
         }
         if (fz_below(6) == 0) fz_mutate(&dg, 300);
         if (dg.n > sizeof r->rx) dg.n = sizeof r->rx;
-        for (i = 0; i < nm; i++) r->m[i].ping_t = now_ms() - fz_below(100);
+        for (i = 0; i < nm; i++) r->m[i].ping_t = r->m[i].ping_at[7 % PING_SLOTS] = now_ms() - fz_below(100);
         r2 = (psnr_room_kit*)malloc(sizeof *r2);
         memcpy(r2, r, sizeof *r2);
         if (dg.n) { memcpy(r->rx, dg.p, dg.n); memcpy(r2->rx, dg.p, dg.n); }
