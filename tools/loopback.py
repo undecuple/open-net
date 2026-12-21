@@ -84,7 +84,7 @@ def main(argv=None):
         status = run_command(label, wrapped + ["--"] + command, cwd, args.timeout)
         if status:
             return status
-    print("loopback: all four required integration tests passed; synthetic loopback only")
+    print(f"loopback: all {1 + len(APP_TESTS)} required integration tests passed; synthetic loopback only")
     return 0
 
 

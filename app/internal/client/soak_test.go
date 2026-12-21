@@ -7,7 +7,9 @@ package client
 // both processes must be back near where they started, the server is stopped with SIGINT, started again on the same score
 // file, and the boards it ranks must be the ones it ranked before.
 //
-//	OPEN_NET_SOAK=10m OPEN_NET_SOAK_LOG=/some/file.csv go test -count=1 -timeout 30m -run '^TestSoakClient$' ./app/internal/client
+//	OPEN_NET_SOAK=10m OPEN_NET_SOAK_LOG=/some/file.csv go -C app test -count=1 -timeout 30m -run '^TestSoakClient$' ./internal/client
+//
+// (from the repository root; app is its own module, so a plain go test ./app/... there finds no package)
 
 import (
 	"bytes"
