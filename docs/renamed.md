@@ -40,6 +40,13 @@ Match the installer and checksums to the release you downloaded. The rename itse
 
 ## Container tags
 
+From v0.18.0 the image is published under the new name and reads `OPEN_NET_*` settings (the older `RE_PSN_*` names are
+still read until 1.0):
+
+```sh
+docker pull ghcr.io/undecuple/open-net:0.18.0
+```
+
 The [v0.17.0 workflow](https://github.com/undecuple/open-net/blob/v0.17.0/.github/workflows/container.yml)
 published under the previous name. Pin that image explicitly for a v0.17.0 host.
 
