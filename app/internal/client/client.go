@@ -185,7 +185,7 @@ func (c *Conn) dispatch(t byte, p []byte) error {
 	d := &decoder{b: p}
 	req := d.u32()
 	if d.err != nil {
-		return fmt.Errorf("reply type 0x%02X: no request id", t)
+		return nil // complete frame without a request id: drop it (protocol.md section 3)
 	}
 	c.mu.Lock()
 	ch := c.waiting[req]

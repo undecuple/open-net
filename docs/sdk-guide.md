@@ -710,7 +710,7 @@ address, which you can produce on one Linux machine with a raw socket bound to a
 its source address. The Python snippet below does exactly that.
 
 The server does not check the character set of names. Send printable ASCII for the same display in all clients.
-The C decoders replace any byte outside `0x20` to `0x7E` with `?`. The Python client keeps UTF-8 names and replaces
+The C decoders replace any byte outside `0x20` to `0x7E` with `?`. The Python and Go clients keep UTF-8 names and replace
 ASCII controls (0x01–0x1F and 0x7F) with `?` after cutting at the first NUL. Compare echoed names before replacing
 bytes because different names can look alike. Names in decoded C structs are `char[PSNR_ONLINE_ID_MAX + 1]` and always NUL-terminated. Raw
 name fields on the wire are not necessarily terminated. (For a player-facing name, use 3 to 16 letters, digits, `_` or `-`,
@@ -761,6 +761,10 @@ number, the server shows it on its status page and in `/api/stats` (`rtt_ms`, `n
 uses it for nothing else. It is not checked and not authenticated. `psnr_report_rtt(c, 0)` stops it. A heartbeat with a
 one-byte body is ignored; `0xFFFF` or any value above 60000 clears the report. Servers that do not know the field ignore the
 body. See [protocol.md 6.2](protocol.md#62-heartbeat-0x02).
+
+In Go, call `Conn.ReportRTT(true)` to report the smallest of the last eight samples at most 60 seconds old.
+Before the first sample the field is absent. When all samples expire, `Conn.RTT()` returns `(0, false)` and
+`Heartbeat` sends `0xFFFF` until another call gets a reply.
 
 The pump that sends those heartbeats, from `lifecycle.c`:
 
@@ -2547,7 +2551,7 @@ Wire layout: [api.md](api.md#leaderboards), [protocol.md](protocol.md#8-scores).
 RECORD_SCORE body: `board u32`, `order u8`, `score s64` (two's complement; cast to `uint64_t` for `psnr_put64`),
 `comment blob`. The reply is SCORE_RECORDED with one field, `rank u32` (1 is best). The C decoder
 `psnr_score_recorded_parse` reads the rank after this write. In best mode a worse score leaves the old rank in place.
-Python and `psnr_score_recorded_parse` refuse a recorded rank of 0.
+Python, Go and `psnr_score_recorded_parse` refuse a recorded rank of 0.
 
 ```c
 /* psnr_util.h, part 10: scores */
@@ -2998,10 +3002,10 @@ Errors: `ServerError(.code)` for any ERROR reply (constants `E_BAD_REQUEST` ... 
   the client as unusable after a timeout from such a wait, and reconnect.
 - **A timeout closes the client.** After `socket.timeout` the connection is closed, so make a new client. The request
   may already have taken effect: check the room state before you retry it.
-- **Short replies.** Python skips complete reply frames with fewer than four payload bytes. A matching ERROR
-  without a full code or ROOM_JOINED without a member count raises `ValueError`.
-- **Room codes.** Python requires eight ASCII symbols before folding case for a join. In ROOM_ACCESS, public codes
-  must be all NUL and invite-only codes must contain no NUL. Bytes outside 0x21–0x7E are shown as `?`.
+- **Short replies.** Python and Go skip complete reply frames with fewer than four payload bytes. A matching ERROR
+  without a full code or ROOM_JOINED without a member count raises `ValueError` in Python.
+- **Room codes.** Python and Go require eight ASCII symbols before folding case for a join. In ROOM_ACCESS, public
+  codes must be all NUL and invite-only codes must contain no NUL. Both show bytes outside 0x21–0x7E as `?`.
 - **Names are exact for scores**, as in C.
 - **A kicked client** gets ERROR 5 on its next room call; it is no longer a member.
 - **Closing the socket leaves every room.** The server runs the leave for each room you were in, and the others get MEMBER_LEFT.

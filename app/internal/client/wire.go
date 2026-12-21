@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 )
 
 // Message types this package sends or reads (docs/api.md).
@@ -60,18 +61,19 @@ const (
 
 // Field widths and limits.
 const (
-	commIDLen   = 12
-	onlineIDLen = 16
-	maxPayload  = 0xFFFF
-	maxPass     = 2048 // AUTH pass blob
-	maxRoomBlob = 4096 // every blob put in a room
-	maxComment  = 64   // RECORD_SCORE comment
-	maxRows     = 100  // GET_RANKING count, GET_RANKING_BY_ID n
-	maxNotice   = 200  // NOTICE text
-	maxMembers  = 255  // members in a ROOM_JOINED reply (a u8 count)
-	maxLookups  = 20   // GET_ROOMS_EXTERNAL ids, GET_USERS names
-	maxCompat   = 64   // SET_COMPAT_KEY key, bytes
-	codeLen     = 8    // a room's invite code
+	commIDLen       = 12
+	onlineIDLen     = 16
+	maxPayload      = 0xFFFF
+	maxPass         = 2048        // AUTH pass blob
+	maxRoomBlob     = 4096        // every blob put in a room
+	MaxMemberData   = maxRoomBlob // member data in room requests, bytes
+	MaxScoreComment = 64          // RECORD_SCORE comment
+	MaxRankingRows  = 100         // GET_RANKING count, GET_RANKING_BY_ID n
+	maxNotice       = 200         // NOTICE text
+	maxMembers      = 255         // members in a ROOM_JOINED reply (a u8 count)
+	maxLookups      = 20          // GET_ROOMS_EXTERNAL ids, GET_USERS names
+	maxCompat       = 64          // SET_COMPAT_KEY key, bytes
+	codeLen         = 8           // a room's invite code
 
 	maxInviteSubject = 54   // SEND_INVITE subject, bytes
 	maxInviteBody    = 512  // SEND_INVITE body, bytes
@@ -130,8 +132,8 @@ func (d *decoder) ip() [4]byte { return [4]byte(d.take(4)) }
 
 func (d *decoder) blob() []byte { return append([]byte(nil), d.take(int(d.u16()))...) }
 
-// str reads a fixed-width NUL-padded field.
-func (d *decoder) str(n int) string {
+// fixed keeps the bytes before the first NUL for exact echo checks.
+func (d *decoder) fixed(n int) string {
 	b := d.take(n)
 	for i, c := range b {
 		if c == 0 {
@@ -140,6 +142,17 @@ func (d *decoder) str(n int) string {
 	}
 	return string(b)
 }
+
+func cleanName(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r < 0x20 || r == 0x7F {
+			return '?'
+		}
+		return r
+	}, s)
+}
+
+func (d *decoder) str(n int) string { return cleanName(d.fixed(n)) }
 
 type encoder struct{ b []byte }
 

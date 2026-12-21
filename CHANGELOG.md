@@ -347,6 +347,11 @@ All notable changes to this project are documented here. The format follows
   unknown `caps(want)` bits. `preflight=True` on `record_score` and `get_ranking` checks the comment length, start
   and count before sending; by default the server's error is kept. The docs say to check CAPS bits 12 and 13 before
   filtering rooms or asking for the latest score.
+- Client (Go library): the same checks as the Python client. It drops a complete reply too short to carry a request
+  id instead of ending the connection, refuses a ROOM_ACCESS whose code bytes do not match the mode and a SCORE_RECORDED
+  rank of 0, accepts only eight ASCII symbols as a join code, and keeps UTF-8 names with ASCII control bytes shown as
+  `?`. `MaxScoreComment`, `MaxRankingRows` and `MaxMemberData` are checked before sending. Round-trip samples expire
+  after 60 seconds; with `ReportRTT(true)` the heartbeat then carries 0xFFFF, as the C client's does.
 - Tests: gaps found by a review of the tests against the code.
   - The connection limit, request rate and trusted-proxy tests count a connection as closed only on end of file or a
     reset. Before, a read that timed out passed too, so a server that kept the connection open without answering passed.

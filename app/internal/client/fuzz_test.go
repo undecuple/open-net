@@ -57,8 +57,18 @@ func (r *refReader) str(w int) string {
 }
 func (r *refReader) ip() netip.Addr { return netip.AddrFrom4([4]byte(r.n(4))) }
 
+func (r *refReader) name() string {
+	s := []rune(r.str(16))
+	for i, c := range s {
+		if c < 32 || c == 127 {
+			s[i] = '?'
+		}
+	}
+	return string(s)
+}
+
 func (r *refReader) member() Member {
-	m := Member{ID: r.u16(), UserID: r.u32(), OnlineID: r.str(16)}
+	m := Member{ID: r.u16(), UserID: r.u32(), OnlineID: r.name()}
 	ip := r.ip()
 	m.Addr = netip.AddrPortFrom(ip, r.u16())
 	m.Owner = r.u8() == 1
@@ -78,7 +88,7 @@ func (r *refReader) room() Room {
 func (r *refReader) roomList() RoomList {
 	l := RoomList{Total: int(r.u16())}
 	for i, n := 0, int(r.u16()); i < n && !r.bad; i++ {
-		ri := RoomInfo{ID: r.u64(), Owner: r.str(16), Cur: r.u8(), Max: r.u8(), Flags: r.u32()}
+		ri := RoomInfo{ID: r.u64(), Owner: r.name(), Cur: r.u8(), Max: r.u8(), Flags: r.u32()}
 		ri.External = r.blob()
 		l.Rooms = append(l.Rooms, ri)
 	}
@@ -88,7 +98,7 @@ func (r *refReader) roomList() RoomList {
 func (r *refReader) ranking() Ranking {
 	k := Ranking{Total: int(r.u32())}
 	for i, n := 0, int(r.u16()); i < n && !r.bad; i++ {
-		row := RankRow{Rank: r.u32(), OnlineID: r.str(16), Score: int64(r.u64())}
+		row := RankRow{Rank: r.u32(), OnlineID: r.name(), Score: int64(r.u64())}
 		row.Comment = r.blob()
 		row.Recorded = int64(r.u64())
 		k.Rows = append(k.Rows, row)
@@ -261,11 +271,12 @@ func refKind(kind byte, b []byte) (any, int, bool) {
 
 // ---- FuzzDecodePush ----
 
-// FuzzDecodePush feeds any push type with any payload to decodePush. It must match the reference for the four
+// FuzzDecodePush feeds any push type with any payload to decodePush. It must match the reference for the five
 // decoded types, hand the other types back unchanged and as a copy, keep a notice's text to what the server
 // promises (valid UTF-8, printable, at most 200 bytes), and never panic.
 func FuzzDecodePush(f *testing.F) {
 	f.Add(byte(typeMemberJoined), (&wbuf{}).u64(5).raw(seedMember(2, "bob", 0, "d")).b)
+	f.Add(byte(typeInvite), (&wbuf{}).str("Zoë\x01", 16).u64(0).blob("hi").blob("").blob("").b)
 	f.Add(byte(typeMemberLeft), (&wbuf{}).u64(5).u16(2).u16(1).b)
 	f.Add(byte(typeRoute), (&wbuf{}).u64(5).u32(9).u8(1).b)
 	f.Add(byte(typeNotice), (&wbuf{}).u32(300).blob("Server restarting in 5 minutes").b)
@@ -279,6 +290,9 @@ func FuzzDecodePush(f *testing.F) {
 		got, err := decodePush(typ, p)
 		r := &refReader{b: orig}
 		switch typ {
+		case typeInvite:
+			want := &Invite{From: r.name(), Room: r.u64(), Subject: r.blob(), Body: r.blob(), Data: r.blob()}
+			checkPush(t, typ, orig, got, err, r.bad, want)
 		case typeMemberJoined:
 			want := &MemberJoined{Room: r.u64(), Member: r.member()}
 			checkPush(t, typ, orig, got, err, r.bad, want)

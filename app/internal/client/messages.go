@@ -454,14 +454,28 @@ type RoomAccess struct {
 
 func decodeRoomAccess(d *decoder) RoomAccess {
 	mode, code := d.u8(), d.take(codeLen)
-	if d.err == nil && mode > 1 {
+	if d.err != nil {
+		return RoomAccess{}
+	}
+	if mode > 1 {
 		d.err = fmt.Errorf("room access mode %d", mode)
+		return RoomAccess{}
 	}
-	a := RoomAccess{InviteOnly: mode == 1}
-	if mode == 1 {
-		a.Code = string(code)
+	var text [codeLen]byte
+	for i, b := range code {
+		if (mode == 0) != (b == 0) {
+			d.err = fmt.Errorf("room code does not match mode %d", mode)
+			return RoomAccess{}
+		}
+		if b < 0x21 || b > 0x7E {
+			b = '?'
+		}
+		text[i] = b
 	}
-	return a
+	if mode == 0 {
+		return RoomAccess{}
+	}
+	return RoomAccess{InviteOnly: true, Code: string(text[:])}
 }
 
 // roomCodeAlphabet is the code's symbols (docs/protocol.md 7.2). The server reads a code in either case, with O as 0 and
@@ -475,8 +489,12 @@ func NormalizeRoomCode(s string) (string, bool) {
 	if len(s) != codeLen {
 		return "", false
 	}
-	b := []byte(strings.ToUpper(s))
+	b := []byte(s)
 	for i, c := range b {
+		// Fold ASCII bytes only. Unicode case conversion can change the field width.
+		if 'a' <= c && c <= 'z' {
+			c -= 'a' - 'A'
+		}
 		switch c {
 		case 'O':
 			c = '0'
@@ -527,7 +545,7 @@ func decodeExternal(d *decoder, want []uint64) []ExternalResult {
 
 // User is one answer of GET_USERS.
 type User struct {
-	OnlineID    string // as asked
+	OnlineID    string // as asked, with ASCII controls replaced
 	Online      bool   // this player is in a room that counts for the caller (docs/protocol.md 7.6)
 	InRoomCount uint8  // how many rooms count, at most 255
 	Room        uint64 // UsersRoom only: the lowest id of those rooms, 0 when none (JoinRoom takes it)
@@ -545,7 +563,8 @@ func decodeUsers(d *decoder, names []string, rooms bool) []User {
 	}
 	var out []User
 	for i := 0; i < len(names) && d.err == nil; i++ {
-		u := User{OnlineID: d.str(onlineIDLen)}
+		raw := d.fixed(onlineIDLen)
+		u := User{OnlineID: cleanName(raw)}
 		switch online := d.u8(); online {
 		case 0, 1:
 			u.Online = online == 1
@@ -556,8 +575,8 @@ func decodeUsers(d *decoder, names []string, rooms bool) []User {
 		if size == 26 {
 			u.Room = d.u64()
 		}
-		if d.err == nil && u.OnlineID != names[i] {
-			d.err = fmt.Errorf("entry %d is for %q, asked %q", i, u.OnlineID, names[i])
+		if d.err == nil && raw != names[i] {
+			d.err = fmt.Errorf("entry %d is for %q, asked %q", i, raw, names[i])
 		}
 		out = append(out, u)
 	}

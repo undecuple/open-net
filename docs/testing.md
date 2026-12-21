@@ -124,7 +124,7 @@ go test -run '^$' -fuzz '^FuzzDecodeReply$' -fuzztime 60s ./internal/client
 | Target | What it feeds | What must hold |
 |---|---|---|
 | `FuzzDecodeReply` | any bytes to each reply decoder (HELLO_ACK, AUTH, ROOM_JOINED, ROOM_LIST, RANKING, CAPS) | no panic; accepts what a reference written here from the field lists in `docs/protocol.md` accepts, reads the same fields, leaves the same bytes over; every shorter prefix is refused |
-| `FuzzDecodePush` | any push type with any payload | the same, for the four decoded pushes; other types come back unchanged and as a copy; a notice's text is valid UTF-8, printable, at most 200 bytes |
+| `FuzzDecodePush` | any push type with any payload | checks all five decoded pushes including INVITE, copies other types unchanged and checks that notice text is printable UTF-8 of at most 200 bytes |
 | `FuzzCleanNotice` | any bytes to the notice cleaner | the same promise, stable on its own output, clean text passes through |
 | `FuzzReadFrame` | any byte stream to the frame reader | a frame has the length its header says and uses nothing past it; write then read gives it back; a cut frame is an error |
 | `FuzzParseDiscoverReply` | any datagram, nonce and sender to the LAN discovery parser | taken only when 52 bytes with the magic, type, nonce and an IPv4 sender; text fields printable ASCII, nothing after a NUL |
