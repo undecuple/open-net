@@ -77,11 +77,10 @@
             <div class="panel-heading"><h2 id="home-library-title">My games</h2>
               <button type="button" id="home-add-game">+ Add game</button></div>
             <p class="muted" id="home-empty">Add a game and choose the server you want to use with it.</p>
-            <div id="home-games"></div>
-            <button type="button" id="home-all-games" hidden>View all games</button>
+            <ul id="home-games" aria-labelledby="home-library-title"></ul>
+            <div class="actions" id="home-more"><button type="button" id="home-all-games" hidden>View all games</button><button type="button" id="home-servers" data-page="servers">Servers ›</button><span class="muted">Each card shows its server’s last check. Check a server on its page or on Servers.</span></div>
           </section>
           <div class="overview-grid">
-            <article class="panel" data-personal><div class="panel-heading"><h2>Server check</h2><span class="tag" id="overview-play-tag">○ Not checked yet</span></div><p class="large-value break" id="overview-target">No server selected</p><p class="muted" id="overview-play-note">Choose a target and check it explicitly.</p><p class="muted" id="overview-now-playing">Not checked</p><div class="actions"><button type="button" id="overview-check" data-mutates>Check server</button><button type="button" data-page="play">Change address</button></div></article>
             <article class="panel" data-host><div class="panel-heading"><h2>Hosting on this computer</h2><span class="tag" id="overview-host-tag">Stopped</span></div><p class="large-value break" id="overview-host-address">Not configured</p><p class="muted" id="overview-host-note">Only servers started by this app can be stopped here.</p><div class="actions"><button type="button" data-page="host">Manage server</button><button type="button" id="overview-host-stop" data-mutates hidden>Stop host</button></div></article>
           </div>
           <div class="overview-list" data-personal>

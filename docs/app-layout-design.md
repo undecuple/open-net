@@ -343,7 +343,7 @@ Every current control keeps a place. "Details" means the closed **Details** part
 | Welcome: three role cards | First run, reworded |
 | Getting started checklist, **Skip setup** / **Finish setup** | Empty Games page (Play, Both) or empty Host page (Host) |
 | Tabs | Sidebar |
-| Home: Play card, **Check**, now playing | Game page status and **Check server**; server page |
+| Home: Play card, **Check**, now playing (built: replaced by each game card's server status and **▶ Play**) | Game page status and **Check server**; server page |
 | Home: Host card, **Stop host** | Host page; sidebar mark |
 | Home: Trophies and Friends cards | Sidebar counts; Trophies and Friends pages |
 | Home: "The client is optional" callout | Empty Games page; glossary |
