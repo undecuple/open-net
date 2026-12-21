@@ -2103,7 +2103,7 @@ for the reply, at most `timeout_ms`. "Returns" is for `psnr_call`, which returns
 
 | Request (`PSNR_*`) | Body after the request id | Reply | Errors | Blocking |
 |---|---|---|---|---|
-| `CREATE_ROOM` 0x10 | `max u8` (1-255), `flags u32`, 3 blobs | `ROOM_JOINED` (`psnr_room_joined_parse`) | 1 (max 0, blob over 4096), 6 (room limit) | `psnr_call` yes, `psnr_send` no |
+| `CREATE_ROOM` 0x10 | `max u8` (1-255; the server lowers it to `-max-room-members`, 16 by default), `flags u32`, 3 blobs | `ROOM_JOINED` (`psnr_room_joined_parse`) | 1 (max 0, blob over 4096), 6 (room limit) | `psnr_call` yes, `psnr_send` no |
 | `SEARCH_ROOMS` 0x11 | `start u16`, `max u16`, optional flags mask and value (bit 12) | `ROOM_LIST` (`psnr_room_list_parse`, `psnr_room_next`) | 1 (short body) | same |
 | `JOIN_ROOM` 0x12 | `room_id u64`, `member_data blob` | `ROOM_JOINED` | 1, 2, 3, 6 | same |
 | `LEAVE_ROOM` 0x13 | `room_id u64` | `OK` | 5 | same |
@@ -2147,7 +2147,7 @@ Limits, in one place (values are server defaults):
 | Limit | Value |
 |---|---|
 | each blob (external, internal, member data, message, set-data) | 4096 bytes |
-| room capacity (`max`) | 1 to 255 |
+| room capacity (`max`) | 1 to 255 asked; the room gets at most `-max-room-members` (16), read it from ROOM_JOINED |
 | rooms on the server (`-max-rooms`) | 1000 |
 | rooms per player (`-max-player-rooms`, 0 = no limit) | 8 |
 | ROOM_JOINED reply | at most 65535 bytes: 26 + external + internal + (31 + data) per member |
@@ -2735,7 +2735,7 @@ starting point. The table matches [integrating.md](integrating.md#mapping-the-np
 | NP call family | psnr call | What to know |
 |---|---|---|
 | Matching2 context start; Score title-context creation | `psnr_connect` or `psnr_connect_timeout` (HELLO, HELLO_ACK) | `comm_id` is the title's NP communication ID (12 bytes, for example `NPWR00001_00`); a name already held by another address is ERROR 8 (`psnr_connect_error()` returns 8) |
-| Matching2 create room | `PSNR_CREATE_ROOM` -> ROOM_JOINED | creator is the owner; blobs of at most 4096 bytes; `max` 1-255 |
+| Matching2 create room | `PSNR_CREATE_ROOM` -> ROOM_JOINED | creator is the owner; blobs of at most 4096 bytes; `max` 1-255, lowered to the server's `-max-room-members` (16 by default): report the `max` from ROOM_JOINED to the game as its slot count |
 | Matching2 search room | `PSNR_SEARCH_ROOMS` -> ROOM_LIST | open rooms only (not full, not invite-only), oldest first. Bit 12 enables a flags filter. Read external data locally |
 | Matching2 join room | `PSNR_JOIN_ROOM` -> ROOM_JOINED | an invite-only room requires membership or an unused grant to join by id (otherwise ERROR 2) |
 | Matching2 update own member data | `PSNR_SET_MEMBER_DATA` | bit 10. Other members get `PSNR_MEMBER_DATA` |

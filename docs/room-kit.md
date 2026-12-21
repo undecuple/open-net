@@ -66,7 +66,9 @@ Use `public_room = 1` to list a room and accept joins by ID. `psnr_room_parse_te
 a room number. Setting `PSNR_ROOM` uses that parser and selects the join role. For an invite-only
 field, set `cfg.room = 0` and pass `NULL` for the parser's ID output, including for eight digits.
 `max_members` includes the host and ranges from 2 to 16 (`PSNR_ROOMKIT_MAX_MEMBERS`), with a default of 4. The environment variable
-`PSNR_ROOM_MAX` sets this capacity independently of the C macro of the same name.
+`PSNR_ROOM_MAX` sets this capacity independently of the C macro of the same name. The server makes no room larger than its
+`-max-room-members` (16 by default, the kit's own limit): a host that asks for more gets a room of that size, and a join past
+it is refused as full ([Limits](#limits)).
 
 ## Members and links
 
@@ -203,7 +205,9 @@ reached. `psnr_room_recv(r, &from, buf, cap, timeout_ms)` returns the length, 0 
 
 - Unreliable datagrams only: no streams, no reliability, no ordering, no fragmentation of its own.
 - At most 16 members (`PSNR_ROOMKIT_MAX_MEMBERS`), this player included. IPv4 only. A room another client made larger can be
-  joined, but only the first 15 other members get a link and events.
+  joined, but only the first 15 other members get a link and events. A server with the default `-max-room-members` (16) makes
+  no room larger than that: a CREATE_ROOM that asks for more gets a room of 16, and its ROOM_JOINED reply says so. A server
+  that raises it can hold larger rooms made by other clients.
 - **The relay's per-address datagram rate.** Everything a source address sends to the server, its probes and every relayed
   datagram, counts against `-max-udp-rate` (1000 a second by default) in total ("What the relay carries" in [Protocol](api.md)),
   and players behind one router share it. In a relayed room a broadcast to 15 members is 15 datagrams from the sender; four
@@ -239,9 +243,47 @@ Against the server's defaults:
 - **`-relay-rate-room`** (off by default) caps a room's relayed bytes, all members together: the room's 16 x 15 x B x (payload + 1)
   bytes a second when every link is relayed. **`-relay-rate-total`** caps the whole relay. An operator who sets either should
   size it for the largest rooms the titles use.
+- **`-max-room-members`** (16 by default) is the largest room the server makes, so the numbers above are the most one room of
+  this kit can cost a default server. A server that raises it for other clients' larger rooms raises these numbers with the
+  square of the size.
 - **Work per call.** Each `psnr_room_recv` reads at most 64 datagrams from the socket before it returns, and `live_tick` walks
   the 16 member slots; a full room at 60 broadcasts a second brings each player about 900 game datagrams a second, about 15 a
   frame at 60 frames a second.
+
+### Relay settings for a full room
+
+What one member of a full room of 16 sends through the relay when every link is relayed, for a game that broadcasts a state of
+P bytes B times a second to every other member. `-relay-rate` counts the payload after the 17-byte relay header, so a game
+datagram costs P + 1 bytes (the kit's type byte) and each idle ping or pong 5 bytes; `-max-udp-rate` counts datagrams per source
+address. So each member needs:
+
+- **`-relay-rate`:** 15 x B x (P + 1) + 150 bytes a second (15 links, 30 idle pings and pongs of 5 bytes);
+- **`-max-udp-rate`:** 30 + 15 x B datagrams a second from its address, more while members join (up to 180 a second for a new
+  member until its links are up);
+- **the room as a whole** (`-relay-rate-room`, and its share of `-relay-rate-total`): 16 times the `-relay-rate` figure, in and
+  again out, plus the headers on the wire (17 bytes in, 9 out, and 28 of IPv4 and UDP each way).
+
+| B (per second) | P (bytes) | `-relay-rate` per member | Datagrams per member | Whole room, payload each way |
+|---|---|---|---|---|
+| 20 | 250 | 75,450 B/s | 330/s | 1,207,200 B/s (9.7 Mbit/s) |
+| 30 | 250 | 113,100 B/s | 480/s | 1,809,600 B/s (14.5 Mbit/s) |
+| 30 | 1000 | 450,600 B/s | 480/s | 7,209,600 B/s (57.7 Mbit/s) |
+| 60 | 250 | 226,050 B/s | 930/s | 3,616,800 B/s (28.9 Mbit/s) |
+| 60 | 500 | 451,050 B/s | 930/s | 7,216,800 B/s (57.7 Mbit/s) |
+| 60 | 1000 | 901,050 B/s | 930/s | 14,416,800 B/s (115.3 Mbit/s) |
+
+What to set:
+
+- **`-relay-rate`:** keep the default, 1 MiB/s (1,048,576), for any state of up to 1163 bytes at 60 a second (2328 at 30, 3493
+  at 20). For a larger state, set it to the formula's value plus a quarter for bursts: a 1500-byte state at 60 a second needs
+  1,351,050 B/s, so about 1,700,000. It also caps each direction of a relay stream, so it is the most one member can push.
+- **`-max-udp-rate`:** keep the default, 1000, while each player has an address of their own and the game broadcasts at most 64
+  times a second (930 at 60). Players behind one router share it: k of them need k x (30 + 15 x B), so four players of one
+  household at 60 a second need 3720; set 4000. Raise it only if `udp_drops.rate_limit` in `/api/stats` shows real players
+  being dropped.
+- **`-relay-rate-room` and `-relay-rate-total`:** a room cap below the "whole room" figure drops datagrams from that room only;
+  the total should hold the number of full rooms you expect to relay at once and stay below your uplink. One full room at 60
+  states of 250 bytes a second is about 29 Mbit/s each way before headers, so a 100 Mbit/s uplink relays about three.
 
 `TestCClientRoomSize` (`server/client_room_size_test.go`, `client/test_room_size.c`) runs rooms of 10 and 16 members on
 loopback (direct, and 16 on the relay only): every link comes up, one more join is refused with `PSNR_ROOM_E_FULL`, a

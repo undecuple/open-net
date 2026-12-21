@@ -210,5 +210,7 @@ Any member can leave. Disconnecting removes that connection from all its rooms. 
 remaining member takes over. The last departure deletes the room and frees its code. Rooms live in memory and end on restart.
 
 The defaults are 1000 rooms across the server and eight memberships per player. The creator sets a capacity of 1–255
-members, including the owner. Each room blob is capped at 4096 bytes, and the joined-room snapshot must fit in a
+members, including the owner, and the server lowers it to `-max-room-members`, 16 by default (2–255): every member links to
+every other, so a room's relay traffic grows with the square of its size. A larger request gets a room of the cap rather
+than an error, because a Matching2 bridge passes on the game's own slot count; the reply carries the capacity the room got. Each room blob is capped at 4096 bytes, and the joined-room snapshot must fit in a
 single reply of at most 65535 payload bytes. See [Rooms in the protocol](protocol.md#7-rooms) for request details.

@@ -52,6 +52,7 @@ services:
       OPEN_NET_MAX_UDP_RATE: "1000"
       OPEN_NET_MAX_ROOMS: "1000"
       OPEN_NET_MAX_PLAYER_ROOMS: "8"
+      OPEN_NET_MAX_ROOM_MEMBERS: "16"
       # OPEN_NET_NO_PEER_TITLES: ""    # titles that need no peer traffic (docs/side-service.md)
       #
       # --- OPTIONAL: keep the leaderboards across restarts. Scores are in memory by default. ---

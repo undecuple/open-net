@@ -58,6 +58,7 @@ OPEN_NET_LOG_FILE=/var/lib/psnr/open-net.log
 | `-max-req-rate` | keep `200` | A connection that sends more requests per second is closed. |
 | `-max-udp-rate` | keep `1000`, never `0` | Per source address, shared by probes and relayed datagrams, with a one-second burst. Raise it only if the drop counters show real players being limited behind one NAT. |
 | `-max-rooms`, `-max-player-rooms` | keep `1000` and `8`, or lower `-max-rooms` | Memory grows with rooms. Lower `-max-rooms` if you want a smaller server. |
+| `-max-room-members` | keep `16` | The largest room. Relay use grows with the square of a room's size; a larger value only helps titles whose rooms are larger than the room kit's. |
 | `-relay` | off unless you can give the bandwidth | See below. |
 | `-relay-idle` | keep `600` | Closes a relay stream with no bytes either way. |
 | `-relay-rate` | keep `1048576` | Bytes per second each way per relay stream, and per player's relayed datagrams. |
@@ -82,6 +83,10 @@ bandwidth. On a public server, think before you turn it on:
   your monthly transfer allowance can carry, before you turn the relay on. A stream over a cap is slowed and a datagram over
   it is dropped. A rate cap does not bound the monthly total: watch `relay_bytes`, `relay_throttled_bytes` and
   `relay_dropped_bytes` in `/api/stats`.
+- **Size it for full rooms.** Rooms are at most `-max-room-members` (16) members, and in a relayed room every member sends to
+  every other through the server. The default `-relay-rate` carries a full room's game states of up to about 1160 bytes at 60
+  a second per member; one such room at 250-byte states is about 29 Mbit/s each way.
+  [Relay settings for a full room](room-kit.md#relay-settings-for-a-full-room) has the formula and a table.
 - **Anyone who joins a room can use it** with the other room members.
 - **Titles that do not need it** can be excluded with `-no-peer-titles`, or with `relay: false` in `-title-rules`.
 - It carries any payload that fits one UDP datagram; see [Real-time titles such as rollback](api.md#real-time-titles-such-as-rollback).

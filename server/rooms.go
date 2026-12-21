@@ -11,6 +11,7 @@ import (
 	crand "crypto/rand"
 	"crypto/subtle"
 	"encoding/binary"
+	"errors"
 	"time"
 )
 
@@ -259,6 +260,31 @@ func (s *Server) addMember(r *room, c *client, data []byte) *member {
 	return m
 }
 
+// defaultMaxRoomMembers is the default for -max-room-members: the room kit's PSNR_ROOMKIT_MAX_MEMBERS. Every member of a
+// room links to every other, so a room's peer and relay traffic grows with the square of its size (docs/room-kit.md,
+// "Cost per member").
+const defaultMaxRoomMembers = 16
+
+// checkMaxRoomMembers refuses a -max-room-members outside 2..255: a room needs room for a second player, and the wire
+// carries the size as a u8.
+func checkMaxRoomMembers(n int) error {
+	if n < 2 || n > 255 {
+		return errors.New("-max-room-members must be from 2 to 255")
+	}
+	return nil
+}
+
+// roomSize is the capacity a new room gets when its creator asks for asked members: asked, lowered to -max-room-members.
+// The room is made smaller instead of refused, because a Matching2 bridge passes on the game's own slot count, which
+// the player cannot change; ROOM_JOINED (and an xlive SESSION_LIST) carries the capacity the room got, and a join over it
+// is refused as full. 0 (only in tests that build a Server by hand) is no cap. The caller holds s.mu.
+func (s *Server) roomSize(asked uint8) uint8 {
+	if s.maxRoomMembers > 0 && int(asked) > s.maxRoomMembers {
+		return uint8(s.maxRoomMembers)
+	}
+	return asked
+}
+
 func (s *Server) createRoom(c *client, req uint32, rd *reader) (byte, []byte) {
 	max, flags, ext, in, mine := rd.u8(), rd.u32(), rd.blob(), rd.blob(), rd.blob()
 	if rd.err != nil || max == 0 || tooBig(ext, in, mine) {
@@ -266,6 +292,10 @@ func (s *Server) createRoom(c *client, req uint32, rd *reader) (byte, []byte) {
 			s.refused(c, "create room", "blob over limit")
 		}
 		return msgError, errReply(req, errBadRequest)
+	}
+	if got := s.roomSize(max); got != max { // lowered to -max-room-members, not refused (roomSize)
+		s.log.Debug("room size lowered", "online_id", c.onlineID, "comm_id", c.commID, "asked", max, "max", got)
+		max = got
 	}
 	lim := s.limitsFor(c.commID) // one rules snapshot for the whole decision
 	if len(s.rooms) >= s.maxRooms || lim.playerRooms > 0 && len(c.rooms) >= lim.playerRooms ||

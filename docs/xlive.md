@@ -64,7 +64,8 @@ protocol fixes the layout, not the numbers): 1 bad request, 2 not found, 3 full,
   It counts toward `-max-conns` and `-max-conns-per-addr` like any other connection, and it is not a PS3 player: it holds no
   online ID, takes none, and has no UDP token or notices. Its client ID, the one in HELLO_ACK and PLAYER_JOINED, is the
   ordinary open-net connection counter.
-- **REGISTER** makes a room in that title. The client is its owner, the maximum is the maximum players, and the XNKID, the
+- **REGISTER** makes a room in that title. The client is its owner, the maximum is the maximum players (lowered to
+  `-max-room-members`, 16 by default, as for a PS3 room; SESSION_LIST shows the maximum the session got), and the XNKID, the
   host's XNADDR from its HELLO and the QoS data are kept with it. A client has one session; a second REGISTER replaces the
   first. A QoS blob over 512 bytes is an ERROR and changes nothing. Within one title an XNKID belongs to one session at a
   time: a second host that registers a key already in use gets an ERROR.

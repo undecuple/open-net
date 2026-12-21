@@ -36,6 +36,7 @@ All notable changes to this project are documented here. The format follows
   roster snapshot (`room_snapshot.hpp`) holds 15 peers and is larger, and the RmlUi room menu pages through up to four roster
   pages. [Cost per member](docs/room-kit.md#cost-per-member) gives the kit's traffic for a full room; `TestCClientRoomSize`
   runs rooms of 10 and 16 on direct and relayed links.
+- Server: `-max-room-members` (`OPEN_NET_MAX_ROOM_MEMBERS`, 2 to 255, default 16) caps room size; a CREATE_ROOM or xlive REGISTER that asks for more gets a room of the cap (ROOM_JOINED says so) instead of an error, so a server that hosts larger rooms must now set it. [Relay settings for a full room](docs/room-kit.md#relay-settings-for-a-full-room) give `-relay-rate` and `-max-udp-rate` for 16 members.
 - The optional [RmlUi room menu](client/overlay/README.md) ships as source with a controller-driven
   reference host. It uses a copy of the existing room roster.
 - The Godot extension supports a preset public server with online play off by default: `public_host()`, `DEFAULT_PORT`

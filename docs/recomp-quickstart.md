@@ -254,7 +254,8 @@ a ps3recomp change.
   offline until the game is restarted.
 - **No reconnect.** When the connection drops, pending requests fail and the bridge stays offline for the rest of the run.
 - **8 peers.** The punch and relay table holds 8 peers and entries are never freed, so after 8 different players in one
-  run, new peers get no hole punching and no relay. An open-net room can hold up to 255 members.
+  run, new peers get no hole punching and no relay. An open-net room can hold up to 255 members; a server makes rooms of at most `-max-room-members`
+  (16 by default), and the bridge reports the capacity the room got (from ROOM_JOINED) to the game.
 - **No source check on relay datagrams.** The bridge unwraps any relay-shaped datagram, whatever address it came from, so a
   room member can send one that looks like it came from another member. Current open-net clients check the source with
   `psnr_relay_unwrap_from` ([integrating.md](integrating.md#peer-sockets-nat-and-relay)).
