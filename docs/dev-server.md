@@ -44,6 +44,18 @@ for other people: for that see [Running the server](running.md).
 4. Watch it at `http://127.0.0.1:36101/`: players, rooms (a pair kit room is invite-only, so it is counted but not listed) and
    relay traffic. The server's own log, at debug level, is on the terminal.
 
+**No game to try yet?** The pair chat example can play the game's part. On Linux with a C compiler, build it from the
+checkout root and run one copy in each of two more terminals, with the address the banner printed. Replace `CODE` with
+the room code the host prints:
+
+```sh
+cc -std=c11 -Wall -Wextra -pedantic -D_POSIX_C_SOURCE=200112L -Iclient client/examples/pair/pair_chat.c client/psnr.c client/psnr_peer.c client/psnr_pair.c -o pair_chat
+PSNR_SERVER=127.0.0.1:36100 PSNR_TITLE=DEVL00001_00 ./pair_chat host
+PSNR_SERVER=127.0.0.1:36100 PSNR_TITLE=DEVL00001_00 ./pair_chat join CODE
+```
+
+A line typed in one terminal appears in the other. That checks the example, not your game's integration.
+
 Press Ctrl-C to stop. The server closes cleanly. It wrote nothing to disk and everything it knew, rooms and scores, is gone.
 
 ## What it turns on
