@@ -287,8 +287,10 @@ int psnr_pair_recv(psnr_pair* p, void* buf, size_t cap, int timeout_ms);
 int psnr_pair_path(const psnr_pair* p);
 
 /**
- * @brief The round trip to the peer in milliseconds, from the kit's own pings on the pair channel (one a second, sent by
- * psnr_pair_recv), or -1 before the first answer. This is the path between the two players, not psnr_rtt_ms's trip to the server.
+ * @brief The round trip to the peer in milliseconds, from the kit's own pings on the pair channel (sent by psnr_pair_recv), or
+ * -1 before the first answer. The pair pings at READY and, until one is answered, again 100, 300 and 700 ms after READY, so a
+ * lost ping or answer delays the first measurement by a fraction of a second; then once a second. A pong to any of the last four
+ * pings counts. This is the path between the two players, not psnr_rtt_ms's trip to the server.
  */
 int psnr_pair_rtt_ms(const psnr_pair* p);
 

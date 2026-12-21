@@ -8,6 +8,8 @@
  * datagrams per direction with shim_set(index, out, in): out drops what it sends to another player, in drops what it
  * receives from one. Datagrams to or from the server's UDP port (probes, the relay) always pass, so only the direct path
  * between players is cut, as when a router drops a mapping. A dropped send reports success, as a lost datagram does.
+ * shim_drop_kit(index, tag, n) instead loses only the next n direct kit datagrams of 5 bytes with that tag byte the player
+ * sends: its pings (0xC2) or its pongs (0xC3).
  * Include it in one file of a program. Linux only (the CI runner that runs the C client).
  */
 #ifndef TEST_PATH_SHIM_H
@@ -30,6 +32,7 @@ static int shim_server_port;                       /* set once by main before an
 static __thread int shim_me = -1;                  /* this thread's player, -1 for none (main, a third client) */
 static int shim_out[SHIM_PLAYERS], shim_in[SHIM_PLAYERS];
 static long shim_dropped_out[SHIM_PLAYERS], shim_dropped_in[SHIM_PLAYERS];
+static int shim_kit_tag[SHIM_PLAYERS], shim_kit_left[SHIM_PLAYERS];
 
 static void shim_player(int i) { shim_me = i; }
 
@@ -39,10 +42,17 @@ static void shim_set(int i, int out, int in)
     __atomic_store_n(&shim_in[i], in, __ATOMIC_SEQ_CST);
 }
 
+/* Set before player i starts sending; shim_clear ends it. */
+static void shim_drop_kit(int i, int tag, int n)
+{
+    __atomic_store_n(&shim_kit_tag[i], tag, __ATOMIC_SEQ_CST);
+    __atomic_store_n(&shim_kit_left[i], n, __ATOMIC_SEQ_CST);
+}
+
 static void shim_clear(void)
 {
     int i;
-    for (i = 0; i < SHIM_PLAYERS; i++) shim_set(i, 0, 0);
+    for (i = 0; i < SHIM_PLAYERS; i++) { shim_set(i, 0, 0); shim_drop_kit(i, 0, 0); }
 }
 
 static long shim_dropped(int i)
@@ -64,6 +74,12 @@ ssize_t __wrap_sendto(int s, const void* buf, size_t n, int flags, const struct 
     if (me >= 0 && __atomic_load_n(&shim_out[me], __ATOMIC_SEQ_CST) && shim_direct(to)) {
         __atomic_add_fetch(&shim_dropped_out[me], 1, __ATOMIC_SEQ_CST);
         return (ssize_t)n;   /* lost on the way */
+    }
+    if (me >= 0 && n == 5 && ((const unsigned char*)buf)[0] == __atomic_load_n(&shim_kit_tag[me], __ATOMIC_SEQ_CST) &&
+        __atomic_load_n(&shim_kit_left[me], __ATOMIC_SEQ_CST) > 0 && shim_direct(to)) {
+        __atomic_sub_fetch(&shim_kit_left[me], 1, __ATOMIC_SEQ_CST);   /* only this player's thread sends as it */
+        __atomic_add_fetch(&shim_dropped_out[me], 1, __ATOMIC_SEQ_CST);
+        return (ssize_t)n;
     }
     return __real_sendto(s, buf, n, flags, to, tolen);
 }

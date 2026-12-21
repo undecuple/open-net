@@ -80,8 +80,10 @@ static void fuzz_pair_datagrams(long n)
         p->got_hello = (int)fz_below(2);
         p->peer_acked = (int)fz_below(2);
         p->path = (int)fz_below(3);
-        p->ping_id = fz_below(2) ? 7 : 0;
-        p->ping_t = now_ms() - fz_below(100);
+        p->ping_id[7 % PING_SLOTS] = fz_below(2) ? 7 : 0;   /* ping 7 awaits its pong, or was answered */
+        p->ping_seq = 7;
+        p->early = (int)fz_below(EARLY_PINGS + 1);
+        p->t_ready = now_ms() - fz_below(1000);
         memcpy(p->server_ip, SERVER_IP, 4); p->server_port = SERVER_PORT;
         memcpy(p->peer_ip, PEER_IP, 4); p->peer_port = PEER_PORT; p->peer_user = PEER_USER;
         p->user = 5;
@@ -113,7 +115,7 @@ static void fuzz_pair_datagrams(long n)
         }
         if (fz_below(6) == 0) fz_mutate(&dg, 300);
         if (dg.n > sizeof p->rx) dg.n = sizeof p->rx;
-        p->ping_t = now_ms() - fz_below(100);
+        p->ping_t = p->ping_at[7 % PING_SLOTS] = now_ms() - fz_below(100);
         p2 = (psnr_pair*)malloc(sizeof *p2);
         memcpy(p2, p, sizeof *p2);
         if (dg.n) { memcpy(p->rx, dg.p, dg.n); memcpy(p2->rx, dg.p, dg.n); }

@@ -12,7 +12,11 @@
  *             opens both ways, both move to it within RETURN_LIMIT_MS.
  *   lockstep  Two lockstep kits on pairs that are READY on direct. From the host's frame 150 the direct path is cut for good.
  *             Play resumes over the relay and both reach frame 600 with identical inputs and no PEER_TIMEOUT.
- * With no SCENARIO all four run in this order. */
+ *   firstping Each side's first ping is lost, then (a new pair) each side's first pong: both sides still measure the round
+ *             trip within FIRST_RTT_LIMIT_MS of READY, from the pings the kit sends 100, 300 and 700 ms after READY, not a
+ *             second later. Then two delay-mode lockstep kits with an automatic delay, each side's first ping lost: both
+ *             open within FIRST_RTT_LIMIT_MS with a measured round trip, and play 60 frames with identical inputs.
+ * With no SCENARIO all five run in this order. */
 #include "psnr_lockstep.h"
 #include "psnr_pair.h"
 
@@ -37,6 +41,11 @@
 #define SEND_EVERY_MS 20        /* 50 game datagrams a second each way */
 #define FLOW 25                 /* datagrams each way that show the traffic flows (half a second) */
 #define FLOW_LIMIT_MS 3000
+/* The first ping or pong lost: the round trip is measured from the next early ping, 100 ms after READY, and one more round
+ * trip on loopback; the limit leaves room for a loaded machine and stays well under the one-second ping interval. */
+#define FIRST_RTT_LIMIT_MS 450
+#define TAG_PING 0xC2
+#define TAG_PONG 0xC3
 
 static int port;
 
@@ -129,6 +138,8 @@ typedef struct {
     /* written by the player's thread under mu */
     int state, path, error;
     long sent, got, bad;
+    long rtt_after;   /* ms from READY to the first round trip measurement, -1 before it */
+    int rtt;
 } player;
 
 typedef struct { int state, path, error; long got; } view;
@@ -148,11 +159,12 @@ static void* run_player(void* arg)
     player* pl = (player*)arg;
     psnr_pair* p;
     uint8_t buf[256], out[24];
-    long next_send = 0;
+    long next_send = 0, t_ready;
     int state;
     shim_player(pl->idx);
     p = open_pair(pl->role, pl->name, pl->fallback_ms, "PATHS-TEST");
     state = psnr_pair_wait(p, 20000);
+    t_ready = ms_now();
     pthread_mutex_lock(&mu);
     pl->state = state;
     pl->error = psnr_pair_error(p);
@@ -161,6 +173,12 @@ static void* run_player(void* arg)
     while (state == PSNR_PAIR_READY && !__atomic_load_n(&stop_all, __ATOMIC_SEQ_CST)) {
         long now = ms_now();
         int n;
+        if (pl->rtt_after < 0 && psnr_pair_rtt_ms(p) >= 0) {
+            pthread_mutex_lock(&mu);
+            pl->rtt_after = now - t_ready;
+            pl->rtt = psnr_pair_rtt_ms(p);
+            pthread_mutex_unlock(&mu);
+        }
         if (now >= next_send) {
             memset(out, 0, sizeof(out));
             out[0] = (uint8_t)(pl->role == PSNR_PAIR_HOST ? 'H' : 'G');
@@ -203,6 +221,7 @@ static void start_two(pairrun* r, const char* label, int fallback_ms)
     r->h.idx = 0; r->h.role = PSNR_PAIR_HOST; r->h.name = "paths-host"; r->h.fallback_ms = fallback_ms;
     r->g.idx = 1; r->g.role = PSNR_PAIR_GUEST; r->g.name = "paths-guest"; r->g.fallback_ms = fallback_ms;
     r->h.state = r->g.state = -1;
+    r->h.rtt_after = r->g.rtt_after = -1;
     reset_room();
     CHECK(pthread_create(&r->th[0], NULL, run_player, &r->h) == 0);
     CHECK(pthread_create(&r->th[1], NULL, run_player, &r->g) == 0);
@@ -385,6 +404,40 @@ static void cut_from_start(void)
            label, dh, dg, bh, bg, RETURN_LIMIT_MS);
 }
 
+/* Each side's first datagram with this tag (its first ping, or its first pong) is lost on the direct path. */
+static void first_lost(const char* label, int tag)
+{
+    pairrun r;
+    long t0, after[2], d0 = shim_dropped(0), d1 = shim_dropped(1);
+    int rtt[2];
+    shim_drop_kit(0, tag, 1);
+    shim_drop_kit(1, tag, 1);
+    start_two(&r, label, 6000);
+    wait_ready(&r, PSNR_PAIR_PATH_DIRECT, 0);
+    t0 = ms_now();
+    for (;;) {
+        view h, g;
+        look(&r.h, &h);
+        look(&r.g, &g);
+        require_ready(&r, &h, &g);
+        pthread_mutex_lock(&mu);
+        after[0] = r.h.rtt_after; after[1] = r.g.rtt_after;
+        rtt[0] = r.h.rtt; rtt[1] = r.g.rtt;
+        pthread_mutex_unlock(&mu);
+        if (after[0] >= 0 && after[1] >= 0) break;
+        if (ms_now() - t0 > 5000) fail(label, "no round trip measured within 5 s: host %ld, guest %ld", after[0], after[1]);
+        usleep(2000);
+    }
+    if (shim_dropped(0) - d0 != 1 || shim_dropped(1) - d1 != 1)
+        fail(label, "dropped %ld (host) and %ld (guest) datagrams, want one each", shim_dropped(0) - d0, shim_dropped(1) - d1);
+    stop_two(&r);
+    if (after[0] > FIRST_RTT_LIMIT_MS || after[1] > FIRST_RTT_LIMIT_MS)
+        fail(label, "round trip measured %ld ms (host) and %ld ms (guest) after READY, over the %d ms limit", after[0], after[1],
+             FIRST_RTT_LIMIT_MS);
+    printf("%s: round trip measured %ld/%ld ms after READY (limit %d), rtt %d/%d ms\n", label, after[0], after[1],
+           FIRST_RTT_LIMIT_MS, rtt[0], rtt[1]);
+}
+
 /* ---- lockstep ------------------------------------------------------------------------------------------------------- */
 
 #define FRAMES 600
@@ -532,6 +585,100 @@ static void lockstep(void)
            CUT_AT, FRAMES, h.longest_ms, g.longest_ms);
 }
 
+/* ---- a delay-mode start with an automatic delay, each side's first ping lost ------------------------------------------- */
+
+#define START_FRAMES 60
+
+typedef struct {
+    int idx, role;
+    const char* name;
+    long open_ms;     /* psnr_lockstep_open's wait for the round trip */
+    int rtt, delay, frames_done;
+    uint8_t log[START_FRAMES][2][IN];
+} startplayer;
+
+static void* run_start_player(void* arg)
+{
+    startplayer* pl = (startplayer*)arg;
+    psnr_lockstep_config cfg;
+    psnr_lockstep* ls;
+    psnr_pair* p;
+    long t0;
+    uint32_t f;
+    shim_player(pl->idx);
+    p = open_pair(pl->role, pl->name, 6000, "PATHS-ST-TEST");
+    if (psnr_pair_wait(p, 20000) != PSNR_PAIR_READY) fail("lockstep start", "%s: no READY pair: %s", pl->name, psnr_pair_error_text(psnr_pair_error(p)));
+    psnr_lockstep_config_init(&cfg);
+    cfg.input_size = IN;
+    cfg.delay = 0;   /* from the round trip */
+    t0 = ms_now();
+    CHECK(psnr_lockstep_open(p, &cfg, NULL, &ls) == PSNR_LS_OK);
+    pl->open_ms = ms_now() - t0;
+    pl->rtt = psnr_pair_rtt_ms(p);
+    pl->delay = psnr_lockstep_delay(ls);
+    for (f = 0; f < START_FRAMES; f++) {
+        uint8_t in[IN], p1[IN], p2[IN];
+        int r;
+        input_for(pl->role, f, in);
+        CHECK(psnr_lockstep_add_local_input(ls, in) == PSNR_LS_OK);
+        do r = psnr_lockstep_frame_inputs(ls, p1, p2, 50); while (r == PSNR_LS_WAITING);
+        if (r != PSNR_LS_OK) break;
+        memcpy(pl->log[f][0], p1, IN);
+        memcpy(pl->log[f][1], p2, IN);
+        psnr_lockstep_end_frame(ls, 0);
+        pl->frames_done = (int)f + 1;
+        usleep(10000);
+    }
+    pthread_mutex_lock(&mu);
+    ls_finished++;
+    pthread_mutex_unlock(&mu);
+    while (ls_done_count() < 2) {
+        if (psnr_lockstep_service(ls, 5) != PSNR_LS_OK) break;
+    }
+    psnr_lockstep_close(ls);
+    psnr_pair_close(p);
+    return NULL;
+}
+
+static void lockstep_start(void)
+{
+    static startplayer h, g;
+    pthread_t a, b;
+    long d0 = shim_dropped(0), d1 = shim_dropped(1);
+    int f;
+    memset(&h, 0, sizeof(h));
+    memset(&g, 0, sizeof(g));
+    h.idx = 0; h.role = PSNR_PAIR_HOST; h.name = "paths-st-host";
+    g.idx = 1; g.role = PSNR_PAIR_GUEST; g.name = "paths-st-guest";
+    reset_room();
+    ls_finished = 0;
+    shim_drop_kit(0, TAG_PING, 1);
+    shim_drop_kit(1, TAG_PING, 1);
+    CHECK(pthread_create(&a, NULL, run_start_player, &h) == 0);
+    CHECK(pthread_create(&b, NULL, run_start_player, &g) == 0);
+    CHECK(pthread_join(a, NULL) == 0);
+    CHECK(pthread_join(b, NULL) == 0);
+    shim_clear();
+    if (shim_dropped(0) - d0 != 1 || shim_dropped(1) - d1 != 1)
+        fail("lockstep start", "dropped %ld (host) and %ld (guest) pings, want one each", shim_dropped(0) - d0, shim_dropped(1) - d1);
+    if (h.rtt < 0 || g.rtt < 0 || h.open_ms > FIRST_RTT_LIMIT_MS || g.open_ms > FIRST_RTT_LIMIT_MS)
+        fail("lockstep start", "open waited %ld ms (host) and %ld ms (guest), limit %d, round trip %d/%d ms", h.open_ms, g.open_ms,
+             FIRST_RTT_LIMIT_MS, h.rtt, g.rtt);
+    CHECK(h.delay == psnr_lockstep_delay_for_rtt(h.rtt) && g.delay == psnr_lockstep_delay_for_rtt(g.rtt));
+    CHECK(h.frames_done == START_FRAMES && g.frames_done == START_FRAMES);
+    for (f = 0; f < START_FRAMES; f++) {
+        uint8_t e1[IN], e2[IN];
+        memset(e1, 0, IN);
+        memset(e2, 0, IN);
+        if (f >= h.delay) input_for(PSNR_PAIR_HOST, (uint32_t)(f - h.delay), e1);
+        if (f >= g.delay) input_for(PSNR_PAIR_GUEST, (uint32_t)(f - g.delay), e2);
+        CHECK(memcmp(h.log[f][0], e1, IN) == 0 && memcmp(h.log[f][1], e2, IN) == 0);
+        CHECK(memcmp(g.log[f][0], e1, IN) == 0 && memcmp(g.log[f][1], e2, IN) == 0);
+    }
+    printf("lockstep start: first pings lost, open waited %ld/%ld ms (limit %d) for a %d/%d ms round trip, delay %d/%d, "
+           "%d frames with identical inputs\n", h.open_ms, g.open_ms, FIRST_RTT_LIMIT_MS, h.rtt, g.rtt, h.delay, g.delay, START_FRAMES);
+}
+
 int main(int argc, char** argv)
 {
     const char* only = argc > 2 ? argv[2] : "";
@@ -542,6 +689,11 @@ int main(int argc, char** argv)
     if (!*only || strcmp(only, "oneway") == 0) cut_after_ready("one way", 0);
     if (!*only || strcmp(only, "start") == 0) cut_from_start();
     if (!*only || strcmp(only, "lockstep") == 0) lockstep();
+    if (!*only || strcmp(only, "firstping") == 0) {
+        first_lost("first ping lost", TAG_PING);
+        first_lost("first pong lost", TAG_PONG);
+        lockstep_start();
+    }
     printf("native pair paths passed\n");
     return 0;
 }

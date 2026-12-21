@@ -59,7 +59,9 @@ func runKitPaths(t *testing.T, test string, kit []string, limit time.Duration) s
 // ways for 6.5 s and then one way only; both must move to the relay within 5 s, keep datagrams flowing both ways, and be back
 // on direct within 3 s of the path opening again. A direct path that works one way only from the start (the host's sends are
 // lost, the guest's arrive) must never be reported or used by either side. Two lockstep kits whose direct path is cut for good
-// at frame 150 must resume play over the relay and reach frame 600 with identical inputs and no PEER_TIMEOUT.
+// at frame 150 must resume play over the relay and reach frame 600 with identical inputs and no PEER_TIMEOUT. With each side's
+// first ping lost, and then each side's first pong, both must measure the round trip within 450 ms of READY (from the early
+// pings, not the next one a second later), and two delay-mode lockstep kits with an automatic delay must open within 450 ms.
 func TestCClientPairPaths(t *testing.T) {
 	out := runKitPaths(t, "test_pair_paths", []string{"psnr", "psnr_peer", "psnr_pair", "psnr_lockstep"}, 150*time.Second)
 	for _, want := range []string{
@@ -68,6 +70,9 @@ func TestCClientPairPaths(t *testing.T) {
 		"one way: relay after ",
 		"one way from the start: relay on both sides while direct worked one way",
 		"lockstep: direct cut at frame 150, play resumed on the relay, 600 frames with identical inputs",
+		"first ping lost: round trip measured ",
+		"first pong lost: round trip measured ",
+		"lockstep start: first pings lost, open waited ",
 		"native pair paths passed",
 	} {
 		if !strings.Contains(out, want) {
