@@ -128,6 +128,10 @@ All notable changes to this project are documented here. The format follows
   per room, charged before `-relay-rate-total`, so one room cannot take the whole relay. A datagram it drops is counted as
   `relay_rate`; the value is in `limits.relay_rate_room`. A negative value stops the server at start.
 - Server, fix: **an abandoned relay stream is released at once.** A STREAM_CONNECT whose sender hung up before the target accepted kept its stream entry, its goroutine and its connection for the whole 10 s accept wait (a client cycling them used up its own connection slots); the server now watches the connecting leg and drops the stream when it closes. Bytes the leg sent before STREAM_READY (up to 64 KB) are delivered to the target first, as before.
+- Server: the `status page` log line names the address the page listens on, so with `-http 127.0.0.1:0` (the system
+  picks a free port) it logs that port, not port 0; a taken port still stops the server at start-up. The server's tests
+  start the page on port 0 and read the port from that line, instead of probing for a free port that another process
+  could take before the server bound it.
 - Client (C): `psnr_room_max_members(r)` gives the room kit's room size as the server made it, from ROOM_JOINED, on every
   member. A server lowers a host's larger `max_members` to its `-max-room-members`, so a game shows and plans for this
   value. Godot: `OpenNetRoom.get_max_members()`. Tests: a host asking for 16 on a server capped at 6, and CREATE_ROOM

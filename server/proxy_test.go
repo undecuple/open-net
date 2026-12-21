@@ -182,13 +182,13 @@ func TestTrustCFConnectingIPFlagAndEnv(t *testing.T) {
 		{"environment without trusted proxies", []string{"OPEN_NET_TRUST_CF_CONNECTING_IP=true"}, nil, true, "127.0.0.1"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			addr := freePort(t)
 			logPath := t.TempDir() + "/open-net.log"
-			args := append([]string{"-http", addr, "-http-token", "s3cret-test", "-log-file", logPath}, c.args...)
+			args := append([]string{"-http", "127.0.0.1:0", "-http-token", "s3cret-test", "-log-file", logPath}, c.args...)
 			_, log := startMain(t, c.env, args...)
 			if strings.Contains(log, warning) != c.wantWarn {
 				t.Fatalf("want startup warning %t, got log:\n%s", c.wantWarn, log)
 			}
+			addr := statusAddr(t, log)
 			req, err := http.NewRequest("GET", "http://"+addr+"/api/stats", nil)
 			if err != nil {
 				t.Fatal(err)

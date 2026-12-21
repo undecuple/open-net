@@ -353,12 +353,19 @@ func main() {
 		s.publicRooms = *publicRooms
 		s.metrics = *metrics
 		s.statsCache = &snapshotCache{ttl: statusSnapshotTTL}
-		logger.Info("status page", "addr", *httpAddr, "token", statusToken != "", "public_rooms", *publicRooms, "metrics", *metrics)
-		if *publicRooms && reachable(*httpAddr) {
-			logger.Warn("-public-rooms serves /api/rooms without a token: anyone who can reach the status page sees the server version, the client count and the online IDs of public-room members")
+		// Listen before logging, so the line names the port the page really
+		// has (with port 0 the system picks it). A listen error stops the
+		// server the way a serving error does, as ListenAndServe's did.
+		if hl, err := net.Listen("tcp", *httpAddr); err != nil {
+			errc <- err
+		} else {
+			logger.Info("status page", "addr", hl.Addr().String(), "token", statusToken != "", "public_rooms", *publicRooms, "metrics", *metrics)
+			if *publicRooms && reachable(*httpAddr) {
+				logger.Warn("-public-rooms serves /api/rooms without a token: anyone who can reach the status page sees the server version, the client count and the online IDs of public-room members")
+			}
+			hs = newStatusServer(*httpAddr, s.HTTP())
+			go func() { errc <- hs.Serve(hl) }()
 		}
-		hs = newStatusServer(*httpAddr, s.HTTP())
-		go func() { errc <- hs.ListenAndServe() }()
 	} else {
 		logger.Debug("status page off (set -http to turn it on)")
 	}

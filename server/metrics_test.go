@@ -585,15 +585,15 @@ func TestMetricsFlagAndVariable(t *testing.T) {
 		}, nil},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			addr := freePort(t)
 			var env, args []string
 			if c.env != nil {
-				env = c.env(addr)
+				env = c.env("127.0.0.1:0")
 			}
 			if c.args != nil {
-				args = c.args(addr)
+				args = c.args("127.0.0.1:0")
 			}
 			_, log := startMain(t, env, args...)
+			addr := statusAddr(t, log)
 			if !strings.Contains(log, "metrics=true") {
 				t.Errorf("the status page line does not say metrics=true:\n%s", log)
 			}
