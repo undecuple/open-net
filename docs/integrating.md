@@ -16,6 +16,9 @@ can launch a configured port independently of the in-game menu.
 | A ps3recomp port using its NP modules | [Add open-net to a ps3recomp port](recomp-quickstart.md): keep its existing `np_psnr` bridge and client copy, start it with the right settings and test that path. Do not link a second client copy. |
 | Another recomp runtime, a hand decompilation or PC port, or a custom HLE layer | Vendor the C client and follow [Write your own runtime adapter](runtime-adapter.md): a worker thread that owns the client, queues to and from the game thread, error mapping, peer transport and shutdown, with a tested example. |
 | A two-player game that only needs a session: a room code, punching, relay fallback and a build check | Use the [pair kit](pair-kit.md), a few calls on top of the C client instead of your own glue. |
+| Three to eight players who each need a link to every member | Use the [room kit](room-kit.md): membership events and datagrams to any member. |
+| Two players running the same deterministic simulation | Use the [lockstep kit](lockstep-kit.md) on top of the pair kit: inputs per frame, resends and state-hash checks. |
+| An Xbox 360 recompilation built for the xlive session protocol | Use the [xlive listener](xlive.md). It handles session discovery only; the game carries its own peer traffic. |
 | A title that has its own game server | Use open-net as a side service for rooms and leaderboards only: [Running open-net beside a title's own server](side-service.md). |
 | A tool inspecting a running server | Use the optional [HTTP status API](api.md#http); it is separate from the game protocol. |
 | A recomp reporting local trophies to the desktop app | Use the separate [desktop framework and trophy SDK](app-framework.md); the adapter still owns its game/HLE semantics. |
