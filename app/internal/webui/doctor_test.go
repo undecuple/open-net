@@ -83,7 +83,7 @@ func TestAnalyzeDoctor(t *testing.T) {
 			facts:   docFacts(func(f *doctorFacts) { f.Relay = true }),
 			want:    map[string]string{"name": "pass", "tcp": "pass", "udp": "pass", "address": "warn", "port": "pass", "relay": "pass"},
 			result:  "warn",
-			mention: map[string][]string{"address": {"NAT", "192.168.1.20", "198.51.100.7", "forward UDP port 3658", "WAN"}, "port": {"kept", "not proof", "symmetric NAT", "does not guess"}, "relay": {"relay is on"}},
+			mention: map[string][]string{"address": {"NAT", "192.168.1.20", "198.51.100.7", "forward UDP port 3658", "WAN"}, "port": {"kept", "not proof", "cannot predict the port", "does not guess", "Try connecting both players"}, "relay": {"relay is on"}},
 			avoid:   map[string][]string{"address": {"carrier-grade NAT, port forwarding on your own router does not help"}},
 		},
 		{
