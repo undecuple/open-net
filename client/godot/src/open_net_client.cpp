@@ -841,6 +841,50 @@ String OpenNetClient::error_text(int code)
     }
 }
 
+/* ---- server text ------------------------------------------------------------------------------------------------ */
+
+String OpenNetClient::public_host()
+{
+    return String(open_net::PUBLIC_HOST);
+}
+
+/* Reads server text a player typed or a game saved, with psnr_server_parse (the rules of PSNR_SERVER), and says why it
+ * was refused in words a settings screen can show. Opens nothing and reads no environment variable. */
+Dictionary OpenNetClient::parse_server(const String& text)
+{
+    Dictionary d;
+    d["ok"] = false;
+    d["host"] = String();
+    d["port"] = 0;
+    String t = text.strip_edges();
+    CharString s = t.utf8();
+    char host[PSNR_HOST_MAX + 1];
+    uint16_t port = 0;
+    int r = psnr_server_parse(s.get_data(), host, sizeof(host), &port);
+    if (r == 1) {
+        d["ok"] = true;
+        d["host"] = utf8(host);
+        d["port"] = static_cast<int64_t>(port);
+        d["error"] = String();
+        return d;
+    }
+    if (r == 0) {
+        d["error"] = "no server given";
+    } else if (t.begins_with("[") || t.count(":") > 1) {
+        d["error"] = "IPv6 addresses are not supported: the client connects over IPv4 only; use a host name or an IPv4 address";
+    } else if (t.contains(":")) {
+        CharString hs = t.get_slice(":", 0).utf8();
+        uint16_t ignored = 0;
+        if (psnr_server_parse(hs.get_data(), host, sizeof(host), &ignored) == 1)
+            d["error"] = "the port must be a number from 1 to 65535";
+        else
+            d["error"] = "not a host name or IPv4 address";
+    } else {
+        d["error"] = "not a host name or IPv4 address";
+    }
+    return d;
+}
+
 /* ---- binding ---------------------------------------------------------------------------------------------------- */
 
 #define ON_CONST(name, value) ClassDB::bind_integer_constant(get_class_static(), "", name, value)
@@ -891,6 +935,8 @@ void OpenNetClient::_bind_methods()
                          DEFVAL(10));
     ClassDB::bind_method(D_METHOD("get_ranking_by_id", "board", "names"), &OpenNetClient::get_ranking_by_id);
     ClassDB::bind_static_method("OpenNetClient", D_METHOD("error_text", "code"), &OpenNetClient::error_text);
+    ClassDB::bind_static_method("OpenNetClient", D_METHOD("public_host"), &OpenNetClient::public_host);
+    ClassDB::bind_static_method("OpenNetClient", D_METHOD("parse_server", "text"), &OpenNetClient::parse_server);
 
     const PropertyInfo id(Variant::INT, "request_id");
     const PropertyInfo room(Variant::INT, "room_id");
@@ -975,6 +1021,7 @@ void OpenNetClient::_bind_methods()
     ON_CONST("CAP_SCORE_LATEST", PSNR_CAP_SCORE_LATEST);
     ON_CONST("CAP_USERS_ROOM", PSNR_CAP_USERS_ROOM);
 
+    ON_CONST("DEFAULT_PORT", PSNR_DEFAULT_PORT);
     ON_CONST("PASS_MAX", PSNR_PASS_MAX);
     ON_CONST("ROOM_BLOB_MAX", ROOM_BLOB_MAX);
 }

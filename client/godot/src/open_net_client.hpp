@@ -97,6 +97,12 @@ public:
 
     static String error_text(int code);
 
+    /* The public server a game may preset (play.undecuple.com; DEFAULT_PORT is its port), and a reader for server
+     * text: "host", "host:port" or an IPv4 address, giving {ok, host, port, error}. Neither opens anything: only
+     * connect_to_server contacts the network. A string cannot be a class constant in GDExtension, hence a method. */
+    static String public_host();
+    static Dictionary parse_server(const String& text);
+
     struct Job;   /* a connect or sign-in on the worker; defined in the .cpp */
 
 protected:
