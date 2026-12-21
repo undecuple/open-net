@@ -71,7 +71,7 @@ Search filters saved names locally. Choose a game on Home, in the sidebar or in 
 Home's game cards show each game's state and its server's last check, with **▶ Play** (the game page's Play and its confirmation) and **Open game**.
 The sidebar shows the 4 most recent games and servers, then **All games (N) ›** and **All servers (N) ›** for list pages with their own search; recency is kept in `recent.json` (see [Sidebar](../docs/client-ui.md#sidebar)).
 A server row reads like **✓ Answers · 3 rooms**, with the count only when it is known. Times read "2 min ago", with the full local date and time when you point at them.
-A game without a game ID offers **Set game ID** beside its Rooms hint, which opens Details at that box.
+A game without a title communication ID offers **Set title communication ID** beside its Rooms hint, which opens Details at that box.
 **+ Add game** can save a new server first and opens the game after saving. Choose a server for its
 [server page](../docs/client-ui.md#server-page), **Servers** for list actions, or **+ Add server** for a
 new entry, a one-time check or confirmed network discovery. **Your server** opens Host. In Host alone, **Home** is beside the app
@@ -108,7 +108,7 @@ Play target, last Play snapshot, saved list or history. **Use as Play target** i
 the Play target alone. On Play the same request omits the pair and still checks the saved Play target.
 
 Choosing a role or saving settings starts no server, broker or registration. Closing a browser tab leaves the controller
-and its owned host running; launch the app again to reopen it. Stop owned host affects only that child. Stop app or
+and its owned host running; launch the app again to reopen it. Stop server affects only that child. Stop app or
 process termination revokes its game grants and stops its owned host. Independently started servers remain untouched.
 Switching from active hosting to Play requires confirmation to stop the owned host.
 
@@ -316,7 +316,7 @@ Clicking it opens the matching game page and focuses the join panel. The panel u
 for that title when available. Without a matching title the app opens Play. Either way it prepares the
 same controls on Play / connect.
 
-- the **Game server** box set to that address. If it is one of your saved servers, its status URL is filled in too and the
+- the **Game server (host and port)** box set to that address. If it is one of your saved servers, its status URL is filled in too and the
   note names it; if not, the note says it is not in your saved servers and **Fill in Add server** fills in the Add server
   form (the same step as an [add link](#add-server-links)), which you then save with **Add server**;
 - **Title communication ID** (under Protocol filters, opened) set to the title;

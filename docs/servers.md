@@ -11,7 +11,7 @@ Each operator sets the rules and may require a sign-in pass.
 ## Add a server in the app
 
 1. Choose **+ Add server** in the [sidebar](client-ui.md#sidebar). Older builds have **Saved servers** on Play.
-2. Enter a **Name** and paste the address and port into **Game server**. Use **Status page (optional)**
+2. Enter a **Name** and paste the address and port into **Game server (host and port)**. Use **Status page (optional)**
    only if the host supplied a separate status URL.
 3. Choose **Check without saving** for a one-time check. To keep the entry, select **Add server**.
    You can run **Check server** again from the saved server’s page.

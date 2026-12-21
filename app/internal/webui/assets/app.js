@@ -1033,7 +1033,7 @@
   function draftSettings() { const out = {mode: state.settings.mode}; for (const [key, id] of Object.entries(settingFields)) out[key] = key === 'host_relay' ? $(id).checked : $(id).value.trim(); out.setup_done = !!state.settings.setup_done; out.wizard_seen = !!state.settings.wizard_seen; return out; }
   async function saveSettings(next, discard = false) {
     let stop = false;
-    if (next.mode === 'play' && state.host.running) { if (!await confirm('Stop your owned host?', 'Switching to Play will stop the server this app is hosting. Your separate Play target and local profile are kept.', 'Stop host & switch')) return null; stop = true; }
+    if (next.mode === 'play' && state.host.running) { if (!await confirm('Stop your local server?', 'Switching to Play will stop the server this app is hosting. Your separate Play target and local profile are kept.', 'Stop host & switch')) return null; stop = true; }
     const result = await api.post('/api/settings', {...next, stop_host: stop}); lanAsked = false; lanMessage = '';
     if (discard) settingsDirty = playDirty = hostDirty = false;
     return result;
@@ -1812,7 +1812,7 @@
     if (!showing) return;
     const empty = personal(state.settings.mode) && !savedGames().entries.length && !savedGames().error;
     // In Both the list also holds the host rows, so it keeps the general title.
-    text('setup-title', empty && state.settings.mode === 'play' ? 'Games · No games yet' : 'Set up your network.');
+    text('setup-title', empty && state.settings.mode === 'play' ? 'Games · No games yet' : 'Get started.');
     const steps = setupSteps(state);
     if (empty) steps.splice(0, 3, ...emptyGameSteps());
     const key = JSON.stringify(steps); if (key === setupKey) return; setupKey = key;
@@ -2455,7 +2455,7 @@
     const notice = noticeLine(recent?.notice, Date.now());
     text(page + '-notice', notice); show(page + '-notice', !!notice);
     if (game) show('game-set-id', !!server && !id);
-    const hint = !server ? 'No server selected for this game.' : game && !id ? 'Rooms are matched by the game ID, which this game does not have yet.' :
+    const hint = !server ? 'No server selected for this game.' : game && !id ? 'Rooms are matched by the title communication ID, which this game does not have yet.' :
       game && !list ? 'Check server to look for rooms for this game.' :
       !list ? (feed?.status === 'unavailable' ? 'Watched rooms unavailable. ' : '') + 'No room list yet. Use Protocol filters in Details to check for a game.' :
       (stale ? 'Out of date · ' : '') + 'Checked ' + ageWords(list.checked_at, Date.now()) + (matching.length || list.more || linked ? '' : ' · No matching rooms listed.') + (list.more ? ' Only part of the list is shown.' : '');
@@ -2591,7 +2591,7 @@
     else checkInPlace('game-recover', () => editHere('game-server'));
   });
   $('game-edit').addEventListener('click', () => action(() => editHere()));
-  // The Rooms hint's own button: open Details with the game ID box focused. It sends nothing.
+  // The Rooms hint's own button: open Details with the title communication ID box focused. It sends nothing.
   $('game-set-id').addEventListener('click', () => action(() => editHere('game-title-id')));
   $('game-remove').addEventListener('click', () => action(() => removeGame(activeGame())));
   $('game-check').addEventListener('click', () => checkInPlace('game-check', () => {
@@ -2708,7 +2708,7 @@
   }
   function renderFriends() {
     const relay = selectedRelay(state), key = JSON.stringify([state.settings.social_origin, relay, !!state.profile]); if (key === friendsKey) return; friendsKey = key;
-    text('friend-origin', state.settings.social_origin || relay && relay.origin || 'No friend relay selected');
+    text('friend-origin', state.settings.social_origin || relay && relay.origin || 'No friends service selected');
     text('friend-freshness', relay ? 'Cached authenticated snapshot · fetched ' + ageWords(relay.fetched_at, Date.now()) + '. Refresh to check changes; online presence is not provided.' : 'No authenticated snapshot yet. Register or refresh explicitly.');
     titled('friend-freshness', relay && relay.fetched_at);
     const s = relay && relay.state || {}, count = (s.friends || []).length;
@@ -2766,7 +2766,7 @@
     finally { reading = false; controls(); }
   }
   function friendAction(name, id = '') {
-    return action(async () => { if (name === 'register' && !await confirm('Register on this friend relay?', 'This shares your public identity with ' + state.settings.social_origin + '. Reusing it makes your registrations linkable across relays. It does not publish trophies or create a provider badge.', 'Register identity')) return null; return api.post('/api/friends', {action: name, id}); }, 'Friend relay action completed. The list is a cached snapshot.');
+    return action(async () => { if (name === 'register' && !await confirm('Register on this friends service?', 'This shares your public identity with ' + state.settings.social_origin + '. Reusing it makes your registrations linkable across relays. It does not publish trophies or create a provider badge.', 'Register identity')) return null; return api.post('/api/friends', {action: name, id}); }, 'Friend relay action completed. The list is a cached snapshot.');
   }
   function submit(id, fn) { $(id).addEventListener('submit', event => { event.preventDefault(); action(fn); }); }
   for (const b of document.querySelectorAll('[data-page]')) b.addEventListener('click', () => navigate(b.dataset.page));
@@ -2882,7 +2882,7 @@
   submit('play-form', playCheck);
   const confirmPublicBind = address => confirm('Listen beyond this computer?', 'The game server will listen on ' + address + '. Other computers may reach this bind. No firewall or router settings will be changed.', 'Start on this address');
   submit('host-form', async () => { const address = $('host-bind').value.trim(); const publicBind = !localBind(address); if (publicBind && !await confirmPublicBind(address)) return null; const saved = await saveSettings({...state.settings, host_address: address, host_relay: $('host-relay').checked}); if (!saved) return null; hostDirty = false; render(saved); return api.post('/api/host/start', {confirm_public: publicBind}); });
-  // Shared by the Host page's Stop owned host and Home's Stop host, with the same confirmation.
+  // Shared by the Host page's Stop server and Home's Stop host, with the same confirmation.
   const stopOwnedHost = async () => await confirm('Stop your hosted server?', 'Players using this owned server will be disconnected. Your remote Play target remains saved.', 'Stop owned host') ? api.post('/api/host/stop') : null;
   $('host-stop').addEventListener('click', () => action(stopOwnedHost));
   $('overview-host-stop').addEventListener('click', () => action(stopOwnedHost));

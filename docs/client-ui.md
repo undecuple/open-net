@@ -107,7 +107,7 @@ Play afterwards. A game without a program offers **Set the program**, which open
 focused. **Open game** opens the game page. Nothing on a card checks a server or starts anything by itself.
 Home shows your 3 most recent games (see below). **View all games** opens the Games page when you have more.
 **Servers ›** opens the Servers page, where you check a server. Further down, **Friends** gives the number of friends in
-the cached list, **No friends service set up** when no friend relay is chosen in Settings, or **No friends list yet:
+the cached list, **No friends service set up** when no friends service is chosen in Settings, or **No friends list yet:
 register or refresh on Friends**. **Companion projects** is at the foot of Home.
 
 ![Home with My games above separate server check and hosting controls](img/app-overview.png)
@@ -359,7 +359,7 @@ server is not already your Play target, **Set as default server** selects that s
 You still press **Save & check server** when you are ready.
 
 Once you have saved a server, the Play form also has a **Fill from a saved server** drop-down above the Game server box. Choosing an
-entry fills the Game server and Optional status URL boxes (an entry with no status URL clears that box) and says so; it
+entry fills the Game server (host and port) and Status page (optional) boxes (an entry with no status URL clears that box) and says so; it
 contacts nothing, and you still press **Save & check server** when you are ready. If you have typed text that is neither a
 saved server nor your saved setting, you are asked before it is replaced. The drop-down goes back to "Choose a saved
 server" when the two boxes no longer match a saved server. With no saved servers the drop-down is hidden and the form says that you can
@@ -426,7 +426,7 @@ Use **Games** at the top to return to the list. The full game address appears un
 - **Rooms for this game** shows rooms with the same game ID from the newest available list for this server, including
   watched rooms and the matching Play check. Filter by room number or free slots and expand **Members** to see names.
   A check for another game cannot clear this list. An old watched list is marked **Out of date**. A game without a game
-  ID says so and offers **Set game ID**, which opens **Details** with the game ID box focused; it sends nothing.
+  ID says so and offers **Set title communication ID**, which opens **Details** with that box focused; it sends nothing.
   **Set as default server** chooses
   the server on Play when a matching room has players and the server is not already selected. It starts nothing.
 - **Trophies for this game** shows the approved list with the same title ID. If none matches, choose one of your
@@ -541,7 +541,7 @@ start is a saved game's, which you set in the Games panel; no link, server, stat
 its arguments (see [Games](#games)). Advanced source setups can explicitly select a
 trusted compatible component through `ui --server-binary PATH`.
 
-**Stop owned host** disconnects its players and ends that child only. Its current rooms/scores use memory storage and
+**Stop server** disconnects its players and ends that child only. Its current rooms/scores use memory storage and
 are lost when it stops; local profile/trophy data is separate. Independently started `open-net` servers remain untouched.
 Both keeps the remote Play address separate from the host bind; switching to Play while hosting requires stop confirmation.
 

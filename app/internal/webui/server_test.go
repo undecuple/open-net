@@ -337,7 +337,7 @@ func TestPageHasPlainWordsGlossary(t *testing.T) {
 	if !strings.Contains(page, `<details id="glossary" class="words">`) || strings.Contains(page, `id="glossary" class="words" hidden`) {
 		t.Fatal("the glossary is missing or hidden")
 	}
-	for _, term := range []string{"Server answers / No answer at the last check / Not checked yet", "Status page", "Who can join", "Game ID", "Your name in this game", "Play target", "Game server", "Status URL", "Reachable", "Saved servers", "Owned host", "Both", "Relay (on a host)", "Friend relay"} {
+	for _, term := range []string{"Server answers / No answer at the last check / Not checked yet", "Status page", "Who can join", "Title communication ID", "Your name in this game", "Play target", "Game server", "Status URL", "Reachable", "Saved servers", "Local server", "Both", "Relay (on a host)", "Friends service"} {
 		if !strings.Contains(page, "<dt>"+term) {
 			t.Errorf("no definition for %q", term)
 		}

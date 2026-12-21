@@ -71,7 +71,7 @@ test('page text names room watching as the one thing contacted without a button 
 test('the saved-server checkbox starts unchecked and Edit restores the saved choice', () => {
   const html = fs.readFileSync(path.join(__dirname, '../app/internal/webui/assets/index.html'), 'utf8');
   const js = fs.readFileSync(path.join(__dirname, '../app/internal/webui/assets/app.js'), 'utf8');
-  assert.match(html, /<form id="servers-form">[\s\S]*?<input id="server-watch-rooms" type="checkbox" autocomplete="off">Show this server's rooms<\/label>/);
+  assert.match(html, /<form id="servers-form">[\s\S]*?<input id="server-watch-rooms" type="checkbox" autocomplete="off">Show this server's rooms \(checked every 30 seconds\)<\/label>/);
   assert.match(js, /serverButton\('Edit', e, editServer\)/);
   assert.match(js, /\$\('server-watch-rooms'\)\.checked = e\.partner === true/);
   assert.match(js, /watching: \$\('server-watch-rooms'\)\.checked/);
@@ -1640,13 +1640,13 @@ test('empty Games setup in Both keeps the general title and the host rows after 
   const {$, app, state, calls} = sidebarHarness('both');
   state.settings.setup_done = false; state.games.entries = []; state.servers.entries = [];
   app.render(state);
-  assert.equal($('setup-title').textContent, 'Set up your network.');
+  assert.equal($('setup-title').textContent, 'Get started.');
   const rows = [...$('setup-list').children].map(li => li.querySelector('strong').textContent);
   assert.equal(rows.length, 6);
   assert.match(rows[0], /Add a server/); assert.match(rows[2], /Press Play/); assert.match(rows[3], /Listen address/);
   state.games.entries = [{name: 'Amber', server: 'a.example.org:1', status_url: '', server_name: 'A'}];
   app.render(state);
-  assert.equal($('setup-title').textContent, 'Set up your network.');
+  assert.equal($('setup-title').textContent, 'Get started.');
   assert.match([...$('setup-list').children][0].querySelector('strong').textContent, /Server/);
   assert.deepEqual(calls, []);
 });
@@ -3558,7 +3558,7 @@ test('the game page Rooms hint offers Set game ID, which opens Details with the 
   assert.equal($('game-set-id').hidden, true, 'a game with a game ID needs no button');
   game.title_id = ''; app.render(state);
   assert.equal($('game-set-id').hidden, false);
-  assert.match($('game-rooms-note').textContent, /game ID/);
+  assert.match($('game-rooms-note').textContent, /title communication ID/);
   assert.equal($('game-details').hidden, true);
   $('game-set-id').click(); await settled();
   assert.equal($('game-details').hidden, false);

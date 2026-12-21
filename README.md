@@ -110,7 +110,7 @@ Ask the host for the game address and port. The default port is 36100. In the ap
 sidebar. You can [check the address before saving](docs/servers.md#add-a-server-in-the-app). In a game, use
 the [settings for your port](#using-it-from-a-game). If you cannot connect, see [Connecting players](docs/connecting.md).
 
-For the public test server, enter `play.undecuple.com:36100` under **Game server**. Check the
+For the public test server, enter `play.undecuple.com:36100` under **Game server (host and port)**. Check the
 [server guide](https://open-net.undecuple.com/) for rules and logging details. Rooms and scores may reset.
 Only add a status URL if the host provides one. You can also choose a community server.
 
