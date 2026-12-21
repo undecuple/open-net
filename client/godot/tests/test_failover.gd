@@ -6,10 +6,11 @@
 #   godot ... --script res://test_failover.gd -- join <port> <folder>
 # Both use relay = fallback and send a 64-byte datagram every 20 ms for the whole test. Once linked direct, the host steps
 # through three cuts by writing the control file, and both sides check each step:
-#   both   the direct path is cut both ways: member_path_changed to relay within 6 s, then datagrams keep arriving
+#   both   the direct path is cut both ways: member_path_changed to relay within 6 s, then datagrams keep arriving;
+#          both sides saw a gap of at least 2 s (the cut really held until the failover)
 #   none   the cut is lifted: member_path_changed back to direct within 5 s, with no gap over 1.5 s on either side
 #   out    only what the host sends is cut: relay again within 6 s; the host, whose receive is not cut, never waits
-#          over 1.5 s for a datagram, and both sides keep receiving
+#          over 1.5 s for a datagram, the joiner does wait at least 2 s, and both sides keep receiving
 # Hand-offs go through files in <folder>: code, join-ready<step>, step<step> (the wall-clock time of the cut), host-end.
 # Each side prints one MEASURE line per step with the time from the cut to its path change and its longest gap.
 extends "res://harness.gd"
@@ -17,8 +18,14 @@ extends "res://harness.gd"
 const SEND_EVERY_MS := 20
 const AFTER := 25          # datagrams that must arrive after a path change, within FLOW_MS
 const FLOW_MS := 3000
-const STEPS := [["both", "relay", 6.0, 6.5, 6.5], ["none", "direct", 5.0, 1.5, 1.5], ["out", "relay", 6.0, 1.5, 6.5]]
-# [mode, path after it, the limit for the change in s, the longest gap allowed on the host, on the joiner, in s]
+const STEPS := [
+	["both", "relay", 6.0, [2.0, 6.5], [2.0, 6.5]],
+	["none", "direct", 5.0, [0.0, 1.5], [0.0, 1.5]],
+	["out", "relay", 6.0, [0.0, 1.5], [2.0, 6.5]],
+]
+# [mode, path after it, the limit for the change in s, [shortest, longest] longest gap between two datagrams on the host,
+# the same on the joiner, in s]. The kit leaves direct 2.5 to 3.5 s after a cut, so a side whose receive is cut waits
+# at least 2 s, and one whose receive is not never waits long.
 
 var room: OpenNetRoom
 var peer := -1
@@ -138,7 +145,7 @@ func run(args: PackedStringArray) -> void:
 		var mode: String = step[0]
 		var want: String = step[1]
 		var limit: float = step[2]
-		var gap_limit: float = step[3] if role == "host" else step[4]
+		var gaps: Array = step[3] if role == "host" else step[4]
 		var t0: float
 		var step_file := dir.path_join("step%d" % k)
 		if role == "host":
@@ -166,7 +173,8 @@ func run(args: PackedStringArray) -> void:
 			return
 		check(room.get_link(peer) == (OpenNetRoom.LINK_RELAY if want == "relay" else OpenNetRoom.LINK_DIRECT),
 			"%s: the link is still %s" % [mode, want])
-		check(max_gap <= gap_limit, "%s: longest wait for a datagram %.2f s (limit %.1f s)" % [mode, max_gap, gap_limit])
+		check(max_gap >= gaps[0] and max_gap <= gaps[1], "%s: longest wait for a datagram %.2f s (expected %.1f to %.1f s)" % [
+			mode, max_gap, gaps[0], gaps[1]])
 		print("MEASURE %s %s path=%s after_ms=%d max_gap_ms=%d rx=%d" % [role, mode, want, int(after * 1000),
 			int(max_gap * 1000), rx])
 
