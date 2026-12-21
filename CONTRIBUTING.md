@@ -58,6 +58,9 @@ repository input paths in workflows and Dependabot. Stage new source files befor
 tracked inventory. Update the layout allowlist deliberately when adding a root file or top-level directory.
 It also fails on the project's old name (`re-psn`, `re_psn`, `RE_PSN`, `re:psn`) anywhere it isn't kept on purpose. The kept
 places are listed in `OLD_NAME_ALLOWED` in `tools/repo_check.py`, each with a reason (see `docs/renamed.md`).
+It also fails when a `CHANGELOG.md` entry says the same as an earlier one under the same version, ignoring the leading
+label (`Server:`, `App, fix:`, `**Fixed (C client):**`), bold, case and line breaks: a rebase that keeps both sides of a
+CHANGELOG conflict can bring an old copy of an entry back.
 
 It does not fetch external links or interpret arbitrary shell commands or GitHub expressions. Common artifact
 directories such as `dist/` are outside the static input scan. A standalone `python -m venv PATH` declaration also

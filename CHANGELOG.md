@@ -303,6 +303,8 @@ All notable changes to this project are documented here. The format follows
   attestation (`actions/attest-build-provenance`, signed through GitHub's Sigstore instance), so
   `gh attestation verify FILE --repo undecuple/re-psn` shows which workflow run and commit built it. The release's draft
   waits for the attestation job. Buildx's own provenance and SBOM attestations stay off.
+- Tools: `tools/repo_check.py` fails when a CHANGELOG entry repeats an earlier one under the same version, also under
+  another leading label (`Server:` or `**Fixed (...):**`), so a copy brought back by a rebase is caught.
 - Tools: a [local documentation index](docs/docs-index.md) prototype (`tools/docs_index.py`) for searching the C API, guides, features and optional proposals offline.
 
 ## [0.17.0] - 2026-12-15
