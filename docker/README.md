@@ -175,7 +175,8 @@ together. The image was built and run with rootless Podman 6.1.4 only (Docker is
 
 ## The published image
 
-For v0.17.0, use the [versioned pull command](../docs/renamed.md#container-tags).
+From v0.18.0: `docker pull ghcr.io/undecuple/open-net:0.18.0`. For v0.17.0, use the
+[versioned pull command](../docs/renamed.md#container-tags).
 The rename changed both the registry path and the environment variable prefix.
 
 The [current workflow](../.github/workflows/container.yml) targets `ghcr.io/undecuple/open-net:X.Y.Z`

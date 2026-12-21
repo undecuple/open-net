@@ -15,9 +15,10 @@
 
 | You have | What you can rely on |
 |---|---|
+| [v0.18.0 packages](https://github.com/undecuple/open-net/releases/tag/v0.18.0) | The current release, under the open-net names: the pair, room and lockstep kits with rollback, `open-net dev` and `netem`, Matching2 member updates and lookups with room IDs, online invites, filtered room search, latest scores, the optional xlive listener, a per-room relay budget, the searchable desktop library, launcher handoff and an optional RmlUi room menu. |
 | [v0.17.0 packages](renamed.md#what-does-not-change) | Use that tag’s executable names, installer and checksums. It predates the rename, session kits, `dev` command and library wizard. |
-| [main](https://github.com/undecuple/open-net/tree/main) | Current source names, the pair, room and lockstep kits, `open-net dev`, Matching2 member updates and lookups, the optional xlive listener and a per-room relay budget. |
-| [nightly](https://github.com/undecuple/open-net/tree/nightly) | Development builds also include online invites, filtered room search, latest scores, room IDs in lookups, `netem`, the searchable desktop library, launcher handoff and an optional RmlUi room menu. Build the server and clients from the same checkout for these examples. |
+| [main](https://github.com/undecuple/open-net/tree/main) | The source of the latest release; it moves only on a release. |
+| [nightly](https://github.com/undecuple/open-net/tree/nightly) | Development builds: what is new since v0.18.0 is under `[Unreleased]` in the [CHANGELOG](../CHANGELOG.md). Build the server and clients from the same checkout. |
 | A design note | Check [feature status](features.md) and [title evidence](title-requests.md#what-tested-means) before planning an integration. Shared discovery across hosts is a [proposal](hubs.md). |
 
 For a network feature, ask the server with [GET_CAPS](protocol.md#63-get_caps-0x04) after sign-in.
