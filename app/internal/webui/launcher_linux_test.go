@@ -3,6 +3,7 @@ package webui
 import (
 	"context"
 	"errors"
+	"os"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -82,6 +83,38 @@ func TestLauncherRestartThroughPlay(t *testing.T) {
 		if strings.HasPrefix(kv, "PSNR_") {
 			t.Fatal("the quit command received connection settings")
 		}
+	}
+}
+
+// The launcher may update itself while it quits. Play must check the
+// executable again after the quit and refuse to start a replaced file.
+func TestLauncherRestartRechecksProgramAfterQuit(t *testing.T) {
+	f, rec := playFixture(t)
+	prog := makeProgram(t, "recomplauncher")
+	callUI(t, f, f.token, "/api/games/add", gameBody("G", prog, []string{"--play", "demo"}), 200)
+	f.server.launcherOwner = func(context.Context, string) (string, error) {
+		if rec.count() == 0 {
+			return ":1.43", nil
+		}
+		// The quit has been sent. Replace the executable before it exits.
+		if err := os.WriteFile(prog, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+			return "", err
+		}
+		return "", nil
+	}
+	body := rowPlay(t, f, "G", prog)
+	body["confirm"] = pressPlay(t, f, body, 200).Confirm
+	prompt := pressPlay(t, f, body, 200)
+	if prompt.Restart == "" || rec.count() != 0 {
+		t.Fatal("missing restart prompt")
+	}
+	delete(body, "confirm")
+	body["restart"] = prompt.Restart
+	if got := string(callUI(t, f, f.token, "/api/games/play", body, 400)); !strings.Contains(got, "changed") {
+		t.Fatalf("replaced launcher: %s", got)
+	}
+	if rec.count() != 1 || !slices.Equal(rec.last().Args, []string{"--quit"}) {
+		t.Fatalf("only the quit may run, got %d starts", rec.count())
 	}
 }
 
