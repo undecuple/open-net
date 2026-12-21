@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"regexp"
 	"runtime"
 	"strings"
 	"testing"
@@ -138,14 +139,65 @@ func listeningTCP(t *testing.T, pid int) int {
 	return n
 }
 
-func freePort(t *testing.T) string {
+// statusAddr returns the address the status page is listening on, from the
+// server's "status page" log line. Tests start the page on 127.0.0.1:0 and
+// read the port back, so no other process can take the port between a probe
+// and the server's bind.
+func statusAddr(t *testing.T, log string) string {
 	t.Helper()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	m := statusAddrRE.FindStringSubmatch(log)
+	if m == nil {
+		t.Fatalf("no status page address in the log:\n%s", log)
+	}
+	if _, port, err := net.SplitHostPort(m[1]); err != nil || port == "0" {
+		t.Fatalf("the status page line names %q, not the port the page listens on:\n%s", m[1], log)
+	}
+	return m[1]
+}
+
+var statusAddrRE = regexp.MustCompile(`msg="status page" addr=(\S+)`)
+
+// TestStatusPageTakenPort: when another process holds the -http port, the
+// server stops with the bind error, as before, and logs no status page line.
+func TestStatusPageTakenPort(t *testing.T) {
+	if testing.Short() {
+		t.Skip("starts the server in a subprocess")
+	}
+	held, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer ln.Close()
-	return ln.Addr().String()
+	defer held.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestMainProcess$")
+	cmd.Env = append(cleanEnv(), "OPEN_NET_TEST_MAIN=1", "OPEN_NET_ADDR=127.0.0.1:0", "OPEN_NET_LOG_LEVEL=info",
+		"OPEN_NET_TEST_ARGS=-http\x1f"+held.Addr().String())
+	out, err := cmd.CombinedOutput()
+	if err == nil || ctx.Err() != nil {
+		t.Fatalf("the server did not stop on a taken status port (err %v):\n%s", err, out)
+	}
+	if !strings.Contains(string(out), "address already in use") && !strings.Contains(string(out), "bind") {
+		t.Errorf("no bind error in the output:\n%s", out)
+	}
+	if strings.Contains(string(out), `msg="status page"`) {
+		t.Errorf("a status page line for a page that never listened:\n%s", out)
+	}
+}
+
+// TestStatusPageBoundAddr: -http with port 0 opens the page on a port the
+// system picks, and the status page line names that port, not port 0.
+func TestStatusPageBoundAddr(t *testing.T) {
+	_, log := startMain(t, nil, "-http", "127.0.0.1:0")
+	addr := statusAddr(t, log)
+	resp, err := (&http.Client{Timeout: 5 * time.Second}).Get("http://" + addr + "/api/stats")
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("/api/stats at the logged address %s: %s", addr, resp.Status)
+	}
 }
 
 // TestStatusPageOff: with no -http the server logs no status page line,
@@ -197,15 +249,15 @@ func TestStatusPageOn(t *testing.T) {
 		}, nil, "s3cret-test", true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			addr := freePort(t)
 			var env, args []string
 			if c.env != nil {
-				env = c.env(addr)
+				env = c.env("127.0.0.1:0")
 			}
 			if c.args != nil {
-				args = c.args(addr)
+				args = c.args("127.0.0.1:0")
 			}
 			cmd, log := startMain(t, env, args...)
+			addr := statusAddr(t, log)
 			if !strings.Contains(log, `msg="status page"`) {
 				t.Errorf("no status page line:\n%s", log)
 			}
