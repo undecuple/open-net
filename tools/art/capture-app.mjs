@@ -37,6 +37,12 @@ const shot = async name => {
   // Reset both before waiting for the final layout and paint.
   await c.evaluate(`window.scrollTo(0, 0); document.querySelector('.sidebar').scrollTop = 0`);
   await settle();
+  // Paint the whole page again before the capture. Without this, a sidebar part painted at an earlier window size or
+  // scroll position could stay in the frame, a pixel off, and differ from run to run.
+  await c.evaluate(`(async () => {
+    const frames = () => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+    document.body.style.visibility = 'hidden'; await frames();
+    document.body.style.visibility = ''; await frames(); return true; })()`);
   await writeFile(resolve(outDir, name + '.png'), await stablePNG(c, name));
   console.log('wrote', name + '.png');
 };
@@ -202,7 +208,8 @@ await idle();
 await page('home');
 await resize(1280, 900);
 await shot('app-overview');
-await click('#home-games button');
+// A card can also carry Play; open the game with its Open button, which never starts it.
+await click('#home-games button[data-act="open"]');
 await c.waitFor("!document.querySelector('#page-game').hidden && document.querySelector('#game-heading-name').textContent === 'Network demo'");
 if (await c.evaluate("document.querySelector('#confirm-dialog').open")) throw new Error('Opening a game must never start it');
 // After the screenshots, use real room IDs and timestamps. Both checks below
@@ -249,8 +256,10 @@ if (racing !== 'NPWR00001_00' || coop !== 'NPWR00002_00') throw new Error('Missi
 console.log('Watched room survived an empty check for a different title on the same server.');
 
 // Exercise both recovery paths with the same game, first with a spare server and then without one.
+// Opening a game's or server's page records it as recent (/api/recent), which changes no list and contacts nothing, so
+// that request is not counted here.
 const postsSince = start => c.events.slice(start).filter(e => e.method === 'Network.requestWillBeSent' &&
-  e.params.request.method === 'POST').map(e => new URL(e.params.request.url).pathname);
+  e.params.request.method === 'POST').map(e => new URL(e.params.request.url).pathname).filter(path => path !== '/api/recent');
 const recover = async id => {
   await c.evaluate("document.querySelector('#game-recover').focus()");
   await c.key('Enter');
