@@ -17,7 +17,8 @@ import (
 
 // TestCClientRollbackCore runs client/test_rollback_core.c: the lockstep kit's rollback core with a simulated network (latency,
 // jitter, loss, a slow side), no sockets. Both sides' confirmed states must match each other and a reference run frame by
-// frame; it also covers the window, stalls, the idle hint, snapshot freeing, a planted desync and the API's refusals.
+// frame; it also covers the window, stalls, the idle hint, a late start, snapshot freeing, a planted desync and the API's
+// refusals.
 func TestCClientRollbackCore(t *testing.T) {
 	cc := nativeCC(t, "client/test_rollback_core.c")
 	exe := filepath.Join(t.TempDir(), "test_rollback_core")

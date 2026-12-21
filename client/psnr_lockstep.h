@@ -193,7 +193,8 @@ int psnr_lockstep_delay_for_rtt(int rtt_ms);
  * @brief Starts a lockstep on a READY pair and reports why it could not. psnr_lockstep_start is the same without the reason.
  *
  * With delay 0 it first waits up to 1.5 seconds for the pair's first round-trip measurement (and reads the peer's early
- * datagrams meanwhile); give a delay to start without waiting. The first INPUT (the neutral inputs of frames below the delay) is sent here.
+ * datagrams meanwhile); in rollback mode the wait also ends when the peer's first inputs arrive, since the peer is playing
+ * by then. Give a delay to start without waiting. The first INPUT (the neutral inputs of frames below the delay) is sent here.
  * Rollback mode needs save_state, load_state and advance_frame in cb, else PSNR_LS_E_ARG.
  *
  * @param pair The pair; it must be READY and must not be used for game datagrams by anything else. It is not closed by psnr_lockstep_close.

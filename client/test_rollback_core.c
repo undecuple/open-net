@@ -3,7 +3,7 @@
  * and loss, one tick per frame, and play the toy game of test_rollback_game.h. Checks that both sides' confirmed states are
  * equal frame by frame and equal to a reference run from the true inputs, that rollbacks happen and stay within the window,
  * that snapshots are freed, that a planted difference is reported as a desync, that the idle hint lets a fast side wait
- * for a slow one, and the rollback API's refusals. It includes psnr_lockstep.c to reach the core's static functions, and
+ * for a slow one, that a side whose round trip is measured late still starts with its peer, and the rollback API's refusals. It includes psnr_lockstep.c to reach the core's static functions, and
  * links psnr.c, psnr_peer.c and psnr_pair.c for the symbols the I/O layer names (nothing here opens a socket). Run by
  * server/client_rollback_test.go. */
 #include "psnr_lockstep.c"
@@ -337,6 +337,53 @@ static void time_sync(void)
     printf("time sync: host stall ticks %d without the idle hint, %d with it\n", stalls_without, stalls_with);
 }
 
+/* A late start. The host's pair measures the round trip at once; the guest's first two pings are lost, so its round trip is
+ * known only 1.5 s (90 ticks) later. The guest is inside psnr_lockstep_open with delay 0 meanwhile, reading the host's
+ * datagrams. If it waited for the round trip, the host would play its window and stall about 85 ticks; it starts when the
+ * host's first inputs arrive instead, with the delay for an unknown round trip. Delay mode still waits. */
+static void late_start(void)
+{
+    const int frames = 300, lat = 3, rtt_at = 90;
+    int now, opened_at = -1;
+    uint32_t n;
+    psnr_lockstep_rollback_stats_t sa, sb;
+    side_open(&A, 1, 1, 8, 0x1234567u);
+    side_open(&B, 0, 0, 8, 0x7654321u);   /* delay 0 leaves the frames as before open: none */
+    B.ls->need_send = 0;
+    qn = 0;
+    lat_lo = lat_hi = lat;
+    loss_pct = 0;
+    sent_count = lost_count = 0;
+    for (now = 0; now < 2000 && (A.played < frames || B.played < frames); now++) {
+        deliver(now);
+        tick(&A, 1, now, frames);
+        if (opened_at < 0) {   /* the guest's open loop: wait, read and acknowledge, as pump does */
+            int rtt = now >= rtt_at ? 110 : -1;
+            if (core_rtt_wait(B.ls, rtt)) {
+                if (B.ls->need_send) send_from(&B, 0, now);
+                continue;
+            }
+            core_begin(B.ls, psnr_lockstep_delay_for_rtt(rtt) - 1);
+            opened_at = now;
+        }
+        tick(&B, 0, now, frames);
+    }
+    CHECK(A.played == frames && B.played == frames);
+    CHECK(A.stall_ticks <= 4 && B.stall_ticks <= 4);
+    CHECK(opened_at >= 0 && opened_at <= lat + 1);   /* when the host's first datagram arrived */
+    CHECK(B.ls->delay == 1);                         /* an unknown round trip: 2, one less for rollback */
+    CHECK(psnr_lockstep_rollback_stats(A.ls, &sa) == PSNR_LS_OK && psnr_lockstep_rollback_stats(B.ls, &sb) == PSNR_LS_OK);
+    n = sa.confirmed_frame < sb.confirmed_frame ? sa.confirmed_frame : sb.confirmed_frame;
+    CHECK(n + 8u >= (uint32_t)frames);
+    check_reference(n, 1, 1);
+    B.ls->rb = 0;   /* delay mode: the same arrived inputs do not end the wait */
+    CHECK(core_rtt_wait(B.ls, -1) == 1 && core_rtt_wait(B.ls, 110) == 0);
+    B.ls->rb = 1;
+    printf("late start: the guest starts at tick %d (round trip known at %d), stall ticks %d/%d\n", opened_at, rtt_at,
+           A.stall_ticks, B.stall_ticks);
+    finish(&A); finish(&B);
+}
+
 static void desync(void)
 {
     scen c;
@@ -459,6 +506,7 @@ int main(void)
 {
     scenarios();
     time_sync();
+    late_start();
     desync();
     failures();
     mixed();
