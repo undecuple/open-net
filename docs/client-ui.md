@@ -698,6 +698,27 @@ open-net-app ui --config /private/open-net.ini --profile-dir /private/profile \
 Keep that file private. Ordinary diagnostics show only the loopback base, not a launch credential. A new instance
 uses the selected settings location; reopening uses the existing controller for that location.
 
+### Desktop HTTP responses
+
+The local page talks to the app over plain HTTP on loopback. After the origin and token checks, this build answers as
+follows; every answer carries `Cache-Control: no-store`, and refusals are JSON with an `error` text:
+
+| Request | Answer |
+|---|---|
+| `GET` or `HEAD` for `/`, `/app.css` and `/app.js` | the page files |
+| any other method on those paths | 405 |
+| `/api/open` and `/api/reopen` with anything but `POST` and the exact `Content-Type: application/json` | 405 |
+| `GET /api/state` | the app's state; `HEAD` and other methods get 405 |
+| an action path with anything but `POST` | 405, also for a path that is not an action |
+| `POST` to an action without a JSON media type | 400 |
+| `POST` with a body that is not one JSON action object | 400 |
+| `POST` to a path that is not an action | 403 |
+
+No 405 carries an `Allow` header yet, and a wrong media type is answered 405 or 400 rather than 415. Both differ from
+[RFC 9110](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.6) and are open decisions for the maintainers; this
+page will follow whatever they decide. The [status page](api.md#http) of a game server is a different listener
+with its own answers.
+
 ## Install and update
 
 App archives built from this source contain the app, its matching host component and (from v0.8.0) `open-net-window`. Keep them together; do
