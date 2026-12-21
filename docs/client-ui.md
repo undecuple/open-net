@@ -775,8 +775,9 @@ stops or kills a process for you. A separately installed `open-net` is preserved
 The [original Linux test](https://github.com/undecuple/open-net/actions/runs/50433730236) reproduced a
 problem with RecompLauncher `0.95.0-beta.2`. An open launcher kept its old server and title.
 The [updated desktop checks](https://github.com/undecuple/open-net/actions/runs/50436582916) passed on Linux and Windows.
-The [workflow](../.github/workflows/nightly-desktop-check.yml) exercises the native Linux package
-both closed and already running with a stale server, title and room. A local SDK game checks the values and
+The [workflow](../.github/workflows/nightly-desktop-check.yml) runs on every pull request to `nightly` that touches
+`app/`, `server/status*` or the browser checks (on others its jobs are skipped and report as passed). It exercises the
+native Linux package both closed and already running with a stale server, title and room. A local SDK game checks the values and
 connects to a loopback server. On Windows the check covers a closed launcher. Both use disposable libraries.
 Flatpak permissions, system link registration and individual game ports need their own checks.
 

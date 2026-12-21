@@ -1,13 +1,15 @@
 # Only isolated test games and loopback servers. No release or deployment.
+#
+# Runs on every pull request to nightly, so that its checks (desktop and windows) can be required. The changes job decides
+# whether the change is relevant: it touches app/, server/status*, tools/*browser*.mjs or this file. When it is not,
+# desktop and windows are skipped, and a job skipped by its `if` reports success to a required check (a workflow left out
+# by a paths filter reports nothing, and the pull request waits for it). workflow_dispatch compares the branch with
+# origin/nightly in the same way and runs both jobs when there is no difference (a manual run of nightly itself);
+# site-regenerate.yml uses it to check its pull request, whose pushes start no pull_request workflows.
 name: Nightly desktop verification
 on:
   pull_request:
     branches: [nightly]
-    paths:
-      - 'app/**'
-      - 'server/status*'
-      - 'tools/*browser*.mjs'
-      - '.github/workflows/nightly-desktop-check.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -15,7 +17,38 @@ concurrency:
   group: desktop-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      relevant: ${{ steps.diff.outputs.relevant }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: diff
+        name: Does the change touch the desktop paths?
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          # A pull request's checkout is its merge commit, so base...HEAD is exactly what the pull request changes.
+          # A dispatched run has no pull request: compare with where the branch left nightly.
+          base=${BASE_SHA:-origin/nightly}
+          files=$(git diff --name-only "$base...HEAD")
+          printf '%s\n' "$files"
+          if [ -z "$files" ]; then
+            relevant=true
+          elif grep -Eq '^(app/|server/status[^/]*$|tools/[^/]*browser[^/]*[.]mjs$|[.]github/workflows/nightly-desktop-check[.]yml$)' <<<"$files"; then
+            relevant=true
+          else
+            relevant=false
+          fi
+          echo "relevant=$relevant" | tee -a "$GITHUB_OUTPUT"
   desktop:
+    needs: changes
+    if: needs.changes.outputs.relevant == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     steps:
@@ -208,6 +241,8 @@ jobs:
           }
           grep -E '^Actual-browser checks passed: [0-9]+' "$RUN/qa.log"
   windows:
+    needs: changes
+    if: needs.changes.outputs.relevant == 'true'
     runs-on: windows-2025
     timeout-minutes: 18
     steps:
