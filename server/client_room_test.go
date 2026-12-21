@@ -29,6 +29,35 @@ func TestCClientRoomCore(t *testing.T) {
 	}
 }
 
+// TestCClientRoomSends runs client/test_room_sends.c: the room kit with a room and members made by hand and every datagram it
+// sends recorded instead of sent, with no network. In relay-only mode nothing goes to a member's address (no PUNCH, hello, ping or
+// game datagram), a direct hello is ignored, and the probe to the server carries no local address; a member entry whose address
+// and port are withheld (zero) gets nothing sent to 0.0.0.0 in any mode and is relayed at once; a datagram of
+// PSNR_ROOMKIT_MAX_PAYLOAD bytes goes out whole on both paths and one byte more is refused.
+func TestCClientRoomSends(t *testing.T) {
+	cc := nativeCC(t, "client/test_room_sends.c")
+	exe := filepath.Join(t.TempDir(), "test_room_sends")
+	args := []string{"-std=gnu11", "-Wall", "-Wextra", "../client/test_room_sends.c", "-o", exe}
+	if out, err := exec.Command(cc, args...).CombinedOutput(); err != nil {
+		t.Fatalf("build native room paths test: %v\n%s", err, out)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, exe).CombinedOutput()
+	if err != nil || !strings.Contains(string(out), "native room paths passed") {
+		t.Fatalf("native room paths: %v (context %v)\n%s", err, ctx.Err(), out)
+	}
+	for _, want := range []string{
+		"relay only: no datagram to a member's address, no PUNCH, no local address in the probe",
+		"withheld addresses: nothing sent to 0.0.0.0, relayed at once, direct only sends nothing",
+		"size: 65489 bytes sent on both paths, one more refused",
+	} {
+		if !strings.Contains(string(out), want) {
+			t.Errorf("output lacks %q:\n%s", want, out)
+		}
+	}
+}
+
 // TestCClientRoom runs client/test_room.c: four room-kit handles on threads of one native process, against this in-process
 // server with its relay on, in two modes (fallback, which is direct on loopback, and relay only). Per mode it checks that one
 // member hosts and three join by the invite code, that all 12 directed links come up on the expected path, that every member
@@ -37,8 +66,9 @@ func TestCClientRoomCore(t *testing.T) {
 // rest keep working, and that the owner leaving gives OWNER_CHANGED. It also runs the parsing, environment and argument
 // checks, and a join to a room that is not there. With kits stepped in turn it checks the server key (psnr_room_config's
 // server_key): a joiner with another key or none is refused with PSNR_ROOM_E_INCOMPATIBLE before it takes a seat, by code and by
-// ID, a search with another key does not list the room, and the same key joins. Nothing may remain on the server when the
-// process has exited.
+// ID, a search with another key does not list the room, and the same key joins; and a datagram of PSNR_ROOMKIT_MAX_PAYLOAD
+// bytes crosses intact direct and relayed while one byte more is refused. Nothing may remain on the server when the process
+// has exited.
 func TestCClientRoom(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the native room fixture uses POSIX threads")
@@ -66,6 +96,8 @@ func TestCClientRoom(t *testing.T) {
 		"room kit: parsing, environment and argument checks",
 		"missing room: the room was not found",
 		"server key: another key or none is refused before taking a seat (by code, by ID, in a search); the same key joins",
+		"size, direct: 65489 bytes crossed intact both ways, one byte more refused",
+		"size, relay: 65489 bytes crossed intact both ways, one byte more refused",
 		"fallback: 4 members, 12 links direct",
 		"fallback: 50 datagrams to each member and one broadcast, all intact",
 		"fallback: the member with another compat key is incompatible to all four and linked with none",

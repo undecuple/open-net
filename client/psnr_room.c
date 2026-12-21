@@ -10,6 +10,8 @@
  * member's hello and the member has shown it has ours (ACK or READY, or any later kit datagram).
  * Direct datagrams are matched to a member by source address; the first hello from an address not yet learned is matched by
  * the member's IP and, since members behind one NAT share an IP, by its name in the hello (names are unique on the server).
+ * A member whose entry has no usable address (withheld: IP and port zero) is never sent anything directly; its link relays
+ * from the start.
  */
 #ifndef _WIN32
 #  if !defined(_POSIX_C_SOURCE)
@@ -257,7 +259,7 @@ static int addr_ok(const member* m)
 
 static int send_direct(psnr_room_kit* r, const member* m, const uint8_t* buf, size_t n)
 {
-    if (!addr_ok(m)) return -1;
+    if (!addr_ok(m)) return -1;   /* a withheld address (all zero): never a datagram to 0.0.0.0 */
     return psnr_peer_sendto(r->s, m->ip, m->port, buf, n);
 }
 
@@ -296,6 +298,7 @@ static void fail(psnr_room_kit* r, int error)
 static int relay_active(const psnr_room_kit* r, const member* m, uint64_t now)
 {
     if (r->cfg.relay == PSNR_ROOM_DIRECT_ONLY || !r->relay_avail) return 0;
+    if (!addr_ok(m)) return 1;   /* nothing to punch (a withheld address): relay at once rather than after fallback_ms */
     return r->cfg.relay == PSNR_ROOM_RELAY_ONLY || since(now, m->t_punch) >= (uint64_t)r->cfg.fallback_ms;
 }
 
@@ -685,10 +688,14 @@ static void do_connect(psnr_room_kit* r, uint64_t now, int cap)
     r->next_probe = 0;
 }
 
+/* PROBE: "PSNR" 01 | user u32 | token u32 | local_ip [4]. Relay only: the local address is left out (zero), so the server has
+ * no LAN address of this player to hand to members on its network: a relay-only player sends nothing direct, so the server
+ * has no reason to learn its LAN address. */
 static void send_probe(psnr_room_kit* r)
 {
     uint8_t pkt[PSNR_UDP_PROBE_LEN];
     psnr_probe_packet(r->c, pkt);
+    if (r->cfg.relay == PSNR_ROOM_RELAY_ONLY) memset(pkt + 13, 0, 4);
     psnr_peer_sendto(r->s, r->server_ip, r->server_port, pkt, sizeof(pkt));
 }
 

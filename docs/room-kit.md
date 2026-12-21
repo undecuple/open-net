@@ -133,6 +133,12 @@ on Linux with C and C++17 compilers to check direct and relayed play on loopback
 For a rendered menu, the optional [RmlUi room overlay](../client/overlay/README.md) adds controller navigation,
 invite entry and a paged roster. Its SDL2 example runs against the loopback development server.
 
+**Withheld addresses.** The server gives each member's address and P2P port in the room's member list. The kit also accepts an
+entry with both zero, as relay-only rooms will send them: it never punches that member or sends it
+anything directly (no datagram ever goes to `0.0.0.0`), and it starts the relay hellos at once instead of after `fallback_ms`,
+so the link comes up on the RELAY and stays there. In direct-only mode such a member gets nothing and its link stays
+CONNECTING. Today's server always fills the address in; `client/test_room_sends.c` checks this with entries made by hand.
+
 ## Events
 
 After a live room fails, the room ID, invite, member and owner IDs and roster clear. A game can still
@@ -158,7 +164,9 @@ Set `cfg.relay` (or `PSNR_PAIR_RELAY=fallback|only|direct`, the pair kit's varia
 - **Fallback** (default): each link punches directly; after `fallback_ms` (6 s) without a direct hello it also sends through the
   relay. The server must run `-relay` for that; without it a link that cannot punch never comes up.
 - **Relay only**: no punching; every datagram goes through the server. The room fails with `PSNR_ROOM_E_NO_RELAY` if the server
-  offers no relay.
+  offers no relay. The kit sends nothing to a member's address (no PUNCH, hello, ping or game datagram), reads nothing that
+  does not come from the server's address, and leaves its local (LAN) address out of the probe it sends the server, which the
+  relay needs. `client/test_room_sends.c` records every datagram the kit sends and checks this.
 - **Direct only**: the relay is never used.
 
 ### Path changes
@@ -180,6 +188,12 @@ All of this runs in `psnr_room_recv` and the other calls; nothing is allocated f
 Members can see peer addresses even when the game uses relay only. Use `psnr_room_member_info`
 to show the actual route for each linked peer. A **Relay** label describes where the packets travel.
 See [protocol limits](protocol.md#147-what-is-not-protected).
+
+**Relay only is a route, not address privacy.** Until relay-only rooms exist, the server still
+learns this player's public address and P2P port (from the TCP connection, HELLO and the probe) and hands them to every other
+member in `ROOM_JOINED` and `MEMBER_JOINED`, as it hands theirs to this player. A member in fallback mode can punch the
+address it was given; this kit ignores what arrives, but the other side has learned the address all the same. Do not tell
+players that relay-only mode hides their address.
 
 ## The compat key
 
@@ -208,9 +222,17 @@ reached. `psnr_room_recv(r, &from, buf, cap, timeout_ms)` returns the length, 0 
 
 - **Unreliable.** Nothing is queued, acknowledged, resent or ordered; a datagram can be lost, duplicated by the network, or arrive
   late. Whole datagrams only: one `send` is one `recv`, or nothing.
-- **Size.** Up to `PSNR_ROOMKIT_MAX_PAYLOAD` (65489) bytes on either path; keep it far below the path MTU (about 1200 bytes) unless
-  you accept IP fragmentation. The framing is the pair kit's: one tag byte (hello `0xC1`, ping `0xC2`, pong `0xC3`, game datagram
-  `0xC4`), so a datagram grows by `PSNR_ROOMKIT_OVERHEAD_DIRECT` (1) byte direct and `PSNR_ROOMKIT_OVERHEAD_RELAY` (18) relayed.
+- **Size.** Up to `PSNR_ROOMKIT_MAX_PAYLOAD` (65489) bytes on either path. The framing is the pair kit's: one tag byte (hello
+  `0xC1`, ping `0xC2`, pong `0xC3`, game datagram `0xC4`), so a datagram grows by `PSNR_ROOMKIT_OVERHEAD_DIRECT` (1) byte direct
+  and `PSNR_ROOMKIT_OVERHEAD_RELAY` (18) relayed. The limit comes from the relay: its 17-byte header plus the tag byte plus 65489
+  bytes is 65507, the largest IPv4 UDP datagram, and the direct path uses the same limit. One byte more and `psnr_room_send` or
+  `psnr_room_broadcast` returns -1 and sends nothing; the kit never splits a datagram. A receive buffer smaller than the datagram
+  drops it.
+- **Keep datagrams small anyway.** Anything over the path MTU (about 1200 bytes of payload is safe on the internet, less the
+  overhead above) is fragmented by IP, and losing any fragment loses the whole datagram, so loss grows with size. A datagram
+  larger than the server's `-relay-rate` burst (one second's worth, 1 MiB by default) is always dropped by the relay. A game that
+  packs several resent inputs or replies into one datagram should cap how many it packs, so the worst case stays under about
+  1200 bytes, and send the rest in a following datagram.
 - **Who is believed.** A datagram is accepted only from a linked member's learned address, or relayed from the server and
   unwrapped with `psnr_relay_unwrap_from` (which checks the server's address). Members behind one router share an IP, so the
   first hello from an unknown address is matched to a member by its IP and name; later datagrams by IP and port.

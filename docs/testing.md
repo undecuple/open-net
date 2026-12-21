@@ -72,7 +72,14 @@ error, not a skip; they skip only when neither `PSNR_SERVER` nor `go` is availab
 
 The native room test (`TestCClientRoom`) also checks the room kit's server key: a joiner with another key
 or none is refused with `PSNR_ROOM_E_INCOMPATIBLE` before it takes a seat, by code and by ID, and a search with another key does
-not list a keyed public room. It fails when the `psnr_set_compat_key` call in `client/psnr_room.c` is taken out.
+not list a keyed public room; and it sends a datagram of `PSNR_ROOMKIT_MAX_PAYLOAD` (65489) bytes each way, direct and through
+the relay, and has one byte more refused. `TestCClientRoomSends` runs `client/test_room_sends.c`, which needs no server: it
+builds a room and its members by hand and records every datagram the kit hands to the socket layer. In relay-only mode nothing
+goes to a member's address and the probe carries no local address (the fallback mode, run the same way, is the control that
+direct sends are seen); a member whose address and port are withheld (zero) gets nothing sent to `0.0.0.0` and is relayed at
+once; the largest datagram goes out whole on both paths and one byte more is refused. Each check was shown to fail with a
+planted fault in `client/psnr_room.c` (the zero-address check, the immediate relay, the relay-only punch guard, the probe's
+local address, the length bound, and the `psnr_set_compat_key` call).
 
 ### Isolation and cleanup
 

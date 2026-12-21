@@ -91,6 +91,7 @@ jobs:
           --require github.com/sp00nznet/psnr/server:TestCClientRoom
           --require github.com/sp00nznet/psnr/server:TestCClientRoomCore
           --require github.com/sp00nznet/psnr/server:TestCClientRoomPaths
+          --require github.com/sp00nznet/psnr/server:TestCClientRoomSends
           --require github.com/sp00nznet/psnr/server:TestCClientRoomSize
           --require github.com/sp00nznet/psnr/server:TestCClientRoomSnapshot
           -- go test -race -json ./...

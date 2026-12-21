@@ -7,7 +7,9 @@
  * member with another compat key is MEMBER_INCOMPATIBLE to the four and linked with none; one member leaves and the rest keep
  * working; the owner leaves, OWNER_CHANGED reaches the rest, and the last two still exchange datagrams.
  * Before that, with kits stepped in turn on the main thread: the server key (psnr_room_config::server_key) keeps players with
- * another key, or none, out of a room before they take a seat, by code, by ID and in a search. */
+ * another key, or none, out of a room before they take a seat, by code, by ID and in a search; and a datagram of
+ * PSNR_ROOMKIT_MAX_PAYLOAD bytes crosses intact on the direct path and through the server's relay, while one byte more is
+ * refused. */
 #include "psnr_room.h"
 
 #include <pthread.h>
@@ -565,6 +567,49 @@ static void server_keys(void)
     printf("server key: another key or none is refused before taking a seat (by code, by ID, in a search); the same key joins\n");
 }
 
+/* Two kits in one room: a datagram of PSNR_ROOMKIT_MAX_PAYLOAD bytes each way, intact; one byte more is refused. */
+static void size_limit(const char* label, int relay)
+{
+    static uint8_t big[PSNR_ROOMKIT_MAX_PAYLOAD + 1], got[PSNR_ROOMKIT_MAX_PAYLOAD + 1];
+    int want = relay == PSNR_ROOM_RELAY_ONLY ? PSNR_ROOM_LINK_RELAY : PSNR_ROOM_LINK_DIRECT;
+    psnr_room_kit *h, *j;
+    psnr_room_member hm, jm;
+    uint16_t from = 0;
+    int i, n = 0, dir;
+    for (i = 0; i < (int)sizeof(big); i++) big[i] = (uint8_t)(i * 31 + 7);
+    h = kit(relay == PSNR_ROOM_RELAY_ONLY ? "bigh-r" : "bigh-d", PSNR_ROOM_HOST, "", NULL, 0, 0, 2, relay);
+    CHECK(psnr_room_wait(h, 10000) == PSNR_ROOM_IN_ROOM);
+    j = kit(relay == PSNR_ROOM_RELAY_ONLY ? "bigj-r" : "bigj-d", PSNR_ROOM_JOIN, "", psnr_room_code(h), 0, 0, 2, relay);
+    CHECK(psnr_room_wait(j, 10000) == PSNR_ROOM_IN_ROOM);
+    for (i = 0; i < 1500; i++) {   /* up to about 15 s */
+        psnr_room_event ev;
+        psnr_room_step(h, 5);
+        psnr_room_step(j, 5);
+        while (psnr_room_next_event(h, &ev)) {}
+        while (psnr_room_next_event(j, &ev)) {}
+        if (psnr_room_member_info(h, 0, &hm) && hm.link == want && psnr_room_member_info(j, 0, &jm) && jm.link == want) break;
+    }
+    CHECK(psnr_room_member_info(h, 0, &hm) && hm.link == want && psnr_room_member_info(j, 0, &jm) && jm.link == want);
+    for (dir = 0; dir < 2; dir++) {
+        psnr_room_kit* from_kit = dir == 0 ? h : j;
+        psnr_room_kit* to_kit = dir == 0 ? j : h;
+        uint16_t to_id = dir == 0 ? hm.member_id : jm.member_id;
+        if (dir == 0) CHECK(psnr_room_send(from_kit, to_id, big, PSNR_ROOMKIT_MAX_PAYLOAD) == 1);
+        else CHECK(psnr_room_broadcast(from_kit, big, PSNR_ROOMKIT_MAX_PAYLOAD) == 1);
+        for (i = 0, n = 0; i < 300 && n == 0; i++) {   /* up to about 3 s */
+            n = psnr_room_recv(to_kit, &from, got, sizeof(got), 10);
+            CHECK(n >= 0);
+            psnr_room_step(from_kit, 0);
+        }
+        CHECK(n == PSNR_ROOMKIT_MAX_PAYLOAD && from == psnr_room_my_id(from_kit) && memcmp(got, big, (size_t)n) == 0);
+        CHECK(psnr_room_send(from_kit, to_id, big, PSNR_ROOMKIT_MAX_PAYLOAD + 1) == -1);
+        CHECK(psnr_room_broadcast(from_kit, big, PSNR_ROOMKIT_MAX_PAYLOAD + 1) == -1);
+    }
+    psnr_room_close(j);
+    psnr_room_close(h);
+    printf("%s: %d bytes crossed intact both ways, one byte more refused\n", label, PSNR_ROOMKIT_MAX_PAYLOAD);
+}
+
 int main(int argc, char** argv)
 {
     if (argc != 2) { fprintf(stderr, "usage: test_room PORT\n"); return 2; }
@@ -572,6 +617,8 @@ int main(int argc, char** argv)
     unit_checks();
     missing_room();
     server_keys();
+    size_limit("size, direct", PSNR_ROOM_RELAY_FALLBACK);
+    size_limit("size, relay", PSNR_ROOM_RELAY_ONLY);
     run_mode("fallback", PSNR_ROOM_RELAY_FALLBACK);
     run_mode("relay only", PSNR_ROOM_RELAY_ONLY);
     printf("native room passed\n");

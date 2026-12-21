@@ -20,8 +20,16 @@
  * Framing: the same as the pair kit's. Every datagram on the channel starts with one tag byte the game never sees:
  * 0xC1 hello, 0xC2 ping, 0xC3 pong, 0xC4 game datagram. A game datagram grows by 1 byte direct
  * (PSNR_ROOMKIT_OVERHEAD_DIRECT) or by 1 byte and the relay's 17-byte header relayed (PSNR_ROOMKIT_OVERHEAD_RELAY); the
- * largest is PSNR_ROOMKIT_MAX_PAYLOAD bytes on either path. Keep it far below the path MTU (about 1200 bytes) unless you
- * accept IP fragmentation. A datagram is accepted only from a linked member's learned address, or relayed from the server.
+ * largest is PSNR_ROOMKIT_MAX_PAYLOAD (65489) bytes on either path, so the relayed form is exactly the largest IPv4 UDP
+ * datagram (65507 bytes). psnr_room_send and psnr_room_broadcast refuse a longer one with -1 and send nothing; the kit never
+ * splits a datagram. Keep it far below the path MTU (about 1200 bytes, less the overhead) unless you accept IP fragmentation,
+ * where losing any fragment loses the whole datagram. A datagram is accepted only from a linked member's learned address, or
+ * relayed from the server.
+ *
+ * Member addresses: the server gives each member's address and P2P port in the room's member list. An entry with both zero
+ * (withheld, as relay-only rooms will send them) is accepted: the kit never punches or sends
+ * to it and starts its relay hellos at once; that member is reachable through the relay only (never with
+ * PSNR_ROOM_DIRECT_ONLY, where its link stays CONNECTING).
  *
  * What it touches: one UDP socket bound to an ephemeral port on all IPv4 interfaces; on Windows psnr_room_start calls
  * WSAStartup (2.2) and the library never calls WSACleanup. The room makes the psnr_client connection itself
@@ -56,7 +64,13 @@ extern "C" {
 #define PSNR_ROOMKIT_OVERHEAD_DIRECT 1
 /** @brief Bytes a game datagram grows by on the relay path (the tag byte and the relay's 17-byte header). */
 #define PSNR_ROOMKIT_OVERHEAD_RELAY 18
-/** @brief Largest datagram psnr_room_send takes, in bytes: what the relay carries less the tag byte. */
+/**
+ * @brief Largest datagram psnr_room_send and psnr_room_broadcast take, in bytes (65489): what the relay carries less the tag byte.
+ *
+ * Relayed, it becomes 65507 bytes, the largest IPv4 UDP datagram; direct, 65490. One byte more is refused with -1 and nothing
+ * is sent. A datagram this large is fragmented by IP on any real path (keep game datagrams under about 1200 bytes), and one
+ * over the server's -relay-rate burst (1 MiB by default) is dropped by the relay.
+ */
 #define PSNR_ROOMKIT_MAX_PAYLOAD (PSNR_RELAY_MAX_PAYLOAD - 1)
 /** @brief Size of the buffer psnr_room_text needs: the code or up to 16 digits of a room ID, and the NUL. */
 #define PSNR_ROOMKIT_TEXT_MAX 17
@@ -77,7 +91,12 @@ enum {
 /** @brief How the members reach each other (psnr_room_config::relay). */
 enum {
     PSNR_ROOM_RELAY_FALLBACK = 0,    /**< punch directly; after fallback_ms also relay, per link (the default) */
-    PSNR_ROOM_RELAY_ONLY = 1,        /**< never punch: everything goes through the relay (the server must run -relay) */
+    /** never punch: everything goes through the relay (the server must run -relay). The kit then sends nothing to a member's
+         address (no punch, no hello, no ping), ignores every datagram that does not come from the server, and zeroes the
+         local address in its probe to the server. It is a route, not address privacy: the server still learns this
+         player's public address and port and hands them (and the P2P port) to every member in the member list, as it
+         hands theirs to this player, until relay-only rooms exist. */
+    PSNR_ROOM_RELAY_ONLY = 1,
     PSNR_ROOM_DIRECT_ONLY = 2        /**< never relay: a link whose punch fails stays CONNECTING */
 };
 
