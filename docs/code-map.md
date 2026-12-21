@@ -170,7 +170,9 @@ sits behind one mutex (`Server.mu`, `server/server.go:90`); the score store has 
 - Checkers: `tools/repo_check.py` (tracked layout, links, and the old-name rule: the pre-rename project name, `OLD_NAME`, only where
   `OLD_NAME_ALLOWED` lists it; policy in `tools/repo_layout.json`),
   `tools/check_conformance.py` (requires named Go tests to pass), `tools/loopback.py`, `tools/check_fail2ban.py`,
-  `tools/desync_compare.py` (the first differing frame of two lockstep hash logs; tested by `tools/test_desync_compare.py`).
+  `tools/desync_compare.py` (the first differing frame of two lockstep hash logs; tested by `tools/test_desync_compare.py`),
+  `tools/privacy_scan.py` (identities, attribution lines, private terms and gitleaks over a commit range; settings in
+  `tools/privacy_scan.json`; tested by `tools/test_privacy_scan.py`).
 - `scripts/`: `bump-version.sh`, `check-release.sh`, `release-build.sh`, `release-notes.sh`, `build-appimage.sh`,
   `check-deploy.sh`, `check-mingw.sh` (the C client built with MinGW and run under Wine), `install.sh`/`install.ps1` with their tests, `test-shell-window.sh`, `build-docs.sh` (the C API
   reference with `docs/Doxyfile` into a given folder; tested by `tools/test_build_docs.py`), `appimage/`.

@@ -47,6 +47,8 @@ open-net.env
 re-psn.env
 psnr.env
 *.env.local
+# The privacy scan's private terms (tools/privacy_scan.py); never committed
+/.privacy-terms
 
 # Fonts and other downloads for tools/art/make_art.py (never committed)
 /work/

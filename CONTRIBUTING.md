@@ -82,3 +82,28 @@ output and also fails if the Go command fails or its JSON output is invalid; run
 ```sh
 python3 tools/check_conformance.py --require github.com/sp00nznet/psnr/server:TestCClient -- go test -race -json ./...
 ```
+
+## Privacy scan
+
+Before pushing a branch, maintainers run the privacy scan over its commits:
+
+```sh
+python3 tools/privacy_scan.py                       # the range origin/nightly..HEAD
+python3 tools/privacy_scan.py --range BASE..HEAD --require-terms
+```
+
+It checks every commit in the range: the author and committer are identities listed in
+[tools/privacy_scan.json](tools/privacy_scan.json); no attribution trailer (such as `Co-Authored-By` or `Signed-off-by`)
+or "Generated with" line is in a commit message or an added line; no private term is in a commit message, an added
+line or the path of an added or renamed file; and, when `gitleaks` is on `PATH`, no secret (with
+[.gitleaks.toml](.gitleaks.toml) and `--redact`). It exits 0 when clean, 1 on findings and 2 on a usage or
+configuration error.
+
+The private terms are never in the repository. Put them, one per line, in `.privacy-terms` at the top of your checkout
+(git-ignored; the scan refuses a term file that git tracks), pass another file with `--terms FILE`, or set the
+`PRIVACY_TERMS` environment variable. A term matches as a case-insensitive substring; a line starting with `re:` is a
+regular expression. Blank lines and lines starting with `#` are ignored. Without a list the term check is skipped,
+with one line saying so, and the other checks still run; `--require-terms` makes a missing list an error.
+
+A finding names only the place (the commit, or the file and line) and the term's number in the list, counting terms
+only, never the term or the matching text, so the output is safe to paste or to show in a public log.
