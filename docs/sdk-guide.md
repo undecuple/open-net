@@ -709,9 +709,10 @@ real `ERROR 8` do not loop on the same name: ask the player for another, or wait
 address, which you can produce on one Linux machine with a raw socket bound to a second loopback address; `psnr_connect` cannot choose
 its source address. The Python snippet below does exactly that.
 
-The server does not check the character set of names. Send printable ASCII. The C decoders replace any byte outside
-`0x20` to `0x7E` with `?` when they copy a name into a struct, while the Python client decodes UTF-8, so a name with high bytes
-reads differently in the two. Names in decoded structs are `char[PSNR_ONLINE_ID_MAX + 1]` and always NUL-terminated; raw
+The server does not check the character set of names. Send printable ASCII for the same display in all clients.
+The C decoders replace any byte outside `0x20` to `0x7E` with `?`. The Python client keeps UTF-8 names and replaces
+ASCII controls (0x01–0x1F and 0x7F) with `?` after cutting at the first NUL. Compare echoed names before replacing
+bytes because different names can look alike. Names in decoded C structs are `char[PSNR_ONLINE_ID_MAX + 1]` and always NUL-terminated. Raw
 name fields on the wire are not necessarily terminated. (For a player-facing name, use 3 to 16 letters, digits, `_` or `-`,
 starting with a letter, as in chapter 1. That is a recommendation, not the server's rule.)
 
@@ -860,7 +861,7 @@ collected. The failures are:
 
 | Exception | When |
 |---|---|
-| `ValueError` | a name longer than 12 or 16 bytes (encoded as UTF-8), a blob over 4096 bytes, a request over 65535 bytes |
+| `ValueError` | a name longer than 12 or 16 bytes (encoded as UTF-8), a blob over 4096 bytes, a request over 65535 bytes, a failed preflight check or a malformed reply |
 | `ServerError` (`.code`) | the server answered `ERROR`; message `server error N (name)` |
 | `ConnectionError` | the connection was lost, reset or closed by the server |
 | `TimeoutError` (`socket.timeout`) | the socket's own timeout elapsed |
@@ -1514,7 +1515,10 @@ the one you meant. See [protocol.md 14.7](protocol.md#147-what-is-not-protected)
 | `psnr_relay_available(c)` | HELLO_ACK bit 0, a per-title flag | no |
 | `psnr_pass_hint(c)` | HELLO_ACK bit 3: the server wants a pass to connect | no |
 
-Python: `Client.caps()` returns `(bits, version_text)` and raises `ServerError(1)` against a server that predates the request.
+Python's `Client.caps(want=None)` returns `(bits, version_text)` and raises `ServerError(1)` against a server that predates the request.
+To receive invites, call `c.caps(WANT_INVITE)` on the recipient. For both notices and invites use
+`c.caps(WANT_NOTICE | WANT_INVITE)`. Each explicit mask replaces the previous one. `c.caps()` keeps it and
+`c.caps(0)` clears it. The sender gets OK even if no invite arrives. Look for 0xAB in `c.pop_pushes()` after a call.
 
 ### Pitfalls
 
@@ -2543,6 +2547,7 @@ Wire layout: [api.md](api.md#leaderboards), [protocol.md](protocol.md#8-scores).
 RECORD_SCORE body: `board u32`, `order u8`, `score s64` (two's complement; cast to `uint64_t` for `psnr_put64`),
 `comment blob`. The reply is SCORE_RECORDED with one field, `rank u32` (1 is best). The C decoder
 `psnr_score_recorded_parse` reads the rank after this write. In best mode a worse score leaves the old rank in place.
+Python and `psnr_score_recorded_parse` refuse a recorded rank of 0.
 
 ```c
 /* psnr_util.h, part 10: scores */
@@ -2717,7 +2722,7 @@ All three go through `psnr_call` (blocking) or `psnr_send` (the reply then comes
 - **`count` over 100 is ERROR 1.** The server does not clamp.
 - **Names are exact.** HELLO treats `Alice` and `alice` as the same name, but the board does not. Send the same
   capitalization every time.
-- **A worse score returns the old rank**, and its comment is dropped.
+- **In best-score mode a worse score returns the old rank** and its comment is dropped.
 - **Ties are consecutive ranks**, not shared. The earlier score comes first.
 - **A missing player is rank 0**, not score 0.
 - **ERROR 6 is overloaded** (a limit, or a failed store). Rooms are in memory only; scores are too unless the server runs with `-db file:PATH`.
@@ -2817,17 +2822,21 @@ UDP probes; for a request it has no method for, send it yourself with `Client.ca
 | ranking | `psnr_ranking_parse`, `psnr_rank_next` | `total, rows = c.get_ranking(board, start=1, count=10)` |
 | error | `reply.type == PSNR_ERROR`, `psnr_get32(data)` | `except ServerError as e: e.code` |
 | pushes | `psnr_poll`, `m.req == 0` | `c.pop_pushes()` after any call |
-| names | copied and sanitized (`?`) | UTF-8 decoded with replacement, trailing NULs stripped |
+| names | copied and sanitized (`?`) | cut at the first NUL, ASCII controls replaced with `?`, UTF-8 decoded with replacement |
 
-Python's `higher_is_better=True` sends order 0 and `False` sends order 1. As in C, the first score on a board fixes
-the order. In both, `start` for rankings is a 1-based rank (Python's default is 1; 0 raises `ServerError` with code 1).
-Python's `search_rooms` `start` is the 0-based offset as in C.
+Check the bits from `bits, version = c.caps()` first. Without `CAP_SEARCH_FILTER` (bit 12) an older server
+returns an unfiltered room list. Without `CAP_SCORE_LATEST` (bit 13) it treats both latest orders as order 0.
+Python's `higher_is_better=True` sends order 0 and `False` sends order 1. With `latest=True` they send 2 and 3.
+Rankings start at rank 1. Room searches start at offset 0.
 
 A room reply is a dict: `room_id`, `my_member`, `owner`, `max`, `flags`, `external`, `internal` (bytes) and `members`,
 a list of dicts with `member_id`, `user_id`, `online_id`, `ip` (dotted string), `p2p_port`, `owner` (a bool) and
 `data`. A search row has `room_id`, `owner`, `current`, `max`, `flags`, `external`. A ranking row has `rank`,
-`online_id`, `score`, `comment`, `recorded_unix`. All blobs are `bytes`; blobs over 4096 bytes raise `ValueError`
-before they are sent, including score comments, whose real limit is 64 (the server answers ERROR 1 for those).
+`online_id`, `score`, `comment`, `recorded_unix`. All blobs are `bytes`. The local blob limit is 4096 bytes,
+including member data (`MAX_MEMBER_DATA`). Pass `preflight=True` to `record_score` to check `MAX_SCORE_COMMENT`
+(64 bytes) or to `get_ranking` to check a positive start and 0 to `MAX_RANKING_ROWS` (100) rows. A failed check
+raises `ValueError` before sending. By default a 65-byte comment, start 0 or count 101 still raises `ServerError`
+with code 1 from the server.
 
 ### A runnable lobby
 
@@ -2952,7 +2961,7 @@ with Client("127.0.0.1", port, "OPENNET-DEMO", "pyHost") as host, Client("127.0.
 | Call | Returns | Raises, notes |
 |---|---|---|
 | `Client(host, port, comm_id, online_id, p2p_port=0, timeout=5.0)` | the client | `ValueError` for names over 12 or 16 bytes; `ServerError` code 8 for a name that is taken |
-| `c.caps()` | `(bits, version text)` | cheap; any call also drains pushes |
+| `c.caps(want=None)` | `(bits, version text)` | omit to keep subscriptions, pass 0 to clear both |
 | `c.heartbeat(rtt_ms=None)` | nothing; no reply | send one at least every 90 seconds when idle |
 | `c.create_room(max_members, flags=0, external=b"", internal=b"", member_data=b"")` | room dict | 1, 6 |
 | `c.join_room(room_id, member_data=b"")` | room dict | 1, 2, 3, 6 |
@@ -2961,8 +2970,8 @@ with Client("127.0.0.1", port, "OPENNET-DEMO", "pyHost") as host, Client("127.0.
 | `c.set_room_data(room_id, which, data)` | nothing | 1, 5, 4, 6 |
 | `c.room_message(room_id, data, to=0)` | nothing | 1, 5 |
 | `c.kick(room_id, member_id)` | nothing | 4, 5, 2 |
-| `c.record_score(board, score, higher_is_better=True, comment=b"", latest=False)` | rank (int); `latest=True` (CAP 13) keeps the latest score, not the best | 1, 6 |
-| `c.get_ranking(board, start=1, count=10)` | `(total, [rows])` | 1 |
+| `c.record_score(board, score, higher_is_better=True, comment=b"", latest=False, *, preflight=False)` | positive rank, `latest=True` (CAP 13) keeps the latest score | 1, 6 or local `ValueError` |
+| `c.get_ranking(board, start=1, count=10, *, preflight=False)` | `(total, [rows])` | 1 or local `ValueError` |
 | `c.get_ranking_by_id(board, names)` | `(total, [rows])`, one row per name asked, rank 0 for no score | 1; `ValueError` for over 100 names or a bad name |
 | `c.set_room_access(room_id, invite_only)` | `(invite_only, code)`; owner only | 4, 5 |
 | `c.get_room_access(room_id)` | `(invite_only, code)` | 5 |
@@ -2989,11 +2998,13 @@ Errors: `ServerError(.code)` for any ERROR reply (constants `E_BAD_REQUEST` ... 
   the client as unusable after a timeout from such a wait, and reconnect.
 - **A timeout closes the client.** After `socket.timeout` the connection is closed, so make a new client. The request
   may already have taken effect: check the room state before you retry it.
-- **`parse_room_joined` does not check the type**, and `call()` ignores frames shorter than 4 bytes.
+- **Short replies.** Python skips complete reply frames with fewer than four payload bytes. A matching ERROR
+  without a full code or ROOM_JOINED without a member count raises `ValueError`.
+- **Room codes.** Python requires eight ASCII symbols before folding case for a join. In ROOM_ACCESS, public codes
+  must be all NUL and invite-only codes must contain no NUL. Bytes outside 0x21–0x7E are shown as `?`.
 - **Names are exact for scores**, as in C.
 - **A kicked client** gets ERROR 5 on its next room call; it is no longer a member.
 - **Closing the socket leaves every room.** The server runs the leave for each room you were in, and the others get MEMBER_LEFT.
-- **Python raises `ValueError` for any blob over 4096 bytes**, including a score comment (whose limit is 64).
 
 ## 11. NAT traversal from the developer side
 

@@ -193,6 +193,54 @@ def offline_client(sock):
 
 
 class OfflineTest(unittest.TestCase):
+    def test_caps_want(self):
+        replies = [struct.pack(">BHIIH", pc.CAPS, 10, req, 1 << 11, 0) for req in range(1, 5)]
+        invite = struct.pack(">16sQHHH", b"sender", 0, 0, 0, 0)
+        replies.insert(2, struct.pack(">BH", 0xAB, 30) + invite)
+        sock = FakeSocket(recv_chunks=replies)
+        c = offline_client(sock)
+        c.caps()
+        c.caps(want=pc.WANT_INVITE)
+        c.caps(pc.WANT_NOTICE | pc.WANT_INVITE)
+        self.assertEqual(c.pop_pushes(), [(0xAB, invite)])
+        c.caps(0)
+        self.assertEqual(sock.sent, [struct.pack(">BHI", pc.GET_CAPS, 4, 1),
+                                     struct.pack(">BHII", pc.GET_CAPS, 8, 2, 2),
+                                     struct.pack(">BHII", pc.GET_CAPS, 8, 3, 3),
+                                     struct.pack(">BHII", pc.GET_CAPS, 8, 4, 0)])
+        with self.assertRaises(ValueError):
+            c.caps(4)  # reserved
+
+    def test_score_preflight(self):
+        sock = FakeSocket(recv_chunks=[struct.pack(">BHII", pc.ERROR, 8, req, 1) for req in range(1, 4)])
+        c = offline_client(sock)
+        for fn in (lambda **kw: c.record_score(1, 2, comment=bytes(65), **kw),
+                   lambda **kw: c.get_ranking(1, count=101, **kw),
+                   lambda **kw: c.get_ranking(1, start=0, **kw)):
+            with self.assertRaises(ValueError):
+                fn(preflight=True)
+            with self.assertRaises(pc.ServerError) as e:
+                fn()
+            self.assertEqual(e.exception.code, pc.E_BAD_REQUEST)
+        with self.assertRaises(ValueError):
+            c.set_member_data(1, bytes(4097))
+        self.assertEqual(len(sock.sent), 3)
+        c.call = mock.Mock(return_value=struct.pack(">I", 1))
+        self.assertEqual(c.record_score(1, 2, comment=bytes(64), preflight=True), 1)
+        c.call.return_value = bytes(6)
+        for count in (0, 100):
+            self.assertEqual(c.get_ranking(1, count=count, preflight=True), (0, []))
+        c.set_member_data(1, bytes(4096))
+        self.assertEqual((pc.MAX_SCORE_COMMENT, pc.MAX_RANKING_ROWS, pc.MAX_MEMBER_DATA), (64, 100, 4096))
+
+    def test_old_server_advice(self):
+        for method, bit, fallback in ((pc.Client.search_rooms, "CAP_SEARCH_FILTER", "lists every room"),
+                                      (pc.Client.record_score, "CAP_SCORE_LATEST", "order 0")):
+            self.assertIn("caps()", method.__doc__)
+            self.assertIn(bit, method.__doc__)
+            self.assertIn(fallback, method.__doc__)
+            self.assertNotIn("ERROR 1", method.__doc__)
+
     def test_system_timeout_is_a_lost_connection(self):
         c = offline_client(FakeSocket(send_exc=OSError(errno.ETIMEDOUT, "timed out")))
         with self.assertRaises(ConnectionError):
@@ -405,10 +453,15 @@ class LaterRequestsTest(ServerCase):
     def test_invites(self):
         a, b = self.client("inv_a"), self.client("inv_b")
         self.assertTrue(a.caps()[0] & pc.CAP_INVITES)
-        b.caps(want=pc.WANT_INVITE)
+        b.caps(pc.WANT_INVITE)
+        b.caps()  # omission leaves the subscription alone
         a.send_invite("inv_b", subject=b"s" * 54, body=b"b" * 512, data=b"d" * 1024)   # exactly the limits
-        self.assertEqual(push_of(b, 0xAB), b"inv_a".ljust(16, b"\0") + bytes(8) +
+        self.assertEqual(push_of(b, 0xAB), struct.pack(">16sQ", b"inv_a", 0) +
                          pc.blob(b"s" * 54) + pc.blob(b"b" * 512) + pc.blob(b"d" * 1024))
+        b.caps(0)
+        a.send_invite("inv_b")
+        b.caps()
+        self.assertNotIn(0xAB, [t for t, _ in b.pop_pushes()])
         for kw in ({"subject": b"s" * 55}, {"body": b"b" * 513}, {"data": b"d" * 1025}):
             with self.assertRaises(ValueError):
                 a.send_invite("inv_b", **kw)
@@ -448,7 +501,8 @@ class ReplyParserTest(unittest.TestCase):
     def test_room_access(self):
         self.assertEqual(pc.parse_room_access(b"\x01K7M2Q9XA"), (True, "K7M2Q9XA"))
         self.assertEqual(pc.parse_room_access(b"\x00" + bytes(8)), (False, ""))
-        for bad in (b"", b"\x01K7M2Q9X", b"\x01K7M2Q9XAB", b"\x02K7M2Q9XA"):
+        for bad in (b"", b"\x01K7M2Q9X", b"\x01K7M2Q9XAB", b"\x02K7M2Q9XA",
+                    b"\0K7M2Q9XA", bytes(8) + b"A", b"\x01" + bytes(8), b"\x0186\x001R250"):
             with self.assertRaises(ValueError, msg=repr(bad)):
                 pc.parse_room_access(bad)
 
@@ -496,7 +550,6 @@ class ReplyParserTest(unittest.TestCase):
 
     def test_fixed_text_fields_are_cut_at_the_first_nul(self):
         # docs/protocol.md section 2: a [n] field is cut at the first NUL. The client cut only trailing NULs.
-        self.assertEqual(pc.parse_room_access(bytes.fromhex("013836003152323530")), (True, "86"))
         users = b"a\0junk".ljust(16, b"\0") + b"\x01\x02"
         self.assertEqual(pc.parse_users(users, ["a"], False)[0]["online_id"], "a")
         member = struct.pack(">HI16s4sHB", 1, 2, b"ab\0cd".ljust(16, b"\0"), bytes(4), 0, 1) + pc.blob(b"")
@@ -505,6 +558,29 @@ class ReplyParserTest(unittest.TestCase):
         self.assertEqual(self.stub(struct.pack(">HH", 1, 1) + entry).search_rooms()[1][0]["owner"], "ow")
         row = struct.pack(">I16sq", 1, b"x\0y".ljust(16, b"\0"), 9) + pc.blob(b"") + struct.pack(">Q", 0)
         self.assertEqual(self.stub(struct.pack(">IH", 1, 1) + row).get_ranking(1)[1][0]["online_id"], "x")
+
+    def test_fixed_text(self):
+        raw, want = "Zoë\x01\x1f\x7f", "Zoë???"
+        name = (raw.encode() + b"\0junk").ljust(16, b"\0")
+        member = bytes(6) + name + bytes(7) + pc.blob(b"\x01")
+        self.assertEqual(pc.parse_member(member, 0)[0]["online_id"], want)
+        self.assertEqual(pc.parse_member(member, 0)[0]["data"], b"\x01")
+        room = struct.pack(">HHQ", 1, 1, 2) + name + bytes(8)
+        self.assertEqual(self.stub(room).search_rooms()[1][0]["owner"], want)
+        users = name + bytes(2)
+        self.assertEqual(pc.parse_users(users, [raw], False)[0]["online_id"], want)
+        row = struct.pack(">IHI", 0, 1, 0) + name + bytes(18)
+        self.assertEqual(self.stub(row).get_ranking_by_id(1, [raw])[1][0]["online_id"], want)
+        with self.assertRaises(ValueError):
+            pc.parse_users(users, [want], False)
+        with self.assertRaises(ValueError):
+            self.stub(row).get_ranking_by_id(1, [want])
+        self.assertEqual(pc.parse_room_access(b"\x01AB\x01\x1f\x7f\xffCD"), (True, "AB????CD"))
+
+    def test_recorded_rank(self):
+        with self.assertRaises(ValueError):
+            self.stub(bytes(4)).record_score(1, 2)
+        self.assertEqual(self.stub(struct.pack(">I", 1)).record_score(1, 2), 1)
 
     def test_short_replies_are_a_value_error(self):
         # Each of these raised struct.error or IndexError.
@@ -525,10 +601,10 @@ class ReplyParserTest(unittest.TestCase):
             self.assertIs(type(e.exception), ValueError, name)
 
     def test_short_error_reply_is_a_value_error(self):
-        # An ERROR frame of 7 payload bytes (req 1, then 3 bytes of the code) raised struct.error.
-        c = offline_client(FakeSocket(recv_chunks=(struct.pack(">BHI", 0x8F, 7, 1) + b"\0\0\5",)))
-        with self.assertRaises(ValueError):
-            c.call(pc.GET_CAPS)
+        for n in range(4):
+            c = offline_client(FakeSocket(recv_chunks=(struct.pack(">BHI", 0x8F, 4 + n, 1) + bytes(n),)))
+            with self.assertRaises(ValueError):
+                c.call(pc.GET_CAPS)
 
     def test_failed_hello_closes_the_socket(self):
         # ERROR 8 (name taken), a HELLO_ACK of 5 bytes and a connection that ends mid-reply all left the socket open.
@@ -567,8 +643,13 @@ class ReplyParserTest(unittest.TestCase):
     def test_normalize_room_code(self):
         self.assertEqual(pc.normalize_room_code("k7m2q9xa"), "K7M2Q9XA")
         self.assertEqual(pc.normalize_room_code("OIL0O1IL"), "01100111")
-        for bad in ("", "K7M2Q9X", "K7M2Q9XAB", "K7M2Q9XU", "K7M2Q9X!", "K7M2 9XA", "\uff2b" * 8):
+        for bad in ("", "K7M2Q9X", "K7M2Q9XAB", "K7M2Q9XU", "K7M2Q9X!", "K7M2 9XA", "\uff2b" * 8,
+                    "AAAAAAAß", "AAAAAAAı"):
             self.assertIsNone(pc.normalize_room_code(bad), bad)
+        c = offline_client(FakeSocket())
+        with self.assertRaises(ValueError):
+            c.join_by_code("AAAAAAAß", b"x")
+        self.assertEqual(c.sock.sent, [])
 
     def test_request_bytes(self):
         """The exact request bodies, with the call replaced: no server needed."""

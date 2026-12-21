@@ -342,6 +342,11 @@ All notable changes to this project are documented here. The format follows
 - **Fixed (Python client): short replies raised `struct.error` or `IndexError`, and text fields were cut at the wrong NUL.** CAPS, ROOM_LIST, ROOM_JOINED, SCORE_RECORDED, HELLO_ACK and an ERROR frame under 8 bytes now raise `ValueError` on short bytes, like the other decoders. A fixed text field (a name, the room code) is cut at its first NUL, as docs/protocol.md section 2 says, not only at trailing NULs. `get_ranking_by_id` refuses a reply whose rows are not one per name asked, in order. `Client()` closes its socket when HELLO fails. `auth()` reads a token followed by more bytes and refuses a body of 1 to 3 bytes instead of calling it "no token". Found by the new decoder test.
 - Tests: a seeded randomized test of the Python client's reply decoders (`client/python/test_decoder_fuzz.py`), checked field by field against a reference written from the field lists in docs/protocol.md, then fed truncated, extended and corrupted replies and frame streams; it must get the same fields or `ValueError`, never another exception. About 7 seconds, no server; `PSNR_FUZZ_SEED` and `PSNR_FUZZ_COUNT` change the run. Calibrated with planted faults (docs/testing.md, "Fuzzing the Python client's decoders").
 - Python client: a reply whose type is not the request's one reply type (or ERROR) is now a `ValueError`; before, a frame of another type with the right request id was decoded as if it were the answer. The types follow docs/protocol.md section 3.
+- Client (Python): it refuses a ROOM_ACCESS whose code bytes do not match the mode and a SCORE_RECORDED rank of 0,
+  accepts only eight ASCII symbols as a join code, keeps UTF-8 names with ASCII control bytes shown as `?`, and refuses
+  unknown `caps(want)` bits. `preflight=True` on `record_score` and `get_ranking` checks the comment length, start
+  and count before sending; by default the server's error is kept. The docs say to check CAPS bits 12 and 13 before
+  filtering rooms or asking for the latest score.
 - Tests: gaps found by a review of the tests against the code.
   - The connection limit, request rate and trusted-proxy tests count a connection as closed only on end of file or a
     reset. Before, a read that timed out passed too, so a server that kept the connection open without answering passed.
