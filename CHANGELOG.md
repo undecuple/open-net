@@ -213,6 +213,9 @@ All notable changes to this project are documented here. The format follows
 - Client (Go), fix: **`Room.Apply` rewrote lists a caller still held.** A MEMBER_LEFT filtered the member list in place, so a slice read earlier or a copy of the room saw members shifted and owner flags changed under it (a data race if another goroutine read it); a MEMBER_JOINED could write into spare room in an array that copies of the room share, and a ROUTE wrote into a map they share. `Apply` now builds a new list or map each time, and a join into a room that already lists 255 members (the most ROOM_JOINED can carry) is refused. Found by `FuzzApply`.
 - Client (overlay): the optional [RmlUi room menu](client/overlay/README.md) ships as source with a controller-driven
   reference host. It uses a copy of the existing room roster.
+- App: the Host status panel and the terminal Server view show the server's room size (`max_room_members` from
+  `/api/stats`, "Most players per room" and "Room size"), and the status summary says it; a server before 0.18.0 shows
+  "not reported".
 - App: the [setup wizard](docs/client-ui.md#first-run-setup-wizard) guides new players and hosts.
   Open a [server page](docs/client-ui.md#server-page) to check one server, watch rooms or find its games.
   **Servers** manages the list. **+ Add server** can try an address without saving it. Join and add links

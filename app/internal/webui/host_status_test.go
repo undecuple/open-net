@@ -17,7 +17,7 @@ func u64(v uint64) *uint64 { return &v }
 func TestBuildHostStatusFullAndMissingFields(t *testing.T) {
 	now := time.UnixMilli(1_000_000)
 	full := &tui.HTTPStats{Clients: 3, Unlisted: 1, Rooms: []tui.HTTPRoom{{ID: 1}, {ID: 2}}, Server: tui.ServerStats{
-		Limits: tui.ServerLimits{MaxRooms: u64(100), MaxReqRate: u64(0)},
+		Limits: tui.ServerLimits{MaxRooms: u64(100), MaxRoomMembers: u64(16), MaxReqRate: u64(0)},
 		TCP:    tui.TCPRefusals{ConnsPerAddr: u64(4)},
 		UDP:    tui.UDPDrops{RateLimit: u64(2), Malformed: u64(5)},
 	}}
@@ -25,7 +25,7 @@ func TestBuildHostStatusFullAndMissingFields(t *testing.T) {
 	if *got.Clients != 3 || *got.Rooms != 2 || *got.Unlisted != 1 || got.Error != "" || got.ReadAt != 1_000_000 {
 		t.Fatalf("%+v", got)
 	}
-	if got.Limits == nil || *got.Limits.MaxRooms != 100 || *got.Limits.MaxReqRate != 0 || got.Limits.MaxUDPRate != nil {
+	if got.Limits == nil || *got.Limits.MaxRooms != 100 || got.Limits.MaxRoomMembers == nil || *got.Limits.MaxRoomMembers != 16 || *got.Limits.MaxReqRate != 0 || got.Limits.MaxUDPRate != nil {
 		t.Fatalf("limits %+v", got.Limits)
 	}
 	if got.Refusals == nil || *got.Refusals.TCPConnsPerAddr != 4 || got.Refusals.TCPReqRate != nil || *got.Refusals.UDPDropped != 7 {

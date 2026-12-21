@@ -92,6 +92,7 @@ func (m Model) serverLines() []string {
 	l := s.Limits
 	row("Rooms", limitText(l.MaxRooms))
 	row("Player rooms", limitText(l.MaxPlayerRooms))
+	row("Room size", limitText(l.MaxRoomMembers))
 	row("Conns/address", limitText(l.MaxConnsPerAddr))
 	row("TCP req/s", limitText(l.MaxReqRate))
 	row("UDP rate", limitText(l.MaxUDPRate))

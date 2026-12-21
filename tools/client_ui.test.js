@@ -528,9 +528,9 @@ test('statusUptime says the time in words and not reported for anything odd', ()
   for (const bad of [undefined, null, -1, NaN, Infinity, '5']) assert.equal(ui.statusUptime(bad), 'not reported');
 });
 test('statusRows shows missing fields as not reported and a reported zero as a number or no limit', () => {
-  const rows = Object.fromEntries(ui.statusRows({clients: 0, rooms: 2, unlisted: 1, uptime_seconds: 90, limits: {max_rooms: 100, max_req_rate: 0}, refusals: {tcp_req_rate: 3}}));
+  const rows = Object.fromEntries(ui.statusRows({clients: 0, rooms: 2, unlisted: 1, uptime_seconds: 90, limits: {max_rooms: 100, max_room_members: 16, max_req_rate: 0}, refusals: {tcp_req_rate: 3}}));
   assert.equal(rows['Players online'], '0'); assert.equal(rows['Rooms on the public list'], '2'); assert.equal(rows['Running for (timed by this app)'], '1 minute');
-  assert.equal(rows['Most rooms on the server'], '100'); assert.equal(rows['Most requests per second'], 'no limit'); assert.equal(rows['Most rooms per player'], 'not reported');
+  assert.equal(rows['Most rooms on the server'], '100'); assert.equal(rows['Most requests per second'], 'no limit'); assert.equal(rows['Most rooms per player'], 'not reported'); assert.equal(rows['Most players per room'], '16');
   assert.equal(rows['Requests turned away (too fast)'], '3'); assert.equal(rows['UDP packets dropped or turned away'], 'not reported');
   const none = ui.statusRows({clients: null, limits: null, refusals: null});
   assert.ok(none.length >= 10); assert.equal(none[0][1], 'not reported'); assert.ok(none.every(r => r[1] === 'not reported'));
@@ -541,6 +541,7 @@ test('statusSummary says the limits and uptime in plain words', () => {
   assert.equal(sum({limits: {max_rooms: 0, max_player_rooms: 4, max_conns_per_addr: 64}, uptime_seconds: 3 * 3600}), 'This server says it allows any number of rooms in all, 4 rooms per player and 64 connections per address. The app has timed it up for 3 hours.');
   assert.equal(sum({limits: {max_player_rooms: 1, max_conns_per_addr: 1}}), 'This server says it allows 1 room per player and 1 connection per address.');
   assert.equal(sum({limits: {max_player_rooms: 0}}), 'This server says it allows any number of rooms per player.');
+  assert.equal(sum({limits: {max_player_rooms: 4, max_room_members: 16}}), 'This server says it allows 4 rooms per player and 16 players per room.');
   assert.equal(sum({limits: {max_rooms: 1}, uptime_seconds: 1}), 'This server says it allows 1 room in all. The app has timed it up for 1 second.');
   assert.equal(sum({uptime_seconds: 90}), 'The app has timed it up for 1 minute.');
   assert.equal(sum({limits: {max_rooms: 2.5, max_player_rooms: 4, max_conns_per_addr: 0.5}}), 'This server says it allows 4 rooms per player.');

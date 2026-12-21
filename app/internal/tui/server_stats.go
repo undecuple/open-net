@@ -20,6 +20,7 @@ type ServerStats struct {
 type ServerLimits struct {
 	MaxRooms        *uint64 `json:"max_rooms"`
 	MaxPlayerRooms  *uint64 `json:"max_player_rooms"`
+	MaxRoomMembers  *uint64 `json:"max_room_members"` // the largest room the server makes, owner included (from 0.18.0; never 0)
 	MaxConnsPerAddr *uint64 `json:"max_conns_per_addr"`
 	MaxReqRate      *uint64 `json:"max_req_rate"`
 	MaxUDPRate      *uint64 `json:"max_udp_rate"`
@@ -73,7 +74,8 @@ func decodeServerStats(b []byte) ServerStats {
 		s.Version = nil
 	}
 	l := group(top["limits"])
-	s.Limits = ServerLimits{opt[uint64](l["max_rooms"]), opt[uint64](l["max_player_rooms"]), opt[uint64](l["max_conns_per_addr"]),
+	s.Limits = ServerLimits{opt[uint64](l["max_rooms"]), opt[uint64](l["max_player_rooms"]), opt[uint64](l["max_room_members"]),
+		opt[uint64](l["max_conns_per_addr"]),
 		opt[uint64](l["max_req_rate"]), opt[uint64](l["max_udp_rate"])}
 	t := group(top["tcp_refusals"])
 	s.TCP = TCPRefusals{opt[uint64](t["conns_per_addr"]), opt[uint64](t["req_rate"])}
