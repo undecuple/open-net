@@ -112,7 +112,10 @@ echo "2. second shell shares the app"
 s2=$!
 pids="$pids $s2"
 wait_for "the second window" two_windows
-[ "$(apps)" -eq 1 ] || fail "second shell started another app ($(apps))"
+# The second shell starts its own open-net-app, which hands the window to the running app, writes the link and exits.
+# The window can appear before that process has exited, so wait for it to go instead of counting at once; a second app
+# that keeps running still fails here.
+wait_for "the second shell's app to hand over and exit (apps: $(apps))" one_app
 
 echo "3. closing the second window leaves the app and the first shell"
 # The window of the second shell itself: the last window the name search lists is not always the second shell's.
