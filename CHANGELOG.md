@@ -295,6 +295,13 @@ All notable changes to this project are documented here. The format follows
 - Docs: the protocol page's compatibility rules no longer call CAPS bit 10 reserved (it is the Matching2 calls bit, after
   0.17.0); bits 15 and up are. A new test, `TestCapsBitsDocumented`, checks that every bit `server/caps.go` sets has a row in the GET_CAPS table
   and that the reserved range starts above the highest one.
+- Docs: protocol.md corrections from a review against the code:
+  - INVITE is 30 bytes plus its blobs, not 28;
+  - the type map runs to 0x1D and 0xAB;
+  - USERS entries are 18 or 26 bytes;
+  - KICK_MEMBER answers ERROR 2 for an unknown member and JOIN_BY_CODE for an unknown code;
+  - the Go client reads USERS at its exact length.
+  A new test, `TestMessageTypesInTypeMap`, checks every message type the server defines against the type map.
 - Docs: a HELLO_ACK token of 0 (in C, `psnr_pass_hint` 1) means the server wants a sign-in first; a client without a pass
   treats it as "online play unavailable" instead of retrying. `TestHelloTokenZeroOnlyInConnectMode` pins the rule.
 - Docs: [a design note](docs/app-layout-design.md) for a library-style desktop client layout; a design, nothing is built.

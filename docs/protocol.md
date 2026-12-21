@@ -147,7 +147,7 @@ request's own section says there is no reply.
 | 0x96 | STREAM_READY | none | 4 |
 | 0x97 | ROOM_ACCESS | `mode u8` `code [8]` | 13 |
 | 0x98 | ROOMS_EXTERNAL | `count u8` then `count` x result | 5 + results |
-| 0x99 | USERS | `count` x user (no count field) | 4 + 18 x count |
+| 0x99 | USERS | `count` x user (no count field) | 4 + 18 x count, or 4 + 26 x count with the GET_USERS flag ([7.6](#76-matching2-calls)) |
 | 0xB0 | SCORE_RECORDED | `rank u32` | 8 |
 | 0xB1 | RANKING | `total u32` `count u16` then `count` x row | 10 + rows |
 
@@ -160,7 +160,9 @@ request's own section says there is no reply.
 `flags u32` `external blob` (the fields of an `entry` after its `room_id`). It is 9 bytes when `found` is 0, else 33 plus
 the blob.
 
-`user` (USERS): `online_id [16]` (as requested) `online u8` (0 or 1) `in_room_count u8`. It is 18 bytes.
+`user` (USERS): `online_id [16]` (as requested) `online u8` (0 or 1) `in_room_count u8`. It is 18 bytes. When the
+GET_USERS request sets flags bit 0 (GET_CAPS bit 14), every `user` also carries `room_id u64` and is 26 bytes
+([7.6](#76-matching2-calls)).
 
 `row` (RANKING): `rank u32` `online_id [16]` `score s64` `comment blob` `recorded_unix u64` (whole Unix seconds).
 
@@ -194,7 +196,7 @@ Sent by the server with no request. They carry no `req`.
 | 0xA8 | PEER_KEY | `room_id u64` `user u32` `key [16]` | 28 |
 | 0xA9 | NOTICE | `seconds u32` `text blob` | 6 + text (7 to 206) |
 | 0xAA | MEMBER_DATA | `room_id u64` `member_id u16` `member_data blob` | 12 + data |
-| 0xAB | INVITE | `from [16]` `room_id u64` `subject blob` `body blob` `data blob` | 28 + subject + body + data |
+| 0xAB | INVITE | `from [16]` `room_id u64` `subject blob` `body blob` `data blob` | 30 + subject + body + data |
 
 ROUTE `flags` bit 0: a stream to that user goes through the relay. NOTICE is sent only to a client that asked for it
 ([6.6](#66-notice-0xa9)). MEMBER_DATA goes to the other members after a SET_MEMBER_DATA; the sender gets OK ([7.6](#76-matching2-calls)). INVITE is sent only to a client that asked for it ([7.7](#77-invites)). Types 0xA0 and 0xAC to 0xAF are unassigned. A client
@@ -205,12 +207,12 @@ SHOULD treat any type from 0xA0 to 0xAF as a push with no `req`, and any other t
 | Range | Use |
 |---|---|
 | 0x01 to 0x06 | session requests |
-| 0x10 to 0x1C | room requests |
+| 0x10 to 0x1D | room requests |
 | 0x20 to 0x22 | score requests |
 | 0x30 to 0x31 | stream legs |
 | 0x81, 0x8F | HELLO_ACK, ERROR |
 | 0x90 to 0x91, 0x93 to 0x94, 0x96 to 0x99 | room, OK, caps and stream replies (0x92 and 0x95 are unassigned) |
-| 0xA1 to 0xAA | pushes |
+| 0xA1 to 0xAB | pushes |
 | 0xB0 to 0xB1 | score replies |
 
 A request type the server does not know, and a reply or push type sent to it as a request, gets ERROR 1 after HELLO and
@@ -429,7 +431,8 @@ protocol to send one.
 ### 7.1 General rules
 
 - A room belongs to its creator's title. Every room request is scoped to the caller's title. Another title's room id
-  answers ERROR 2 to JOIN_ROOM and ERROR 5 to the other room requests.
+  answers ERROR 2 to JOIN_ROOM and ERROR 5 to LEAVE_ROOM, SET_ROOM_DATA, ROOM_MESSAGE, KICK_MEMBER, SET_ROOM_ACCESS and
+  GET_ROOM_ACCESS.
 - Room ids are random numbers from 1 to 2^53 - 1 (so a JSON reader that holds numbers as doubles reads them exactly).
   No two open rooms share one; a closed room's id is not set aside, but a repeat is as likely as guessing it. A room id
   says nothing about how many rooms there were and is not a secret: a search shows it. ROOM_LIST and the status page list
@@ -469,7 +472,8 @@ when the room's compatibility key is not the caller's ([7.5](#75-compatibility-k
 and sends nothing new. ERROR 6 if the room has grown too large to describe.
 
 **LEAVE_ROOM**, **SET_ROOM_DATA**, **ROOM_MESSAGE**, **KICK_MEMBER**, **SET_ROOM_ACCESS**, **GET_ROOM_ACCESS.** A room
-that does not exist, or that the caller is not in, gets ERROR 5. These never answer ERROR 2.
+that does not exist, or that the caller is not in, gets ERROR 5, never ERROR 2. KICK_MEMBER answers ERROR 2 only when the
+room has no member with that id other than the caller.
 
 **SET_ROOM_DATA.** Owner only. `which` 0 is `external`, 1 is `internal`, 2 is `flags` (a 4-byte blob). `which` over 2, or a
 `flags` blob that is not 4 bytes, is ERROR 1. Checks in order: body, in room (5), owner (4), size (6). Every member
@@ -593,7 +597,7 @@ not 0. A member who is not the owner of a room the caller is not in does not cou
 private. A player of another title, a name nobody uses, and a player who counts for no room are all `online` 0,
 `in_room_count` 0. Names compare without regard to case, as in HELLO; the entry carries the name as the caller wrote it.
 With GET_CAPS bit 14 the body MAY end with exactly one `flags u8` after the names. When its bit 0 is set, every entry is 26 bytes, the 18 above and `room_id u64`: the lowest id of the rooms that count for the caller (the ones `in_room_count` counts), 0 when none. It is a room the caller can see (shared, or listed by SEARCH_ROOMS), so a friends search can join it with JOIN_ROOM. Other bits of `flags` are ignored, and any other number of bytes after the names is ignored as before (the reply is then 18-byte entries, as it is from a server before bit 14).
-The reply carries no user id, address, token or room id.
+The reply carries no user id, address or token, and a room id only when flags bit 0 asks for it.
 
 ### 7.7 Invites
 
@@ -793,8 +797,9 @@ ERROR (0x8F): `req u32` `code u32`.
 0 and 12 and above are unassigned. A client MUST treat an unknown code as a general failure. The C client also has
 `PSNR_E_POLICY` (1000), which is local to the client and never on the wire.
 
-Several codes depend on the request, not only on the problem: an unknown room is 2 for JOIN_ROOM and 5 for every other
-room request.
+Several codes depend on the request, not only on the problem: an unknown room is 2 for JOIN_ROOM (and an unknown room
+code 2 for JOIN_BY_CODE), and 5 for the room requests that need membership. Among those, KICK_MEMBER's 2 means an
+unknown member, not an unknown room.
 
 ### 11.1 Silence and closes
 
@@ -872,7 +877,7 @@ being exactly these.
    such as `psnr_route_parse` and `psnr_room_msg_parse`) returns failure when bytes follow the last field, so a server MUST NOT
    grow those messages without a capability bit a client has to ask for. `client/test_decoders.c` runs this on every decoder
    of the later group: a byte too many is refused. The Go client's decoders (`app/internal/client/messages.go`) do the opposite and ignore bytes after the last
-   field; that too was read from the source. A server that grows a reply therefore breaks the C client first.
+   field, except USERS: it has no count field, so its length must be exactly 18 or 26 bytes per name asked; that too was read from the source. A server that grows a reply therefore breaks the C client first.
 6. **Flags and bits.** Ignore the ones you do not know. HELLO_ACK bits 4 to 7, ROUTE bits 1 to 7, CAPS bits 15 and
    up and GET_CAPS `want` bits 2 and up are reserved. CAPS bit 8 and SET_COMPAT_KEY came in 0.13.0, without a protocol
    version change, as point 3 allows. CAPS bit 9 (notice) came in 0.14.0, and so did the GET_CAPS `want` field and
@@ -1007,7 +1012,7 @@ over loopback. A client or server that passes the tests that apply to it matches
 ### 15.1 Running them
 
 ```sh
-python3 tools/loopback.py          # the native C client and the Go app client, four named Go tests
+python3 tools/loopback.py          # five required Go tests: TestCClient (the native C client) and four of the Go app client
 python3 tools/loopback.py --race
 go test ./server                   # the server suite
 go -C app test ./internal/client   # the Go client (app/ is its own module)
