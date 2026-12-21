@@ -297,9 +297,8 @@ func TestTrustedPeerWithoutHeaderIsClosed(t *testing.T) {
 	w.u16(1)
 	writePacket(conn, msgHello, append([]byte{0, 0, 0, 1}, w.b...))
 	_ = c
-	conn.SetReadDeadline(time.Now().Add(2 * time.Second))
-	if _, _, err := readPacket(conn); err == nil {
-		t.Fatal("served a trusted peer that sent no PROXY header")
+	if !closedByServer(t, conn) {
+		t.Fatal("a trusted peer that sent no PROXY header was not closed")
 	}
 }
 

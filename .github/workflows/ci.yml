@@ -41,8 +41,9 @@ jobs:
       - name: vet
         run: go vet ./...
       # On Linux this also builds the C client's test programs and runs them against the server (TestCClient and the
-      # other TestCClient* tests); they skip where no C compiler is on PATH, so the ones listed with --require must run
-      # here: a skip on this runner would mean they no longer protect anything. The release script tests (skipped
+      # other TestCClient* tests); they skip where no C compiler is on PATH, so every one of them is listed with --require
+      # and must run here: a skip on this runner would mean it no longer protects anything. tools/test_review_workflows.py
+      # fails when a TestCClient* test in server/ is missing from this list. The release script tests (skipped
       # without sh, awk or diff), the sign-in pass vectors, the Python client's sign-in test and the connect-mode gate
       # tests are required for the same reason.
       # -race needs cgo, which the Windows runner has no C compiler for.
@@ -66,6 +67,31 @@ jobs:
           --require github.com/sp00nznet/psnr/server:TestPassVectors
           --require github.com/sp00nznet/psnr/server:TestConnectGateRefusesEveryRequestBeforeAuth
           --require github.com/sp00nznet/psnr/server:TestConnectGateOpensAfterAuth
+          --require github.com/sp00nznet/psnr/server:TestCClientAdmission
+          --require github.com/sp00nznet/psnr/server:TestCClientApp
+          --require github.com/sp00nznet/psnr/server:TestCClientCallDeadline
+          --require github.com/sp00nznet/psnr/server:TestCClientDecoders
+          --require github.com/sp00nznet/psnr/server:TestCClientDecodesLiveFrames
+          --require github.com/sp00nznet/psnr/server:TestCClientFuzz
+          --require github.com/sp00nznet/psnr/server:TestCClientInviteWindow
+          --require github.com/sp00nznet/psnr/server:TestCClientInvites
+          --require github.com/sp00nznet/psnr/server:TestCClientLockstep
+          --require github.com/sp00nznet/psnr/server:TestCClientLockstepCore
+          --require github.com/sp00nznet/psnr/server:TestCClientMatching2
+          --require github.com/sp00nznet/psnr/server:TestCClientNotice
+          --require github.com/sp00nznet/psnr/server:TestCClientPair
+          --require github.com/sp00nznet/psnr/server:TestCClientPairCore
+          --require github.com/sp00nznet/psnr/server:TestCClientPairPaths
+          --require github.com/sp00nznet/psnr/server:TestCClientQueueBounds
+          --require github.com/sp00nznet/psnr/server:TestCClientRelayWrap
+          --require github.com/sp00nznet/psnr/server:TestCClientReportsRTT
+          --require github.com/sp00nznet/psnr/server:TestCClientRollback
+          --require github.com/sp00nznet/psnr/server:TestCClientRollbackCore
+          --require github.com/sp00nznet/psnr/server:TestCClientRoom
+          --require github.com/sp00nznet/psnr/server:TestCClientRoomCore
+          --require github.com/sp00nznet/psnr/server:TestCClientRoomPaths
+          --require github.com/sp00nznet/psnr/server:TestCClientRoomSize
+          --require github.com/sp00nznet/psnr/server:TestCClientRoomSnapshot
           -- go test -race -json ./...
       - name: test (Windows)
         if: runner.os == 'Windows'

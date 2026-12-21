@@ -117,6 +117,18 @@ class ReviewWorkflows(unittest.TestCase):
                     self.assertIn(DROP_MICROSOFT, block)
         self.assertGreater(updates, 0)
 
+    def test_every_c_client_test_is_required(self):
+        # The C client tests skip where no C compiler is on PATH. On the Linux runner each must run, so ci.yml lists every
+        # one with --require: a new test left off that list could start skipping there and nobody would see it.
+        server = WORKFLOWS.parents[1] / "server"
+        defined = set()
+        for path in server.glob("*_test.go"):
+            defined.update(re.findall(r"^func (TestCClient\w*)\(t \*testing\.T\)", path.read_text(encoding="utf-8"), re.M))
+        self.assertGreater(len(defined), 30)
+        required = set(re.findall(r"--require github\.com/sp00nznet/psnr/server:(TestCClient\w*)", workflow("ci")))
+        self.assertEqual(sorted(defined - required), [], "TestCClient* tests missing from ci.yml's --require list")
+        self.assertEqual(sorted(required - defined), [], "ci.yml requires TestCClient* tests that do not exist")
+
     def test_desktop_checks_always_report(self):
         self.assertNotIn("paths:", event("nightly-desktop-check", "pull_request"))
         for job in ("desktop", "windows"):

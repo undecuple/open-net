@@ -38,9 +38,11 @@ class LoopbackTest(unittest.TestCase):
         self.assertEqual(error.exception.code, 2)
 
     def test_server_settings_are_not_inherited(self):
-        with mock.patch.dict(os.environ, {"OPEN_NET_HTTP": "fixture", "psnr_db": "fixture", "LOOPBACK_TEST": "keep"}):
+        with mock.patch.dict(os.environ, {"OPEN_NET_HTTP": "fixture", "RE_PSN_DB": "fixture", "psnr_db": "fixture",
+                                          "LOOPBACK_TEST": "keep"}):
             env = loopback.clean_env()
         self.assertNotIn("OPEN_NET_HTTP", env)
+        self.assertNotIn("RE_PSN_DB", env)  # the server still reads the name from before the rename
         self.assertNotIn("psnr_db", env)
         self.assertEqual(env["LOOPBACK_TEST"], "keep")
 

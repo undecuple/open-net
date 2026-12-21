@@ -44,7 +44,7 @@ func ofType(ps []pkt, typ byte) []int {
 }
 
 func TestProtocolLayouts(t *testing.T) {
-	_, addr := startRelay(t, true)
+	s, addr := startRelay(t, true)
 	observed := map[string]int{} // fixed payload sizes by message name, compared with the document below
 	note := func(name string, n int) {
 		if old, ok := observed[name]; ok && old != n {
@@ -293,6 +293,35 @@ func TestProtocolLayouts(t *testing.T) {
 		t.Fatalf("GET_USERS answered 0x%02X", rt)
 	}
 	want("USERS", plen(r), 4+2*18)
+
+	// GET_USERS with the flags byte, bit 0 set (GET_CAPS bit 14) -> USERS: count x (online_id [16], online u8,
+	// in_room_count u8, room_id u64)
+	uw.u8(1)
+	rt, r = ca.call(msgGetUsers, uw.b)
+	if rt != msgUsers {
+		t.Fatalf("GET_USERS with room ids answered 0x%02X", rt)
+	}
+	want("USERS with room ids", plen(r), 4+2*26)
+
+	// SEND_INVITE -> INVITE, to a player who asked for invites (want bit 1): from [16], room_id u64, subject blob,
+	// body blob, data blob
+	askNotices(t, cb, wantNotice|wantInvite)
+	iw := &writer{}
+	iw.str("bob", 16)
+	iw.u64(room)
+	iw.blob([]byte("S"))
+	iw.blob([]byte("BB"))
+	iw.blob([]byte("DDD"))
+	if rt, _ := ca.call(msgSendInvite, iw.b); rt != msgOK {
+		t.Fatalf("SEND_INVITE answered 0x%02X", rt)
+	}
+	want("INVITE", len(cb.next(msgInvite).b), 30+1+2+3)
+
+	// NOTICE, to a player who asked for notices (want bit 0): seconds u32, text blob
+	if _, err := s.sendNotice("hello", 30, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	want("NOTICE", len(cb.next(msgNotice).b), 6+len("hello"))
 
 	// RECORD_SCORE -> SCORE_RECORDED: rank u32; GET_RANKING and GET_RANKING_BY_ID -> RANKING: total u32, count u16, rows of
 	// rank u32, online_id [16], score s64, comment blob, recorded u64

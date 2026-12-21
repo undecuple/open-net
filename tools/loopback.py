@@ -18,7 +18,7 @@ APP_TESTS = ("TestConformanceRoomsAndScores", "TestConformanceRelayRoute", "Test
 
 def clean_env():
     return {key: value for key, value in os.environ.items()
-            if not key.upper().startswith(("OPEN_NET_", "PSNR_"))}
+            if not key.upper().startswith(("OPEN_NET_", "RE_PSN_", "PSNR_"))}
 
 
 def run_command(label, command, cwd, timeout):

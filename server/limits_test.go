@@ -3,7 +3,6 @@ package main
 import (
 	"net"
 	"testing"
-	"time"
 )
 
 func createBody(ext []byte) []byte {
@@ -66,13 +65,7 @@ func TestConnLimitPerAddr(t *testing.T) {
 	dial(t, addr, "NPWR00001_00", "alice", 3658)
 	dial(t, addr, "NPWR00001_00", "bob", 3659)
 
-	conn, err := net.Dial("tcp", addr) // the third is closed without an answer
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer conn.Close()
-	conn.SetReadDeadline(time.Now().Add(2 * time.Second))
-	if _, _, err := readPacket(conn); err == nil {
+	if !connsRefused(t, addr) { // the third is closed without an answer
 		t.Fatal("third connection was served")
 	}
 }
@@ -97,8 +90,7 @@ func TestRequestRateLimit(t *testing.T) {
 		w.u32(100 + uint32(i))
 		writePacket(a.conn, msgHeartbeat, w.b)
 	}
-	a.conn.SetReadDeadline(time.Now().Add(2 * time.Second))
-	if _, _, err := readPacket(a.conn); err == nil {
+	if !closedByServer(t, a.conn) {
 		t.Fatal("connection stayed open past the rate limit")
 	}
 }

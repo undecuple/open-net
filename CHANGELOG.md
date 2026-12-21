@@ -329,6 +329,13 @@ All notable changes to this project are documented here. The format follows
   - `tools/loopback.py` reports its five required tests, not four.
   - The code map names the relay's `watchLeg` and `awaitAcceptOr`, and the lockstep kit's sources and CMake target.
   - The server drops an unused UDP punch constant.
+- Tests: gaps found by a review of the tests against the code.
+  - The connection limit, request rate and trusted-proxy tests count a connection as closed only on end of file or a
+    reset. Before, a read that timed out passed too, so a server that kept the connection open without answering passed.
+  - The layout test also checks USERS with room ids (26 bytes a player), INVITE and NOTICE.
+  - CI requires every `TestCClient*` test on Linux (25 more), and a tools test fails when one is left off the list.
+  - The Python client's tests fail when the server does not build, instead of skipping.
+  - Test children drop `RE_PSN_*` settings too: the server still reads them, so a developer's own could reach a test.
 - Tests: `scripts/check-mingw.sh` cross-compiles the C client with MinGW-w64 (every source at five optimisation levels with `-Wall -Wextra -Werror`, and the single header as strict c99) and, when Wine is available, runs eight of the test programs, three of them against a loopback server; docs/testing.md says what is and is not covered.
 - CI: development pull requests to `nightly` now run CI and CodeQL. Manual release rehearsals stay dry even
   on tag refs. Published-asset checks use the original archive names through v0.17.0.

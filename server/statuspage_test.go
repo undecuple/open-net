@@ -46,7 +46,7 @@ func runUsage(t *testing.T) string {
 func cleanEnv() []string {
 	var env []string
 	for _, e := range os.Environ() {
-		if !strings.HasPrefix(e, "OPEN_NET_") && !strings.HasPrefix(e, "PSNR_") {
+		if !strings.HasPrefix(e, "OPEN_NET_") && !strings.HasPrefix(e, "RE_PSN_") && !strings.HasPrefix(e, "PSNR_") {
 			env = append(env, e)
 		}
 	}
