@@ -106,14 +106,18 @@ page's Play: the same request, and the same confirmation before a program first 
 Play afterwards. A game without a program offers **Set the program**, which opens its Details with the program box
 focused. **Open game** opens the game page. Nothing on a card checks a server or starts anything by itself.
 Home shows your 3 most recent games (see below). **View all games** opens the Games page when you have more.
-**Servers ›** opens the Servers page, where you check a server.
+**Servers ›** opens the Servers page, where you check a server. Further down, **Friends** gives the number of friends in
+the cached list, **No friends service set up** when no friend relay is chosen in Settings, or **No friends list yet:
+register or refresh on Friends**. **Companion projects** is at the foot of Home.
 
 ![Home with My games above separate server check and hosting controls](img/app-overview.png)
 
 - **Games** shows a letter from the name and **▶ ready** (a program and saved server are set), **! no program**
   or **✕ server removed**. Ready says nothing about whether the server answers.
-- **Servers** shows the last check in this session, **✓ answers**, **✕ no answer** or **– not checked**.
-  **rooms** marks a server you watch.
+- **Servers** shows the last check, **✓ Answers**, **✕ No answer** or **– Not checked**. After Answers comes the number
+  of public rooms, such as **✓ Answers · 3 rooms**, when the last check or the watched room list says it (the newer of
+  the two). **Watching** marks a server whose rooms you watch when no count is known. The time of the check is on the
+  server's page.
 - **Your server** opens Host and shows **● running** or **○ stopped** in Host and Both. In Host alone the two
   page buttons in the sidebar are **Your server** and **Settings**. **Home** is beside the app name.
 - Below the rule, Play and Both also have **Trophies** (number reported), **Friends** (accepted friends in the
@@ -129,7 +133,7 @@ Under 720 pixels wide, **Menu** opens the sidebar in place of the page. After yo
 
 ## Play and read-only snapshots
 
-Open [Companion projects](integrations.md) here, from Home or on the first setup screen. Choose
+Open [Companion projects](integrations.md) here, from the foot of Home or on the first setup screen. Choose
 **Launch or set options** for a one-time RecompLauncher launch by catalog ID, or **Use Archipelago**
 for a multiworld. Neither requires a saved open-net server. **Project page** opens the project's GitHub
 repository. **Copy link** is available if the native window blocks external pages. The LibreRemotePlay
@@ -246,6 +250,9 @@ Choose a saved server to focus its heading. Tab reaches **Check server**, which 
 **Server answers**, **No answer at the last check** and **Not checked yet** describe the last saved check.
 The Saved servers table and the Play page use the same words. The glossary keeps the older terms Reachable and
 Unavailable. Check the time, Ping, Rooms and any failure hints.
+
+Times across the app read the same way: relative to now ("Checked 2 min ago", "3 h ago", "2 days ago"), with the full
+local date and time shown when you point at the time.
 Use **Copy** beside the game address or status page. **Clear** beside **Recent checks** clears just this history.
 
 ![The Bob test server shows its address, four successful checks and a public room](img/app-server.png)
@@ -418,13 +425,15 @@ Use **Games** at the top to return to the list. The full game address appears un
 - **Your name in this game** shows the game’s online ID or your default name from Settings.
 - **Rooms for this game** shows rooms with the same game ID from the newest available list for this server, including
   watched rooms and the matching Play check. Filter by room number or free slots and expand **Members** to see names.
-  A check for another game cannot clear this list. An old watched list is marked **Out of date**.
+  A check for another game cannot clear this list. An old watched list is marked **Out of date**. A game without a game
+  ID says so and offers **Set game ID**, which opens **Details** with the game ID box focused; it sends nothing.
   **Set as default server** chooses
   the server on Play when a matching room has players and the server is not already selected. It starts nothing.
 - **Trophies for this game** shows the approved list with the same title ID. If none matches, choose one of your
   lists or open **Trophies** to add one. The choice affects only this display. It never changes the game ID or
   enables reporting. A matching list takes priority if you add one later. The choice is kept in its own file,
-  `games-trophies.json`, so `games.json` stays readable by older app builds. **Friends** opens your cached lists.
+  `games-trophies.json`, so `games.json` stays readable by older app builds. **Trophies →** and **Friends →** in the
+  panel's heading open those pages; Friends shows your cached lists.
 - **Details** starts closed. Open it for **Edit**, **Remove**, the program and arguments, the shared program option,
   title communication ID, **Copy line** and the [connection doctor](#connection-doctor). The line is available
   without changing settings. **Remove** asks first and keeps the server.
