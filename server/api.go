@@ -434,10 +434,19 @@ func newStatusServer(addr string, h http.Handler) *http.Server {
 	}
 }
 
+// readOnly answers a method other than GET or HEAD with 405 and Allow (RFC 9110 sections 9.3 and 15.5.6) and
+// reports whether the request may go on. Every path on the status listener is read-only.
+func readOnly(w http.ResponseWriter, r *http.Request) bool {
+	if r.Method == http.MethodGet || r.Method == http.MethodHead {
+		return true
+	}
+	w.Header().Set("Allow", "GET, HEAD")
+	w.WriteHeader(http.StatusMethodNotAllowed)
+	return false
+}
+
 func (s *Server) servePublicRooms(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet && r.Method != http.MethodHead {
-		w.Header().Set("Allow", "GET, HEAD")
-		w.WriteHeader(http.StatusMethodNotAllowed)
+	if !readOnly(w, r) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -457,9 +466,7 @@ func (s *Server) HTTP() http.Handler {
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-		if r.Method != http.MethodGet && r.Method != http.MethodHead {
-			w.Header().Set("Allow", "GET, HEAD")
-			w.WriteHeader(http.StatusMethodNotAllowed)
+		if !readOnly(w, r) {
 			return
 		}
 		body := "ok\n"
@@ -472,8 +479,13 @@ func (s *Server) HTTP() http.Handler {
 		}
 	})
 	mux.HandleFunc("/api/stats", func(w http.ResponseWriter, r *http.Request) {
+		if !readOnly(w, r) {
+			return
+		}
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(s.statsView())
+		if r.Method == http.MethodGet {
+			json.NewEncoder(w).Encode(s.statsView())
+		}
 	})
 	if s.metrics {
 		mux.HandleFunc("/metrics", s.serveMetrics)
@@ -483,6 +495,9 @@ func (s *Server) HTTP() http.Handler {
 		w.Header().Set("Content-Security-Policy", statusPolicy)
 		if r.URL.Path != "/" {
 			http.NotFound(w, r)
+			return
+		}
+		if !readOnly(w, r) || r.Method == http.MethodHead {
 			return
 		}
 		if err := page.Execute(w, s.statsView()); err != nil {

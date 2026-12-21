@@ -712,7 +712,7 @@ passes the token check (`/api/rooms` has none when it is public):
 
 | Path | Other methods | `Cache-Control` on a successful read |
 |---|---|---|
-| `/` and `/api/stats` | not restricted: a `POST` also gets the page or the snapshot. Clients should not rely on this | `no-store` |
+| `/` and `/api/stats` | 405 with `Allow: GET, HEAD` | `no-store` |
 | `/healthz` | 405 with `Allow: GET, HEAD` | `no-store` |
 | `/metrics` (with `-metrics`) | 405 with `Allow: GET, HEAD` | `no-store` |
 | `/api/rooms` (with `-public-rooms`) | 405 with `Allow: GET, HEAD` | `public, max-age=1`, or `no-store` when the URL has a `token` query parameter |

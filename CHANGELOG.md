@@ -334,6 +334,9 @@ All notable changes to this project are documented here. The format follows
   and its note gives the 1, 2 and 5 minute waits after a failed check. "Game ID" is "title communication ID" as in the
   protocol filters, "Stop owned host" is "Stop server", and "Friend relay" is "Friends service". The Games note is
   split into three short paragraphs.
+- Server: the status page (`/`) and `/api/stats` answer only `GET` and `HEAD`; other methods get 405 with
+  `Allow: GET, HEAD`, as `/healthz`, `/metrics` and `/api/rooms` already did. `HEAD` no longer builds the page or the
+  snapshot.
 - Tests: gaps found by a review of the tests against the code.
   - The connection limit, request rate and trusted-proxy tests count a connection as closed only on end of file or a
     reset. Before, a read that timed out passed too, so a server that kept the connection open without answering passed.
