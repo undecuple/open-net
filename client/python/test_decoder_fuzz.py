@@ -55,8 +55,8 @@ class Cur:
         return self.take(self.u(2))
 
     def name(self, n=16):
-        """[n]: the n bytes, cut at the first NUL (section 2), read as UTF-8 with U+FFFD for bad bytes."""
-        return txt(self.take(n).split(b"\0")[0])
+        """[n]: cut at the first NUL, replace ASCII controls and preserve UTF-8."""
+        return display(txt(self.take(n).split(b"\0")[0]))
 
     def end(self, strict):
         if strict and self.i != len(self.b):
@@ -65,6 +65,10 @@ class Cur:
 
 def txt(raw):
     return raw.decode("utf-8", "replace")
+
+
+def display(name):
+    return "".join("?" if ord(c) < 32 or ord(c) == 127 else c for c in name)
 
 
 def ref_hello(b, ctx):
@@ -108,9 +112,11 @@ def ref_room_access(b, ctx):
     mode = c.u(1)
     code = c.take(8)
     c.end(True)                      # 9 bytes exactly: the client has always refused more
-    if mode > 1:
-        raise Reject("mode")
-    return (True, code.split(b"\0")[0].decode("ascii", "replace")) if mode == 1 else (False, "")
+    if mode == 0 and code == bytes(8):
+        return False, ""
+    if mode != 1 or not all(code):
+        raise Reject("mode or padding")
+    return True, "".join(chr(c) if 33 <= c <= 126 else "?" for c in code)
 
 
 def ref_rooms_external(b, ctx):
@@ -142,16 +148,19 @@ def ref_users(b, ctx):
         raise Reject("size")
     c, out = Cur(b), []
     for want in names:
-        oid, online, count = c.name(), c.u(1), c.u(1)
+        oid, online, count = c.take(16).split(b"\0")[0], c.u(1), c.u(1)
         room = c.u(8) if size == 26 else 0
-        if oid != want or online > 1:
+        if oid != want.encode() or online > 1:
             raise Reject("entry")
-        out.append({"online_id": want, "online": online == 1, "rooms": count, "room_id": room})
+        out.append({"online_id": display(want), "online": online == 1, "rooms": count, "room_id": room})
     return out
 
 
 def ref_score(b, ctx):
-    return Cur(b).u(4)
+    rank = Cur(b).u(4)
+    if not rank:
+        raise Reject("zero rank")
+    return rank
 
 
 def ref_ranking(b, ctx):
@@ -159,12 +168,14 @@ def ref_ranking(b, ctx):
     total, count = c.u(4), c.u(2)
     rows = []
     for _ in range(count):
-        rank, oid, score = c.u(4), c.name(), c.s64()
+        rank, oid, score = c.u(4), txt(c.take(16).split(b"\0")[0]), c.s64()
         comment = c.blob()
         rows.append({"rank": rank, "online_id": oid, "score": score, "comment": comment, "recorded_unix": c.u(8)})
     if ctx is not None:             # GET_RANKING_BY_ID: "one row per name asked, in request order", the name as asked
         if [r["online_id"] for r in rows] != ctx:
             raise Reject("rows do not answer the names")
+    for row in rows:
+        row["online_id"] = display(row["online_id"])
     return total, rows
 
 
@@ -211,7 +222,7 @@ def rname(r, width=16):
     else:
         s = ("Zoë" * 6).encode()                         # cut in the middle of a character at the width
     raw = s[:width].ljust(width, b"\0")
-    return raw, txt(raw.split(b"\0")[0])
+    return raw, display(txt(raw.split(b"\0")[0]))
 
 
 def request_names(r, n):
@@ -271,7 +282,7 @@ def gen_room_list(r):
 
 def gen_room_access(r):
     if r.random() < 0.5:
-        return None, b"\0" + (bytes(8) if r.random() < 0.8 else r.randbytes(8)), (False, "")
+        return None, bytes(9), (False, "")
     code = "".join(r.choice(pc.ROOM_CODE_ALPHABET) for _ in range(8))
     return None, b"\1" + code.encode(), (True, code)
 
@@ -307,7 +318,7 @@ def gen_users(r):
 
 
 def gen_score(r):
-    v = edge(r, 32)
+    v = edge(r, 32) or 1
     return None, u(4, v), v
 
 

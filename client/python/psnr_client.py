@@ -37,11 +37,15 @@ REPLY_TYPE = {
 
 # GET_CAPS bits this module names (docs/api.md, Capabilities).
 CAP_PEER_KEYS, CAP_COMPAT_KEY, CAP_MATCHING2 = 1 << 3, 1 << 8, 1 << 10
+CAP_NOTICE = 1 << 9
 CAP_INVITES, CAP_SEARCH_FILTER, CAP_SCORE_LATEST, CAP_USERS_ROOM = 1 << 11, 1 << 12, 1 << 13, 1 << 14
 # GET_CAPS want bits: the optional pushes this client asks for (caps(want=...)).
 WANT_NOTICE, WANT_INVITE = 1 << 0, 1 << 1
 
 MAX_LOOKUPS = 20            # GET_ROOMS_EXTERNAL ids, GET_USERS names
+MAX_ROOM_BLOB = 4096
+MAX_MEMBER_DATA = MAX_ROOM_BLOB
+MAX_SCORE_COMMENT = 64      # RECORD_SCORE bytes
 MAX_RANKING_ROWS = 100      # GET_RANKING rows and GET_RANKING_ID names
 ROOM_CODE_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 
@@ -65,8 +69,8 @@ def _own_timeout(e):
 
 
 def blob(data):
-    if len(data) > 4096:
-        raise ValueError("blobs are at most 4096 bytes")
+    if len(data) > MAX_ROOM_BLOB:
+        raise ValueError("blobs are at most %d bytes" % MAX_ROOM_BLOB)
     return struct.pack(">H", len(data)) + data
 
 
@@ -75,10 +79,10 @@ def normalize_room_code(code):
     ROOM_CODE_ALPHABET in either case, O read as 0 and I and L as 1. join_by_code uses it,
     because the server counts a code with a bad symbol as a miss and closes the connection
     after 5."""
-    if len(code) != 8:
+    if len(code) != 8 or not code.isascii():
         return None
     out = code.upper().replace("O", "0").replace("I", "1").replace("L", "1")
-    return out if all(c in ROOM_CODE_ALPHABET for c in out) else None
+    return out if len(out) == 8 and all(c in ROOM_CODE_ALPHABET for c in out) else None
 
 
 def _online_id(text):
@@ -95,9 +99,13 @@ def _name(text, width):
     return raw.ljust(width, b"\0")
 
 
+_NAME_BYTES = bytes(ord("?") if c < 0x20 or c == 0x7F else c for c in range(256))
+_CODE_BYTES = bytes(c if 0x21 <= c <= 0x7E else ord("?") for c in range(256))
+
+
 def _text(raw):
-    """A fixed field [n] as text: cut at the first NUL (docs/protocol.md section 2), not only at the end."""
-    return raw.split(b"\0", 1)[0].decode("utf-8", "replace")
+    """Cut a fixed name at the first NUL and replace ASCII controls without changing UTF-8."""
+    return raw.split(b"\0", 1)[0].translate(_NAME_BYTES).decode("utf-8", "replace")
 
 
 def _blob_at(p, off):
@@ -144,14 +152,20 @@ def _parse_room_list(p):
 
 @_strict
 def _parse_score_recorded(r):
-    return struct.unpack_from(">I", r, 0)[0]
+    rank, = struct.unpack_from(">I", r, 0)
+    if rank == 0:
+        raise ValueError("bad SCORE_RECORDED reply: rank 0")
+    return rank
 
 
 def parse_room_access(p):
     """ROOM_ACCESS: (invite_only, code); the code is "" for a public room."""
     if len(p) != 9 or p[0] > 1:
         raise ValueError("bad ROOM_ACCESS reply")
-    return p[0] == 1, (p[1:9].split(b"\0", 1)[0].decode("ascii", "replace") if p[0] == 1 else "")
+    code = p[1:]
+    if (p[0] == 0 and any(code)) or (p[0] == 1 and 0 in code):
+        raise ValueError("bad ROOM_ACCESS reply: code does not match mode")
+    return p[0] == 1, code.translate(_CODE_BYTES).decode("ascii") if p[0] else ""
 
 
 @_strict
@@ -179,7 +193,7 @@ def parse_rooms_external(p, ids):
 
 def parse_users(p, names, rooms):
     """USERS: one dict per name asked, in order. Entries are 18 bytes, or 26 with the room id
-    when asked for and the server has CAP_USERS_ROOM (an older server answers 18: "room" is 0)."""
+    when asked for and the server has CAP_USERS_ROOM (an older server answers 18: "room_id" is 0)."""
     size = 26 if rooms and len(p) == 26 * len(names) else 18
     if len(p) != size * len(names):
         raise ValueError("bad USERS reply: %d bytes for %d names" % (len(p), len(names)))
@@ -187,9 +201,9 @@ def parse_users(p, names, rooms):
     for i, want in enumerate(names):
         oid, online, count = struct.unpack_from(">16sBB", p, i * size)
         room = struct.unpack_from(">Q", p, i * size + 18)[0] if size == 26 else 0
-        if _text(oid) != want or online > 1:
+        if oid.split(b"\0", 1)[0] != want.encode("utf-8") or online > 1:
             raise ValueError("bad USERS reply: entry %d" % i)
-        out.append({"online_id": want, "online": bool(online), "rooms": count, "room_id": room})
+        out.append({"online_id": _text(oid), "online": bool(online), "rooms": count, "room_id": room})
     return out
 
 
@@ -199,15 +213,17 @@ def _parse_ranking(p, names=None):
     each with the name as asked."""
     total, n = struct.unpack_from(">IH", p, 0)
     off, out = 6, []
-    for _ in range(n):
+    if names is not None and n != len(names):
+        raise ValueError("bad RANKING reply: count")
+    for i in range(n):
         rank, oid, score = struct.unpack_from(">I16sq", p, off)
+        if names is not None and oid.split(b"\0", 1)[0] != names[i].encode("utf-8"):
+            raise ValueError("bad RANKING reply: rows do not answer the names asked")
         comment, off = _blob_at(p, off + 28)
         when, = struct.unpack_from(">Q", p, off)
         off += 8
         out.append({"rank": rank, "online_id": _text(oid), "score": score,
                     "comment": comment, "recorded_unix": when})
-    if names is not None and [r["online_id"] for r in out] != list(names):
-        raise ValueError("bad RANKING reply: rows do not answer the names asked")
     return total, out
 
 
@@ -327,8 +343,12 @@ class Client:
     def caps(self, want=None):
         """GET_CAPS: (bits, server version text). Servers up to 0.5.0 answer ERROR 1.
         want, if given, is the WANT_* bits of the optional pushes to receive from now on
-        (NOTICE 0xA9, INVITE 0xAB); without it the earlier choice stands."""
-        return _parse_caps(self.call(GET_CAPS, b"" if want is None else struct.pack(">I", want)))
+        (NOTICE 0xA9, INVITE 0xAB), or 0 to clear both; without it the earlier choice stands.
+        Read the pushes with pop_pushes()."""
+        if want is not None and want & ~(WANT_NOTICE | WANT_INVITE):
+            raise ValueError("unknown GET_CAPS want bits")
+        body = b"" if want is None else struct.pack(">I", want)
+        return _parse_caps(self.call(GET_CAPS, body))
 
     def create_room(self, max_members, flags=0, external=b"", internal=b"", member_data=b""):
         return parse_room_joined(self.call(
@@ -365,16 +385,22 @@ class Client:
     def kick(self, room_id, member_id):
         self.call(KICK_MEMBER, struct.pack(">QH", room_id, member_id))
 
-    def record_score(self, board, score, higher_is_better=True, comment=b"", latest=False):
+    def record_score(self, board, score, higher_is_better=True, comment=b"", latest=False, *, preflight=False):
         """Returns the player's rank. With latest=True (CAP_SCORE_LATEST) the player's latest
         score stands, not the best. A server without the bit records orders 2 and 3 as order 0
-        (best score, higher is better), so check caps() first."""
+        (best score, higher is better), so check caps() first.
+        preflight=True refuses a comment over MAX_SCORE_COMMENT bytes here with ValueError."""
+        if preflight and len(comment) > MAX_SCORE_COMMENT:
+            raise ValueError("comment is at most %d bytes" % MAX_SCORE_COMMENT)
         order = (0 if higher_is_better else 1) + (2 if latest else 0)
         r = self.call(RECORD_SCORE, struct.pack(">IBq", board, order, score) + blob(comment))
         return _parse_score_recorded(r)
 
-    def get_ranking(self, board, start=1, count=10):
-        """start is a 1-based rank. Returns (total, entries) with rank, online_id, score, comment, recorded_unix."""
+    def get_ranking(self, board, start=1, count=10, *, preflight=False):
+        """Returns (total, entries) with rank, online_id, score, comment, recorded_unix.
+        preflight=True checks the 1-based start and count locally, raising ValueError."""
+        if preflight and not (1 <= start <= 0xFFFFFFFF and 0 <= count <= MAX_RANKING_ROWS):
+            raise ValueError("want a positive u32 start and 0 to %d rows" % MAX_RANKING_ROWS)
         return _parse_ranking(self.call(GET_RANKING, struct.pack(">IIH", board, start, count)))
 
     def get_ranking_by_id(self, board, online_ids):
@@ -382,6 +408,7 @@ class Client:
         returns them. A name with no score has rank 0 and score 0."""
         if len(online_ids) > MAX_RANKING_ROWS:
             raise ValueError("at most %d names" % MAX_RANKING_ROWS)
+        online_ids = list(online_ids)
         body = struct.pack(">IH", board, len(online_ids)) + b"".join(_online_id(n) for n in online_ids)
         return _parse_ranking(self.call(GET_RANKING_ID, body), online_ids)
 
@@ -452,8 +479,9 @@ class Client:
         return parse_users(self.call(GET_USERS, body), names, with_rooms)
 
     def send_invite(self, to, room_id=0, subject=b"", body=b"", data=b""):
-        """SEND_INVITE (CAP_INVITES): carried unchanged to the player named, if online. Subject
-        at most 54 bytes, body 512, data 1024; room_id is 0 or a room this player is in."""
+        """SEND_INVITE (CAP_INVITES): delivery requires caps(WANT_INVITE) at the recipient.
+        OK does not confirm delivery. Subject at most 54 bytes, body 512, data 1024.
+        room_id is 0 or a room this player is in."""
         for what, v, limit in (("subject", subject, 54), ("body", body, 512), ("data", data, 1024)):
             if len(v) > limit:
                 raise ValueError("invite %s is at most %d bytes" % (what, limit))

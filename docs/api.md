@@ -38,6 +38,8 @@ u8 type | u16 length | payload (length bytes)
 - **Pushes** (types `0xA0`–`0xAF`) are server-initiated events. They have no
   request id.
 - A request whose payload is under 4 bytes has no `req` to echo: the server drops it with no reply and leaves the connection open.
+- The Python client drops complete reply frames with fewer than four payload bytes and keeps waiting. A matching
+  reply with a truncated required field raises `ValueError`. A stream ending mid-frame is a connection error.
 
 Room replies and pushes for each control connection are queued in the order
 the server applies the corresponding room operations, including disconnects.
@@ -52,6 +54,9 @@ Field notation used below:
 - `blob`: a `u16` length followed by that many bytes.
 - `[n]`: a fixed-width field, NUL-padded.
 - `member`: a room member entry.
+
+For fixed names, the Python client stops at the first NUL, keeps UTF-8 and replaces ASCII controls (0x01–0x1F and
+0x7F) with `?`. Use printable ASCII for names that must display the same in C. Raw pushes and blobs stay unchanged.
 
 `member` is 29 bytes followed by a `blob`:
 
@@ -366,6 +371,7 @@ These are modelled on sceNpMatching2 rooms.
   `flag_value u32` (8 bytes exactly): only rooms whose `flags` AND mask equal value are listed, and `start`, `max` and `total`
   count those. The server does not know what a flag means; a title picks the bits (for example, a bit it sets for a closed or a
   hidden room, left out with a mask of that bit and a value of 0). A value with a bit outside the mask is ERROR 1.
+  Check bit 12 first. Older servers ignore the filter and return the unfiltered list.
 - **Invite-only rooms (0.4 on):** the owner calls SET_ROOM_ACCESS with mode 1; the room gets an 8-character code, is left out of
   SEARCH_ROOMS and the status page, and cannot be joined by room ID (error 2) except by an existing member or the recipient of an unused [invite grant](#invites). Mode 0 lists it
   again and the code stops working; the code also ends with the room. The code uses the symbols
@@ -374,6 +380,9 @@ These are modelled on sceNpMatching2 rooms.
   invite. JOIN_BY_CODE answers a wrong, expired or other-title code with error 2 and a malformed one with error 1; either counts as a
   miss on the connection and on its address (an IPv6 /64 counts as one address), and 5 misses on one connection or 20 on one address in 60
   seconds close the connection. The code is never logged or shown on the status page.
+  The Python client accepts only eight ASCII symbols before folding case. It refuses a ROOM_ACCESS whose code bytes
+  do not match the mode: eight NUL bytes for a public room, eight nonzero bytes for an invite-only one. It shows code
+  bytes outside 0x21–0x7E as `?`.
 - **JOIN_ROOM** on a room the caller is already in returns the room again
   instead of an error.
 - **Compatibility keys:** see [below](#compatibility-keys). A player that sent one finds and joins only rooms with the same
@@ -471,6 +480,8 @@ before it answers ERROR 1. The full rules are in [protocol.md](protocol.md#77-in
   `PSNR_INVITE`, `PSNR_CAP_INVITES`, `PSNR_WANT_INVITE`, `PSNR_INVITE_SUBJECT_MAX`/`_BODY_MAX`/`_DATA_MAX`); the desktop app's Go
   client has `Conn.SendInvite(ctx, client.OutInvite{...})`, the `*Invite` push, `client.CapInvites` and `client.WantInvite`. Both
   check the limits before sending. Ask for the push with `want` bit 1 (`PSNR_WANT_NOTICE | PSNR_WANT_INVITE` for both pushes).
+- In Python, call `c.caps(WANT_INVITE)` on the recipient or `c.caps(WANT_NOTICE | WANT_INVITE)` for both.
+  `c.caps()` keeps the current choices and `c.caps(0)` clears them. Read raw INVITE pushes (0xAB) with `c.pop_pushes()`.
 
 ### Compatibility keys
 
@@ -524,6 +535,10 @@ These are modelled on sceNpScore.
 - The first record sets the board direction. Higher wins for 0 or 2 and lower wins for 1 or 3.
   Later writes choose best or latest independently without changing direction. Other values act as 0.
   Servers without bit 13 also treat 2 and 3 as 0.
+  Python refuses a SCORE_RECORDED rank of 0, as the C decoder does.
+- **Local checks.** Python always checks member data and the number of names in a ranking lookup. Pass
+  `preflight=True` to `record_score` or `get_ranking` to check the comment length, or the start and count, before
+  sending. By default the server still answers ERROR 1 for a 65-byte comment, a zero start or a count of 101.
 - **GET_RANKING `start`:** a 1-based rank; 0 is ERROR 1. A `start` past the end, or a `count` of 0, gets zero rows, not an error.
 - **Names on a board** are matched exactly, capital letters included, although HELLO compares names case-insensitively.
 - **GET_RANKING_BY_ID** returns one row per requested id, in request order.
