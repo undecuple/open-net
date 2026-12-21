@@ -310,6 +310,10 @@ All notable changes to this project are documented here. The format follows
   friend-state validators, and the secret-file readers; see [Coverage](docs/testing.md#coverage-of-the-code-that-reads-input-or-checks-rights).
 - Tests: a throughput and latency baseline for the server, `BenchmarkServer` in `server/bench_test.go`: create, join, search, room message and score at 1, 10 and 100 clients, reporting ops/s and p50 and p99 latency. Not run by `go test`; the baseline figures and how to run it are in docs/testing.md.
 - Tests: `BenchmarkJoinRoomSize` in `server/bench_test.go`, join cost at room sizes 2 to 255 with the joining clients spread over rooms; docs/testing.md has the table and the profile of the one-room case (the time is the per-member `write` system call, so no change was made to the server).
+- Tests: the Go client's conformance tests fail when the server they build does not compile. Before, a failed
+  `go build ./server` skipped every test that needs the server (19 of them), and a plain `go test` run still passed; CI
+  caught it only because `tools/check_conformance.py` fails on skipped required tests. A missing server source or `go`
+  command still only skips.
 - Tests: `scripts/check-mingw.sh` cross-compiles the C client with MinGW-w64 (every source at five optimisation levels with `-Wall -Wextra -Werror`, and the single header as strict c99) and, when Wine is available, runs eight of the test programs, three of them against a loopback server; docs/testing.md says what is and is not covered.
 - CI: development pull requests to `nightly` now run CI and CodeQL. Manual release rehearsals stay dry even
   on tag refs. Published-asset checks use the original archive names through v0.17.0.

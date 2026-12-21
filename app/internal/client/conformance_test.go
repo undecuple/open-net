@@ -30,25 +30,36 @@ func TestMain(m *testing.M) {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	serverBin, serverSkip = buildServer(dir)
+	root, err := filepath.Abs(filepath.Join("..", "..", ".."))
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	var fail string
+	serverBin, serverSkip, fail = buildServer(root, dir)
+	if fail != "" {
+		// A server that does not build is a failure, not a reason to skip
+		// every test that needs it.
+		fmt.Fprintln(os.Stderr, fail)
+		os.RemoveAll(dir)
+		os.Exit(1)
+	}
 	code := m.Run()
 	os.RemoveAll(dir)
 	os.Exit(code)
 }
 
 // buildServer builds the server from the repository root (three levels up from
-// this package). It returns the binary, or why it could not.
-func buildServer(dir string) (bin, skip string) {
-	root, err := filepath.Abs(filepath.Join("..", "..", ".."))
-	if err != nil {
-		return "", err.Error()
-	}
+// this package) into dir. It returns the binary; or skip, when this checkout
+// cannot build a server (no source, no go command); or fail, when the build
+// itself failed.
+func buildServer(root, dir string) (bin, skip, fail string) {
 	if _, err := os.Stat(filepath.Join(root, "server", "main.go")); err != nil {
-		return "", "no server source at " + filepath.Join(root, "server")
+		return "", "no server source at " + filepath.Join(root, "server"), ""
 	}
 	gobin, err := exec.LookPath("go")
 	if err != nil {
-		return "", "no go command on PATH"
+		return "", "no go command on PATH", ""
 	}
 	bin = filepath.Join(dir, "open-net")
 	if runtime.GOOS == "windows" {
@@ -57,9 +68,9 @@ func buildServer(dir string) (bin, skip string) {
 	cmd := exec.Command(gobin, "build", "-o", bin, "./server")
 	cmd.Dir = root
 	if out, err := cmd.CombinedOutput(); err != nil {
-		return "", fmt.Sprintf("go build ./server: %v\n%s", err, out)
+		return "", "", fmt.Sprintf("go build ./server: %v\n%s", err, out)
 	}
-	return bin, ""
+	return bin, "", ""
 }
 
 // startServer runs the server on a free loopback port with its status page
