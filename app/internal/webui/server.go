@@ -666,6 +666,10 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 }
 func fail(w http.ResponseWriter, status int, message string) {
 	w.Header().Set("Content-Type", "application/json")
+	if status == http.StatusUnauthorized {
+		// RFC 9110 section 15.5.2: a 401 carries a challenge. The page sends its token as a bearer token.
+		w.Header().Set("WWW-Authenticate", "Bearer")
+	}
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(map[string]string{"error": message})
 }
