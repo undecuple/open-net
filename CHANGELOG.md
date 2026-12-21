@@ -31,29 +31,16 @@ All notable changes to this project are documented here. The format follows
   between players on command through a control file, and lets the server's datagrams through. The Godot test
   `test_failover.gd` uses it to cut the direct path both ways, then not, then one way, and checks that `member_path_changed`
   moves both links to the relay and back while datagrams keep flowing ([Testing failover](client/godot/README.md#testing-failover)).
-- Changed: the [room kit](docs/room-kit.md) takes rooms of up to 16 members (`PSNR_ROOMKIT_MAX_MEMBERS` was 8; the default is
-  still 4), for games that need up to 16 players; `OpenNetRoom.MAX_MEMBERS` follows. No protocol or server change: CREATE_ROOM
-  already carried any size up to 255. No public C struct changes size (the kit's handle is opaque), but
-  `psnr_room_member_count` can now return up to 15, so rebuild a game that sizes its own arrays from the macro. The C++
-  roster snapshot (`room_snapshot.hpp`) holds 15 peers and is larger, and the RmlUi room menu pages through up to four roster
-  pages. [Cost per member](docs/room-kit.md#cost-per-member) gives the kit's traffic for a full room; `TestCClientRoomSize`
-  runs rooms of 10 and 16 on direct and relayed links.
 - Server: `-max-room-members` (`OPEN_NET_MAX_ROOM_MEMBERS`, 2 to 255, default 16) caps room size; a CREATE_ROOM or xlive REGISTER that asks for more gets a room of the cap (ROOM_JOINED says so) instead of an error, so a server that hosts larger rooms must now set it. [Relay settings for a full room](docs/room-kit.md#relay-settings-for-a-full-room) give `-relay-rate` and `-max-udp-rate` for 16 members.
-- The optional [RmlUi room menu](client/overlay/README.md) ships as source with a controller-driven
-  reference host. It uses a copy of the existing room roster.
 - The Godot extension supports a preset public server with online play off by default: `public_host()`, `DEFAULT_PORT`
   and `parse_server()`, plus a [guide](docs/godot.md#presetting-the-public-server-online-off-until-the-player-turns-it-on).
   A test shows that the classes open no socket before a connect.
-- The desktop window uses patched versions of `serde_json` (1.0.157) and `url` (2.5.9).
-  CI now checks the window lockfile against RustSec and the registry for withdrawn versions. [Known warnings](KNOWN_ISSUES.md#dependency-advisories)
-  remain visible.
-- Development pull requests to `nightly` now run CI and CodeQL. Manual release rehearsals stay dry even
-  on tag refs. Published-asset checks use the original archive names through v0.17.0.
 - CI: pull requests no longer commit the generated website files in `site/`. CI checks that `tools/site.py` builds, and after
   each push to `nightly` a workflow opens or updates one "site: regenerate" pull request ([how](docs/website.md#how-site-is-updated)).
   The desktop checks report on every pull request to `nightly` (skipped as passed when no desktop path changes), and the
   room overlay job is named `room-overlay`.
-- CI: the required checks also run on `merge_group`, for the merge queue on `nightly`, and the Linux jobs drop the
+- CI: the required checks also run on `merge_group`, ready for a merge queue (GitHub offers none to a repository owned by a
+  user account, so pull requests merge one at a time), and the Linux jobs drop the
   preset packages.microsoft.com apt source before `apt-get update`, since its errors failed runs and nothing comes from it.
 - Install: `install.sh` and `install.ps1`, run without a version, install the newest release whose tag is exactly vX.Y.Z,
   skipping nightly builds and suffixed tags (v1.2.3-rc1) instead of failing on them. The Discord release message and the
@@ -64,54 +51,6 @@ All notable changes to this project are documented here. The format follows
   Windows x86_64), with checksums and provenance attestations. It replaces the one `nightly-build` pre-release, but only
   while the newest release is v0.18.0 or later; a manual run without `publish` is a dry run. `godot-addon.yml` also builds
   the add-on on pull requests that change it. See [releasing.md](docs/releasing.md#nightly-builds).
-- The [build comparison](docs/README.md#which-build-to-use) separates packages, main and nightly.
-  The SDK examples now explain room visibility, one-use invitations, capability checks and score replacement.
-- The [guide index](docs/README.md) groups documentation by task. Local and website search can narrow results by topic.
-- The [server reference](docs/running.md#flags) now supplies the website settings, including `-relay-rate-room`.
-
-- The desktop game page groups Play, the saved server and its last check. Invalid launcher fields get focus and an explanation. The read-only server page adds a responsive sidebar and keyboard controls.
-- [Companion projects](docs/integrations.md) adds RecompLauncher to the setup wizard and saved games. Launch once by catalog ID or open an Archipelago multiworld without saving a server. The desktop app and site also link to LibreRemotePlay for remote couch co-op.
-- Changing an Archipelago address or game invalidates the reviewed copy action, including changes made by browser autofill.
-
-- Docs: a first-run check of docs/integrating.md, docs/sdk.md and the SDK guide, from a fresh export of the repository: the server, the minimal example by hand, by pkg-config and by CMake (install and FetchContent), the single header, the guide's `first.c`, `lobby.c`, the trophy SDK demo, the Python scripts and the conformance and loopback checks all ran. Fixed what did not match: the guide's `first` output and capability bits (it stopped at bit 9 and printed `0x1f`; a current server answers `0x7f1f`), and what `make install` builds and installs (the pair, lockstep and room kits as well).
-- Tests: native Go fuzz targets for the app client's reply decoders, push decoders, frame reader, LAN discovery parser, `Room.Apply`, the read loop and the request encoders, each checked against a reference written from the protocol field lists and calibrated with planted faults (docs/testing.md, "Fuzzing the Go client").
-- **Fixed (Go client library): a reply followed at once by a hang-up could be lost.** A server that answered a request and closed the connection straight away (an ERROR and then a close, say) could make the call return "connection ended" instead of the reply, because the reply and the end of the connection were both ready and the wait picked one at random. A call now takes a reply that is already queued before it reports the end. Found by `FuzzConnReplies`.
-- **Fixed (Go client library): `Room.Apply` rewrote lists a caller still held.** A MEMBER_LEFT filtered the member list in place, so a slice read earlier or a copy of the room saw members shifted and owner flags changed under it (a data race if another goroutine read it); a MEMBER_JOINED could write into spare room in an array that copies of the room share, and a ROUTE wrote into a map they share. `Apply` now builds a new list or map each time, and a join into a room that already lists 255 members (the most ROOM_JOINED can carry) is refused. Found by `FuzzApply`.
-- App: the friend service origin in `[social] origin` and in the friend client no longer accepts an origin ending in `#`
-  (Go drops an empty fragment while parsing, so it passed as a bare origin). New tests for the refusals of the server's
-  room requests, the app's settings checkers, the web UI's action decoder and restore path, the profile restore and
-  friend-state validators, and the secret-file readers; see [Coverage](docs/testing.md#coverage-of-the-code-that-reads-input-or-checks-rights).
-- Tests: `BenchmarkJoinRoomSize` in `server/bench_test.go`, join cost at room sizes 2 to 255 with the joining clients spread over rooms; docs/testing.md has the table and the profile of the one-room case (the time is the per-member `write` system call, so no change was made to the server).
-- Tests: a throughput and latency baseline for the server, `BenchmarkServer` in `server/bench_test.go`: create, join, search, room message and score at 1, 10 and 100 clients, reporting ops/s and p50 and p99 latency. Not run by `go test`; the baseline figures and how to run it are in docs/testing.md.
-- Client (C): `psnr_room.c` copied a member name with `strncpy` into a buffer that was already zeroed, which GCC at `-O3` warned about (output may be truncated); it is now a bounded copy that gives the same bytes. Found by the MinGW build below; the same warning showed on Linux at `-O3`.
-- Tests: `scripts/check-mingw.sh` cross-compiles the C client with MinGW-w64 (every source at five optimisation levels with `-Wall -Wextra -Werror`, and the single header as strict c99) and, when Wine is available, runs eight of the test programs, three of them against a loopback server; docs/testing.md says what is and is not covered.
-- Client (Python): the requests it lacked, so it sends every request on the control connection: `search_rooms` with a flag
-  mask and value, `record_score(latest=True)`, `get_ranking_by_id`, `set_room_access`, `get_room_access`, `join_by_code`,
-  `set_member_data`, `get_rooms_external`, `get_users` (with the room id), `send_invite`, `set_compat_key`, `peer_auth` and
-  `auth`, with `E_INCOMPATIBLE` (ERROR 11), the `CAP_*` constants and `normalize_room_code`. Like the Go client's, they check
-  their arguments before sending (a room code that is not 8 symbols is never sent: the server counts it as a miss and closes
-  the connection after 5) and refuse a reply that does not answer what was asked. Only the two stream legs, UDP and typed
-  push decoders are still missing. Tested against the built server, on reply bytes the server never sends and with planted
-  faults. The guide's raw-call example now uses the methods.
-- Client (Go library): eleven more requests, so the app's client now sends every request of the protocol except the two
-  stream legs: `PeerAuth`, `SetCompatKey`, `SetRoomData` (and `SetRoomFlags`), `RoomMessage`, `KickMember`, `SetRoomAccess`,
-  `GetRoomAccess`, `JoinByCode`, `SetMemberData`, `RoomsExternal` and `Users` / `UsersRoom` (the room id of GET_USERS), with
-  `ErrIncompatible` (ERROR 11), the capability constants for bits 3, 8, 10 and 14 and `NormalizeRoomCode`. Each checks its
-  arguments before it sends: a room code that is not 8 symbols of the alphabet is never sent, because the server counts it
-  as a miss and closes the connection after 5; a reply that does not answer what was asked (count, order, names, entry
-  size) is refused. The pushes these requests cause (ROOM_DATA, ROOM_MSG, KICKED, MEMBER_DATA, PEER_KEY) still arrive as
-  `RawPush`. Tested against the built server for every request and each error code it can answer, on decoder bytes the
-  server never sends, and with planted faults.
-- Client (C): typed decoders for the replies and pushes that a game had to read by hand: `psnr_room_access_parse`,
-  `psnr_score_recorded_parse`, `psnr_stream_ready_parse`, `psnr_member_joined_parse`, `psnr_member_left_parse`,
-  `psnr_room_data_parse`, `psnr_room_msg_parse`, `psnr_kicked_parse`, `psnr_route_parse`, `psnr_peer_key_parse` and
-  `psnr_stream_offer_parse`, with the types they fill and `PSNR_ROOM_CODE_LEN`, `PSNR_PEER_PUSH_KEY_LEN` and
-  `PSNR_ROOM_DATA_*`. Like the others they refuse a short payload, a byte too many and another message type. They are
-  unit tested on hand-built bytes, compared with the server's own reader on frames recorded from a running server, and
-  fuzzed with a model of the layouts. Only HELLO_ACK, OK and ERROR still have none.
-- Docs: protocol.md says CAPS bits 11 and up are reserved (it said 10, which is assigned), says the PEER_KEY order at a join is tested, lists the Go client's handling of bytes after a reply, points to the xlive listener's own protocol page, and lists two more tests in section 15. Tests: `TestProtocolLayouts` reads every reply and push of section 4 from a running server and compares the fixed sizes with the tables; `TestProtocolEdgeAnswers` pins small answers section 15.3 listed as untested.
-- **Fixed (C client): a hello's name array.** The pair kit copied the whole name array of a peer's hello, including bytes after
-  the name's end that came from the stack; the hello parser now clears the array first. It read nothing outside a buffer.
 - **Fixed (C client): the pair kit stalled when its direct path stopped after READY.** It kept sending on direct with no
   check, so both players waited and a lockstep game ended with `PEER_TIMEOUT`. It also took any datagram that arrived directly
   as proof that direct worked, so a side whose own direct datagrams were lost kept sending into that path. Now a pair uses direct
@@ -122,33 +61,6 @@ All notable changes to this project are documented here. The format follows
 - **Fixed (C client): the room kit's links did the same, per member,** and now follow the same rule. A new event,
   `PSNR_ROOM_EV_MEMBER_PATH` (7), reports each change of a linked member's path; `psnr_room_member_info` shows it too. A game
   that ignores unknown events is unaffected. See [Path changes](docs/room-kit.md#path-changes) and `TestCClientRoomPaths`.
-- Server: `open-net netem`, a bad-network UDP proxy for local testing. It holds datagrams back (`-delay`, `-jitter`) and drops
-  a share of them (`-loss`) in both directions, from a seeded generator (`-seed`) so a run repeats, and passes TCP on the same
-  port through unchanged so a game can use it as its server address in front of `open-net dev`. Loopback only unless `-lan`;
-  no root. It prints its settings at start and its counts at Ctrl-C. See `docs/dev-server.md`.
-- **Fixed: an abandoned relay stream is released at once.** A STREAM_CONNECT whose sender hung up before the target accepted kept its stream entry, its goroutine and its connection for the whole 10 s accept wait (a client cycling them used up its own connection slots); the server now watches the connecting leg and drops the stream when it closes. Bytes the leg sent before STREAM_READY (up to 64 KB) are delivered to the target first, as before.
-- Server: GET_USERS can end with one flags byte (GET_CAPS bit 14); with bit 0 set each USERS entry is 26 bytes, the old 18 and `room_id u64`, the lowest id of the rooms that count for the caller (0 for none), so a friends search can join a friend's room. Without the byte the reply is as before. C client: `PSNR_CAP_USERS_ROOM`, `psnr_users_room_parse`, `psnr_user_room_next`.
-
-- Server: RECORD_SCORE `order` 2 (higher is better) and 3 (lower is better) keep each player's **latest** score, not the best, for a board whose value is a rating or last result; announced by GET_CAPS bit 13. Orders 0 and 1 and every value from 4 up behave as before; a title that sent 2 or 3 by accident now gets latest mode. The store interface gains `PutLatest`. The Go client names them `HigherIsBetterLatest` and `LowerIsBetterLatest` and `CapScoreLatest`; the C client `PSNR_CAP_SCORE_LATEST`.
-
-- Server: SEARCH_ROOMS can end with `flag_mask u32` and `flag_value u32` (8 bytes, announced by GET_CAPS bit 12): only rooms whose `flags` AND mask equal value are listed, and `start`, `max` and `total` count those, so a bridge can leave out the rooms its title marks closed or hidden. A value outside the mask is ERROR 1; any other number of trailing bytes is ignored as before. The C client names the bit `PSNR_CAP_SEARCH_FILTER` and the Go client has `Conn.SearchRoomsFlags`.
-
-- Server: a carrier for a title's invite message, announced by GET_CAPS bit 11. SEND_INVITE (0x1D) names a player by online ID, a room the sender is in (or 0) and three blobs, a subject of at most 54 bytes, a body of at most 512 and an attachment of at most 1024 (the PS3 titles read so far use 24), and the server pushes them unchanged as INVITE (0xAB) to a player of the same title who set GET_CAPS `want` bit 1. The reply is OK either way, so it shows nothing about who is connected; 10 a minute per connection. An invite that names an invite-only room lets the player JOIN_ROOM it once, within 10 minutes, without the code (at most 32 open per room); every other join check still applies. Nothing is stored and no friends list or presence goes with it. Docs: protocol.md (section 7.7), api.md and code-map.md. Draft client side: the C client has `PSNR_SEND_INVITE`, `PSNR_INVITE`, `PSNR_CAP_INVITES`, `PSNR_WANT_INVITE`, `psnr_send_invite` and `psnr_invite_parse`, and the desktop app's Go client has `Conn.SendInvite`, the `*Invite` push, `CapInvites` and `WantInvite`.
-- Docs: [a design note](docs/app-layout-design.md) for a library-style desktop client layout; a design, nothing is built.
-- Desktop app: the [setup wizard](docs/client-ui.md#first-run-setup-wizard) guides new players and hosts.
-  Open a [server page](docs/client-ui.md#server-page) to check one server, watch rooms or find its games.
-  **Servers** manages the list. **+ Add server** can try an address without saving it. Join and add links
-  open the matching game or the filled-in form. Home remains the start page after setup.
-
-- Desktop app: open a [game page](docs/client-ui.md#game-page) from the sidebar or Games table to play, choose
-  and check a server, see matching rooms and trophies, or run the connection doctor on that game’s saved server.
-  Add game can save a new server first. A trophy list chosen for a game is kept in `games-trophies.json`, so
-  `games.json` keeps its format and older builds still read it.
-- Desktop app: the [sidebar](docs/client-ui.md#sidebar) lists saved games and servers. Search by name without contacting
-  a server, open a saved server or open either Add form. The Play, Host and Both buttons moved to Settings. Home
-  stays the start page. This is the first step in the [layout design](docs/app-layout-design.md).
-- Added a [local documentation index](docs/docs-index.md) prototype for searching the C API, guides, features and optional proposals offline.
-- Website: a docs search page (`site/docs/`, linked as **docs search**) built by `tools/site.py` from the same index: the C API, guide headings and features, with source links to GitHub.
 - **Renamed: re-psn is now open-net.** The repository is `undecuple/open-net`, the server binary `open-net`, the app
   `open-net-app`, settings `OPEN_NET_*`, metrics `open_net_*` and the image `ghcr.io/undecuple/open-net`. Old names keep
   working: `RE_PSN_*` and `PSNR_*` settings and `re-psn://` links until 1.0, `re_psn_*` metrics and the `re-psn` image tags
@@ -225,9 +137,9 @@ All notable changes to this project are documented here. The format follows
   codes, a public room, an unlisted room, a wrong code, a key mismatch and a missing room against a real server from `go test`. The CMake `psnr` library and
   `client/Makefile` include it, the opt-in `psnr::pair_sources` target adds it on top of `psnr::sources` (which stays
   `psnr.c` only), and the header is installed.
-- Client (C): the room kit, `client/psnr_room.h` and `psnr_room.c` (MIT, POSIX and Windows), the pair kit for up to 8 players, for
+- Client (C): the room kit, `client/psnr_room.h` and `psnr_room.c` (MIT, POSIX and Windows), the pair kit for up to 16 players, for
   ports whose games move datagrams between room members (sceNpSignaling and cellRudp bridges). A host creates an invite-only room
-  (or a public one) for 2 to 8 members, the others join by its code, and every member gets its own link to every other member:
+  (or a public one) for 2 to 16 members (`PSNR_ROOMKIT_MAX_MEMBERS`; the default is 4), the others join by its code, and every member gets its own link to every other member:
   a hello with the 32-byte compat key (a member with another key is never linked, `PSNR_ROOM_EV_MEMBER_INCOMPATIBLE`), UDP
   punching, relay fallback per link (or relay only, or direct only) and a round trip per member. Members join and leave at any time;
   `psnr_room_next_event` reports MEMBER_JOINED, MEMBER_LINKED, MEMBER_INCOMPATIBLE, MEMBER_LEFT, OWNER_CHANGED and ROOM_CLOSED, and
@@ -238,7 +150,11 @@ All notable changes to this project are documented here. The format follows
   `psnr::pair_sources` already do). New CMake target `psnr::room_sources`; `psnr::sources` stays `psnr.c` alone. See
   `docs/room-kit.md` and `client/examples/pair/room_chat.c`; `client/test_room.c` runs four members through all links, 50
   datagrams to each member and a broadcast, an incompatible fifth member, a leave and the owner's leave, in fallback and
-  relay-only mode against a real server from `go test`.
+  relay-only mode against a real server from `go test`. `psnr_room_member_count` returns up to 15 (size arrays from
+  `PSNR_ROOMKIT_MAX_MEMBERS`); the C++ roster snapshot (`room_snapshot.hpp`) holds 15 peers, the RmlUi room menu
+  pages through up to four roster pages, and the Godot add-on's `OpenNetRoom.MAX_MEMBERS` is 16.
+  [Cost per member](docs/room-kit.md#cost-per-member) gives the kit's traffic for a full room; `TestCClientRoomSize` runs
+  rooms of 10 and 16 on direct and relayed links.
 - Client (C): the lockstep kit, `client/psnr_lockstep.h` and `psnr_lockstep.c` (MIT, C99, POSIX and Windows), on top of the pair
   kit, for a deterministic two-player game. Each frame's input goes out with a fixed input delay (automatic from the round
   trip: 1 to 4 frames, or 1 to 8 by hand), every datagram carries all inputs the peer has not acknowledged plus an ack so a lost
