@@ -842,7 +842,7 @@ typedef struct {
     uint16_t member_id;       /**< the member's id in the room */
     uint32_t user_id;         /**< the member's user id */
     char     online_id[PSNR_ONLINE_ID_MAX + 1]; /**< the member's name, NUL-terminated */
-    uint8_t  ip[4];           /**< the member's public IPv4 address */
+    uint8_t  ip[4];           /**< the IPv4 address to reach the member at, chosen for this viewer: public, LAN or overlay */
     uint16_t p2p_port;        /**< the UDP port the member takes peer traffic on */
     uint8_t  owner;           /**< nonzero if the member owns the room */
     const uint8_t* data;      /**< the member's own data blob */
