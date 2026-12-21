@@ -1,16 +1,21 @@
 # The public nightly build: once a day, the head of `nightly` is built with the release jobs (release.yml, called with
 # channel: nightly) and the Godot add-on (godot-addon.yml), and published as one pre-release with the tag `nightly-build`,
 # which replaces the previous one. It is not a release: it is development code, built without review between releases.
-# When it publishes: on the daily schedule, or by hand with `publish` ticked; never from a pull request. A day on which
-# nightly has not moved since the published build builds nothing. It publishes only while the newest vX.Y.Z release is
+# How it runs: the build always runs on the `nightly` branch itself, as a manual run (workflow_dispatch) of this file on
+# `nightly`; a run on any other branch stops in `gate`. The daily schedule runs on `main` (GitHub runs schedules only
+# there) and does one thing: job `start` asks for that run, with `scheduled` set. So `nightly`'s code is only ever built
+# in `nightly`'s own context and cache scope, never in `main`'s.
+# When it publishes: on a scheduled run, or by hand with `publish` ticked; never from a pull request. A scheduled run on
+# a day when nightly has not moved since the published build builds nothing. It publishes only while the newest vX.Y.Z release is
 # v0.18.0 or later, whose install scripts skip this tag (install scripts from v0.17.0 and earlier pick the newest release of
 # any tag). A run that may not publish builds and keeps the files as run artifacts: a dry run.
-# The schedule runs from the default branch's copy of this file, so it starts once this file is on `main`.
+# GitHub starts a schedule or a manual run only when this file is on `main`, so both start once a release carries it.
 # Files: the three server archives and the three desktop app archives (named open-net-nightly-..., version
 # X.Y.Z+nightly.YYYYMMDD.SHA, from VERSION and the commit), open-net-godot-addon-nightly.zip (Linux x86_64 and arm64,
 # Windows x86_64; no macOS) and SHA256SUMS. No AppImage and no install scripts. Every file has a build provenance
 # attestation (release.yml's `attest` for the archives, `attest-addon` here for the zip).
-# Permissions: read at the top; id-token and attestations only for the attesting jobs, contents: write only on `publish`.
+# Permissions: read at the top; actions: write only on `start`, id-token and attestations only for the attesting jobs,
+# contents: write only on `publish`.
 # A release made with this workflow's token starts no other workflow, and release-notify.yml and release-check.yml skip the
 # tag anyway.
 name: nightly-build
@@ -23,14 +28,32 @@ on:
         description: "Publish the nightly-build release (unticked: a dry run that keeps the files as run artifacts)"
         type: boolean
         default: false
+      scheduled:
+        description: "Set by the daily schedule: build only if nightly has moved, and publish under the v0.18.0 rule"
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
-  group: nightly-build
+  group: nightly-build-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
+  # The schedule's only job: a run of this workflow on `nightly`. It checks out and runs nothing from the repository.
+  start:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Start the nightly build on nightly
+        run: gh workflow run nightly-build.yml --repo "$GITHUB_REPOSITORY" --ref nightly -f scheduled=true
+
   gate:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
@@ -44,27 +67,30 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
-          ref: nightly
       - name: What to build, and whether to publish
         id: gate
         env:
-          EVENT: ${{ github.event_name }}
+          SCHEDULED: ${{ inputs.scheduled }}
           PUBLISH_INPUT: ${{ inputs.publish }}
         run: |
           set -euo pipefail
+          if [ "$GITHUB_REF" != refs/heads/nightly ]; then
+            echo "::error::the nightly build runs only on the nightly branch, not $GITHUB_REF (gh workflow run nightly-build.yml --ref nightly)"
+            exit 1
+          fi
           sha="$(git rev-parse HEAD)"
           day="$(TZ=UTC git log -1 --format=%cd --date=format-local:%Y%m%d)"
           version="$(tr -d '\r\n' < VERSION)+nightly.$day.$(git rev-parse --short=12 HEAD)"
           published="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/nightly-build" --jq .object.sha 2>/dev/null || true)"
           build=true
-          if [ "$EVENT" = schedule ] && [ "$published" = "$sha" ]; then
+          if [ "$SCHEDULED" = true ] && [ "$published" = "$sha" ]; then
             build=false
             echo "::notice::nightly is still at the published nightly build ($sha); nothing to build"
           fi
           newest="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=20" \
             --jq '[.[] | select(.draft | not) | .tag_name | select(test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))][0] // ""')"
           publish=false
-          if [ "$EVENT" = schedule ] || [ "$PUBLISH_INPUT" = true ]; then
+          if [ "$SCHEDULED" = true ] || [ "$PUBLISH_INPUT" = true ]; then
             if [ -n "$newest" ] && [ "$(printf '%s\n' v0.18.0 "$newest" | sort -V | head -n 1)" = v0.18.0 ]; then
               publish=true
             else
@@ -90,7 +116,6 @@ jobs:
     with:
       channel: nightly
       version: ${{ needs.gate.outputs.version }}
-      ref: ${{ needs.gate.outputs.sha }}
 
   addon:
     needs: gate
@@ -99,7 +124,6 @@ jobs:
       contents: read
     uses: ./.github/workflows/godot-addon.yml
     with:
-      ref: ${{ needs.gate.outputs.sha }}
       label: nightly
 
   # The add-on zip's provenance attestation, in a job of its own so no build step holds the OIDC token.

@@ -181,8 +181,10 @@ native window. For the complete window builds, licence files and attestations us
 `nightly-build`, replacing the previous one. It is not a release: it is development code, built without review between
 releases.
 
-- **When.** Every day at 06:17 UTC, if `nightly` has moved since the published build. The schedule runs from `main`'s copy of
-  the workflow, so it starts once a release carries the file. It publishes only while the newest vX.Y.Z release is
+- **When.** Every day at 06:17 UTC, if `nightly` has moved since the published build. GitHub runs schedules only on `main`,
+  so the scheduled run does one thing: it starts a run of the workflow on `nightly`, which builds. `nightly`'s code is never
+  built in `main`'s context or cache. GitHub starts a schedule or a manual run only once the file is on `main`, so both
+  begin when a release carries it. It publishes only while the newest vX.Y.Z release is
   v0.18.0 or later: from that release on, the install scripts skip the `nightly-build` tag. Scripts from v0.17.0 and earlier
   take the newest release of any tag and stop on it, so pin a version with those.
 - **What.** The release workflow, called with `channel: nightly`, builds the three server and three desktop app archives
@@ -190,8 +192,10 @@ releases.
   `X.Y.Z+nightly.YYYYMMDD.SHA`: `VERSION`, the commit's date (UTC) and 12 digits of its hash. `godot-addon.yml` builds
   `open-net-godot-addon-nightly.zip`. There's no AppImage and no install script; `SHA256SUMS` lists the seven files.
   Each file gets a build provenance attestation.
-- **Rehearse.** Run nightly-build by hand (Actions, nightly-build, Run workflow) with `publish` unticked: it builds
-  everything and keeps the files as run artifacts. Ticked, it publishes like the schedule, under the same v0.18.0 rule.
+- **Rehearse.** Run nightly-build by hand on the `nightly` branch (`gh workflow run nightly-build.yml --ref nightly`, or
+  Actions, nightly-build, Run workflow, branch `nightly`) with `publish` unticked: it builds everything and keeps the files
+  as run artifacts. Ticked, it publishes like the schedule, under the same v0.18.0 rule. A run on any other branch stops
+  before building.
 - **Never.** It doesn't run on pull requests. The release it makes starts no other workflow (it uses the workflow's own
   token), and `release-notify.yml` and `release-check.yml` skip the tag anyway.
 
