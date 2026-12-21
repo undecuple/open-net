@@ -238,7 +238,10 @@ A join link limits this server’s list to its exact room and game ID after a fr
 Choose a game there to reach its **Play** button. If a saved Linux launcher is already running, review
 [how to switch servers](integrations.md#set-the-game-server) before restarting it.
 
-**Details** holds **Edit**, **Remove**, the [connection doctor](#connection-doctor) and **Protocol filters**.
+**Details** (closed each time you open the page, and labelled "Edit, troubleshoot or remove this server") holds
+**Edit**, **Remove**, and the troubleshooting tools: **Protocol filters** and the [connection doctor](#connection-doctor).
+The page above it keeps only **Check server**, the result, the address and status page with **Copy**, Ping, Rooms,
+**Recent checks**, Public rooms and **Games that use this server**. The doctor still runs only when you press its button.
 Set a title communication ID for rooms over the game connection and optionally request a leaderboard by
 board ID. The next server check uses these filters. To choose the separate target for the terminal interface
 and `check`, go to **Settings → Details → Use as Play target**.
