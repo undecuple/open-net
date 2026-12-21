@@ -208,6 +208,13 @@ A link uses direct only while a round trip on direct proves it works both ways. 
 works again; each change emits `member_path_changed`, and `get_members()` shows the current path. This needs `relay` left at
 fallback. Datagrams in flight during a change can be lost, as on any unreliable path.
 
+### Testing failover
+
+To see your game handle a path change, cut the direct path of a running Godot process with the test-only
+[pathcut](../client/tools/pathcut/README.md) library (`LD_PRELOAD`, Linux): it drops this player's direct datagrams on
+command and lets the relay through. `client/godot/tests/test_failover.gd` uses it to check `member_path_changed` both ways
+([Testing failover](../client/godot/README.md#testing-failover)).
+
 ## Presetting the public server (online off until the player turns it on)
 
 A game can ship with the public open-net server, `play.undecuple.com` on port 36100, already filled in. The player

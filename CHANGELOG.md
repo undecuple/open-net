@@ -22,6 +22,10 @@ All notable changes to this project are documented here. The format follows
 - `OpenNetLockstep` brings lockstep and rollback to [Godot](docs/godot.md#lockstep-and-rollback-opennetlockstep), with
   GDScript Callables for the snapshots.
 - `OpenNetRoom` emits `member_path_changed(id, name, link)` when the room kit moves a link between direct and the relay.
+- Tests: `client/tools/pathcut`, a test-only `LD_PRELOAD` library (Linux) that cuts a running process's direct UDP path
+  between players on command through a control file, and lets the server's datagrams through. The Godot test
+  `test_failover.gd` uses it to cut the direct path both ways, then not, then one way, and checks that `member_path_changed`
+  moves both links to the relay and back while datagrams keep flowing ([Testing failover](client/godot/README.md#testing-failover)).
 - The optional [RmlUi room menu](client/overlay/README.md) ships as source with a controller-driven
   reference host. It uses a copy of the existing room roster.
 - The Godot extension supports a preset public server with online play off by default: `public_host()`, `DEFAULT_PORT`

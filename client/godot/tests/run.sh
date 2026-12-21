@@ -4,7 +4,7 @@
 #
 # usage: client/godot/tests/run.sh [--no-build]        from anywhere in the repository
 #
-# Needs godot (4.3 or later; GODOT=/path/to/godot to choose one), scons, a C and C++ compiler, Go and python3 on PATH,
+# Needs godot (4.3 or later; GODOT=/path/to/godot to choose one), scons, a C and C++ compiler, make, Go and python3 on PATH,
 # and godot-cpp fetched (client/godot/fetch-godot-cpp.sh). On NixOS:
 #
 #   nix shell nixpkgs#godot_4 nixpkgs#scons -c client/godot/tests/run.sh
@@ -16,6 +16,9 @@
 #   relay    the same with the kit's relay-only setting: the path must be the relay
 #   rollback two processes, OpenNetLockstep in rollback mode (test_lockstep_rollback.gd): a tiny deterministic game for 330
 #            frames at 60 Hz whose first 300 confirmed frames must be identical on both sides, with rollbacks
+#   failover two processes in a room-kit room with relay = fallback (test_failover.gd), the host under LD_PRELOAD of
+#            client/tools/pathcut's libpathcut.so: cutting its direct UDP both ways, then not, then one way must move both
+#            links to the relay and back while datagrams keep flowing; skipped off Linux or when the library does not build
 #   errors   test_errors.gd: a wrong code, no server, a silent server, a server stopped mid-session, oversize datagrams
 #   offline  test_offline.gd: the classes instanced and polled with online off fire nothing and open no socket
 #            (counted in /proc/<pid>/fd against Godot without the extension); parse_server, DEFAULT_PORT, public_host
@@ -88,6 +91,9 @@ failed=0
 record() {   # record <name> <status>
     if [ "$2" -eq 0 ]; then results+=("PASS  $1"); else results+=("FAIL  $1 (exit $2)"); failed=1; fi
 }
+skip() {     # skip <name> <reason>
+    results+=("SKIP  $1 ($2)")
+}
 
 start_server dev "$work/dev.log" dev -port "$(free_port)"
 
@@ -124,6 +130,32 @@ wait "$host"
 host_rc=$?
 record "rollback (host)" "$host_rc"
 record "rollback (joiner)" "$join"
+
+# The host runs under libpathcut.so, built here from client/tools/pathcut (test-only, never part of the extension). Only
+# Godot gets the preload (through env), not timeout. The library prints its dropped counts at exit: both must be above 0.
+dir="$work/failover"
+mkdir -p "$dir"
+if [ "$(uname -s)" != Linux ]; then
+    skip failover "pathcut needs Linux"
+elif ! make -s -C "$repo/client/tools/pathcut" LIB="$work/libpathcut.so" > "$dir/build.log" 2>&1; then
+    skip failover "libpathcut.so did not build: $(tail -n 1 "$dir/build.log")"
+else
+    timeout "$LIMIT" env PATHCUT_SERVER_PORT="$dev" PATHCUT_CONTROL="$dir/control" LD_PRELOAD="$work/libpathcut.so" \
+        "$GODOT" --headless --path "$here/tests" --script res://test_failover.gd -- host "$dev" "$dir" "$dir/control" \
+        > "$dir/host.log" 2>&1 &
+    host=$!
+    godot_run "$dir/join.log" test_failover.gd join "$dev" "$dir"
+    join=$?
+    wait "$host"
+    host_rc=$?
+    record "failover (host)" "$host_rc"
+    record "failover (joiner)" "$join"
+    cuts=$(grep -o 'pathcut: dropped out=[0-9]* in=[0-9]*' "$dir/host.log" | tail -n 1)
+    case "$cuts" in
+    ""|*"out=0 "*|*"in=0") record "failover (no datagrams cut: ${cuts:-no pathcut line})" 1 ;;
+    *) record "failover (${cuts#pathcut: })" 0 ;;
+    esac
+fi
 
 start_server doomed "$work/doomed-server.log" dev -port "$(free_port)"
 doomed_pid=$last_pid
