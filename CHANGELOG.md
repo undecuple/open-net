@@ -15,6 +15,13 @@ All notable changes to this project are documented here. The format follows
   the same key. Empty, the default, changes nothing. A key with a byte outside `0x21` to `0x7E` fails with `PSNR_ROOM_E_ARG`;
   a server from before compatibility keys does not filter and the kit goes on. The new field is at the end of the struct;
   rebuild code that uses it. See docs/room-kit.md.
+- Client: in relay-only mode the C room kit no longer sends its LAN address to the server (the probe's local address is
+  zero), so the server has none to hand to members on the same network. A member entry whose address and port are withheld
+  (both zero, as relay-only rooms will send them) is accepted: the kit never sends it anything directly and relays to it at
+  once instead of after `fallback_ms`; today's server always fills the address in. docs/room-kit.md and `psnr_room.h` say
+  that relay-only mode is a route, not address privacy: the server still hands every member's public address and P2P port
+  to the others. New test `client/test_room_sends.c` (`TestCClientRoomSends`) records every datagram the kit sends;
+  `TestCClientRoom` also sends the largest datagram (`PSNR_ROOMKIT_MAX_PAYLOAD`) each way, direct and relayed.
 
 - Maintainers: `tools/privacy_scan.py` scans a branch's commits before a push for author and committer identities,
   attribution lines, private terms (kept outside the repository) and secrets ([Privacy scan](CONTRIBUTING.md#privacy-scan)); CI runs it on every pull request (`privacy-scan.yml`).

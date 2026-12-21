@@ -92,7 +92,7 @@ class DocsIndexTest(unittest.TestCase):
         self.assertEqual((broadcast["path"], broadcast["line"]), ("client/psnr_room.h", 300))
         self.assertEqual(broadcast["signature"], "int psnr_room_broadcast(psnr_room_kit *r, const void *data, size_t len)")
         self.assertEqual(broadcast["description"], "Send to every linked member. Returns the number of recipients.")
-        self.assertEqual(api["PSNR_ROOM_RELAY_ONLY"]["line"], 80)
+        self.assertEqual(api["PSNR_ROOM_RELAY_ONLY"]["line"], 99)
         self.assertNotIn("@0", api)
         self.assertEqual(api["psnr_dead_reason"]["symbol"], "enum")
         self.assertEqual(api["PSNR_LS_MAX_DELAY"]["symbol"], "define")
