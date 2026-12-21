@@ -119,7 +119,8 @@ Blobs are `PackedByteArray`s of up to `ROOM_BLOB_MAX` (4096) bytes. `which` is `
 `ORDER_LOWER_LATEST`. The dictionaries contain these keys:
 
 - room (`room_joined`): `room_id`, `my_member`, `owner`, `max`, `flags`, `external`, `internal` and `members`, an
-  array of members.
+  array of members. `max` is the size the room got: a server lowers a larger `create_room` ask to its
+  `-max-room-members` (16 by default), so read it here rather than keeping the size asked.
 - member: `member_id`, `user_id`, `name`, `owner` (bool) and `data`.
 - room entry (`rooms_found`, `rooms_received`): `room_id`, `owner` (a name), `members`, `max`, `flags` and `external`.
   `rooms_received` adds `found`.
@@ -186,7 +187,7 @@ The options are:
 | `title` | `ROOM00000_00` | The title ID (`comm_id`) |
 | `compat_key` | zeros | 32 bytes that must match between members: a hash of the build, region and mods |
 | `relay` | `RELAY_FALLBACK` | `RELAY_FALLBACK` tries a direct link and uses the relay after `fallback_ms`, `RELAY_ONLY` always uses the relay, `DIRECT_ONLY` never does |
-| `max_members` | 4 | The host's room size, from 2 to 16 (`OpenNetRoom.MAX_MEMBERS`), the host included |
+| `max_members` | 4 | The room size the host asks for, from 2 to 16 (`OpenNetRoom.MAX_MEMBERS`), the host included; the server may give less (`get_max_members()`) |
 | `public` | false | Host a listed room that players join by ID; the default is invite-only with a code |
 | `fallback_ms`, `timeout_ms`, `connect_ms` | the kit's defaults | The room kit's timers ([room kit](room-kit.md)) |
 | `max_per_poll` | 1024 | The most datagrams one `poll()` delivers |
@@ -195,7 +196,9 @@ Member events: `member_joined(id, name)`, `member_linked(id, name, link)`, `memb
 `member_incompatible(id, name, reason)` (another compat key), `member_left(id, name)` and `owner_changed(id)`.
 `get_members()` returns dictionaries with `member_id`, `name`, `link`, `path` (`"connecting"`, `"direct"`, `"relay"`,
 `"incompatible"`), `rtt_ms` and `is_owner`. `get_member(id)`, `get_link(id)`, `get_rtt_ms(id)`, `get_my_id()`,
-`get_owner_id()`, `is_owner()` and `get_member_count()` read single values.
+`get_owner_id()`, `is_owner()`, `get_member_count()` and `get_max_members()` read single values. `get_max_members()` is the
+room's size as the server made it, 0 before `room_ready`: a server lowers a larger ask to its `-max-room-members`, so show and
+plan for this value, not `max_members`.
 
 `send(member_id, data)` returns 1 when the datagram was sent and 0 when it was dropped because the socket buffer was
 full. It returns a negative code otherwise: `E_ARG` for an empty datagram, `E_TOO_LARGE` above `MAX_PAYLOAD`,

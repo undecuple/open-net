@@ -62,6 +62,7 @@ public:
     int get_owner_id() const;
     bool is_owner() const;
     int get_member_count() const;
+    int get_max_members() const;
     Array get_members() const;
     Dictionary get_member(int member_id) const;
     int get_link(int member_id) const;

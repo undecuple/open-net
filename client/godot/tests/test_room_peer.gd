@@ -67,6 +67,7 @@ func run(args: PackedStringArray) -> void:
 	check(OpenNetRoom.link_name(linked[3]) == expect, "member_linked path is %s (expected %s)" % [OpenNetRoom.link_name(linked[3]), expect])
 	check(rr.has("member_joined", func(e): return e[1] == peer), "member_joined came first")
 	check(room.get_member_count() == 1 and room.get_member(peer).path == expect, "get_member: %s" % room.get_member(peer))
+	check(room.get_max_members() == 4, "get_max_members is the room's size from the server: %d" % room.get_max_members())
 	if role == "join":
 		check(peer == room.get_owner_id() and not room.is_owner(), "the joiner's peer is the owner")
 

@@ -97,6 +97,7 @@ struct psnr_room_kit {
     uint32_t room_req;
     int probed;
     uint16_t my_id, owner_id;
+    int max;                                /* the room's capacity from ROOM_JOINED (the server may lower the host's ask) */
     member m[PSNR_ROOMKIT_MAX_MEMBERS];
     uint8_t punch[PSNR_UDP_PUNCH_LEN];
     uint64_t t_start, t_phase, next_probe, last_pump;
@@ -569,6 +570,7 @@ static void on_room_reply(psnr_room_kit* r, const psnr_msg* m)
     r->room = rj.room_id;
     r->my_id = rj.my_member;
     r->owner_id = rj.owner;
+    r->max = rj.max;
     if (r->host && !r->cfg.public_room) {
         if (!psnr_peer_host_alone(&rj, r->user)) { fail(r, PSNR_ROOM_E_REFUSED); return; }
         send_access_request(r, now_ms());
@@ -852,6 +854,7 @@ uint64_t psnr_room_id(const psnr_room_kit* r) { return r && r->state == PSNR_ROO
 const char* psnr_room_code(const psnr_room_kit* r) { return r && r->state == PSNR_ROOM_IN_ROOM ? r->code : ""; }
 uint16_t psnr_room_my_id(const psnr_room_kit* r) { return r && r->state == PSNR_ROOM_IN_ROOM ? r->my_id : 0; }
 uint16_t psnr_room_owner_id(const psnr_room_kit* r) { return r && r->state == PSNR_ROOM_IN_ROOM ? r->owner_id : 0; }
+int psnr_room_max_members(const psnr_room_kit* r) { return r && r->state == PSNR_ROOM_IN_ROOM ? r->max : 0; }
 int psnr_room_is_owner(const psnr_room_kit* r) { return r && r->state == PSNR_ROOM_IN_ROOM && r->owner_id == r->my_id; }
 int psnr_room_error(const psnr_room_kit* r) { return r ? r->error : PSNR_ROOM_E_NONE; }
 

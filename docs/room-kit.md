@@ -68,7 +68,8 @@ field, set `cfg.room = 0` and pass `NULL` for the parser's ID output, including 
 `max_members` includes the host and ranges from 2 to 16 (`PSNR_ROOMKIT_MAX_MEMBERS`), with a default of 4. The environment variable
 `PSNR_ROOM_MAX` sets this capacity independently of the C macro of the same name. The server makes no room larger than its
 `-max-room-members` (16 by default, the kit's own limit): a host that asks for more gets a room of that size, and a join past
-it is refused as full ([Limits](#limits)).
+it is refused as full ([Limits](#limits)). `psnr_room_max_members(r)` is the size the room got, from the server's
+ROOM_JOINED, on every member once IN_ROOM: show and plan for it, not `max_members`.
 
 ## Members and links
 
@@ -85,7 +86,7 @@ or deadline can also end setup. Start a public room only if the player chooses p
 
 `psnr_room_member_count` is the number of **other** members now in the room, and `psnr_room_member_info(r, index, &m)` describes
 one: its `member_id` (what `psnr_room_send` takes), `name`, `link`, `rtt_ms` (the round trip over that link, from the kit's own
-pings, -1 before the first answer) and `is_owner`. `psnr_room_my_id`, `psnr_room_owner_id` and `psnr_room_code` describe the room.
+pings, -1 before the first answer) and `is_owner`. `psnr_room_my_id`, `psnr_room_owner_id`, `psnr_room_max_members` and `psnr_room_code` describe the room.
 Each link pings when it comes up and, until one is answered, again 100, 300 and 700 ms later, then once a second, as the
 [pair kit](pair-kit.md) does; a pong to any of its last four pings counts. A lost first ping or answer therefore delays a
 member's first `rtt_ms` by a tenth of a second or so, not a second. The early pings are ordinary 5-byte pings, so a member with

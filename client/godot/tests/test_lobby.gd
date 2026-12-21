@@ -138,6 +138,12 @@ func run(args: PackedStringArray) -> void:
 	await wait_for(func(): return rb.has("kicked", func(x): return x[1] == room_id), "bob is told he was kicked")
 	await wait_for(func(): return ra.has("member_left", func(x): return x[2] == bob_id), "alice sees the kick as member_left")
 
+	# Lower to the cap: a room asked for 255 members is made with the server's -max-room-members (16 by default), and
+	# room_joined's max is the size the room got, not the size asked.
+	e = await reply(rb, "room_joined", b.create_room(255), "bob creates a room of 255")
+	if not e.is_empty():
+		check(e[2].max == 16 and e[2].owner == e[2].my_member, "the room of 255 got the cap, 16: %s" % e[2])
+
 	# Caps on request, the round trip, and a clean disconnect.
 	e = await reply(ra, "caps_received", a.get_server_caps(), "alice asks for caps")
 	if not e.is_empty():
