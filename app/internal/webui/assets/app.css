@@ -1179,6 +1179,12 @@ th{
 .navigation .nav-label button{font-weight:600;color:var(--text);font-size:inherit;line-height:1.25rem}
 .navigation .nav-label button::after{content:"›";margin-left:auto;font-size:1.15rem}
 .navigation .nav-label{color:var(--text)}
+.navigation .nav-all{font-size:.9rem;color:var(--muted);padding-left:2.4rem}
+.navigation .nav-all:hover{color:var(--text)}
+.list-tools{display:flex;flex-wrap:wrap;gap:.5rem 1rem;align-items:flex-start;margin:1rem 0 .25rem}
+.list-tools label{flex:1 1 14rem;max-width:28rem;margin:0}
+.list-tools label:has(select){flex:0 1 12rem}
+#games-list .game-open,#servers-list button{max-width:100%;overflow-wrap:anywhere;text-align:left}
 .navigation .nav-label button[aria-current="page"]{color:var(--accent)}
 #nav-servers-title{margin-block:.25rem 0}
 #nav-tools button,#nav-tools summary{color:var(--text);font-weight:500}

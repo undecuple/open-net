@@ -5,7 +5,7 @@ For current behaviour, start on a game to play or on a saved server to check con
 [Hosting](client-ui.md) remains an optional workspace. The separate [status dashboard](running.md#status-page-appearance)
 is read-only.
 
-The four-item lists in decision 9 are planned. The current sidebar lists every saved item.
+The four-item lists in decision 9 are built: the sidebar shows the 4 most recent games and servers, then All links.
 Step d remains a proposal ([decisions](#8-decisions)). Sizes of work are ESTIMATEs. “Today” below describes
 the [desktop client](client-ui.md) before step a.
 
@@ -105,8 +105,8 @@ brand, the version and a search box. The activity line becomes small status mark
 | Section | Shown | Items | Add |
 |---|---|---|---|
 | Search | always | finds games and servers by name as you type, including those not shown in the short lists; contacts nothing | |
-| **Games** | Play, Both | the **4 most recent** saved games (by last played; a newly added game counts as recent), each with its name and a status mark (`▶ ready`, `! no program`, `✕ server removed`); then **All games (N) ›** when there are more than 4 | **+ Add game** |
-| **Servers** | Play, Both | the **4 most recent** saved servers (by last check; a newly added server counts as recent), each with its name and the last check in words (`✓ answers`, `✕ no answer`, `– not checked`), and `rooms` when you watch it; then **All servers (N) ›** when there are more than 4 | **+ Add server** |
+| **Games** | Play, Both | the **4 most recent** saved games (by last opened or played; a newly added game counts as recent), each with its name and a status mark (`▶ ready`, `! no program`, `✕ server removed`); then **All games (N) ›** when there are more than 4 | **+ Add game** |
+| **Servers** | Play, Both | the **4 most recent** saved servers (by last opened or checked; a newly added server counts as recent), each with its name and the last check in words (`✓ answers`, `✕ no answer`, `– not checked`), and `rooms` when you watch it; then **All servers (N) ›** when there are more than 4 | **+ Add server** |
 | **Your server** | Host, Both | one row: `● running` or `○ stopped` | |
 | (below a rule) | | **Trophies** (count), **Friends** (count), **Profile & backup**, **Settings** | |
 | (bottom) | | **What do these words mean?**, **Stop app** | |
@@ -509,5 +509,6 @@ The maintainers decided these on 2026-12-18. They approved steps a to c.
 7. **Trophy lists are matched by title ID.** When none matches, the game page offers a choice of trophy list.
 8. **A first-run setup wizard**, not a guided tour: a few skippable screens that do the setup, built with step c
    ([First-run setup wizard](#first-run-setup-wizard)).
-9. **Short sidebar lists:** the 4 most recent games and servers, then an All link to a full list page with its own
-   search; built right after step c, before step d ([Short lists](#sidebar)).
+9. **Short sidebar lists (built):** the 4 most recent games and servers, then an All link to a full list page with its own
+   search; built right after step c, before step d ([Short lists](#sidebar)). Recency is kept in `recent.json`, a file
+   of its own, so no file an older app reads changes format.

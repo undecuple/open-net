@@ -152,6 +152,7 @@ type State struct {
 	Servers      ServerList      `json:"servers"`
 	Partners     []PartnerFeed   `json:"partners"`
 	Games        GameList        `json:"games"`
+	Recent       Recent          `json:"recent"`      // when each saved game and server was last opened, added or started (recent.json)
 	LAN          []LANServer     `json:"lan"`         // last "Find on my network" answer: at most 16, memory only, cleared by a settings change
 	WindowOnly   bool            `json:"window_only"` // the open-net window started the app: actions need its window key
 }
@@ -174,6 +175,7 @@ type Server struct {
 	windowKeys       []string // keys handed to open-net windows, oldest first; memory only (see Options.WindowOnly)
 	servers          *serverStore
 	games            *gameStore
+	recent           *recentStore
 	fetch            tui.Fetcher
 	addrs            addrLister
 	hostSnapshot     func() (host.View, string, string)
@@ -207,7 +209,7 @@ func New(opts Options) (*Server, error) {
 		return nil, err
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	srv := &Server{servers: newServerStore(opts.ConfigPath), games: newGameStore(opts.ConfigPath), fetch: tui.NativeStatus{}, addrs: interfaceAddresses, stats: tui.FetchHTTPStats, discover: client.Discover, doctor: gatherDoctor, lan: []LANServer{}, launcherOwner: launch.LauncherOwner, start: launch.Start, opts: opts, file: f, profile: tui.NewProfileSession(opts.ProfileDir), host: host.New(opts.ServerBinary), action: make(chan struct{}, 1), play: Play{Status: "unchecked", Rooms: []Room{}, Boards: []Board{}}, token: hex.EncodeToString(token[:]), bootstrap: hex.EncodeToString(bootstrap[:]), bootstrapExpires: time.Now().Add(time.Minute), reopenKey: hex.EncodeToString(reopen[:]), ctx: ctx, cancel: cancel}
+	srv := &Server{servers: newServerStore(opts.ConfigPath), games: newGameStore(opts.ConfigPath), recent: newRecentStore(opts.ConfigPath), fetch: tui.NativeStatus{}, addrs: interfaceAddresses, stats: tui.FetchHTTPStats, discover: client.Discover, doctor: gatherDoctor, lan: []LANServer{}, launcherOwner: launch.LauncherOwner, start: launch.Start, opts: opts, file: f, profile: tui.NewProfileSession(opts.ProfileDir), host: host.New(opts.ServerBinary), action: make(chan struct{}, 1), play: Play{Status: "unchecked", Rooms: []Room{}, Boards: []Board{}}, token: hex.EncodeToString(token[:]), bootstrap: hex.EncodeToString(bootstrap[:]), bootstrapExpires: time.Now().Add(time.Minute), reopenKey: hex.EncodeToString(reopen[:]), ctx: ctx, cancel: cancel}
 	srv.hostSnapshot = func() (host.View, string, string) {
 		url, file := srv.host.StatusSource()
 		return srv.host.View(), url, file
@@ -339,7 +341,7 @@ func (s *Server) state() State {
 	s.mu.Lock()
 	settings, play, lan, colours := s.settings(), s.play, append([]LANServer{}, s.lan...), s.file.Colours
 	s.mu.Unlock()
-	out := State{Version: s.opts.Version, Settings: settings, Colours: colourView(colours), Play: play, Host: s.host.View(), Servers: s.servers.view(), Partners: s.servers.partners.view(), Games: s.games.view(s.servers), LAN: lan, WindowOnly: s.opts.WindowOnly}
+	out := State{Version: s.opts.Version, Settings: settings, Colours: colourView(colours), Play: play, Host: s.host.View(), Servers: s.servers.view(), Partners: s.servers.partners.view(), Games: s.games.view(s.servers), Recent: s.recent.view(), LAN: lan, WindowOnly: s.opts.WindowOnly}
 	if v, err := s.profile.Read(); err == nil {
 		out.Profile = &v
 	} else if !errors.Is(err, framework.ErrNotFound) && !os.IsNotExist(err) {
@@ -623,6 +625,21 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 	kind, _, e := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if e != nil || kind != "application/json" {
 		fail(w, 400, "Expected JSON action")
+		return
+	}
+	// Recording an opened page is not an action: it changes no list and contacts nothing, so it never waits for one.
+	if r.URL.Path == "/api/recent" {
+		if err := s.ctx.Err(); err != nil {
+			fail(w, 409, "App is closing")
+			return
+		}
+		if err := s.recentRequest(w, r); err != nil {
+			code := 400
+			if errors.Is(err, framework.ErrUnauthorized) {
+				code = 403
+			}
+			fail(w, code, err.Error())
+		}
 		return
 	}
 	select {
