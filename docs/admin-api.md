@@ -103,7 +103,7 @@ curl -sS -H "Authorization: Bearer $(cat write.token)" -H 'Content-Type: applica
 |---|---|
 | `POST /admin/v1/notice` | `text`: 1 to 200 bytes of UTF-8, printable characters only (no line breaks, tabs, other control or format characters, or spaces other than the plain space). `seconds`: optional, an integer from 0 to 86400, how long until you expect to stop the server; 0 or absent means no time. The answer is `200` with `{"schema":1,"sent":N}`, the number of players it was sent to. |
 
-The server sends the notice at once to every signed-in player whose client asked for notices; an older client never
+The server sends the notice at once to every registered player (after HELLO, or AUTH under connect mode) whose client asked for notices; an older client never
 asks and is sent nothing, so `sent` can be lower than the number of players. It keeps the latest notice until the stop
 time, or for 10 minutes without one, and sends it to a player who asks in that time. A new notice replaces the old
 one; there is no way to withdraw a notice except to send another. The notice does not stop the server: stop it as
