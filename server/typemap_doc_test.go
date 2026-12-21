@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -39,6 +40,8 @@ func TestMessageTypesInTypeMap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// A Windows checkout may turn the file's line feeds into CR LF; the map is the same.
+	doc = bytes.ReplaceAll(doc, []byte("\r\n"), []byte("\n"))
 	section := regexp.MustCompile(`(?s)### 4\.4 Type map\n(.*?)\n\n[^|]`).FindSubmatch(doc)
 	if section == nil {
 		t.Fatal("no section 4.4 type map in docs/protocol.md")
