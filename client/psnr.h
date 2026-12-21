@@ -793,17 +793,19 @@ int psnr_poll(psnr_client* c, psnr_msg* out);
  *
  * Send, then wait up to timeout_ms for that request's reply (not a full-operation
  * deadline). Timeout does not cancel the request; a late reply can still arrive.
- * Pushes and other replies stay queued for psnr_poll. 1 / 0 (timeout) / -1.
+ * Pushes and replies to other requests stay queued for psnr_poll. For a request with a
+ * documented reply type, a different type with the same id is discarded unless it is ERROR.
  * A server ERROR is a reply like any other: the return is 1 and reply->type is PSNR_ERROR, with
- * the code in the first four bytes of reply->data. Only psnr_auth and psnr_connect decode it for you.
+ * the code in the first four bytes of reply->data.
  *
  * @param c          The connection.
  * @param type       The request type (a PSNR_* message type).
  * @param body       The request body, excluding the request id.
  * @param len        Length of body in bytes.
- * @param reply      Receives the reply; free it with psnr_msg_free.
+ * @param reply      Only on return 1, receives the reply to free with psnr_msg_free.
  * @param timeout_ms How long to wait for the reply, in milliseconds.
- * @return 1 if *reply holds the reply, 0 on timeout, -1 on failure.
+ * @return 1 if *reply holds the reply, 0 on timeout, PSNR_AUTH_E_REPLY (-4) on a wrong reply type,
+ *         -1 on other failures.
  */
 int psnr_call(psnr_client* c, uint8_t type, const void* body, uint32_t len,
               psnr_msg* reply, int timeout_ms);
@@ -1438,7 +1440,7 @@ enum {
     PSNR_AUTH_E_ARG = -1,      /**< c or pass NULL, pass empty or over PSNR_PASS_MAX, or timeout_ms <= 0; nothing was sent */
     PSNR_AUTH_E_IO = -2,       /**< the connection is dead or the write failed (psnr_dead_reason says why) */
     PSNR_AUTH_E_TIMEOUT = -3,  /**< no reply within timeout_ms; the pass may still have been accepted, so call psnr_auth again */
-    PSNR_AUTH_E_REPLY = -4,    /**< a reply that is neither OK nor a well-formed ERROR (an ERROR code of 0 or above 0x7FFFFFFF counts as malformed) */
+    PSNR_AUTH_E_REPLY = -4,    /**< unexpected reply type, or a helper decoded a malformed ERROR (code missing, 0 or above 0x7FFFFFFF) */
     PSNR_AUTH_E_NOMEM = -5     /**< an allocation failed */
 };
 

@@ -34,6 +34,7 @@ static inline int call_ok(psnr_client* c, uint8_t type, const void* body, uint32
     int rc = psnr_call(c, type, body, len, r, 3000);
     *err = 0;
     if (rc == 0) return CALL_TIMEOUT;
+    if (rc == PSNR_AUTH_E_REPLY) return CALL_ODD;
     if (rc < 0) return CALL_DEAD;
     if (r->type == PSNR_ERROR) {           /* an ERROR is a normal reply: psnr_call returned 1 */
         *err = r->len >= 4 ? psnr_get32(r->data) : 0;

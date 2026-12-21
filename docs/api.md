@@ -42,6 +42,10 @@ u8 type | u16 length | payload (length bytes)
   matching reply with a truncated required field fails the call (`ValueError` in Python). A stream ending mid-frame
   is a connection error.
 
+The Go and Python clients and the C client's `psnr_call` check the [reply type](protocol.md#41-requests) as well as
+the id. For example, GET_CAPS accepts CAPS or ERROR. An OK with the same id fails the call. In C that failure is
+`PSNR_AUTH_E_REPLY` (-4), with nothing to free. With `psnr_send` and `psnr_poll` the caller checks both id and type.
+
 Room replies and pushes for each control connection are queued in the order
 the server applies the corresponding room operations, including disconnects.
 A delayed reply to one player therefore preserves the order of ownership

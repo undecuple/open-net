@@ -87,7 +87,8 @@ int main(int argc, char** argv)
     psnr_put16(body + 2, 10);  /* at most ten results */
     int status = psnr_call(client, PSNR_SEARCH_ROOMS, body, sizeof(body), &reply, 2000);
     if (status != 1) {
-        fprintf(stderr, "SEARCH_ROOMS %s\n", status == 0 ? "timed out" : "disconnected");
+        fprintf(stderr, "SEARCH_ROOMS %s\n", status == 0 ? "timed out" :
+                status == PSNR_AUTH_E_REPLY ? "wrong reply type" : "disconnected");
         psnr_close(client);
         return 1;
     }

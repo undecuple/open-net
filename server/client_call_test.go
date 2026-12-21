@@ -135,3 +135,20 @@ func TestCClientCall(t *testing.T) {
 		})
 	}
 }
+
+// TestCClientReplyType sends framed replies through psnr_call without opening a socket.
+func TestCClientReplyType(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("reply type fixture uses GNU linker wrappers")
+	}
+	compiler := cCompiler(t, "client/test_reply_type.c")
+	exe := filepath.Join(t.TempDir(), "test_reply_type")
+	args := []string{"-std=gnu11", "-Wall", "-Wextra", "-Werror", "-I../client", "../client/test_reply_type.c",
+		"-Wl,--wrap=send,--wrap=recv", "-o", exe}
+	if out, err := exec.Command(compiler, args...).CombinedOutput(); err != nil {
+		t.Fatalf("build test_reply_type: %v\n%s", err, out)
+	}
+	if out, err := exec.Command(exe).CombinedOutput(); err != nil {
+		t.Fatalf("test_reply_type: %v\n%s", err, out)
+	}
+}

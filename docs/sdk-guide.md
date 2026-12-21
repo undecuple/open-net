@@ -307,7 +307,7 @@ int main(int argc, char** argv)
             printf("GET_CAPS refused with ERROR %" PRIu32 "\n", psnr_get32(reply.data));
         psnr_msg_free(&reply); /* ERROR replies are freed too */
     } else {
-        printf("GET_CAPS: %s\n", rc == 0 ? "timed out" : "connection lost");
+        printf("GET_CAPS: %s\n", rc == 0 ? "timed out" : rc == PSNR_AUTH_E_REPLY ? "wrong reply type" : "connection lost");
     }
 
     uint8_t body[4];
@@ -411,7 +411,7 @@ client plus the Go app client, and `python3 client/python/test_psnr_client.py` b
 | Function or macro | Returns | Fails with | Blocking |
 |---|---|---|---|
 | `psnr_connect_timeout(host, port, comm_id, online_id, p2p_port, &user_id, public_ip, timeout_ms)` | a `psnr_client*` | `NULL` | yes, up to `timeout_ms`; DNS is not covered |
-| `psnr_call(c, type, body, len, &reply, timeout_ms)` | 1 reply in `*reply`, 0 timeout, -1 failure | see chapter 4 | yes |
+| `psnr_call(c, type, body, len, &reply, timeout_ms)` | 1 reply in `*reply`, 0 timeout, -4 wrong reply type, -1 other failure | see chapter 4 | yes |
 | `psnr_msg_free(&m)` | nothing | never | no |
 | `psnr_caps_parse(&m, &caps)` | 1 ok, 0 bad | 0 | no |
 | `psnr_room_list_parse(&m, &cursor, &total)` | 1 ok, 0 bad | 0 | no |
@@ -1180,11 +1180,11 @@ int psnr_call(psnr_client* c, uint8_t type, const void* body, uint32_t len, psnr
 
 It sends, then loops (read what has arrived, wait in 10 ms slices) until the reply with its request id is taken. It returns
 **1** with the reply in `*reply` (free it), **0** on timeout, **-1** if the connection is dead, the send failed or `len` is
-too long. Read these carefully:
+too long. If the id matches but the type is neither the [documented reply](protocol.md#41-requests) nor ERROR,
+the library discards the reply and returns **`PSNR_AUTH_E_REPLY` (-4)**. Only a return of 1 gives you a message to free.
 
 - **A server `ERROR` is a normal reply.** `psnr_call` returns 1, `reply->type == PSNR_ERROR`, and the code is
-  `psnr_get32(reply->data)` (the data excludes the request id, so the payload is 4 bytes). Only `psnr_auth` and `psnr_connect*`
-  decode errors for you. Free the reply either way.
+  `psnr_get32(reply->data)` when `reply->len` is 4. Free the reply either way.
 - **`timeout_ms` bounds the wait after the send completes**, not the whole call: the send itself can wait up to 5 s.
 - **A timeout does not cancel the request.** A timed-out `CREATE_ROOM` may still have happened, and its reply will come out of
   `psnr_poll` later, with a nonzero request id you may no longer track.
@@ -1196,8 +1196,7 @@ too long. Read these carefully:
 - Every reply to a request sent with `psnr_send` or `psnr_call` feeds the round trip ring, when `psnr_poll` or `psnr_call`
   reads it.
 
-The helper that makes `psnr_call` safe to use. It turns the three outcomes and the `ERROR` reply into one integer, and frees the
-reply on every failure path so the caller frees it only on success:
+This helper turns the result of `psnr_call` and any `ERROR` reply into one integer. The caller frees the reply only on success.
 
 ```c
 /* ---- a blocking request helper for setup code and tools ---- */
@@ -1210,6 +1209,7 @@ static int request(psnr_client* c, uint8_t type, const void* body, uint32_t len,
 {
     int r = psnr_call(c, type, body, len, reply, timeout_ms);
     if (r == 0) return REQ_TIMEOUT;
+    if (r == PSNR_AUTH_E_REPLY) return REQ_BAD;
     if (r < 0) return REQ_DEAD;
     if (reply->type == PSNR_ERROR) {
         int code = reply->len >= 4 ? (int)psnr_get32(reply->data) : REQ_BAD;
@@ -1249,7 +1249,7 @@ static const char* error_text(int code)
 |---|---|---|---|
 | `psnr_connect`, `psnr_connect_timeout` | client pointer | `NULL` | `psnr_connect_error()` (hint) |
 | `psnr_send`, `psnr_heartbeat` | request id (nonzero) | 0 | `psnr_dead_reason` (NONE means a bad argument or a `NULL` client) |
-| `psnr_call` | 1 | 0 timeout, -1 dead, bad send or too long | `ERROR` is a successful 1 with `type == PSNR_ERROR` |
+| `psnr_call` | 1 | 0 timeout, -4 wrong reply type, -1 dead, bad send or too long | `ERROR` is a successful 1 with `type == PSNR_ERROR` |
 | `psnr_poll` | 1 message | 0 nothing, -1 lost | `psnr_dead_reason`, `psnr_last_os_error` |
 | `psnr_auth` | 0 | a positive server `ERROR` code, or negative `PSNR_AUTH_E_*` (ARG -1, IO -2, TIMEOUT -3, REPLY -4, NOMEM -5) | -3 may still have been accepted: call again |
 | `psnr_set_compat_key` | 0 | a positive server `ERROR` code (1 from an older server), or negative `PSNR_AUTH_E_*` as for `psnr_auth` | |
@@ -1609,6 +1609,7 @@ static inline int call_ok(psnr_client* c, uint8_t type, const void* body, uint32
     int rc = psnr_call(c, type, body, len, r, 3000);
     *err = 0;
     if (rc == 0) return CALL_TIMEOUT;
+    if (rc == PSNR_AUTH_E_REPLY) return CALL_ODD;
     if (rc < 0) return CALL_DEAD;
     if (r->type == PSNR_ERROR) {           /* an ERROR is a normal reply: psnr_call returned 1 */
         *err = r->len >= 4 ? psnr_get32(r->data) : 0;
@@ -2107,7 +2108,7 @@ first connection (its `psnr_poll` then returns -1 with `PSNR_DEAD_PEER_CLOSED`).
 
 All requests take a `psnr_client*` from `psnr_connect` or `psnr_connect_timeout`. "Blocking" means the call waits
 for the reply, at most `timeout_ms`. "Returns" is for `psnr_call`, which returns 1 (a reply, possibly an ERROR),
-0 (timeout) or -1 (lost). Replies use the decoders from `psnr.h`.
+0 (timeout), -4 (wrong reply type) or -1 (other failure). Replies use the decoders from `psnr.h`.
 
 | Request (`PSNR_*`) | Body after the request id | Reply | Errors | Blocking |
 |---|---|---|---|---|
@@ -2504,7 +2505,7 @@ psnr_client* recover(psnr_client* dead, const char* comm, const char* name, uint
 | `psnr_poll(c, &msg)` | 1 a message (reply or push) in arrival order, 0 nothing ready, -1 the connection is lost and the queue is drained | never waits for data; may block for up to `PSNR_SEND_TIMEOUT_MS` while it sends the automatic HEARTBEAT |
 | `psnr_msg_free(&msg)` | nothing | no |
 | `psnr_send(c, type, body, len)` | the request id, or 0 on failure | up to `PSNR_SEND_TIMEOUT_MS` per write |
-| `psnr_call(c, type, body, len, &reply, ms)` | 1 reply (possibly an ERROR), 0 timeout, -1 lost | up to `ms`, polling the socket in 10 ms slices |
+| `psnr_call(c, type, body, len, &reply, ms)` | 1 reply (possibly an ERROR), 0 timeout, -4 wrong reply type, -1 other failure | up to `ms`, polling the socket in 10 ms slices |
 | `psnr_dead_reason(c)` | `PSNR_DEAD_*` | no |
 | `psnr_heartbeat(c)` | request id, or 0 on failure | up to `PSNR_SEND_TIMEOUT_MS` |
 
@@ -4389,7 +4390,7 @@ a.close()
 | Signature | Returns | Errors and notes | Blocks |
 |---|---|---|---|
 | `psnr_poll(c, &msg)` | 1 message, 0 none, -1 dead | -1 only after queued messages drain; sends HEARTBEAT every 20 s when idle, but **only when you call it** | no |
-| `psnr_call(c, type, body, len, &reply, timeout_ms)` | 1 reply, 0 timeout, -1 dead | a server ERROR is a normal reply (return 1, type `PSNR_ERROR`); a late reply may still arrive | up to `timeout_ms` |
+| `psnr_call(c, type, body, len, &reply, timeout_ms)` | 1 reply, 0 timeout, -4 wrong reply type, -1 other failure | a server ERROR is a normal reply (return 1, type `PSNR_ERROR`); a late reply may still arrive | up to `timeout_ms` |
 | `psnr_dead_reason(c)` | `PSNR_DEAD_*` | 1 peer closed, 2 I/O error, 3 out of memory, 4 send timeout | no |
 | `psnr_last_os_error(c)` | OS error code | | no |
 | `psnr_rtt_ms(c)`, `psnr_report_rtt(c, on)` | round trip; opt-in to report it in HEARTBEAT | the status page shows `rtt_ms` only if you report | no |
