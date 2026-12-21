@@ -107,3 +107,8 @@ with one line saying so, and the other checks still run; `--require-terms` makes
 
 A finding names only the place (the commit, or the file and line) and the term's number in the list, counting terms
 only, never the term or the matching text, so the output is safe to paste or to show in a public log.
+
+CI runs the same scan on every pull request to `nightly` and `main`, in the merge queue and on demand
+([.github/workflows/privacy-scan.yml](.github/workflows/privacy-scan.yml), job `privacy-scan`), over the pull request's
+range, with gitleaks required. Its term list is the `PRIVACY_TERMS` repository secret; that secret is empty for pull
+requests from forks, where the term check is skipped and the other checks still run.

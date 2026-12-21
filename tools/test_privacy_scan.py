@@ -15,6 +15,7 @@ from unittest import mock
 
 TOOLS = Path(__file__).resolve().parent
 TOOL = TOOLS / "privacy_scan.py"
+WORKFLOW = TOOLS.parent / ".github" / "workflows" / "privacy-scan.yml"
 sys.path.insert(0, str(TOOLS))
 import privacy_scan  # noqa: E402
 
@@ -288,6 +289,27 @@ class PrivacyScanTest(unittest.TestCase):
         code, out, err = self.repo.scan("--gitleaks", "auto", env={"PATH": str(bin_dir)})
         self.assertEqual(code, 0, out + err)
         self.assertIn("gitleaks: not available", out)
+
+
+class WorkflowTest(unittest.TestCase):
+    def test_workflow(self):
+        text = WORKFLOW.read_text(encoding="utf-8")
+        events = text.split("\non:\n", 1)[1].split("\npermissions:", 1)[0]
+        self.assertRegex(events, r"(?m)^  pull_request:\n    branches: \[main, nightly\]$")
+        self.assertRegex(events, r"(?m)^  merge_group:$")
+        self.assertRegex(events, r"(?m)^  workflow_dispatch:$")
+        self.assertRegex(text, r"(?m)^permissions:\n  contents: read\n(?!  )")
+        self.assertRegex(text, r"(?m)^  privacy-scan:$")
+        self.assertIn("fetch-depth: 0", text)
+        self.assertIn("${{ secrets.PRIVACY_TERMS }}", text)
+        self.assertIn("--gitleaks require", text)
+        self.assertNotIn("--verbose", text)  # gitleaks' verbose output names commit authors
+        ci = (WORKFLOW.parent / "ci.yml").read_text(encoding="utf-8")
+        secrets_job = re.search(r"(?ms)^  secrets:\n(.*?)(?=^  \S)", ci)[1]
+        for key in ("VERSION", "SHA256"):
+            pinned = re.findall(r"(?m)^ +%s: (\S+)$" % key, secrets_job)
+            self.assertTrue(pinned)
+            self.assertIn("%s: %s" % (key, pinned[0]), text, "use the gitleaks release that ci.yml pins")
 
 
 if __name__ == "__main__":
