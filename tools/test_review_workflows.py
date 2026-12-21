@@ -46,3 +46,9 @@ class ReviewWorkflows(unittest.TestCase):
         self.assertEqual(re.findall(r"git add[^\n]*", text), ["git add -- site"])
         self.assertIn("cancel-in-progress: false", text)
 
+    def test_desktop_checks_always_report(self):
+        self.assertNotIn("paths:", event("nightly-desktop-check", "pull_request"))
+        for job in ("desktop", "windows"):
+            with self.subTest(job=job):
+                self.assertRegex(workflow("nightly-desktop-check"),
+                                 rf"(?m)^  {job}:\n    needs: changes\n    if: needs.changes.outputs.relevant == 'true'\n")
