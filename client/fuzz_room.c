@@ -5,7 +5,8 @@
  * Beyond "no crash": a datagram from an address that no member has and that is not the server changes nothing; a relayed
  * datagram from a user who is not in the room changes nothing; an incompatible member stays ignored; a member's game datagram
  * is held only for a ready member, inside the receive buffer and tagged with that member's id; the event queue never passes its
- * size; a member's name is printable and bounded.
+ * size; a member's name is printable and bounded. A room has 1 to PSNR_ROOMKIT_MAX_MEMBERS - 1 other members, so a full room
+ * of the largest size is covered.
  *
  *   fuzz_room [iterations [seed]]
  */
@@ -60,7 +61,7 @@ int main(int argc, char** argv)
         fz_buf pkt = { 0, 0, 0 }, dg = { 0, 0, 0 };
         uint8_t ip[4];
         uint16_t port;
-        int src, nm = 1 + (int)fz_below(4), i, target;
+        int src, nm = 1 + (int)fz_below(PSNR_ROOMKIT_MAX_MEMBERS - 1), i, target;   /* 1 to 15 others */
         size_t cmp;
         int incompatible_before[PSNR_ROOMKIT_MAX_MEMBERS];
         char name[16];

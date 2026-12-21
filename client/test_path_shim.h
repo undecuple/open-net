@@ -19,7 +19,7 @@
 #include <sys/socket.h>
 #include <sys/types.h>
 
-#define SHIM_PLAYERS 8
+#define SHIM_PLAYERS 16   /* players a test may name: the room kit's PSNR_ROOMKIT_MAX_MEMBERS */
 
 ssize_t __real_sendto(int s, const void* buf, size_t n, int flags, const struct sockaddr* to, socklen_t tolen);
 ssize_t __real_recvfrom(int s, void* buf, size_t cap, int flags, struct sockaddr* from, socklen_t* fromlen);

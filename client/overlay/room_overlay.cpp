@@ -222,8 +222,10 @@ void RoomOverlay::press(Button b)
     if (b == Button::left || b == Button::right) {
         if (page == Page::code)
             cursor = cursor / 8 * 8 + (cursor + (b == Button::left ? 7 : 1)) % 8;
-        else if (active() && page == Page::home && state.room.count >= rows)
-            roster_page = 1 - roster_page;
+        else if (active() && page == Page::home && state.room.count >= rows) {
+            const int pages = state.room.count / rows + 1;   // this player and the others, rows to a page
+            roster_page = (roster_page + (b == Button::left ? pages - 1 : 1)) % pages;
+        }
     }
     if (b != Button::accept) return;
     switch (page) {
@@ -308,7 +310,7 @@ void RoomOverlay::draw()
         title = access_label(room.access);
         detail = to_string(room.count + 1) + (room.count ? " players" : " player");
         if (room.count >= rows) {
-            detail += "     /     Page " + to_string(roster_page + 1) + " of 2";
+            detail += "     /     Page " + to_string(roster_page + 1) + " of " + to_string(room.count / rows + 1);
             footer += "        Left / Right   Page";
         }
         if (revealed) detail = "Invite     " + group_code(state.invite);

@@ -22,7 +22,7 @@ under `platform-pc` in [Platforms](../features.md#platforms).
 | UDP hole punching, and a relay when punching fails and the server runs with `-relay` | `net-punch`, `net-relay` in [Network](../features.md#network) | available |
 | Two players in a few calls: a room code, punching with relay fallback, a build check | [The pair kit](../pair-kit.md) | [`client-pair`](../features.md#client) · source after v0.17.0 |
 | Delay-based input lockstep for a deterministic game, with a desync report | [The lockstep kit](../lockstep-kit.md) | [`client-lockstep`](../features.md#client) · delay mode only |
-| Up to 8 players, unreliable datagrams to one member or all | [The room kit](../room-kit.md) | [`client-room`](../features.md#client) · source after v0.17.0 |
+| Up to 16 players, unreliable datagrams to one member or all | [The room kit](../room-kit.md) | [`client-room`](../features.md#client) · source after v0.17.0 |
 | A local server with no settings for testing a game twice on one PC | [The development server](../dev-server.md) | [`dev-local`](../features.md#testing-and-ci) · source after v0.17.0 |
 
 **The kit to use** ([Choose an integration path](../integrating.md#choose-an-integration-path)):
@@ -31,7 +31,7 @@ under `platform-pc` in [Platforms](../features.md#platforms).
 |---|---|
 | Two players who need a session: a room code, punching, relay fallback, a build check | The [pair kit](../pair-kit.md) |
 | A deterministic game where only inputs should travel | The [lockstep kit](../lockstep-kit.md) on the pair kit; read [What lockstep needs from a game](../lockstep-kit.md#what-lockstep-needs-from-a-game) first. Two players only. |
-| Up to 8 players | The [room kit](../room-kit.md); the port writes its own netcode on its datagrams |
+| Up to 16 players | The [room kit](../room-kit.md); the port writes its own netcode on its datagrams |
 | A game that keeps its original lobby or online calls (a hand decompilation, a custom HLE layer) | The C client in your own adapter: [Write your own runtime adapter](../runtime-adapter.md) |
 | A title with its own game server | open-net beside it, for rooms and leaderboards only: [Running open-net beside a title's own server](../side-service.md) |
 

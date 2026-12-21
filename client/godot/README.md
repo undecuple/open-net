@@ -3,7 +3,7 @@
 This GDExtension wraps the open-net C client for Godot 4. It has three classes:
 
 - `OpenNetClient` handles the lobby: rooms, room data and messages, member data, invites, scores and sign-in.
-- `OpenNetRoom` handles game traffic through the [room kit](../../docs/room-kit.md). It supports up to 8 players and
+- `OpenNetRoom` handles game traffic through the [room kit](../../docs/room-kit.md). It supports up to 16 players and
   sends unreliable datagrams directly or through the relay.
 - `OpenNetLockstep` runs a two-player deterministic game through the [pair kit](../../docs/pair-kit.md) and the
   [lockstep kit](../../docs/lockstep-kit.md), in delay or rollback mode, with GDScript Callables for the snapshots.

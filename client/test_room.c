@@ -387,7 +387,11 @@ static void unit_checks(void)
     setenv("PSNR_ROOM_MAX", "6", 1);
     CHECK(psnr_room_config_from_env(&cfg) == 1 && cfg.port == 4000 && cfg.role == PSNR_ROOM_JOIN && strcmp(cfg.code, "ABCD2345") == 0);
     CHECK(cfg.relay == PSNR_ROOM_RELAY_ONLY && cfg.max_members == 6);
-    setenv("PSNR_ROOM_MAX", "9", 1);
+    setenv("PSNR_ROOM_MAX", "16", 1);
+    CHECK(psnr_room_config_from_env(&cfg) == 1 && cfg.max_members == PSNR_ROOMKIT_MAX_MEMBERS && PSNR_ROOMKIT_MAX_MEMBERS == 16);
+    setenv("PSNR_ROOM_MAX", "17", 1);
+    CHECK(psnr_room_config_from_env(&cfg) == -1);
+    setenv("PSNR_ROOM_MAX", "1", 1);
     CHECK(psnr_room_config_from_env(&cfg) == -1);
     setenv("PSNR_ROOM_MAX", "2", 1);
     setenv("PSNR_PAIR_RELAY", "bogus", 1);
@@ -405,9 +409,17 @@ static void unit_checks(void)
     psnr_room_close(r);
     snprintf(cfg.host, sizeof(cfg.host), "127.0.0.1");
     snprintf(cfg.name, sizeof(cfg.name), "x");
-    cfg.max_members = 9;
+    cfg.max_members = PSNR_ROOMKIT_MAX_MEMBERS + 1;   /* 17 */
     r = psnr_room_start(&cfg);
     CHECK(r != NULL && psnr_room_error(r) == PSNR_ROOM_E_ARG);
+    psnr_room_close(r);
+    cfg.max_members = 1;
+    r = psnr_room_start(&cfg);
+    CHECK(r != NULL && psnr_room_error(r) == PSNR_ROOM_E_ARG);
+    psnr_room_close(r);
+    cfg.max_members = PSNR_ROOMKIT_MAX_MEMBERS;   /* 16 is accepted: the handle starts, nothing is sent until a step */
+    r = psnr_room_start(&cfg);
+    CHECK(r != NULL && psnr_room_state(r) == PSNR_ROOM_CONNECTING_SERVER && psnr_room_error(r) == PSNR_ROOM_E_NONE);
     psnr_room_close(r);
     cfg.max_members = 4; cfg.role = PSNR_ROOM_JOIN;   /* a joiner with neither code nor room */
     r = psnr_room_start(&cfg);

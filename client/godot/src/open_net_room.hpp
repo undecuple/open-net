@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MIT (see LICENSE) */
 /*
- * OpenNetRoom - game traffic through the room kit (client/psnr_room.h): up to 8 players, one hosts and shows an
+ * OpenNetRoom - game traffic through the room kit (client/psnr_room.h): up to 16 players, one hosts and shows an
  * 8-symbol code, the others join by it, and every member gets its own link to every other (direct UDP, or the server's
  * relay). Datagrams are unreliable and unordered. poll(), called every frame, moves the room on and turns the kit's
  * events and received datagrams into signals. The kit's one blocking step, the TCP connect, runs on a worker thread.

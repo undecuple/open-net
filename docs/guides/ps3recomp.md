@@ -57,7 +57,7 @@ read from its source at one commit, not from a game run ([quick start](../recomp
 **The kit to use** is the bridge itself: it maps the NP calls the game already makes
 ([quick start](../recomp-quickstart.md)). A port that adds a two-player mode of its own, beside the NP modules, can use the
 [pair kit](../pair-kit.md) next to the same `psnr.c`, the [lockstep kit](../lockstep-kit.md) on top of it for a
-deterministic game, or the [room kit](../room-kit.md) for up to 8 players ([quick start](../recomp-quickstart.md)). A
+deterministic game, or the [room kit](../room-kit.md) for up to 16 players ([quick start](../recomp-quickstart.md)). A
 real-world example of the lockstep path, on another toolkit, is OnlineShao: a fork of the OpenShao PC port of an original
 Xbox game that exchanges controller input in delay-based lockstep over open-net's C client, with room codes, punching and
 the relay. Its own docs call online play an early test

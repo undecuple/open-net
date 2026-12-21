@@ -1181,10 +1181,10 @@
    "id": "client-room",
    "area": "Client",
    "feature": "Room kit",
-   "detail": "Track up to eight members, send to one peer or all and observe route changes.",
+   "detail": "Track up to 16 members, send to one peer or all and observe route changes.",
    "status": "available",
    "since": "main",
-   "evidence": "docs/room-kit.md, client/psnr_room.h, TestCClientRoom, TestCClientRoomSnapshot",
+   "evidence": "docs/room-kit.md, client/psnr_room.h, TestCClientRoom, TestCClientRoomSize, TestCClientRoomSnapshot",
    "note": "The C++ roster snapshot example is in nightly. It reads the active connection on its owning thread.",
    "status_label": "available",
    "status_class": "ok"

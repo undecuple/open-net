@@ -219,7 +219,9 @@ static void add_member(psnr_room_kit* r, const psnr_member* mb)
     int i;
     if (mb->member_id == r->my_id || mb->user_id == r->user || find_id(r, mb->member_id)) return;
     for (i = 0; i < PSNR_ROOMKIT_MAX_MEMBERS && r->m[i].used; i++) {}
-    if (i == PSNR_ROOMKIT_MAX_MEMBERS) return;   /* cannot happen: a room has at most 8 members */
+    /* Full only in a room another client made larger than PSNR_ROOMKIT_MAX_MEMBERS (a kit host never does): the extra
+     * member gets no link and no event. */
+    if (i == PSNR_ROOMKIT_MAX_MEMBERS) return;
     m = &r->m[i];
     memset(m, 0, sizeof(*m));
     m->used = 1;
