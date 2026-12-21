@@ -56,8 +56,9 @@ already current, it closes an open site: regenerate pull request with a comment 
 required checks on the branch itself, because pushes made with the workflow's token start no other workflows.
 
 The [Pages workflow](../.github/workflows/pages.yml) publishes `site/` from `main`, so merge an open site: regenerate pull
-request before `nightly` moves to `main`. The workflow watches `nightly` only: a maintainer's pull request straight into
-`main`, such as the [version bump](releasing.md#cut-a-pre-release), still runs `python3 tools/site.py` and commits `site/`.
+request before `nightly` moves to `main`. The [version bump](releasing.md#cut-a-pre-release) goes into `nightly` too, so
+its site: regenerate pull request carries the new version. The workflow watches `nightly` only: a maintainer's pull
+request straight into `main` still runs `python3 tools/site.py` and commits `site/`.
 
 To preview the site, run `python3 tools/site.py` and serve `site/` (below). Then restore the generated files so they stay
 out of your commit; your edits to the hand-written files are kept:

@@ -343,6 +343,9 @@ All notable changes to this project are documented here. The format follows
   - Join links: Play passes a title to a game only in the form `NPWR00860_00` (docs/servers.md, app/README.md).
   - The relayed-connection example in docs/architecture.md names the NAT lab scenario that reproduces it.
   - The bug report form offers the Godot add-on, and asks for the last step that worked.
+- Docs: docs/releasing.md describes the release order as it is done: the bump goes into `nightly` (without `site/`,
+  which the site: regenerate pull request updates), `main` is fast-forwarded to that commit, and the tag goes on `main`.
+  The steps also cover the Summary line and recapturing the screenshots. docs/website.md agrees.
 - Tests: `scripts/check-mingw.sh` cross-compiles the C client with MinGW-w64 (every source at five optimisation levels with `-Wall -Wextra -Werror`, and the single header as strict c99) and, when Wine is available, runs eight of the test programs, three of them against a loopback server; docs/testing.md says what is and is not covered.
 - CI: development pull requests to `nightly` now run CI and CodeQL. Manual release rehearsals stay dry even
   on tag refs. Published-asset checks use the original archive names through v0.17.0.

@@ -42,9 +42,13 @@ old check still validates the asset count, checksums and, when present, the scri
 
 ## Cut a pre-release
 
-1. Promote reviewed work from `nightly` separately. Start from a current `main` with CI green. Everything to ship is merged and listed under `## [Unreleased]` in
-   CHANGELOG.md.
-2. On a new branch with a clean working tree, look at the bump, then make it:
+A release goes through `nightly` like any other change, and `main` then moves to it: the release pull request into
+`nightly`, the site: regenerate pull request, `main` fast-forwarded to that commit, then the tag on `main`.
+
+1. Everything to ship is merged into `nightly` and listed under `## [Unreleased]` in CHANGELOG.md, and `main` is an
+   ancestor of `nightly` (`git merge-base --is-ancestor origin/main origin/nightly`). To lead the notes with a short
+   description, add one `Summary: ...` line under `## [Unreleased]` now, before the bump.
+2. On a new branch from `nightly` (for example `release/X.Y.Z`) with a clean working tree, look at the bump, then make it:
 
    ```sh
    scripts/bump-version.sh --dry-run X.Y.Z   # prints the diff, writes nothing
@@ -58,12 +62,10 @@ old check still validates the asset count, checksums and, when present, the scri
    is not `VERSION`, and a dirty working tree. `--date YYYY-MM-DD` sets the heading's date. It writes the five files
    first and then builds the notes for the new version with `scripts/release-notes.sh`, failing if they do not build; a
    failure there leaves the five files changed. Use `git diff` to review them before retrying.
-3. Regenerate the files that state the version: `python3 tools/project_facts.py` (the README's Project Facts label,
-   `docs/project-facts.svg`) and `python3 tools/site.py` (`site/index.html`, `site/data.json`, `site/action.html`,
-   `site/discuss.html`, and the version stamp of `site/docs/`). CI fails while the facts label is stale. CI does not
-   compare `site/`, but the bump is the one pull request that commits it: it goes to `main`, where the Pages workflow
-   publishes `site/` from and no site: regenerate pull request runs ([website.md](website.md#how-site-is-updated)).
-   Review: `git diff` shows only those version places, the span, the CHANGELOG move and the regenerated files. Then run
+3. Regenerate the label that states the version: `python3 tools/project_facts.py` (the README's Project Facts label,
+   `docs/project-facts.svg`); CI fails while it is stale. Do not commit `site/`: after the merge, the site: regenerate
+   pull request brings it up to date ([website.md](website.md#how-site-is-updated)).
+   Review: `git diff` shows only those version places, the span, the CHANGELOG move and the label. Then run
    the checks and read the notes:
 
    ```sh
@@ -71,9 +73,23 @@ old check still validates the asset count, checksums and, when present, the scri
    scripts/release-notes.sh X.Y.Z
    ```
 
-4. Commit the five version files and the regenerated outputs by name in one commit,
-   open a pull request, and merge it once CI is green and it is reviewed. The script makes no commit, tag or push.
-5. Tag the merge commit on `main`, and only with the maintainer's word:
+   The screenshots show the version in the app's header and on the status page. `sh tools/art/screens.sh` alone only
+   checks, and stops at the first file that differs; to see every one, write them and ask git:
+
+   ```sh
+   sh tools/art/screens.sh --write   # writes docs/status.png and docs/img/app-*.png once two runs agree
+   git status --short docs/          # each capture that changed
+   ```
+
+   Look at each changed image before committing it.
+4. Commit the five version files and the label by name in one commit, and the changed screenshots in a second; then
+   `sh tools/art/screens.sh --check` passes. Open a pull request into `nightly` and merge it once CI is green and it is
+   reviewed. The script makes no commit, tag or push. Then merge the site: regenerate pull request for the new version.
+   Move `main` to that `nightly` commit as a fast-forward, with the maintainer's word: pushes to `nightly` run no CI,
+   so open a pull request from `nightly` into `main` to get `main`'s required checks on the commit, and push the
+   commit to `main` once they are green (GitHub then shows the pull request as merged). `main` stays an ancestor of
+   `nightly`, and no commit is rewritten.
+5. Tag that commit on `main`, and only with the maintainer's word:
 
    ```sh
    git tag -a vX.Y.Z -m vX.Y.Z <merge commit>
@@ -97,8 +113,7 @@ old check still validates the asset count, checksums and, when present, the scri
    `scripts/check-release.sh --assets` checks the list.
 
    `scripts/release-notes.sh` uses the changelog entry for `VERSION` and adds the files, checksums and
-   closing line. To lead with a short description, add one `Summary: ...` line under `## [Unreleased]`
-   before the bump. The script puts it before the pre-release notice.
+   closing line. A `Summary: ...` line (step 1) comes first, before the pre-release notice.
 
 7. Check the draft: the notes, the assets (three server archives, three app archives, the AppImage, `install.sh`, `install.ps1`, `SHA256SUMS`: ten
    in all), and a download checked with `sha256sum -c SHA256SUMS`. A bad draft is deleted before it is published; then re-run the workflow for the same
