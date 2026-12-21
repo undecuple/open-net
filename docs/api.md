@@ -228,7 +228,8 @@ code. [`server/testdata/pass_vectors.jsonl`](../server/testdata/pass_vectors.jso
 - **Text.** A pass is ASCII of at most 2048 bytes in all, counting `v1.` and both dots; a longer one is refused before anything is
   decoded. It has three parts, each followed by one `.` except the last: the letters `v1`, the payload, the signature. No space,
   line break or other character is allowed anywhere in it.
-- **base64url, no padding.** The payload and the signature use the alphabet of RFC 4648 section 5 (`A-Z a-z 0-9 - _`) without `=`.
+- **base64url, no padding.** The payload and the signature use the alphabet of RFC 4648 section 5 (`A-Z a-z 0-9 - _`) without `=`,
+  as [RFC 4648 section 3.2](https://www.rfc-editor.org/rfc/rfc4648.html#section-3.2) allows a specification to say.
   The unused bits of the last character must be zero, so every byte string has one spelling. `+`, `/` and `=` are refused.
 - **Signature.** 64 bytes, Ed25519 (RFC 8032), over the ASCII bytes of `v1.` followed by the payload part exactly as it appears in
   the pass. It is not made over the decoded payload, and nothing is canonicalised.
@@ -240,8 +241,9 @@ code. [`server/testdata/pass_vectors.jsonl`](../server/testdata/pass_vectors.jso
   integers written in decimal, with no fraction and no exponent: `1800000000.0` and `1.8e9` are refused although their value is
   whole. `iat` is from 0 to 2^40, `exp` is after `iat` and at most 3600 later, and a number that does not fit 64 bits is refused.
   `scope` holds one or two strings from `connect` and `relay`, no repeat, in either order. Every string is compared exactly: no case folding, no trimming.
-- **Time.** At the moment of checking, `iat` is at most 60 s ahead of the clock and `exp` is more than 60 s behind it. A pass is
-  therefore good from 60 s before its `iat` to 59 s after its `exp`.
+- **Time.** The server compares whole Unix seconds. The time check passes exactly when `iat - 60 <= now < exp + 60`, so
+  the first accepted second is `iat - 60` and the last is `exp + 59`; at `exp + 60` the pass has expired. The vectors `time-60s-before-iat`,
+  `time-61s-before-iat`, `time-59s-after-exp` and `time-60s-after-exp` pin these four seconds.
 
 **What the Go server does today.** It reads the payload with Go's `encoding/json`, which is more lenient than the list above in three
 ways, and this server does not tighten them:
@@ -259,7 +261,8 @@ your own login service signs passes, so a payload like this can exist only if th
 write a repeated key or a key with capitals. A program that checks passes without being this server should refuse all of these. Two readers that disagree about a
 repeated key can disagree about a pass, which is why the file marks these payloads for strict checkers.
 
-**Test vectors.** `server/testdata/pass_vectors.jsonl` has one JSON object per line. The first line is `meta`: the key id, the public key,
+**Test vectors.** The [RFC 8032 section 7.1](https://www.rfc-editor.org/rfc/rfc8032.html#section-7.1) examples test the Ed25519
+primitive; the project's own file tests the pass format and this server's checks. `server/testdata/pass_vectors.jsonl` has one JSON object per line. The first line is `meta`: the key id, the public key,
 the issuer and the audience a verifier is set up with, and a statement that the key is a throwaway made for tests (its seed is the
 SHA-256 of a public sentence, so anyone can make it again, and no server or login service may trust it). Each other line is one
 input, `pass` checked at `now` (Unix seconds), with `accept` (what the Go server does) and, for a refusal, the server's `reason`
