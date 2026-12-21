@@ -200,7 +200,7 @@ OPEN_NET_SOAK=10m OPEN_NET_SOAK_STORE=file OPEN_NET_SOAK_LOG=/tmp/soak.csv \
 
 OPEN_NET_SOAK=10m OPEN_NET_SOAK_LOG=/tmp/soak-client.csv \
   systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=2G \
-  go test -count=1 -timeout 30m -run '^TestSoakClient$' -v ./app/internal/client
+  go -C app test -count=1 -timeout 30m -run '^TestSoakClient$' -v ./internal/client
 ```
 
 **Server, in process (`server/soak_test.go`).** `OPEN_NET_SOAK_WORKERS` sets the players at a time (default 40, over three

@@ -316,6 +316,12 @@ All notable changes to this project are documented here. The format follows
   `go build ./server` skipped every test that needs the server (19 of them), and a plain `go test` run still passed; CI
   caught it only because `tools/check_conformance.py` fails on skipped required tests. A missing server source or `go`
   command still only skips.
+- Tests and docs: small fixes from a review against the code.
+  - The app soak test's command works from the repository root (`go -C app test ...`); `go test ./app/...` there finds
+    no package, because app is its own module.
+  - `tools/loopback.py` reports its five required tests, not four.
+  - The code map names the relay's `watchLeg` and `awaitAcceptOr`, and the lockstep kit's sources and CMake target.
+  - The server drops an unused UDP punch constant.
 - Tests: `scripts/check-mingw.sh` cross-compiles the C client with MinGW-w64 (every source at five optimisation levels with `-Wall -Wextra -Werror`, and the single header as strict c99) and, when Wine is available, runs eight of the test programs, three of them against a loopback server; docs/testing.md says what is and is not covered.
 - CI: development pull requests to `nightly` now run CI and CodeQL. Manual release rehearsals stay dry even
   on tag refs. Published-asset checks use the original archive names through v0.17.0.

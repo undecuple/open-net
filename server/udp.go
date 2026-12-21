@@ -30,7 +30,6 @@ import (
 const (
 	udpMagic      = "PSNR"
 	udpProbe      = 0x01
-	udpPunch      = 0x02
 	udpProbeReply = 0x81
 )
 
