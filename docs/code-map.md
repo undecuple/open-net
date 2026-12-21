@@ -184,6 +184,7 @@ sits behind one mutex (`Server.mu`, `server/server.go:90`); the score store has 
 | --- | --- |
 | CI for PRs to `nightly` and `main`, pushes to `main` | `.github/workflows/ci.yml`: jobs `test`, `app`, `shell`, `govulncheck`, `cargo-audit`, `secrets`, `nat-lab` |
 | Static analysis | `.github/workflows/codeql.yml` |
+| Privacy scan | `.github/workflows/privacy-scan.yml` (job `privacy-scan`): `tools/privacy_scan.py` over each pull request's commits, in the merge queue and on demand ([CONTRIBUTING.md](../CONTRIBUTING.md#privacy-scan)) |
 | Website regeneration | `.github/workflows/site-regenerate.yml`: after each push to `nightly`, opens or updates the one site: regenerate pull request that brings `site/` up to date, and starts the required checks on it ([website.md](website.md#how-site-is-updated)) |
 | Desktop and status page | `nightly-ui.yml` compares independent renders and checked-in art. `nightly-desktop-check.yml` exercises browser and launcher paths; it reports on every pull request to `nightly`, and its `changes` job skips `desktop` and `windows` (reported as passed) when no desktop path changes |
 | In-game overlay | `room-overlay.yml` tests the optional C++ menu, virtual controller and local peer traffic on relevant changes |

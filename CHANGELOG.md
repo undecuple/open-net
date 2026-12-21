@@ -11,7 +11,7 @@ All notable changes to this project are documented here. The format follows
   before restarting. Leave `-public-rooms` off unless you intend to publish public-room members.
 
 - Maintainers: `tools/privacy_scan.py` scans a branch's commits before a push for author and committer identities,
-  attribution lines, private terms (kept outside the repository) and secrets ([Privacy scan](CONTRIBUTING.md#privacy-scan)).
+  attribution lines, private terms (kept outside the repository) and secrets ([Privacy scan](CONTRIBUTING.md#privacy-scan)); CI runs it on every pull request (`privacy-scan.yml`).
 - A [Godot 4 extension](docs/godot.md) wraps the C client for GDScript: `OpenNetClient` for the lobby, `OpenNetRoom` for game traffic.
 - The [lockstep kit](docs/lockstep-kit.md#rollback) runs two-player rollback: `PSNR_LOCKSTEP_ROLLBACK` predicts late inputs,
   saves a snapshot per frame within a window of up to 16 frames, replays from the snapshot before a wrong guess, gives a
