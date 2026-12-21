@@ -93,6 +93,7 @@ nix shell nixpkgs#godot_4 nixpkgs#scons -c client/godot/tests/run.sh   # on NixO
 | sign-in (`test_signin.gd`) | A server runs with `-require-pass connect` and throwaway keys from `tests/passgen`. With no pass, the client reports that online play is unavailable and refuses requests locally. Then `sign_in` succeeds. A pass signed by another key fails with `E_PASS`, and a good pass signs in during the connect |
 | direct, relay (`test_room_peer.gd`) | Two Godot processes, a host and a joiner, send 100 datagrams each way. The test checks the path, direct or relay-only, and the host sees `member_left` when the joiner leaves |
 | rollback (`test_lockstep_rollback.gd`) | Two Godot processes run a small integer game with `OpenNetLockstep` in rollback mode for 330 frames at 60 Hz, saving, loading and replaying through GDScript Callables. The first 300 confirmed frames must be identical on both sides, rollbacks must have happened, the window is never exceeded, no desync is reported and every snapshot is freed |
+| failover (`test_failover.gd`) | Two Godot processes in a room-kit room with `RELAY_FALLBACK`, the host under [pathcut](../tools/pathcut/README.md), which cuts its direct UDP on command. Cutting both directions must move both links to the relay, lifting the cut must bring them back to direct, and a one-way cut must move them to the relay again, each time with `member_path_changed` and datagrams flowing. See [Testing failover](#testing-failover) |
 | errors (`test_errors.gd`) | It covers a wrong code, no server, a TCP listener that never answers (frames keep running), oversize and empty datagrams, and a server stopped mid-session, which gives `disconnected` and `room_closed` |
 | offline (`test_offline.gd`) | Online off means no network. The classes are instanced, refuse requests locally and are polled for 120 frames: no signal fires and every state stays idle. On Linux, `run.sh` counts the sockets in `/proc/<pid>/fd` of three waiting processes: Godot without the extension, with it loaded, and with the classes in use. The counts must match. It also checks `parse_server`, `DEFAULT_PORT` and `public_host()` |
 
@@ -107,6 +108,30 @@ Some Godot builds crash in `godot --headless --import` when a project contains a
 from nixpkgs does, and so does godot-cpp's own test project. The crash happens while the editor writes class docs, and
 running games are not affected. So `run.sh` does not import. It writes `.godot/extension_list.cfg` itself, which is
 the file the import would write.
+
+### Testing failover
+
+`test_failover.gd` tests the room kit's move from the direct path to the relay and back in real Godot processes, with
+the extension as a game loads it. `run.sh` builds `libpathcut.so` from [client/tools/pathcut](../tools/pathcut/README.md)
+into its work folder. It starts the host with `LD_PRELOAD` set to it, `PATHCUT_SERVER_PORT` set to the server's port and
+`PATHCUT_CONTROL` set to a file in the work folder. The joiner runs without it. Both send a 64-byte datagram every 20 ms
+for the whole test. Once the link is direct, the host writes each mode to the control file and waits for the joiner
+between steps:
+
+| Step | Mode | Both sides expect |
+|---|---|---|
+| 1 | `both` | `member_path_changed` to relay within 6 s of the cut, then 25 more datagrams within 3 s |
+| 2 | `none` | `member_path_changed` back to direct within 5 s, and never more than 1.5 s without a datagram |
+| 3 | `out` | The relay again within 6 s. The host, whose receive is not cut, never waits more than 1.5 s for a datagram |
+
+Each side prints a `MEASURE` line per step with the time from the cut to its path change, in its log in the work folder.
+The kit gives up on direct 3.5 s after the last round trip on it (`DIRECT_SILENCE_MS`), so between about 2.5 and 3.5 s
+after the cut, and comes back with the next probe, within about a second. `run.sh` then checks the library's exit line in the host's log: it
+must have dropped datagrams in both directions, which shows the cut really happened. The test is skipped, with the
+reason, when the system is not Linux or the library does not build.
+
+To cut the direct path of your own game in a harness, use the same library: see its
+[README](../tools/pathcut/README.md).
 
 ## Demo
 
