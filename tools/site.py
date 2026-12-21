@@ -199,7 +199,7 @@ def banner_side_svg():
 
 # roadmap group -> the statuses in it, in the order the page shows them
 ROADMAP = (
-    ("Done", ("available", "unverified", "partial")),
+    ("In source", ("available", "unverified", "partial")),
     ("Now", ("in-progress",)),
     ("Next", ("planned",)),
     ("Later", ("later",)),

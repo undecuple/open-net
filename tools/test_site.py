@@ -218,7 +218,7 @@ class SiteTest(unittest.TestCase):
         self.assertEqual(d["version"], "0.1.0")
         self.assertEqual(d["status_counts"]["available"], 1)
         self.assertEqual([s["flag"] for s in d["settings"]], ["-addr", "-http"])
-        self.assertEqual(d["roadmap"]["Done"], ["rooms-basic", "net-relay"])
+        self.assertEqual(d["roadmap"]["In source"], ["rooms-basic", "net-relay"])
         self.assertEqual(d["changelog"]["unreleased"]["sections"]["Added"], ["A thing."])
         self.assertEqual(d["changelog"]["latest"]["version"], "0.1.0")
 

@@ -114,7 +114,7 @@ test('settings: list and one by flag or variable', () => {
 test('version, roadmap, install, connect use the data', () => {
   assert.ok(text(T.run('version', data)).includes('v' + data.version));
   const r = text(T.run('roadmap', data));
-  assert.ok(r.includes('# Done (' + data.roadmap.Done.length + ')'));
+  assert.ok(r.includes('# In source (' + data.roadmap['In source'].length + ')'));
   assert.ok(text(T.run('install', data)).includes(data.install.release_tag));
   assert.ok(text(T.run('connect', data)).includes(data.connect.intro));
 });
