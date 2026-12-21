@@ -12,6 +12,7 @@ pull request are in [CONTRIBUTING.md](../CONTRIBUTING.md).
 - [Fuzzing the Go client](#fuzzing-the-go-client)
 - [Coverage of the code that reads input or checks rights](#coverage-of-the-code-that-reads-input-or-checks-rights)
 - [Soak test](#soak-test)
+- [Weekly race run](#weekly-race-run)
 - [Throughput and latency baseline](#throughput-and-latency-baseline)
 - [Windows build of the C client (MinGW and Wine)](#windows-build-of-the-c-client-mingw-and-wine)
 - [Fuzzing the C client](#fuzzing-the-c-client)
@@ -229,6 +230,24 @@ board must be the ones it gave before. Linux only.
 Planted faults checked: a server that forgets one client in four on disconnect, a stream left in the live list, a score
 file saved with a changed score (both tests), and a `Close` that skips closing one connection in five (client test) are each
 caught.
+
+## Weekly race run
+
+`.github/workflows/weekly-race.yml` runs the server and app suites three times over with the race detector, once a week
+on `nightly`, to catch data races and timing flakes that one CI pass rarely shows. Pull requests already run each suite
+once with `-race`. The run reports results only: a failed run is the signal, and it files and comments nothing.
+
+The schedule runs on `main`, where GitHub runs schedules, and only asks for a run on `nightly`, as the nightly build does,
+so `nightly`'s code runs in its own context. GitHub starts it only once the file is on `main`. To run it by hand after
+that: `gh workflow run weekly-race.yml --ref nightly`. The same loop locally:
+
+```sh
+go test -race -count=3 -timeout 90m ./...                         # repository root: the server
+(cd app && go test -mod=readonly -race -count=3 -timeout 60m ./...)
+```
+
+Under `-race` the server package takes about 5 minutes a pass, so raise `-timeout` for any looped run. With go test's
+default of 10 minutes, `-count=2` stops with `panic: test timed out` partway through: a timeout, not a hang.
 
 ## Throughput and latency baseline
 

@@ -322,6 +322,9 @@ All notable changes to this project are documented here. The format follows
   `relay` and `dev-titles` inputs, waits for `/healthz` and outputs `address`, `status-url`, `pid` and `log`. Linux runners
   only; it uses no other action. `.github/actions/server/test.sh` tests it with a stub `curl`. See `docs/ci-action.md`.
 - CI: Dependabot version updates now open against `nightly`, where changes merge first; `main` moves only on a release.
+- CI: a weekly race-detector run, `weekly-race.yml`. On Sundays it runs the server and app suites three times over with
+  `-race` on `nightly` and reports results only. Its schedule, on `main`, only asks for the run on `nightly`, as the
+  nightly build does, so it starts once a release carries the file. See [docs/testing.md](docs/testing.md#weekly-race-run).
 - Tests: when the RecompLauncher browser check fails, it now also prints the result line the test game wrote (or that it
   wrote none), the line it expected, and the app's error text, so a failure can be told apart from a timing problem.
 - Releases: every release file listed in `SHA256SUMS`, and every container image pushed to ghcr.io, gets a build provenance
