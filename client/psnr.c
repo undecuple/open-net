@@ -299,6 +299,35 @@ int psnr_poll(psnr_client* c, psnr_msg* out)
     return c->dead ? -1 : 0;
 }
 
+/* docs/protocol.md 4.1 and 4.2. Zero leaves raw calls with no documented reply type alone
+ * (HEARTBEAT has no reply, and callers can try requests from a newer server). */
+static const uint8_t reply_type[256] = {
+    [PSNR_HELLO]              = PSNR_HELLO_ACK,
+    [PSNR_PEER_AUTH]          = PSNR_OK,
+    [PSNR_GET_CAPS]           = PSNR_CAPS,
+    [PSNR_AUTH]               = PSNR_OK,
+    [PSNR_SET_COMPAT_KEY]     = PSNR_OK,
+    [PSNR_CREATE_ROOM]        = PSNR_ROOM_JOINED,
+    [PSNR_SEARCH_ROOMS]       = PSNR_ROOM_LIST,
+    [PSNR_JOIN_ROOM]          = PSNR_ROOM_JOINED,
+    [PSNR_LEAVE_ROOM]         = PSNR_OK,
+    [PSNR_SET_ROOM_DATA]      = PSNR_OK,
+    [PSNR_ROOM_MESSAGE]       = PSNR_OK,
+    [PSNR_KICK_MEMBER]        = PSNR_OK,
+    [PSNR_SET_ROOM_ACCESS]    = PSNR_ROOM_ACCESS,
+    [PSNR_JOIN_BY_CODE]       = PSNR_ROOM_JOINED,
+    [PSNR_GET_ROOM_ACCESS]    = PSNR_ROOM_ACCESS,
+    [PSNR_SET_MEMBER_DATA]    = PSNR_OK,
+    [PSNR_GET_ROOMS_EXTERNAL] = PSNR_ROOMS_EXTERNAL,
+    [PSNR_GET_USERS]          = PSNR_USERS,
+    [PSNR_SEND_INVITE]        = PSNR_OK,
+    [PSNR_RECORD_SCORE]       = PSNR_SCORE_RECORDED,
+    [PSNR_GET_RANKING]        = PSNR_RANKING,
+    [PSNR_GET_RANKING_BY_ID]  = PSNR_RANKING,
+    [PSNR_STREAM_CONNECT]     = PSNR_STREAM_READY,
+    [PSNR_STREAM_ACCEPT]      = PSNR_STREAM_READY,
+};
+
 /* psnr_call, and the HELLO of psnr_connect_timeout. deadline 0: each write waits up to PSNR_SEND_TIMEOUT_MS and the
  * reply wait of timeout_ms starts once the request has been sent (see psnr.h). deadline nonzero: one budget, so the
  * writes and the reply wait all end by it (timeout_ms is then ignored). */
@@ -318,7 +347,14 @@ static int call_impl(psnr_client* c, uint8_t type, const void* body, uint32_t le
     for (;;) {
         pollfd_t pf;
         if (!c->dead) pump(c);
-        if (take(c, reply, req)) return 1;
+        if (take(c, reply, req)) {
+            uint8_t want = reply_type[type];
+            if (want && reply->type != PSNR_ERROR && reply->type != want) {
+                psnr_msg_free(reply);
+                return PSNR_AUTH_E_REPLY;
+            }
+            return 1;
+        }
         if (c->dead) return -1;
         if (now_ms() >= end) return 0;
         pf.fd = c->s; pf.events = POLLIN; pf.revents = 0;
@@ -556,6 +592,14 @@ int psnr_pass_hint(const psnr_client* c)
     return c ? c->pass_hint : 0;
 }
 
+/* Translate a failed psnr_call for the helpers that return PSNR_AUTH_E_* codes. */
+static int call_error(int r)
+{
+    if (r == 0) return PSNR_AUTH_E_TIMEOUT;
+    if (r == PSNR_AUTH_E_REPLY) return r;
+    return PSNR_AUTH_E_IO;
+}
+
 int psnr_auth(psnr_client* c, const void* pass, size_t len, int timeout_ms)
 {
     psnr_msg m;
@@ -574,8 +618,7 @@ int psnr_auth(psnr_client* c, const void* pass, size_t len, int timeout_ms)
     w = body;                                      /* wipe our copy; volatile so it is not optimised away */
     for (i = 0; i < 3 + len; i++) w[i] = 0;
     free(body);
-    if (r == 0) return PSNR_AUTH_E_TIMEOUT;
-    if (r < 0) return PSNR_AUTH_E_IO;
+    if (r != 1) return call_error(r);
     if (m.type == PSNR_OK) {
         if (m.len == 4) c->token = psnr_get32(m.data);   /* connect mode only; else keep the HELLO token */
         rc = PSNR_AUTH_OK;
@@ -603,8 +646,7 @@ int psnr_set_compat_key(psnr_client* c, const char* key, int timeout_ms)
     psnr_put16(body, (uint16_t)len);
     for (i = 0; i < len; i++) body[2 + i] = (uint8_t)key[i];
     r = psnr_call(c, PSNR_SET_COMPAT_KEY, body, (uint32_t)(2 + len), &m, timeout_ms);
-    if (r == 0) return PSNR_AUTH_E_TIMEOUT;
-    if (r < 0) return PSNR_AUTH_E_IO;
+    if (r != 1) return call_error(r);
     if (m.type == PSNR_OK) {
         rc = 0;
     } else if (m.type == PSNR_ERROR && m.len >= 4 && psnr_get32(m.data) != 0 && psnr_get32(m.data) <= 0x7FFFFFFFu) {
@@ -734,7 +776,7 @@ static int64_t stream_leg(const psnr_client* c, uint8_t type, const uint8_t* bod
         if (stream_transfer(s, skip, (size_t)want, 0, deadline, timeout_ms) != 0) goto fail;
         got = (uint16_t)(got + want);
     }
-    if (hdr[0] != PSNR_STREAM_READY) goto fail;
+    if (hdr[0] != reply_type[type]) goto fail;
     /* The caller owns a blocking raw stream after setup, as before. */
 #ifdef _WIN32
     { u_long nb = 0; if (ioctlsocket(s, FIONBIO, &nb) != 0) goto fail; }
@@ -1072,8 +1114,7 @@ int psnr_set_member_data(psnr_client* c, uint64_t room_id, const void* data, uin
     if (len) memcpy(body + 10, data, len);
     r = psnr_call(c, PSNR_SET_MEMBER_DATA, body, 10u + len, &m, timeout_ms);
     free(body);
-    if (r == 0) return PSNR_AUTH_E_TIMEOUT;
-    if (r < 0) return PSNR_AUTH_E_IO;
+    if (r != 1) return call_error(r);
     if (m.type == PSNR_OK) {
         rc = 0;
     } else if (m.type == PSNR_ERROR && m.len >= 4 && psnr_get32(m.data) != 0 && psnr_get32(m.data) <= 0x7FFFFFFFu) {
@@ -1231,8 +1272,7 @@ int psnr_send_invite(psnr_client* c, const char* to, uint64_t room_id,
     if (data_len) memcpy(msg + at + 2, data, data_len);
     r = psnr_call(c, PSNR_SEND_INVITE, msg, (uint32_t)n, &m, timeout_ms);
     free(msg);
-    if (r == 0) return PSNR_AUTH_E_TIMEOUT;
-    if (r < 0) return PSNR_AUTH_E_IO;
+    if (r != 1) return call_error(r);
     if (m.type == PSNR_OK) {
         rc = 0;
     } else if (m.type == PSNR_ERROR && m.len >= 4 && psnr_get32(m.data) != 0 && psnr_get32(m.data) <= 0x7FFFFFFFu) {

@@ -352,6 +352,10 @@ All notable changes to this project are documented here. The format follows
   rank of 0, accepts only eight ASCII symbols as a join code, and keeps UTF-8 names with ASCII control bytes shown as
   `?`. `MaxScoreComment`, `MaxRankingRows` and `MaxMemberData` are checked before sending. Round-trip samples expire
   after 60 seconds; with `ReportRTT(true)` the heartbeat then carries 0xFFFF, as the C client's does.
+- Client (C): `psnr_call` discards a reply with the right request id but the wrong type and returns
+  `PSNR_AUTH_E_REPLY` (-4); before, it returned 1 with that reply. A server ERROR still returns 1, and the four helpers
+  that map call results keep -4 instead of turning it into an I/O failure. `client/python/test_reply_table.py` checks
+  the Python client's reply table against docs/protocol.md.
 - Tests: gaps found by a review of the tests against the code.
   - The connection limit, request rate and trusted-proxy tests count a connection as closed only on end of file or a
     reset. Before, a read that timed out passed too, so a server that kept the connection open without answering passed.

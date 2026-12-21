@@ -154,6 +154,9 @@ could be lost to a random choice in `call`. Both are fixed, each with a plain te
 is not found here. The targets do not cross a real socket for the decoders (the conformance tests do), and a hostile server's
 timing (slow, stalled, one byte at a time) is not modelled beyond a reply followed by a hang-up.
 
+`client/python/test_reply_table.py` checks the Python client's `REPLY_TYPE` against the Reply column of
+[protocol.md section 4.1](protocol.md#41-requests) and the type bytes of section 4.2, with no server.
+
 ## Fuzzing the Python client's decoders
 
 `client/python/test_decoder_fuzz.py` is a seeded, standard-library test of every reply decoder in `psnr_client.py`. It

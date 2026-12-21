@@ -87,6 +87,9 @@ Requests (client to server) and replies (server to client) start their payload w
 types 0xA0 to 0xAF) have no `req` and start with their own fields. The "after req" columns below do not repeat the
 `req`; the "payload" columns do count it.
 
+A reply answers a request only if it echoes `req` and its type is ERROR or the type in the
+[Reply column](#41-requests). The [reply catalogue](#42-replies) gives the type bytes. HEARTBEAT has no reply.
+
 A server reads `req` first. A request whose payload is shorter than 4 bytes is dropped: no reply, no error, the
 connection stays open, and the frame still counts toward the request rate limit (untested). A client SHOULD drop a
 reply frame (type 0x80 or higher, not 0xA0 to 0xAF) whose payload is shorter than 4 bytes; a server MUST NOT send one.
@@ -1030,6 +1033,7 @@ in-process server.
 
 | Area | Tests |
 |---|---|
+| Reply types without sockets | Python `test_reply_table.py` (checks `REPLY_TYPE` against 4.1 and 4.2), C `TestCClientReplyType` (Linux) |
 | Native C client against the server | `TestCClient`, `TestCClientReportsRTT`, `TestCClientAuth`, `TestCClientConnectWait`, `TestCClientStreamDeadline`, `TestCClientRelayPair`, `TestCClientNotice`, `TestCClientApp` (the trophy SDK in `client/psnr_app.c`, against a fake app) |
 | Go client: rooms, scores, errors, route | `TestConformanceRoomsAndScores`, `TestConformanceRelayRoute`, `TestConformanceErrors`, `TestConformanceHeartbeatReportsRTT`, `TestHelloChecksFieldsBeforeSending`, `TestDecodeTruncatedPush` |
 | Go client: the later requests (peer keys, compatibility key, room data, messages, kick, access and codes, member data, room and user lookups) | `TestConformanceRoomDataMessagesAndKick`, `TestConformanceAccessAndCodes`, `TestConformanceCompatKey`, `TestConformanceLookups`, `TestConformancePeerAuth`, `TestNormalizeRoomCode`, `TestDecodeRoomAccessRefusals`, `TestDecodeExternalRefusals`, `TestDecodeUsersRefusals`, `TestCheckersOfTheLaterRequests` |

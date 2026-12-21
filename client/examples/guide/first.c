@@ -38,7 +38,7 @@ int main(int argc, char** argv)
             printf("GET_CAPS refused with ERROR %" PRIu32 "\n", psnr_get32(reply.data));
         psnr_msg_free(&reply); /* ERROR replies are freed too */
     } else {
-        printf("GET_CAPS: %s\n", rc == 0 ? "timed out" : "connection lost");
+        printf("GET_CAPS: %s\n", rc == 0 ? "timed out" : rc == PSNR_AUTH_E_REPLY ? "wrong reply type" : "connection lost");
     }
 
     uint8_t body[4];
