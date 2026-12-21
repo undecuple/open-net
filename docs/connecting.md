@@ -13,6 +13,7 @@ and ports are in [running.md](running.md); the protocol is in [api.md](api.md).
 - [Tailscale](#tailscale)
 - [ZeroTier](#zerotier)
 - [Other overlay networks](#other-overlay-networks)
+- [Who can see a player's address](#who-can-see-a-players-address)
 - [How a player connects](#how-a-player-connects)
 - [Finding a server on the LAN](#finding-a-server-on-the-lan)
 - [What has been tested](#what-has-been-tested)
@@ -74,7 +75,8 @@ flowchart TD
 A reverse proxy is not a separate branch: it sits in front of a server reached by port forwarding or on a VPS.
 
 On an overlay, each machine has its own overlay address, and open-net sees only those; how the packets cross the internet
-underneath is the overlay's job.
+underneath is the overlay's job. The overlay software itself can still know each machine's underlying address; see
+[who can see a player's address](#who-can-see-a-players-address).
 
 ```mermaid
 flowchart TB
@@ -196,6 +198,24 @@ travel over it. None of these has been tested with open-net:
 | NetBird | <https://docs.netbird.io/> |
 | Headscale (a self-hosted Tailscale control server) | <https://headscale.net/stable/> |
 | WireGuard, configured by hand | <https://www.wireguard.com/quickstart/> |
+
+## Who can see a player's address
+
+Every member of a room learns an address and port for each other member: the server picks, for each viewer, the endpoint
+the probe showed, a LAN address for a member on the same network, the host's `-lan-public-addr`, or the address the TCP connection
+came from
+([protocol section 14.7](protocol.md#147-what-is-not-protected)). This holds when game traffic goes through the relay
+too: choosing relay only in the [pair](pair-kit.md) or [room](room-kit.md) kit changes the path of game packets, not the
+room data. The server's operator sees every connection's address.
+
+| Goal | What to try | Limit |
+|---|---|---|
+| Keep a home address out of an invite or screenshot | Share a server name, and crop address fields; check a copied diagnostic report before sending it | A name resolves to an address; a report can include the server and local addresses |
+| Keep players' public addresses from each other | Put every player on one overlay (above) and use its addresses for the game connection, the probe and peer traffic | The overlay software, and a direct mesh's own status, can still show the underlying address |
+
+Joining a room is how a game learns who to connect to: a player who does not want a peer to learn their address should not
+join a room with them. Before claiming more for a setup, test it with a second device: check what the member records
+carry and that no game traffic leaves outside the overlay. No overlay run of this kind is recorded here.
 
 ## How a player connects
 
