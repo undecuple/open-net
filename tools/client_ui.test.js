@@ -3581,3 +3581,15 @@ test('Friends sits beside Trophies on the game page, and Companion projects is i
   assert.equal($('projects-dialog').open, true);
   assert.equal(document.querySelectorAll('[id="home-projects"]').length, 1);
 });
+
+test('the Games and Servers headings share one style, and the All links start where the Add buttons do', () => {
+  const css = fs.readFileSync(path.join(__dirname, '../app/internal/webui/assets/app.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const rules = id => [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].filter(([, selector]) => selector.split(',').some(s => s.trim() === id)).map(([, , body]) => body.trim());
+  assert.ok(rules('#nav-servers-title').length > 0);
+  assert.deepEqual(rules('#nav-games-title'), rules('#nav-servers-title'), 'the two headings get the same rules');
+  const all = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].filter(([, selector]) => /nav-all/.test(selector)).map(([, , body]) => body).join(';');
+  assert.doesNotMatch(all, /padding|margin/, 'the All links keep the sidebar buttons\' own padding');
+  const html = fs.readFileSync(path.join(__dirname, '../app/internal/webui/assets/index.html'), 'utf8');
+  assert.match(html, /<h2 class="nav-label" id="nav-games-title"><button type="button" data-page="games" data-group="Games">Games<\/button><\/h2>/);
+  assert.match(html, /<h2 class="nav-label" id="nav-servers-title"><button type="button" data-page="servers" data-group="Servers">Servers<\/button><\/h2>/);
+});

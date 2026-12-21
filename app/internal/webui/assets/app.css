@@ -1175,20 +1175,22 @@ th{
 #wizard-title:focus,#setup-title:focus{outline:2px solid var(--accent);outline-offset:4px}
 #wizard .actions:last-child{margin-top:1rem}
 #wizard .panel{margin:1rem 0}
-#nav-servers-title{padding:0}
+/* The Games and Servers headings are buttons: one left edge and type style for both. */
+#nav-games-title,#nav-servers-title{padding:0}
 /* Give the label and its larger chevron the same line box so changing
    the active page cannot shift the text a pixel in the 44px control. */
 .navigation .nav-label button{font-weight:600;color:var(--text);font-size:inherit;line-height:1.25rem}
 .navigation .nav-label button::after{content:"›";margin-left:auto;font-size:1.15rem}
 .navigation .nav-label{color:var(--text)}
-.navigation .nav-all{font-size:.9rem;color:var(--muted);padding-left:2.4rem}
+/* All games and All servers start where + Add game and + Add server do. */
+.navigation .nav-all{font-size:.9rem;color:var(--muted)}
 .navigation .nav-all:hover{color:var(--text)}
 .list-tools{display:flex;flex-wrap:wrap;gap:.5rem 1rem;align-items:flex-start;margin:1rem 0 .25rem}
 .list-tools label{flex:1 1 14rem;max-width:28rem;margin:0}
 .list-tools label:has(select){flex:0 1 12rem}
 #games-list .game-open,#servers-list button{max-width:100%;overflow-wrap:anywhere;text-align:left}
 .navigation .nav-label button[aria-current="page"]{color:var(--accent)}
-#nav-servers-title{margin-block:.25rem 0}
+#nav-games-title,#nav-servers-title{margin-block:.25rem 0}
 #nav-tools button,#nav-tools summary{color:var(--text);font-weight:500}
 .navigation .words summary{padding-inline:.6rem}
 #nav-tools button:hover,.navigation button:hover:not(:disabled) .nav-mark{color:var(--strong)}
