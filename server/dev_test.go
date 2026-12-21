@@ -126,7 +126,8 @@ func TestRenderDevBanner(t *testing.T) {
 		"  PSNR_SERVER=127.0.0.1:36100\n",
 		"  PSNR_TITLE=DEVL00001_00\n",
 		"PSNR_SERVER=127.0.0.1:36100 PSNR_TITLE=DEVL00001_00 ./your-game",
-		"PSNR_SERVER=127.0.0.1:36100 PSNR_TITLE=DEVL00001_00 PSNR_ROOM=<room code> ./your-game",
+		"PSNR_SERVER=127.0.0.1:36100 PSNR_TITLE=DEVL00001_00 PSNR_ROOM=CODE ./your-game",
+		"Replace CODE with it",
 		"docs/dev-server.md",
 		"Ctrl-C",
 	} {
@@ -134,12 +135,18 @@ func TestRenderDevBanner(t *testing.T) {
 			t.Errorf("banner lacks %q:\n%s", want, got)
 		}
 	}
+	// Every example line must paste into a POSIX shell as it is: no <placeholder>, which the shell reads as a redirection.
+	for _, b := range []string{got, renderDevBanner(devBanner{Port: 36102, StatusPort: 36103, LAN: true})} {
+		if strings.ContainsAny(b, "<>") {
+			t.Errorf("banner has a < or > placeholder:\n%s", b)
+		}
+	}
 	if strings.Contains(got, "WARNING") || strings.Contains(got, "forced") {
 		t.Errorf("plain banner has the -lan warning or the forced relay note:\n%s", got)
 	}
 
 	lan := renderDevBanner(devBanner{Port: 36102, StatusPort: 36103, LAN: true, RelayForce: true})
-	for _, want := range []string{"WARNING: -lan", "Anyone on your network", "not a public server", "36102", "forced"} {
+	for _, want := range []string{"WARNING: -lan", "Anyone on your network", "not a public server", "LAN address with port 36102", "forced"} {
 		if !strings.Contains(lan, want) {
 			t.Errorf("-lan banner lacks %q:\n%s", want, lan)
 		}

@@ -190,10 +190,10 @@ func renderDevBanner(b devBanner) string {
 	fmt.Fprintf(&w, "  PSNR_TITLE=%s\n\n", devExampleTitle)
 	fmt.Fprintf(&w, "Run the game twice. The first copy hosts and shows a room code:\n\n")
 	fmt.Fprintf(&w, "  %s ./your-game\n\n", env)
-	fmt.Fprintf(&w, "The second copy joins with that code:\n\n")
-	fmt.Fprintf(&w, "  %s PSNR_ROOM=<room code> ./your-game\n\n", env)
+	fmt.Fprintf(&w, "The second copy joins with that code. Replace CODE with it:\n\n")
+	fmt.Fprintf(&w, "  %s PSNR_ROOM=CODE ./your-game\n\n", env)
 	if b.LAN {
-		fmt.Fprintf(&w, "On a second PC use this PC's address in PSNR_SERVER, for example PSNR_SERVER=<this PC's address>:%d.\n\n", b.Port)
+		fmt.Fprintf(&w, "On a second PC, set PSNR_SERVER to this PC's LAN address with port %d.\n\n", b.Port)
 	}
 	relay := "on"
 	if b.RelayForce {
