@@ -4,7 +4,8 @@
 Checks, for each commit in the range (default origin/nightly..HEAD):
   identity     the author and the committer are listed in tools/privacy_scan.json;
   attribution  no attribution trailer or "Generated with" line (patterns in tools/privacy_scan.json) in the commit
-               message or in an added line;
+               message or in an added line; trailer_exempt_authors there lets a named author (Dependabot) keep
+               named patterns (its Signed-off-by) in its own commit messages, and nothing else;
   private      no private term in the commit message, an added line or an added or renamed file path;
   gitleaks     no secret, when gitleaks is on PATH (run with the repository's .gitleaks.toml and --redact).
 
@@ -144,20 +145,27 @@ def git(top, *args, check=True):
 def load_config(path):
     try:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
-        identities = {}
-        for role in ("authors", "committers"):
-            allowed = set()
-            for entry in data[role]:
-                match = re.fullmatch(r"(.+) <([^<>]+)>", entry)
-                if not match:
-                    raise ValueError
-                allowed.add((match[1], match[2].lower()))
-            identities[role] = allowed
+        identities = {role: {identity(entry) for entry in data[role]} for role in ("authors", "committers")}
         patterns = [(Public(item["name"]), re.compile(item["re"], re.IGNORECASE)) for item in data["attribution"]]
+        names = {name for name, _ in patterns}
+        trailer_exempt = {}
+        for item in data.get("trailer_exempt_authors", []):
+            exempted = set(item["patterns"])
+            if not exempted <= names:
+                raise ValueError
+            trailer_exempt.setdefault(identity(item["author"]), set()).update(exempted)
         exempt = set(data.get("attribution_exempt_paths", []))
     except Exception:
         raise UsageError("cannot read the config file (tools/privacy_scan.json)") from None
-    return identities, patterns, exempt
+    return identities, patterns, trailer_exempt, exempt
+
+
+def identity(entry):
+    """("Name", "email in lower case") from "Name <email>"."""
+    match = re.fullmatch(r"(.+) <([^<>]+)>", entry)
+    if not match:
+        raise ValueError
+    return match[1], match[2].lower()
 
 
 def is_tracked(top, path):
@@ -302,7 +310,7 @@ def new_paths(top, commit):
     return paths
 
 
-def scan_commits(top, base, head, identities, patterns, exempt, terms):
+def scan_commits(top, base, head, identities, patterns, trailer_exempt, exempt, terms):
     """Returns the number of findings for each check, printing each finding."""
     counts = {"identity": 0, "attribution": 0, "private": 0}
     for commit in commits(top, base, head):
@@ -312,9 +320,11 @@ def scan_commits(top, base, head, identities, patterns, exempt, terms):
                 emit("FAIL identity: the {} of commit {} is not an allowed identity (tools/privacy_scan.json)",
                      Public(role), sha)
                 counts["identity"] += 1
+        # Only the patterns the config names, only for that exact author, only in the message.
+        message_exempt = trailer_exempt.get(commit["author"], set())
         for line_no, line in enumerate(commit["message"].splitlines(), 1):
             for name, pattern in patterns:
-                if pattern.search(line):
+                if name not in message_exempt and pattern.search(line):
                     emit("FAIL attribution: commit {} message line {}: {}", sha, line_no, name)
                     counts["attribution"] += 1
             if terms:
@@ -405,7 +415,7 @@ def run(argv):
     args = parser.parse_args(argv)
 
     top = git(args.repo, "rev-parse", "--show-toplevel").strip()
-    identities, patterns, exempt = load_config(args.config)
+    identities, patterns, trailer_exempt, exempt = load_config(args.config)
     terms, source = load_terms(top, args.terms)
     if terms is None and args.require_terms:
         raise UsageError("no private-term list (--require-terms): {}", source)
@@ -416,7 +426,7 @@ def run(argv):
         emit("private terms: skipped, {}", source)
     else:
         emit("private terms: from {}", source)
-    counts = scan_commits(top, base, head, identities, patterns, exempt, terms)
+    counts = scan_commits(top, base, head, identities, patterns, trailer_exempt, exempt, terms)
     counts["gitleaks"] = run_gitleaks(top, base, head, args.gitleaks, terms)
     failed = 0
     for check in ("identity", "attribution", "private", "gitleaks"):
