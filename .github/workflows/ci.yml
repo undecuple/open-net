@@ -84,6 +84,7 @@ jobs:
           --require github.com/sp00nznet/psnr/server:TestCClientPairPaths
           --require github.com/sp00nznet/psnr/server:TestCClientQueueBounds
           --require github.com/sp00nznet/psnr/server:TestCClientRelayWrap
+          --require github.com/sp00nznet/psnr/server:TestCClientReplyType
           --require github.com/sp00nznet/psnr/server:TestCClientReportsRTT
           --require github.com/sp00nznet/psnr/server:TestCClientRollback
           --require github.com/sp00nznet/psnr/server:TestCClientRollbackCore
