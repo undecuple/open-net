@@ -86,6 +86,10 @@ or deadline can also end setup. Start a public room only if the player chooses p
 `psnr_room_member_count` is the number of **other** members now in the room, and `psnr_room_member_info(r, index, &m)` describes
 one: its `member_id` (what `psnr_room_send` takes), `name`, `link`, `rtt_ms` (the round trip over that link, from the kit's own
 pings, -1 before the first answer) and `is_owner`. `psnr_room_my_id`, `psnr_room_owner_id` and `psnr_room_code` describe the room.
+Each link pings when it comes up and, until one is answered, again 100, 300 and 700 ms later, then once a second, as the
+[pair kit](pair-kit.md) does; a pong to any of its last four pings counts. A lost first ping or answer therefore delays a
+member's first `rtt_ms` by a tenth of a second or so, not a second. The early pings are ordinary 5-byte pings, so a member with
+an older kit answers them. `TestCClientRoomCore` checks the schedule on a simulated clock.
 A member is in the table from the moment it is noticed until it leaves.
 
 Each member's link is one of:

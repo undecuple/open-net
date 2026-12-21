@@ -170,7 +170,7 @@ A game datagram costs 1 byte directly and 18 relayed (the tag and the relay's 17
 from the other player's endpoint (the first hello must come from the IP address the server gave; its port is then learned and
 fixed) or from the server, unwrapped with `psnr_relay_unwrap_from` and from the other player's user id. `psnr_pair_rtt_ms` is the round trip of
 the kit's own ping, measured on the pair channel: the path between the two players, not to the server. The kit pings at READY
-and, until one is answered, again 100, 300 and 700 ms after READY, then once a second; a pong to any of its last four pings
+and, until one is answered (the room kit does the same on each link), again 100, 300 and 700 ms after READY, then once a second; a pong to any of its last four pings
 counts. A lost first ping or answer therefore delays the first measurement by a tenth of a second or so, not a second. The
 early pings are ordinary 5-byte pings: the wire format is the same, and a peer with an older kit answers them.
 `TestCClientPairCore` checks the schedule on a simulated clock, and `TestCClientPairPaths` with each side's first ping, then
