@@ -129,7 +129,7 @@ func run_classes() -> void:
 						"OpenNetClient is not busy, signed in or known to a server")
 			"OpenNetRoom":
 				check(obj.get_state() == ClassDB.class_get_integer_constant(name, "STATE_IDLE"), "OpenNetRoom is idle")
-				check(obj.get_member_count() == 0 and obj.get_code() == "", "OpenNetRoom has no room")
+				check(obj.get_member_count() == 0 and obj.get_max_members() == 0 and obj.get_code() == "", "OpenNetRoom has no room")
 			"OpenNetLockstep":
 				check(obj.get_state() == ClassDB.class_get_integer_constant(name, "STATE_IDLE"), "OpenNetLockstep is idle")
 

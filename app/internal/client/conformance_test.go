@@ -496,3 +496,42 @@ func TestConformanceLatestScore(t *testing.T) {
 		t.Fatalf("latest board %+v %v", rk, err)
 	}
 }
+
+// TestConformanceRoomSizeLowered: a server lowers a CREATE_ROOM's max to its -max-room-members ("lower to the cap", 16 by
+// default) instead of refusing it, and ROOM_JOINED and ROOM_LIST carry the size the room got. Room.Max and RoomInfo.Max must
+// be that size, never the size asked for. A smaller -max-room-members lowers the room further.
+func TestConformanceRoomSizeLowered(t *testing.T) {
+	for _, tc := range []struct {
+		flags     []string
+		ask, want uint8
+	}{
+		{nil, 255, 16},
+		{[]string{"-max-room-members", "6"}, 16, 6},
+	} {
+		addr := startServer(t, tc.flags...)
+		ctx := testCtx(t)
+		alice, _ := hello(t, addr, "alice", 0)
+		bob, _ := hello(t, addr, "bob", 0)
+		room, err := alice.CreateRoom(ctx, CreateRoom{Max: tc.ask})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if room.Max != tc.want {
+			t.Fatalf("flags %v: asked %d, Room.Max %d, want %d", tc.flags, tc.ask, room.Max, tc.want)
+		}
+		list, err := bob.SearchRooms(ctx, 0, 10)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(list.Rooms) != 1 || list.Rooms[0].ID != room.ID || list.Rooms[0].Max != tc.want {
+			t.Fatalf("flags %v: search %+v, want room %d with max %d", tc.flags, list.Rooms, room.ID, tc.want)
+		}
+		joined, err := bob.JoinRoom(ctx, room.ID, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if joined.Max != tc.want {
+			t.Fatalf("flags %v: the joiner's Room.Max %d, want %d", tc.flags, joined.Max, tc.want)
+		}
+	}
+}

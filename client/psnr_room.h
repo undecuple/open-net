@@ -146,7 +146,7 @@ typedef struct psnr_room_config {
     uint64_t room;                               /**< join: the room ID, 1 to PSNR_ROOM_MAX; clear this for invite-only input */
     char     code[PSNR_ROOMKIT_CODE_LEN + 1];    /**< join: the invite code (JOIN_BY_CODE), 8 characters, any case; empty: use room */
     int      public_room;                        /**< host: 1 lists the room and joins it by ID; 0 requires confirmed invite-only access (default) */
-    int      max_members;                        /**< host: room capacity including the host, 2 to 16; 0 = 4 */
+    int      max_members;                        /**< host: room capacity asked for, including the host, 2 to 16; 0 = 4. The server may give less: see psnr_room_max_members */
     uint8_t  compat_key[PSNR_ROOMKIT_KEY_LEN];   /**< the game's build and settings hash; members with another key are not linked */
     int      relay;                              /**< PSNR_ROOM_RELAY_FALLBACK, _ONLY or PSNR_ROOM_DIRECT_ONLY */
     int      fallback_ms;                        /**< per link: punch this long before relaying; 0 = 6000 */
@@ -253,6 +253,11 @@ uint16_t psnr_room_my_id(const psnr_room_kit* r);
 
 /** @brief The owner's member id (this player's own if it owns the room); 0 until IN_ROOM. Changes with PSNR_ROOM_EV_OWNER_CHANGED. */
 uint16_t psnr_room_owner_id(const psnr_room_kit* r);
+
+/** @brief The room's capacity, this player included, as the server's ROOM_JOINED gave it; 0 until IN_ROOM. A server may give a
+ * host a smaller room than psnr_room_config::max_members asked for (open-net lowers it to its -max-room-members), so show and
+ * plan for this, not the size asked. A room another client made can be larger than PSNR_ROOMKIT_MAX_MEMBERS. */
+int psnr_room_max_members(const psnr_room_kit* r);
 
 /** @brief Nonzero if this player is the owner. */
 int psnr_room_is_owner(const psnr_room_kit* r);

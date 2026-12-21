@@ -420,6 +420,40 @@ static void compat_key_tests(const char* host, uint16_t port)
     psnr_close(host_c);
 }
 
+/* "Lower to the cap": a CREATE_ROOM asking for 255 members gets a room of the server's -max-room-members (16 by default),
+ * and ROOM_JOINED and ROOM_LIST carry the size the room got. A client must take the capacity from there, never from its ask.
+ * Its own title, so the main test's searches see none of it. */
+static void room_cap_tests(const char* host, uint16_t port)
+{
+    uint8_t body[16], *p = body;
+    psnr_msg m;
+    psnr_room_joined rj;
+    psnr_room r;
+    psnr_cursor cur;
+    uint64_t room;
+    psnr_client* c = psnr_connect(host, port, "NPWR00003_00", "capasker", 3673, NULL, NULL);
+    psnr_client* s = psnr_connect(host, port, "NPWR00003_00", "capsearch", 3674, NULL, NULL);
+    assert(c && s);
+    *p++ = 255;                 /* max */
+    p = psnr_put32(p, 0);       /* flags */
+    p = psnr_put16(p, 0);       /* external, internal, member data: empty */
+    p = psnr_put16(p, 0);
+    p = psnr_put16(p, 0);
+    assert(psnr_call(c, PSNR_CREATE_ROOM, body, (uint32_t)(p - body), &m, 2000) == 1);
+    assert(m.type == PSNR_ROOM_JOINED && psnr_room_joined_parse(&m, &rj));
+    room = rj.room_id;
+    assert(rj.max == 16);       /* asked 255, got the cap */
+    psnr_msg_free(&m);
+    p = psnr_put16(body, 0);
+    p = psnr_put16(p, 10);
+    assert(psnr_call(s, PSNR_SEARCH_ROOMS, body, (uint32_t)(p - body), &m, 2000) == 1);
+    assert(m.type == PSNR_ROOM_LIST && psnr_room_list_parse(&m, &cur, NULL));
+    assert(psnr_room_next(&cur, &r) && r.room_id == room && r.cur == 1 && r.max == 16);
+    psnr_msg_free(&m);
+    psnr_close(s);
+    psnr_close(c);
+}
+
 /* Names longer than the wire fields are refused, not cut. This needs the live server: against a closed port
  * psnr_connect fails whatever the names are, so only a server that is there shows the check refusing. */
 static void name_limit_tests(const char* host, uint16_t port)
@@ -547,6 +581,7 @@ int main(int argc, char** argv)
     connect_timeout_test();
     policy_connect_tests(host, port);
     compat_key_tests(host, port);
+    room_cap_tests(host, port);
     psnr_client* a = psnr_connect(host, port, COMM, "alice", 3658, &ida, ip);
     psnr_client* b = psnr_connect_timeout(host, port, COMM, "bob", 3659, &idb, ip, 5000);
     assert(a && b && ida != idb);

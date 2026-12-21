@@ -226,6 +226,7 @@ int OpenNetRoom::get_my_id() const { return r_ ? psnr_room_my_id(r_) : 0; }
 int OpenNetRoom::get_owner_id() const { return r_ ? psnr_room_owner_id(r_) : 0; }
 bool OpenNetRoom::is_owner() const { return r_ && psnr_room_is_owner(r_); }
 int OpenNetRoom::get_member_count() const { return r_ ? psnr_room_member_count(r_) : 0; }
+int OpenNetRoom::get_max_members() const { return r_ ? psnr_room_max_members(r_) : 0; }
 
 namespace {
 Dictionary member_dict(const psnr_room_member& m)
@@ -372,6 +373,7 @@ void OpenNetRoom::_bind_methods()
     ClassDB::bind_method(D_METHOD("get_owner_id"), &OpenNetRoom::get_owner_id);
     ClassDB::bind_method(D_METHOD("is_owner"), &OpenNetRoom::is_owner);
     ClassDB::bind_method(D_METHOD("get_member_count"), &OpenNetRoom::get_member_count);
+    ClassDB::bind_method(D_METHOD("get_max_members"), &OpenNetRoom::get_max_members);
     ClassDB::bind_method(D_METHOD("get_members"), &OpenNetRoom::get_members);
     ClassDB::bind_method(D_METHOD("get_member", "member_id"), &OpenNetRoom::get_member);
     ClassDB::bind_method(D_METHOD("get_link", "member_id"), &OpenNetRoom::get_link);

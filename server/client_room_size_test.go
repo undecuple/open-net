@@ -18,7 +18,8 @@ import (
 // relay in relay-only mode); one more player is refused with ROOM_FULL; a datagram from each member reaches every other
 // member, and a broadcast from each reaches all; a member leaves and the rest keep every link and exchange again. It logs
 // the join and link times and the server's relay and drop counts. Nothing may remain on the server when the process has
-// exited.
+// exited. In the lowered case the host asks for 16 and the server, with -max-room-members 6, makes a room of 6: every member
+// reads 6 from psnr_room_max_members (ROOM_JOINED's max) and a seventh is refused as full.
 //
 // Every member here sends from 127.0.0.1, so in the relay case all 16 share the server's default per-address limit
 // (-max-udp-rate, 1000 datagrams a second), as players behind one router do: the kit's own relayed traffic in a full room is
@@ -35,29 +36,39 @@ func TestCClientRoomSize(t *testing.T) {
 		t.Fatalf("build native room size test: %v\n%s", err, out)
 	}
 	for _, tc := range []struct {
-		n    int
-		mode string
+		n, ask int // ask > n: the host asks for ask and the server's -max-room-members n lowers it
+		mode   string
 	}{
-		{10, "fallback"},
-		{16, "fallback"},
-		{16, "relay"},
+		{10, 10, "fallback"},
+		{16, 16, "fallback"},
+		{16, 16, "relay"},
+		{6, 16, "fallback"},
 	} {
-		t.Run(strconv.Itoa(tc.n)+"-"+tc.mode, func(t *testing.T) {
-			runRoomSize(t, exe, tc.n, tc.mode)
+		name := strconv.Itoa(tc.n) + "-" + tc.mode
+		if tc.ask != tc.n {
+			name = strconv.Itoa(tc.ask) + "-lowered-to-" + name
+		}
+		t.Run(name, func(t *testing.T) {
+			runRoomSize(t, exe, tc.n, tc.ask, tc.mode)
 		})
 	}
 }
 
-func runRoomSize(t *testing.T, exe string, n int, mode string) {
-	// The relay is switched on before serving starts, as in TestCClientRoom.
-	s, addr := startTCPUDPWith(t, func(s *Server) { s.relay = true })
+func runRoomSize(t *testing.T, exe string, n, ask int, mode string) {
+	// The relay is switched on before serving starts, as in TestCClientRoom. The room cap is the server's -max-room-members.
+	s, addr := startTCPUDPWith(t, func(s *Server) {
+		s.relay = true
+		if ask != n {
+			s.maxRoomMembers = n
+		}
+	})
 	_, port, err := net.SplitHostPort(addr)
 	if err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, exe, port, strconv.Itoa(n), mode).CombinedOutput()
+	out, err := exec.CommandContext(ctx, exe, port, strconv.Itoa(n), mode, strconv.Itoa(ask)).CombinedOutput()
 	if err != nil || !strings.Contains(string(out), "native room size passed") {
 		t.Fatalf("native room size: %v (context %v)\n%s", err, ctx.Err(), out)
 	}
@@ -66,6 +77,7 @@ func runRoomSize(t *testing.T, exe string, n int, mode string) {
 		label, path = "relay only", "relay"
 	}
 	for _, want := range []string{
+		label + ": the host asked for " + strconv.Itoa(ask) + ", every member read the room's capacity " + strconv.Itoa(n),
 		label + ": " + strconv.Itoa(n) + " members, " + strconv.Itoa(n*(n-1)) + " links " + path + ";",
 		label + ": player " + strconv.Itoa(n+1) + " refused: the room is full; nobody saw it join",
 		label + ": every member's datagram reached each other member, and every broadcast all " + strconv.Itoa(n-1) + " others, intact",

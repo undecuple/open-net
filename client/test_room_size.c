@@ -1,8 +1,10 @@
 /* Large rooms: N room-kit handles (2 to PSNR_ROOMKIT_MAX_MEMBERS) on threads of one process against a real in-process server
  * (server/client_room_size_test.go). POSIX only.
- * Usage: test_room_size PORT N fallback|relay
+ * Usage: test_room_size PORT N fallback|relay [ASK]
  *
- * One member hosts an invite-only room of exactly N and the others join by its code. Then:
+ * One member hosts an invite-only room of exactly N and the others join by its code. With ASK, the host asks for a room of
+ * ASK (more than N) and the server, started with -max-room-members N, lowers it to N. Then:
+ *   - every member reads the room's capacity N from psnr_room_max_members (ROOM_JOINED's max), never the host's ask;
  *   - all N * (N - 1) directed links come up, DIRECT on loopback in fallback mode, RELAY in relay-only mode, and every member
  *     saw MEMBER_LINKED once for each other member;
  *   - one more player's join is refused with PSNR_ROOM_E_FULL (the server's ROOM_FULL), and nobody sees it join;
@@ -50,7 +52,7 @@ typedef struct {
     int rounds[3];                   /* rounds of each exchange this member sent */
 } player;
 
-static int g_port, g_n, g_relay, g_expect;
+static int g_port, g_n, g_ask, g_relay, g_expect;
 static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
 static int stage;
 static uint16_t ids[MAXN];
@@ -87,7 +89,7 @@ static void config(psnr_room_config* cfg, const char* name)
     snprintf(cfg->title, sizeof(cfg->title), "RSIZE-TEST");
     snprintf(cfg->name, sizeof(cfg->name), "%s", name);
     cfg->relay = g_relay;
-    cfg->max_members = g_n;
+    cfg->max_members = g_ask;
     cfg->timeout_ms = ENTER_LIMIT_MS;
     memcpy(cfg->compat_key, KEY, sizeof(cfg->compat_key));
 }
@@ -222,6 +224,10 @@ static void* run_player(void* arg)
     }
     pthread_mutex_lock(&mu);
     ids[p->idx] = psnr_room_my_id(p->room);
+    if (psnr_room_max_members(p->room) != g_n) {
+        fprintf(stderr, "member %d: room capacity %d, want %d (the host asked for %d)\n", p->idx, psnr_room_max_members(p->room), g_n, g_ask);
+        exit(1);
+    }
     p->t_in = ms_now();
     p->in_room = 1;
     if (p->idx == 0) {
@@ -326,10 +332,11 @@ int main(int argc, char** argv)
     const char* label;
     long t_start, t_code, t_last_in, t_linked, t_x1, t_leave, t_x2;
     int i, j;
-    if (argc != 4) { fprintf(stderr, "usage: test_room_size PORT N fallback|relay\n"); return 2; }
+    if (argc != 4 && argc != 5) { fprintf(stderr, "usage: test_room_size PORT N fallback|relay [ASK]\n"); return 2; }
     g_port = atoi(argv[1]);
     g_n = atoi(argv[2]);
-    CHECK(g_n >= 3 && g_n <= MAXN);
+    g_ask = argc == 5 ? atoi(argv[4]) : g_n;
+    CHECK(g_n >= 3 && g_n <= MAXN && g_ask >= g_n && g_ask <= MAXN);
     if (strcmp(argv[3], "relay") == 0) { g_relay = PSNR_ROOM_RELAY_ONLY; g_expect = PSNR_ROOM_LINK_RELAY; label = "relay only"; }
     else { CHECK(strcmp(argv[3], "fallback") == 0); g_relay = PSNR_ROOM_RELAY_FALLBACK; g_expect = PSNR_ROOM_LINK_DIRECT; label = "fallback"; }
 
@@ -344,6 +351,7 @@ int main(int argc, char** argv)
     t_last_in = 0;
     for (i = 0; i < g_n; i++) if (pl[i].t_in > t_last_in) t_last_in = pl[i].t_in;
     pthread_mutex_unlock(&mu);
+    printf("%s: the host asked for %d, every member read the room's capacity %d\n", label, g_ask, g_n);
     set_stage(S_LINK);
     wait_all("all links up", t_all_linked, 0, LINK_LIMIT_MS);
     t_linked = ms_now();
