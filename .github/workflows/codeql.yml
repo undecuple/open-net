@@ -1,12 +1,15 @@
 # CodeQL code scanning for the Go server (and the workflows themselves, language `actions`). Runs on pushes and pull requests
 # to main, pull requests to nightly and weekly. The matrix does not cover C or Rust. workflow_dispatch runs it on any
-# branch: site-regenerate.yml uses it to check its pull request, whose pushes start no pull_request workflows.
+# branch: site-regenerate.yml uses it to check its pull request, whose pushes start no pull_request workflows. It also
+# runs on the merge queue (merge_group), where its analyze checks are required.
 name: CodeQL
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main, nightly]
+  merge_group:
+    types: [checks_requested]
   workflow_dispatch:
   schedule:
     - cron: "41 3 * * 2"

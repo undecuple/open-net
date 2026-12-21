@@ -1,12 +1,15 @@
 # The desktop and status page art and screenshots, and the website's build and script tests, for the nightly branch.
 # tools/site.py builds site/ into the checkout for the tests; it is not compared with the committed site/, which
 # site-regenerate.yml brings up to date after a merge. workflow_dispatch runs the same job on any branch: site-regenerate.yml
-# uses it to check its pull request, whose pushes start no pull_request workflows.
+# uses it to check its pull request, whose pushes start no pull_request workflows. It also runs on the merge queue
+# (merge_group), where render is a required check.
 name: Nightly UI
 on:
   workflow_dispatch:
   pull_request:
     branches: [nightly]
+  merge_group:
+    types: [checks_requested]
   push:
     branches: [nightly]
     paths:
