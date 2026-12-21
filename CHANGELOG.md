@@ -349,6 +349,9 @@ All notable changes to this project are documented here. The format follows
 - App: the local server the desktop app starts no longer inherits the user's settings under the old `RE_PSN_*` names,
   as it already did not inherit `OPEN_NET_*` or `PSNR_*`. The server still reads those names until 1.0, so a
   setting the app does not pass itself (such as `RE_PSN_MAX_CONNS`) could reach it.
+- App: the desktop app's local web page answers by RFC 9110: every 405 carries `Allow` (`GET, HEAD` for the page files,
+  `POST` for `/api/open`, `/api/reopen` and the actions, `GET` for `/api/state`), and a request in the wrong media type
+  is 415 where it was 405 or 400. The app's own page and window send nothing that changes answer.
 - Tests: `scripts/check-mingw.sh` cross-compiles the C client with MinGW-w64 (every source at five optimisation levels with `-Wall -Wextra -Werror`, and the single header as strict c99) and, when Wine is available, runs eight of the test programs, three of them against a loopback server; docs/testing.md says what is and is not covered.
 - CI: development pull requests to `nightly` now run CI and CodeQL. Manual release rehearsals stay dry even
   on tag refs. Published-asset checks use the original archive names through v0.17.0.
