@@ -336,6 +336,13 @@ All notable changes to this project are documented here. The format follows
   - CI requires every `TestCClient*` test on Linux (25 more), and a tools test fails when one is left off the list.
   - The Python client's tests fail when the server does not build, instead of skipping.
   - Test children drop `RE_PSN_*` settings too: the server still reads them, so a developer's own could reach a test.
+- Docs: wording fixes from a review of the docs against the app and server.
+  - The Project Facts card says TCP and UDP 36100, for listening and for forwarding.
+  - The docs index no longer says the servers page lists addresses (it has no listings yet).
+  - "A link that adds your server" is now "A link that fills in Add server": the link only fills in the form.
+  - Join links: Play passes a title to a game only in the form `NPWR00860_00` (docs/servers.md, app/README.md).
+  - The relayed-connection example in docs/architecture.md names the NAT lab scenario that reproduces it.
+  - The bug report form offers the Godot add-on, and asks for the last step that worked.
 - Tests: `scripts/check-mingw.sh` cross-compiles the C client with MinGW-w64 (every source at five optimisation levels with `-Wall -Wextra -Werror`, and the single header as strict c99) and, when Wine is available, runs eight of the test programs, three of them against a loopback server; docs/testing.md says what is and is not covered.
 - CI: development pull requests to `nightly` now run CI and CodeQL. Manual release rehearsals stay dry even
   on tag refs. Published-asset checks use the original archive names through v0.17.0.

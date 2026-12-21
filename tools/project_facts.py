@@ -55,9 +55,9 @@ LABEL = {
         ]),
         ("Directions", [
             ("bullet", "get a release and check it with sha256sum -c SHA256SUMS"),
-            ("bullet", "host: run ./open-net (or the container); it listens on port 36100"),
+            ("bullet", "host: run ./open-net (or the container); it listens on TCP and UDP 36100"),
             ("bullet", "players: point the game's client at host:36100, or add the server in the app"),
-            ("bullet", "on different networks, forward the port, use a VPN or use a public server"),
+            ("bullet", "on different networks, forward TCP and UDP 36100, use a VPN or use a public server"),
         ]),
         ("Other information", [
             ("bullet", "version {version}; Linux amd64 and arm64, Windows amd64"),

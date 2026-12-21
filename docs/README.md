@@ -28,7 +28,7 @@ disable a feature for a title. Record the commit, adapter, title, game build and
 
 - [Desktop app](client-ui.md) covers setup, saved games, invitations and the connection doctor.
 - [Companion projects](integrations.md) covers launching through RecompLauncher, joining Archipelago, streaming local co-op and reporting achievements.
-- [Servers you can try](servers.md) lists addresses and who operates them.
+- [Servers you can try](servers.md) points to the test server and explains how to list a community server.
 - [Connecting players](connecting.md) covers LANs, NAT, forwarding, VPNs and relays.
 - [Desktop profiles](app-framework.md) covers local trophies, friends, recovery and reporting grants.
 - [Alternatives](alternatives.md) compares networking models, including [LibreRemotePlay for local co-op](alternatives.md#libreremoteplay-for-local-co-op).

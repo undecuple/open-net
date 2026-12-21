@@ -346,7 +346,8 @@ A join link is read as strictly as an add link, with all three settings required
 
 - `server` is `HOST` or `HOST:PORT`, with the same host and port rules as an add link; an IPv6 address with a port goes in
   brackets (`[2001:db8::1]:36100`), and no port means 36100.
-- `title` is 1 to 12 letters, digits, `-` or `_`, as a game's title communication ID; it is shown in upper case.
+- `title` is 1 to 12 letters, digits, `-` or `_`, as a game's title communication ID; it is shown in upper case. Play
+  passes a title to a game only in the form 4 capital letters, 5 digits, `_` and 2 digits (`NPWR00860_00`).
 - `room` is a decimal number without a sign or leading zero. The link parser accepts 1 through
   18446744073709551615. A room created by open-net fits in 1 through 9007199254740991.
   Play checks that smaller range again before passing `PSNR_ROOM` to a game.
