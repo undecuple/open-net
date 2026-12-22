@@ -82,7 +82,8 @@ struct psnr_pair {
     uint32_t peer_user;
     uint16_t peer_member;
     uint8_t peer_ip[4];
-    uint16_t peer_port;
+    uint16_t peer_port;                  /* the listed port until a hello teaches the one its datagrams come from */
+    uint16_t peer_listed_port;           /* the P2P port the server listed for the peer */
     char peer_name[PSNR_ONLINE_ID_MAX + 1];
     int got_hello, peer_acked, direct_seen;
     int sent_relay;              /* a hello went out on the relay: the peer's ACK no longer proves our direct datagrams arrive */
@@ -242,7 +243,7 @@ static void begin_peer(psnr_pair* p, uint32_t user, uint16_t member, const uint8
     p->peer_user = user;
     p->peer_member = member;
     memcpy(p->peer_ip, ip, 4);
-    p->peer_port = port;
+    p->peer_port = p->peer_listed_port = port;
     memcpy(p->peer_name, name, sizeof(p->peer_name));
     p->t_punch = now_ms();
     p->next_hello = 0;
@@ -326,20 +327,30 @@ static void ping_answered(psnr_pair* p, uint32_t id, uint64_t now)
 
 /* ---- incoming datagrams ----------------------------------------------------------------------------------------- */
 
-static void on_hello(psnr_pair* p, const uint8_t* pkt, size_t len, int via_relay, uint16_t src_port)
+/* Whether the peer's name reads as hello_name in a hello: psnr_peer_hello_parse keeps printable ASCII and turns any other
+ * byte into '?', so a UTF-8 name arrives with a '?' per byte (as in the room kit). */
+static int same_hello_name(const char* name, const char* hello_name)
+{
+    size_t i;
+    for (i = 0; i < PSNR_ONLINE_ID_MAX && name[i]; i++) {
+        unsigned char ch = (unsigned char)name[i];
+        if (hello_name[i] != ((ch >= 0x20 && ch < 0x7F) ? (char)ch : '?')) return 0;
+    }
+    return hello_name[i] == 0;
+}
+
+static void on_hello(psnr_pair* p, const uint8_t* pkt, size_t len, int via_relay)
 {
     unsigned flags;
     psnr_peer_hello hello;
     if (!psnr_peer_hello_parse(pkt, len, &hello)) return;
+    if (!via_relay && !same_hello_name(p->peer_name, hello.name)) return;   /* from the peer's port, not in its name */
     flags = hello.flags;
     if (hello.version != PAIR_VERSION || (flags & HF_REJECT) || memcmp(hello.key, p->cfg.compat_key, PSNR_PAIR_KEY_LEN) != 0) {
         incompatible(p, !(flags & HF_REJECT));
         return;
     }
-    if (!via_relay) {   /* proves only that the peer reaches us: the path moves to direct on a round trip (on_kit) */
-        p->direct_seen = 1;
-        if (!p->peer_learned) { p->peer_port = src_port; p->peer_learned = 1; }
-    }
+    if (!via_relay) p->direct_seen = 1;   /* proves only that the peer reaches us: the path moves to direct on a round trip */
     if (!p->got_hello) {
         memcpy(p->peer_name, hello.name, sizeof(p->peer_name));
         p->got_hello = 1;
@@ -351,13 +362,13 @@ static void on_hello(psnr_pair* p, const uint8_t* pkt, size_t len, int via_relay
 }
 
 /* pkt points into p->rx. */
-static void on_kit(psnr_pair* p, const uint8_t* pkt, size_t len, int via_relay, uint16_t src_port)
+static void on_kit(psnr_pair* p, const uint8_t* pkt, size_t len, int via_relay)
 {
     if (len < 1 || p->state == PSNR_PAIR_FAILED) return;
     if (!via_relay && !p->peer_learned && pkt[0] != TAG_HELLO) return;   /* only a hello may teach the peer's port */
     switch (pkt[0]) {
     case TAG_HELLO:
-        on_hello(p, pkt, len, via_relay, src_port);
+        on_hello(p, pkt, len, via_relay);
         break;
     case TAG_PING:
     case TAG_PONG:
@@ -387,6 +398,22 @@ static void on_kit(psnr_pair* p, const uint8_t* pkt, size_t len, int via_relay, 
     }
 }
 
+/* Whether a datagram from port, at the peer's IP but not from its learned port, teaches that port: only a hello naming the
+ * peer does. The port the server listed for the peer comes first: a hello from it is learned even after another port was
+ * learned from the name, and a refusal or another key from it counts. From any other port, only while no port is learned,
+ * and only a compatible hello: one that refuses, or carries another version or compat key, decides nothing from a port that
+ * is neither learned nor listed (the verdict comes from those ports or the relay). */
+static int teaches_port(const psnr_pair* p, uint16_t port, const uint8_t* pkt, size_t len)
+{
+    psnr_peer_hello hello;
+    if (len < 1 || pkt[0] != TAG_HELLO || !psnr_peer_hello_parse(pkt, len, &hello)) return 0;
+    if (!same_hello_name(p->peer_name, hello.name)) return 0;
+    if (port == p->peer_listed_port) return 1;
+    if (p->peer_learned) return 0;
+    return hello.version == PAIR_VERSION && !(hello.flags & HF_REJECT) &&
+           memcmp(hello.key, p->cfg.compat_key, PSNR_PAIR_KEY_LEN) == 0;
+}
+
 static void on_datagram(psnr_pair* p, const uint8_t ip[4], uint16_t port, size_t n)
 {
     if (!p->c) return;
@@ -400,14 +427,18 @@ static void on_datagram(psnr_pair* p, const uint8_t ip[4], uint16_t port, size_t
         if (p->cfg.relay == PSNR_PAIR_DIRECT_ONLY || !p->peer_known) return;
         if (!psnr_relay_unwrap_from(p->c, ip, port, p->rx, n, &from, &payload, &payload_len)) return;
         if (from != p->peer_user) return;
-        on_kit(p, payload, payload_len, 1, 0);
+        on_kit(p, payload, payload_len, 1);
         return;
     }
     if (p->cfg.relay == PSNR_PAIR_RELAY_ONLY || !p->peer_known) return;
     if (memcmp(ip, p->peer_ip, 4) != 0) return;
-    if (p->peer_learned && port != p->peer_port) return;
     if (psnr_is_control(p->rx, n)) return;   /* the peer's PUNCH packets */
-    on_kit(p, p->rx, n, 0, port);
+    if (!(p->peer_learned && port == p->peer_port)) {
+        if (!teaches_port(p, port, p->rx, (size_t)n)) return;   /* only a hello may teach the peer's port */
+        p->peer_port = port;
+        p->peer_learned = 1;
+    }
+    on_kit(p, p->rx, n, 0);
 }
 
 /* Reads what is waiting; waits for the first datagram up to wait_ms. Stops at a game datagram (left in p->pend_*). */

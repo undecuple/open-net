@@ -8,7 +8,10 @@
  *   measured from an early ping instead of a second later. Each link keeps its own schedule.
  * - Which member the first hello from a new source port is learned under (learn_source): only the one it names at that IP,
  *   never the only member left there; whole names only, UTF-8 names still match, and a hello sent before the sender's join
- *   arrived is learned from the next one (hello_matching). A refusal naming nobody changes nothing (unmatched_refusal). The kit is live with no server
+ *   arrived is learned from the next one (hello_matching). A refusal naming nobody changes nothing (unmatched_refusal). The
+ *   port the server listed for a member comes first (advertised_port_first); a refusal or another key decides nothing from a
+ *   port that is neither learned nor listed (verdicts_from_known_ports); a hello from a learned port must name its member
+ *   (learned_port_names). The kit is live with no server
  *   connection, no relay and members with no address, so its sends go nowhere and nothing opens a socket. */
 #include "psnr_room.c"
 
@@ -201,7 +204,8 @@ static void put_member(psnr_room_kit* r, int i, const uint8_t ip[4], const char*
     m->used = 1;
     m->id = (uint16_t)(i + 2);
     memcpy(m->ip, ip, 4);
-    m->port = (uint16_t)(7000 + i);
+    m->port = m->adv_port = (uint16_t)(7000 + i);
+    m->link = PSNR_ROOM_LINK_CONNECTING;
     snprintf(m->name, sizeof(m->name), "%s", name);
 }
 
@@ -226,6 +230,7 @@ static void hello_matching(void)
     static const uint8_t nat[4] = { 198, 51, 100, 7 }, other[4] = { 198, 51, 100, 8 };
     psnr_room_kit* r = (psnr_room_kit*)calloc(1, sizeof(*r));
     CHECK(r != NULL);
+    memset(r->cfg.compat_key, 0x5A, sizeof(r->cfg.compat_key));   /* hello_from's key: only a compatible hello teaches */
     put_member(r, 0, nat, "alpha");
     put_member(r, 1, nat, "bravo");
     r->m[1].learned = 1;                                   /* bravo is linked already: alpha is the only one left at nat */
@@ -269,14 +274,11 @@ static void hello_matching(void)
     free(r);
 }
 
-/* A refusal from a port nobody has learned, naming nobody in the roster, changes nothing: it is not taken as the only member
- * left at that IP refusing the link (on_datagram, the path a datagram from the socket takes). */
-static void unmatched_refusal(void)
+/* A live kit with no relay, the compat key 0x5A..., and no members yet; datagrams go in through on_datagram, the path a
+ * datagram from the socket takes, and its sends go nowhere. */
+static psnr_room_kit* live_kit(void)
 {
-    static const uint8_t nat[4] = { 198, 51, 100, 7 };
     psnr_room_kit* r = (psnr_room_kit*)calloc(1, sizeof(*r));
-    uint8_t key[PSNR_PEER_KEY_LEN];
-    int wrong_key;
     CHECK(r != NULL);
     r->c = (psnr_client*)(void*)r;           /* never used on this path; on_datagram only needs a connection to be there */
     r->s = BAD_SOCK;
@@ -285,8 +287,27 @@ static void unmatched_refusal(void)
     r->phase = PH_LIVE;
     r->next_probe = UINT64_MAX;
     memset(r->cfg.compat_key, 0x5A, sizeof(r->cfg.compat_key));
+    return r;
+}
+
+/* A hello from ip:port with these flags, key byte and name, through on_datagram. */
+static void hello_in(psnr_room_kit* r, const uint8_t ip[4], uint16_t port, unsigned flags, uint8_t key_byte, const char* name)
+{
+    uint8_t key[PSNR_PEER_KEY_LEN];
+    memset(key, key_byte, sizeof key);
+    psnr_peer_hello_build(r->rx, flags, key, name);
+    on_datagram(r, ip, port, PSNR_PEER_HELLO_LEN);
+}
+
+/* A refusal from a port nobody has learned, naming nobody in the roster, changes nothing: it is not taken as the only member
+ * left at that IP refusing the link. */
+static void unmatched_refusal(void)
+{
+    static const uint8_t nat[4] = { 198, 51, 100, 7 };
+    psnr_room_kit* r = live_kit();
+    uint8_t key[PSNR_PEER_KEY_LEN];
+    int wrong_key;
     put_member(r, 0, nat, "alpha");
-    r->m[0].link = PSNR_ROOM_LINK_CONNECTING;
     for (wrong_key = 0; wrong_key < 2; wrong_key++) {
         memset(key, wrong_key ? 0x33 : 0x5A, sizeof key);
         psnr_peer_hello_build(r->rx, wrong_key ? 0u : PSNR_PEER_HF_REJECT, key, "foxtrot");
@@ -294,6 +315,74 @@ static void unmatched_refusal(void)
         CHECK(r->m[0].link == PSNR_ROOM_LINK_CONNECTING && !r->m[0].learned && r->m[0].port == 7000);
         CHECK(r->ev_count == 0);
     }
+    free(r);
+}
+
+/* The port the server listed for a member (its advertised P2P port) comes first: a hello from exactly that IP and port that
+ * names the member is learned, and replaces a port learned earlier from the name alone; once it is learned, no other port
+ * takes its place. */
+static void advertised_port_first(void)
+{
+    static const uint8_t nat[4] = { 198, 51, 100, 7 };
+    psnr_room_kit* r = live_kit();
+    put_member(r, 0, nat, "alpha");                          /* advertised 7000 */
+    put_member(r, 1, nat, "bravo");                          /* advertised 7001 */
+    hello_in(r, nat, 40030, 0, 0x5A, "alpha");               /* from another port first: learned by its name */
+    CHECK(r->m[0].learned && r->m[0].port == 40030);
+    hello_in(r, nat, 7000, 0, 0x5A, "alpha");                /* then from the listed port: that one wins */
+    CHECK(r->m[0].learned && r->m[0].port == 7000);
+    hello_in(r, nat, 40031, 0, 0x5A, "alpha");               /* no other port replaces it */
+    hello_in(r, nat, 40030, 0, 0x5A, "alpha");
+    CHECK(r->m[0].port == 7000);
+    hello_in(r, nat, 7001, 0, 0x5A, "alpha");                /* bravo's listed port, alpha's name: not bravo's, not alpha's */
+    CHECK(!r->m[1].learned && r->m[1].port == 7001 && r->m[0].port == 7000);
+    hello_in(r, nat, 7001, 0, 0x5A, "bravo");                /* bravo's own: learned at once */
+    CHECK(r->m[1].learned && r->m[1].port == 7001);
+    CHECK(r->m[0].link == PSNR_ROOM_LINK_CONNECTING && r->m[1].link == PSNR_ROOM_LINK_CONNECTING);
+    free(r);
+}
+
+/* A refusal, another version or another compat key in a hello from a port that is neither learned nor listed for the member
+ * teaches nothing and decides nothing. From the listed port, or a port learned from a compatible hello, it still marks the
+ * member INCOMPATIBLE. */
+static void verdicts_from_known_ports(void)
+{
+    static const uint8_t nat[4] = { 198, 51, 100, 7 };
+    psnr_room_kit* r = live_kit();
+    psnr_room_event ev;
+    put_member(r, 0, nat, "alpha");
+    hello_in(r, nat, 40040, PSNR_PEER_HF_REJECT, 0x5A, "alpha");   /* alpha's name, a refusal, an unknown port */
+    hello_in(r, nat, 40041, 0, 0x33, "alpha");                     /* alpha's name, another key, an unknown port */
+    CHECK(r->m[0].link == PSNR_ROOM_LINK_CONNECTING && !r->m[0].learned && r->m[0].port == 7000 && r->ev_count == 0);
+    hello_in(r, nat, 40042, 0, 0x5A, "alpha");                     /* then a compatible one from that IP is learned */
+    CHECK(r->m[0].learned && r->m[0].port == 40042);
+    hello_in(r, nat, 40042, PSNR_PEER_HF_REJECT, 0x5A, "alpha");   /* a refusal from the learned port counts */
+    CHECK(r->m[0].link == PSNR_ROOM_LINK_INCOMPATIBLE && r->ev_count == 1);
+    CHECK(psnr_room_next_event(r, &ev) && ev.type == PSNR_ROOM_EV_MEMBER_INCOMPATIBLE && ev.reason == PSNR_ROOM_WHY_REFUSED);
+
+    put_member(r, 1, nat, "bravo");                                /* another key from bravo's listed port counts */
+    hello_in(r, nat, 7001, 0, 0x33, "bravo");
+    CHECK(r->m[1].link == PSNR_ROOM_LINK_INCOMPATIBLE);
+    CHECK(psnr_room_next_event(r, &ev) && ev.type == PSNR_ROOM_EV_MEMBER_INCOMPATIBLE && ev.reason == PSNR_ROOM_WHY_KEY);
+    free(r);
+}
+
+/* A direct hello from a member's learned port must name that member; one naming anyone else is ignored, flags and all. */
+static void learned_port_names(void)
+{
+    static const uint8_t nat[4] = { 198, 51, 100, 7 };
+    psnr_room_kit* r = live_kit();
+    put_member(r, 0, nat, "alpha");
+    put_member(r, 1, nat, "bravo");
+    r->m[0].port = 40050;
+    r->m[0].learned = 1;
+    hello_in(r, nat, 40050, 0, 0x5A, "bravo");                     /* alpha's port, bravo's name */
+    hello_in(r, nat, 40050, PSNR_PEER_HF_REJECT, 0x5A, "bravo");
+    hello_in(r, nat, 40050, 0, 0x33, "foxtrot");
+    CHECK(!r->m[0].got_hello && r->m[0].link == PSNR_ROOM_LINK_CONNECTING && r->ev_count == 0);
+    CHECK(!r->m[1].got_hello && !r->m[1].learned);
+    hello_in(r, nat, 40050, 0, 0x5A, "alpha");                     /* its own name: taken */
+    CHECK(r->m[0].got_hello);
     free(r);
 }
 
@@ -310,6 +399,9 @@ int main(void)
     pong_matching();
     hello_matching();
     unmatched_refusal();
+    advertised_port_first();
+    verdicts_from_known_ports();
+    learned_port_names();
     printf("native room core passed\n");
     return 0;
 }

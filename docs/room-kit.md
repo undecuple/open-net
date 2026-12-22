@@ -234,12 +234,20 @@ reached. `psnr_room_recv(r, &from, buf, cap, timeout_ms)` returns the length, 0 
   packs several resent inputs or replies into one datagram should cap how many it packs, so the worst case stays under about
   1200 bytes, and send the rest in a following datagram.
 - **Who is believed.** A datagram is accepted only from a linked member's learned address, or relayed from the server and
-  unwrapped with `psnr_relay_unwrap_from` (which checks the server's address). Members behind one router share an IP, so the
-  first hello from an unknown address is matched to a member by its IP and name; later datagrams by IP and port. Only the
-  name decides, so a member's datagrams are not taken for another's by mistake: a hello that names no member this side has
-  listed yet (its join is still on the way) teaches nothing, and the sender's next hello is matched once the roster has it. Names are compared as a hello carries them (bytes outside printable
-  ASCII read as `?`), so UTF-8 names match; two members at one IP whose names read the same that way are not told apart, and
-  their links relay (or, in direct-only mode, do not come up).
+  unwrapped with `psnr_relay_unwrap_from` (which checks the server's address). Only a hello teaches a member's address, and
+  only one that names the member. Names are compared as a hello carries them (bytes outside printable ASCII read as `?`), so
+  UTF-8 names match.
+  - A hello from the IP and port the server listed for a member comes first: it is learned even if another port was
+    learned for that member before, and then no other port replaces it.
+  - Otherwise members behind one router share an IP, so the first compatible hello from an unknown port is matched to the
+    member it names at that IP, and a member's datagrams are not taken for another's by mistake. A hello that names no
+    member this side has listed yet (its join is still on the way) teaches nothing, and the sender's next hello is matched
+    once the roster has it. Two members at one IP whose names read the same are not told apart, and their links relay
+    (or, in direct-only mode, do not come up).
+  - A hello from a member's learned port that names anyone else is ignored.
+  - A refusal, another kit version or another compat key counts only from a member's learned or listed port, or through
+    the relay; from any other port it decides nothing. In direct-only mode, a member with another build whose datagrams
+    arrive only from a port the server did not list therefore stays CONNECTING instead of INCOMPATIBLE.
 - **Bounded.** The room holds one received game datagram at a time and reads no more from the socket until `psnr_room_recv` takes
   it, so a game that stops calling it loses datagrams in the kernel's buffer, not in memory.
 

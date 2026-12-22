@@ -142,7 +142,9 @@ fine for a game with no variants.
 
 The keys are compared in the kit's hello on the pair channel, before READY. A mismatch fails both sides with
 `PSNR_PAIR_E_INCOMPATIBLE`, "the other player runs a different build or settings": the side that sees it first tells the
-other. This check is the kit's own and is separate from the server's room compat key (`psnr_set_compat_key`), which the kit
+other. A refusal or another key counts from the other player's learned port, the port the server gave, or the relay; from any
+other port it is ignored, so in direct-only mode a player with another build whose datagrams arrive only from a port the
+server did not give ends with `E_PUNCH` instead. This check is the kit's own and is separate from the server's room compat key (`psnr_set_compat_key`), which the kit
 does not set; a game that wants rooms filtered on the server can set it too.
 
 ## Environment variables
@@ -167,8 +169,11 @@ For a deterministic game that wants input exchange, a resend and a desync report
 Every datagram on the pair channel starts with one tag byte: `0xC1` hello, `0xC2` ping, `0xC3` pong, `0xC4` game datagram.
 A game datagram costs 1 byte directly and 18 relayed (the tag and the relay's 17-byte header); the largest is
 `PSNR_PAIR_MAX_PAYLOAD`, 65489 bytes, though anything over about 1200 bytes is fragmented by IP. The kit accepts a datagram only
-from the other player's endpoint (the first hello must come from the IP address the server gave; its port is then learned and
-fixed) or from the server, unwrapped with `psnr_relay_unwrap_from` and from the other player's user id. `psnr_pair_rtt_ms` is the round trip of
+from the other player's endpoint or from the server. Only a hello naming the other player teaches its endpoint, from the IP
+address the server gave: one from the port the server gave comes first and is then fixed; otherwise the first compatible
+hello from another port is learned, until one from the server's port arrives. A hello from the learned port that names
+anyone else is ignored. Relayed datagrams are unwrapped with `psnr_relay_unwrap_from` and must come from the other player's
+user id. `psnr_pair_rtt_ms` is the round trip of
 the kit's own ping, measured on the pair channel: the path between the two players, not to the server. The kit pings at READY
 and, until one is answered (the room kit does the same on each link), again 100, 300 and 700 ms after READY, then once a second; a pong to any of its last four pings
 counts. A lost first ping or answer therefore delays the first measurement by a tenth of a second or so, not a second. The

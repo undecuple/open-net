@@ -5,11 +5,15 @@
  *   wrap made healthy direct-only pairs fail at once and hosts fail before their room code.
  * - The ping schedule after READY, on a simulated clock: a ping at READY, early pings 100, 300 and 700 ms after it until a
  *   round trip is measured, then one a second; a lost first ping or answer is measured from an early ping instead of a second
- *   later. The handle is READY on direct with no peer address, so the kit's sends go nowhere and nothing opens a socket. */
+ *   later. The handle is READY on direct with no peer address, so the kit's sends go nowhere and nothing opens a socket.
+ * - Which hellos the peer's address is learned from, through on_datagram (hello_trust): only one naming the peer; the port the
+ *   server listed for the peer comes first and replaces one learned from the name; a refusal or another key from a port that
+ *   is neither learned nor listed fails nothing; a hello from the learned port must name the peer. */
 #include "psnr_pair.c"
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #define CHECK(cond) do { if (!(cond)) { fprintf(stderr, "%s:%d: check failed: %s\n", __FILE__, __LINE__, #cond); exit(1); } } while (0)
 
@@ -153,6 +157,75 @@ static void pong_matching(void)
     free(p);
 }
 
+/* A pair in the peer phase with no relay, the compat key 0x5A..., and the peer "peer" listed at 198.51.100.7:7000. */
+static psnr_pair* peer_pair(void)
+{
+    static const uint8_t nat[4] = { 198, 51, 100, 7 };
+    psnr_pair* p = (psnr_pair*)calloc(1, sizeof(*p));
+    CHECK(p != NULL);
+    p->c = (psnr_client*)(void*)p;           /* never used on this path; on_datagram only needs a connection to be there */
+    p->s = BAD_SOCK;
+    p->rtt = -1;
+    p->cfg.relay = PSNR_PAIR_DIRECT_ONLY;
+    p->state = PSNR_PAIR_PUNCHING;
+    p->phase = PH_PEER;
+    p->next_probe = UINT64_MAX;
+    memset(p->cfg.compat_key, 0x5A, sizeof(p->cfg.compat_key));
+    begin_peer(p, 9, 2, nat, 7000, "peer");
+    return p;
+}
+
+/* A hello from ip:port with these flags, key byte and name, through on_datagram. */
+static void hello_in(psnr_pair* p, const uint8_t ip[4], uint16_t port, unsigned flags, uint8_t key_byte, const char* name)
+{
+    uint8_t key[PSNR_PEER_KEY_LEN];
+    memset(key, key_byte, sizeof key);
+    psnr_peer_hello_build(p->rx, flags, key, name);
+    on_datagram(p, ip, port, PSNR_PEER_HELLO_LEN);
+}
+
+static void hello_trust(void)
+{
+    static const uint8_t nat[4] = { 198, 51, 100, 7 }, other[4] = { 198, 51, 100, 8 };
+    psnr_pair* p = peer_pair();
+    hello_in(p, nat, 40060, 0, 0x5A, "foxtrot");               /* the peer's IP, another name: teaches nothing */
+    hello_in(p, other, 40060, 0, 0x5A, "peer");                /* the peer's name, another IP */
+    hello_in(p, nat, 40060, 0, 0x5A, "pee");                   /* whole names only, not a prefix either way */
+    hello_in(p, nat, 40060, 0, 0x5A, "peers");
+    CHECK(!p->peer_learned && !p->got_hello && p->peer_port == 7000 && strcmp(p->peer_name, "peer") == 0);
+    hello_in(p, nat, 40061, 0, 0x5A, "peer");                  /* learned by its name */
+    CHECK(p->peer_learned && p->peer_port == 40061 && p->got_hello);
+    hello_in(p, nat, 7000, 0, 0x5A, "peer");                   /* the listed port comes first */
+    CHECK(p->peer_learned && p->peer_port == 7000);
+    hello_in(p, nat, 40061, 0, 0x5A, "peer");                  /* and no other port replaces it */
+    CHECK(p->peer_port == 7000 && p->state == PSNR_PAIR_PUNCHING);
+    free(p);
+
+    p = peer_pair();                                           /* verdicts: not from an unknown port */
+    hello_in(p, nat, 40070, HF_REJECT, 0x5A, "peer");
+    hello_in(p, nat, 40071, 0, 0x33, "peer");
+    CHECK(p->state == PSNR_PAIR_PUNCHING && !p->peer_learned && !p->got_hello);
+    hello_in(p, nat, 7000, HF_REJECT, 0x5A, "peer");           /* from the listed port it counts */
+    CHECK(p->state == PSNR_PAIR_FAILED && p->error == PSNR_PAIR_E_INCOMPATIBLE);
+    free(p);
+    p = peer_pair();
+    hello_in(p, nat, 40072, 0, 0x5A, "peer");                  /* and from a port learned from a compatible hello */
+    CHECK(p->peer_learned && p->peer_port == 40072);
+    hello_in(p, nat, 40072, 0, 0x33, "peer");
+    CHECK(p->state == PSNR_PAIR_FAILED && p->error == PSNR_PAIR_E_INCOMPATIBLE);
+    free(p);
+
+    p = peer_pair();                                           /* the learned port must name the peer */
+    p->peer_port = 40080;
+    p->peer_learned = 1;
+    hello_in(p, nat, 40080, HF_REJECT, 0x5A, "foxtrot");
+    hello_in(p, nat, 40080, 0, 0x5A, "foxtrot");
+    CHECK(p->state == PSNR_PAIR_PUNCHING && !p->got_hello && strcmp(p->peer_name, "peer") == 0);
+    hello_in(p, nat, 40080, 0, 0x5A, "peer");
+    CHECK(p->got_hello);
+    free(p);
+}
+
 int main(void)
 {
     CHECK(since(1000, 400) == 600);
@@ -164,6 +237,7 @@ int main(void)
     CHECK(since(UINT64_MAX, 0) == UINT64_MAX);
     ping_schedule();
     pong_matching();
+    hello_trust();
     printf("native pair core passed\n");
     return 0;
 }

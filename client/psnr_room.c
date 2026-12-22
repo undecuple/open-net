@@ -67,6 +67,7 @@ typedef struct {
     char name[PSNR_ONLINE_ID_MAX + 1];
     uint8_t ip[4];
     uint16_t port;                       /* the advertised P2P port, replaced by the learned source port */
+    uint16_t adv_port;                   /* the P2P port the server listed for the member */
     int learned;
     int got_hello, peer_acked, direct_seen, ready;
     int sent_relay;                      /* a hello went out on the relay: the member's ACK no longer proves direct works */
@@ -245,7 +246,7 @@ static void add_member(psnr_room_kit* r, const psnr_member* mb)
     memcpy(m->name, mb->online_id, sizeof(m->name));
     m->name[sizeof(m->name) - 1] = 0;
     memcpy(m->ip, mb->ip, 4);
-    m->port = mb->p2p_port;
+    m->port = m->adv_port = mb->p2p_port;
     m->rtt = -1;
     m->t_punch = now_ms();
     push_event(r, PSNR_ROOM_EV_MEMBER_JOINED, m->id, m->name, 0, 0);
@@ -395,11 +396,24 @@ static void set_path(psnr_room_kit* r, member* m, int path)
 
 /* ---- incoming datagrams ----------------------------------------------------------------------------------------- */
 
+/* Whether a roster name reads as hello_name in a hello: psnr_peer_hello_parse keeps printable ASCII and turns any other byte
+ * into '?', so a UTF-8 name arrives with a '?' per byte. */
+static int same_hello_name(const char* roster, const char* hello_name)
+{
+    size_t i;
+    for (i = 0; i < PSNR_ONLINE_ID_MAX && roster[i]; i++) {
+        unsigned char ch = (unsigned char)roster[i];
+        if (hello_name[i] != ((ch >= 0x20 && ch < 0x7F) ? (char)ch : '?')) return 0;
+    }
+    return hello_name[i] == 0;
+}
+
 static void on_hello(psnr_room_kit* r, member* m, const uint8_t* pkt, size_t len, int via_relay)
 {
     psnr_peer_hello hello;
     unsigned flags;
     if (!psnr_peer_hello_parse(pkt, len, &hello)) return;
+    if (!via_relay && !same_hello_name(m->name, hello.name)) return;   /* from this member's port, but not in its name */
     flags = hello.flags;
     if (flags & PSNR_PEER_HF_REJECT) { incompatible(r, m, PSNR_ROOM_WHY_REFUSED, 0); return; }
     if (hello.version != PSNR_PEER_VERSION || memcmp(hello.key, r->cfg.compat_key, PSNR_ROOMKIT_KEY_LEN) != 0) {
@@ -451,29 +465,44 @@ static void on_kit(psnr_room_kit* r, member* m, const uint8_t* pkt, size_t len, 
     }
 }
 
-/* Whether a roster name reads as hello_name in a hello: psnr_peer_hello_parse keeps printable ASCII and turns any other byte
- * into '?', so a UTF-8 name arrives with a '?' per byte. */
-static int same_hello_name(const char* roster, const char* hello_name)
+/* A hello from the port the server listed for a member (its advertised P2P port) at that member's IP, naming it: that
+ * member, or NULL. The listed port comes first: it is learned even after another port was learned from the name alone, and
+ * then no other port replaces it. A refusal or another key from it counts, as from any learned port. Two entries that both
+ * match (one player reconnecting) are ambiguous: NULL, until one leaves. */
+static member* listed_source(psnr_room_kit* r, const uint8_t ip[4], uint16_t port, const uint8_t* pkt, size_t len)
 {
-    size_t i;
-    for (i = 0; i < PSNR_ONLINE_ID_MAX && roster[i]; i++) {
-        unsigned char ch = (unsigned char)roster[i];
-        if (hello_name[i] != ((ch >= 0x20 && ch < 0x7F) ? (char)ch : '?')) return 0;
+    psnr_peer_hello hello;
+    member* found = NULL;
+    int i, count = 0;
+    if (len < 1 || pkt[0] != PSNR_PEER_TAG_HELLO || !psnr_peer_hello_parse(pkt, len, &hello)) return NULL;
+    for (i = 0; i < PSNR_ROOMKIT_MAX_MEMBERS; i++) {
+        member* m = &r->m[i];
+        if (!m->used || (m->learned && m->port == port) || m->adv_port != port || memcmp(m->ip, ip, 4) != 0 ||
+            !same_hello_name(m->name, hello.name)) continue;
+        found = m;
+        count++;
     }
-    return hello_name[i] == 0;
+    if (count != 1) return NULL;
+    found->port = port;
+    found->learned = 1;
+    return found;
 }
 
 /* The first hello from an address no member has learned: the member it names at that IP, or NULL. Only the name decides,
  * never "the one member left at that IP": a hello from a member not yet in this side's roster (its JOINED still on the way)
  * would otherwise teach its port to someone else, and its datagrams would be delivered as theirs for the session. A hello
  * that names nobody, or two members whose names read the same in a hello, teaches nothing; the sender's hellos repeat, and
- * a link that never learns relays as usual. */
+ * a link that never learns relays as usual. Only a compatible hello teaches: one that refuses, or carries another version
+ * or compat key, from a port that is neither learned nor listed decides nothing (the verdict comes from a learned or listed
+ * port, or the relay). */
 static member* learn_source(psnr_room_kit* r, const uint8_t ip[4], uint16_t port, const uint8_t* pkt, size_t len)
 {
     psnr_peer_hello hello;
     member* by_name = NULL;
     int i, count = 0;
     if (len < 1 || pkt[0] != PSNR_PEER_TAG_HELLO || !psnr_peer_hello_parse(pkt, len, &hello)) return NULL;
+    if ((hello.flags & PSNR_PEER_HF_REJECT) || hello.version != PSNR_PEER_VERSION ||
+        memcmp(hello.key, r->cfg.compat_key, PSNR_ROOMKIT_KEY_LEN) != 0) return NULL;
     for (i = 0; i < PSNR_ROOMKIT_MAX_MEMBERS; i++) {
         member* m = &r->m[i];
         if (!m->used || m->learned || memcmp(m->ip, ip, 4) != 0 || !same_hello_name(m->name, hello.name)) continue;
@@ -511,7 +540,8 @@ static void on_datagram(psnr_room_kit* r, const uint8_t ip[4], uint16_t port, si
         if (m->used && m->learned && m->port == port && memcmp(m->ip, ip, 4) == 0) { on_kit(r, m, r->rx, n, 0); return; }
     }
     {
-        member* m = learn_source(r, ip, port, r->rx, n);   /* only a hello may teach a member's port */
+        member* m = listed_source(r, ip, port, r->rx, n);   /* only a hello may teach a member's port: the listed one first */
+        if (!m) m = learn_source(r, ip, port, r->rx, n);
         if (m) on_kit(r, m, r->rx, n, 0);
     }
 }
