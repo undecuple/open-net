@@ -398,7 +398,7 @@ func TestPassCommand(t *testing.T) {
 		want string
 	}{
 		"no key":           {[]string{}, "usage"},
-		"missing file":     {[]string{"-key", filepath.Join(filepath.Dir(key), "nope")}, "no such file"},
+		"missing file":     {[]string{"-key", filepath.Join(filepath.Dir(key), "nope")}, "does not exist"},
 		"minutes zero":     {[]string{"-key", key, "-minutes", "0"}, "-minutes must be from 1 to 60"},
 		"minutes too big":  {[]string{"-key", key, "-minutes", "61"}, "-minutes must be from 1 to 60"},
 		"friend zero lead": {[]string{"-key", key, "-friend", "007"}, "friend number"},
