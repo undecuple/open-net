@@ -8,7 +8,7 @@
 Players can keep the same group and server when they switch games. Developers can reuse matchmaking,
 rooms and leaderboards across ports through a game or runtime adapter.
 
-[CI results](https://github.com/undecuple/open-net/actions/workflows/ci.yml) · <!-- version -->[Pre-release v0.18.0](https://github.com/undecuple/open-net/releases/tag/v0.18.0)<!-- /version --> · [AGPL-3.0-or-later · MIT client](#licence) · [Discord](https://discord.gg/W8fMT78Q7k) · [DeepWiki](https://deepwiki.com/undecuple/open-net)
+[CI results](https://github.com/undecuple/open-net/actions/workflows/ci.yml) · <!-- version -->[Pre-release v0.18.1](https://github.com/undecuple/open-net/releases/tag/v0.18.1)<!-- /version --> · [AGPL-3.0-or-later · MIT client](#licence) · [Discord](https://discord.gg/W8fMT78Q7k) · [DeepWiki](https://deepwiki.com/undecuple/open-net)
 
 **[Download](https://github.com/undecuple/open-net/releases)** · [Quick start](#quick-start-host-a-server) · [Features](docs/features.md) · [Install](#install) · [Configuration](#configuration) · [Documentation](#more) · [Website](https://undecuple.github.io/open-net/) · [Report an issue](https://github.com/undecuple/open-net/issues/new/choose)
 

@@ -22,7 +22,7 @@ import (
 	"github.com/sp00nznet/psnr/server/store"
 )
 
-var version = "0.18.0"
+var version = "0.18.1"
 
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == "dev" { // open-net dev: a throwaway server for game developers (dev.go)
