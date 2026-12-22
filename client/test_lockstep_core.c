@@ -3,6 +3,7 @@
  * psnr.c, psnr_peer.c and psnr_pair.c for the symbols the I/O layer names (nothing here opens a socket). Run by server/client_lockstep_test.go. */
 #include "psnr_lockstep.c"
 
+#include <limits.h>
 #include <stdio.h>
 
 #define CHECK(cond) do { if (!(cond)) { fprintf(stderr, "%s:%d: check failed: %s\n", __FILE__, __LINE__, #cond); exit(1); } } while (0)
@@ -91,6 +92,11 @@ static void tables(void)
         for (i = 0; i < 10; i++) rev[i] = jittery[9 - i];
         CHECK(psnr_lockstep_delay_for_samples(rev, 10, 60) == 7);       /* the order does not matter */
         CHECK(psnr_lockstep_delay_for_samples(one_late, 10, 60) == 2);
+        {
+            int huge[2] = { 0, INT_MAX };   /* the margin, twice the jitter, does not overflow */
+            CHECK(psnr_lockstep_delay_for_samples(huge, 2, 60) == PSNR_LS_MAX_DELAY);
+            CHECK(psnr_lockstep_delay_for_samples(huge, 2, INT_MAX) == PSNR_LS_MAX_DELAY);
+        }
     }
     {
         psnr_lockstep_config c;
@@ -311,7 +317,7 @@ int main(void)
     exchange(0, 2, 2);
     exchange(30, 2, 2);
     exchange(30, 1, 4);   /* the delay is per side */
-    exchange(30, 2, 7);   /* automatic delays measured apart: 40 ms on one side, 200 ms on the other (2 and 7 frames) */
+    exchange(30, 2, 7);   /* the automatic delays for 40 ms on one side and 200 ms on the other (2 and 7 frames) */
     acks_and_resend();
     parsing();
     hashes();

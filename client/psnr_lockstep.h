@@ -156,7 +156,7 @@ typedef struct psnr_lockstep_status_t {
     int      peer_gone;        /**< nonzero once the peer left or timed out, or the pair failed */
     uint32_t hashes_compared;  /**< state hashes compared so far (all equal unless desync_frame is set) */
     int      delay_samples;    /**< automatic delay: the round trips measured at start (psnr_lockstep_delay_samples); 0 if delay was given or none came */
-    int      delay_rtt_ms;     /**< automatic delay: their 90th percentile, the round trip the delay covers; -1 if none */
+    int      delay_rtt_ms;     /**< automatic delay: their 90th percentile (the round trip delay mode covers; rollback uses the median); -1 if none */
     int      delay_jitter_ms;  /**< automatic delay: that percentile minus the fastest sample; -1 if none */
 } psnr_lockstep_status_t;
 
@@ -209,9 +209,10 @@ int psnr_lockstep_delay_for_rtt(int rtt_ms);
 /**
  * @brief Starts a lockstep on a READY pair and reports why it could not. psnr_lockstep_start is the same without the reason.
  *
- * With delay 0 it first measures the round trip: it asks the pair for a burst of 10 pings 70 ms apart
- * (psnr_pair_measure_rtt) and waits, up to 1.5 seconds, for 8 answers (reading the peer's early datagrams meanwhile), then
- * takes psnr_lockstep_delay_for_samples of what came; in rollback mode the wait also ends when the peer's first inputs arrive,
+ * With delay 0 it first measures the round trip: it asks the pair for a burst of 16 pings 50 ms apart
+ * (psnr_pair_measure_rtt) and waits, up to 1.5 seconds, for 14 answers (reading the peer's early datagrams meanwhile), then
+ * takes psnr_lockstep_delay_for_samples of the last 10 (the first answers are late if the peer opened later; with no answer
+ * at all, the pair's last round trip); in rollback mode the wait also ends when the peer's first inputs arrive,
  * since the peer is playing by then. psnr_lockstep_status and psnr_lockstep_delay_samples report the measurement, for a log
  * line at start. Give a delay to start without waiting. The first INPUT (the neutral inputs of frames below the delay) is sent here.
  * Rollback mode needs save_state, load_state and advance_frame in cb, else PSNR_LS_E_ARG.

@@ -378,7 +378,8 @@ and of the lockstep:
 |---|---|---|
 | `input_size` | none: required | Bytes of one player's input for one frame, 1 to `MAX_INPUT` (64) |
 | `mode` | `MODE_DELAY` | `MODE_DELAY` or `MODE_ROLLBACK` |
-| `delay` | 0 | Input delay in frames, up to `MAX_DELAY`; 0 picks it from the round trip |
+| `delay` | 0 | Input delay in frames, up to `MAX_DELAY`; 0 measures the round trip at start and picks it ([lockstep-kit.md](lockstep-kit.md#delay)) |
+| `frame_rate` | 0 | Frames per second the game runs at, for the automatic delay, 0 to 1000; 0 means 60 |
 | `window` | 8 | Rollback: frames the game may run past the last confirmed one, up to `MAX_WINDOW` (16) |
 | `hash_every` | 30 | Frames between two desync checks |
 | `wait_timeout_ms` | 10000 | How long a stalled frame waits before `peer_timeout` |
@@ -395,7 +396,8 @@ is full), `rolled_back(frame, frames)` (frames replayed from `frame`), `desync(f
 `rollback_stats(stats)`. `get_rollback_stats()` returns the same dictionary: `confirmed_frame`, `frames_ahead`, `window`,
 `frame_advantage`, `idle_hint`, `rollbacks`, `frames_resimulated`, `max_rollback`, `predicted_frames`, `stalls` and
 `snapshots`. `get_status()` has the delay-mode status (`frame`, `delay`, `rtt_ms`, `path`, `waiting_ms`, `desync_frame`,
-`peer_gone`, `hashes_compared`). `close()` says goodbye, frees the snapshots and closes the pair.
+`peer_gone`, `hashes_compared`, and for an automatic delay `delay_samples`, `delay_rtt_ms` and `delay_jitter_ms`: log them
+once at start). `close()` says goodbye, frees the snapshots and closes the pair.
 
 `client/godot/tests/test_lockstep_rollback.gd` is a complete two-process example: a small integer game in rollback mode.
 

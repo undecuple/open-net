@@ -337,6 +337,35 @@ static void time_sync(void)
     printf("time sync: host stall ticks %d without the idle hint, %d with it\n", stalls_without, stalls_with);
 }
 
+/* The automatic delay's choice from what the burst measured (ls->rb says which mode). The burst is 16 pings and the delay
+ * comes from the last 10 answers, so a peer that opened late (its first answers held back, so late) does not set it; with no
+ * answer at all, the pair's round trip from before the burst is used. */
+static void auto_choice(psnr_lockstep* ls)
+{
+    int late[16] = { 120, 50, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30 };
+    int ninety[12] = { 0, 0, 30, 30, 30, 30, 30, 30, 30, 35, 35, 130 };   /* the last 10: one outlier among ten */
+    int steady[10] = { 85, 85, 85, 85, 85, 85, 85, 85, 85, 85 };
+    int few[3] = { 60, 70, 80 };
+    CHECK(AUTO_PINGS <= PSNR_PAIR_RTT_SAMPLES && AUTO_WAIT_ANSWERS <= AUTO_PINGS && AUTO_KEEP >= 10 && AUTO_KEEP <= AUTO_WAIT_ANSWERS);
+    CHECK((AUTO_PINGS - 1) * AUTO_SPACING_MS <= 1000);   /* the burst is sent within a second of open */
+    if (ls->rb) {
+        CHECK(auto_delay(ls, late, 16, -1) == 0 && ls->auto_n == AUTO_KEEP && ls->auto_rtt[0] == 30);
+        CHECK(auto_delay(ls, NULL, 0, 150) == 3 && ls->auto_n == 1 && ls->auto_rtt[0] == 150);   /* the pair's round trip */
+        CHECK(auto_delay(ls, NULL, 0, -1) == 1 && ls->auto_n == 0);
+    } else {
+        CHECK(auto_delay(ls, late, 16, -1) == psnr_lockstep_delay_for_samples(late + 6, 10, 60));
+        CHECK(auto_delay(ls, late, 16, -1) == 2 && ls->auto_n == AUTO_KEEP);
+        CHECK(auto_delay(ls, ninety, 12, -1) == 2);   /* the same as with 35 for the 130 */
+        CHECK(auto_delay(ls, NULL, 0, 85) == 4 && ls->auto_n == 1);
+        CHECK(auto_delay(ls, NULL, 0, -1) == 3 && ls->auto_n == 0);
+        CHECK(auto_delay(ls, few, 3, 500) == psnr_lockstep_delay_for_samples(few, 3, 60) && ls->auto_n == 3);
+        ls->cfg.frame_rate = 30;   /* the game's frame rate reaches the choice */
+        CHECK(auto_delay(ls, steady, 10, -1) == 2);
+        ls->cfg.frame_rate = 0;
+        CHECK(auto_delay(ls, steady, 10, -1) == 4);
+    }
+}
+
 /* A late start. The host's pair measures the round trip at once; the guest's first two pings are lost, so its round trip is
  * known only 1.5 s (90 ticks) later. The guest is inside psnr_lockstep_open with delay 0 meanwhile, reading the host's
  * datagrams. If it waited for the round trip, the host would play its window and stall about 85 ticks; it starts when the
@@ -358,14 +387,14 @@ static void late_start(void)
         deliver(now);
         tick(&A, 1, now, frames);
         if (opened_at < 0) {   /* the guest's open loop: wait, read and acknowledge, as pump does */
-            int samples = now >= rtt_at ? AUTO_MIN_SAMPLES : 0;   /* the burst's answers, all at once here */
+            int samples = now >= rtt_at ? AUTO_WAIT_ANSWERS : 0;   /* the burst's answers, all at once here */
             if (core_rtt_wait(B.ls, samples)) {
                 if (B.ls->need_send) send_from(&B, 0, now);
                 continue;
             }
             {
-                int rtt[AUTO_MIN_SAMPLES] = { 110, 110, 110, 110, 110, 110, 110, 110 };
-                core_begin(B.ls, rollback_delay_for_samples(rtt, samples));
+                int rtt[1] = { 110 };
+                core_begin(B.ls, auto_delay(B.ls, rtt, samples ? 1 : 0, -1));
             }
             opened_at = now;
         }
@@ -387,7 +416,10 @@ static void late_start(void)
         CHECK(rollback_delay_for_samples(jittery, 10) == 1 && psnr_lockstep_delay_for_samples(jittery, 10, 60) == 7);
     }
     B.ls->rb = 0;   /* delay mode: the same arrived inputs do not end the wait */
-    CHECK(core_rtt_wait(B.ls, 0) == 1 && core_rtt_wait(B.ls, AUTO_MIN_SAMPLES - 1) == 1 && core_rtt_wait(B.ls, AUTO_MIN_SAMPLES) == 0);
+    CHECK(core_rtt_wait(B.ls, 0) == 1 && core_rtt_wait(B.ls, AUTO_WAIT_ANSWERS - 1) == 1 && core_rtt_wait(B.ls, AUTO_WAIT_ANSWERS) == 0);
+    auto_choice(B.ls);
+    B.ls->rb = 0;
+    auto_choice(B.ls);
     B.ls->rb = 1;
     printf("late start: the guest starts at tick %d (round trips known at %d), stall ticks %d/%d\n", opened_at, rtt_at,
            A.stall_ticks, B.stall_ticks);
