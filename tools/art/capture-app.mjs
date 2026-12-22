@@ -8,7 +8,7 @@
 // account ID in the app's answers with fixed example values (see there).
 import {mkdir, readFile, writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
-import {connect} from '../site_browser_cdp.mjs';
+import {connect, replyTo} from '../site_browser_cdp.mjs';
 import {pinPage, stablePNG} from './pin.mjs';
 
 const [port, linkFile, outDir, gameAddr, playAddr, statusUrl, watchAddr, watchStatusUrl] = process.argv.slice(2);
@@ -232,12 +232,7 @@ await c.waitFor("!document.querySelector('#page-server').hidden");
 await c.evaluate("document.querySelector('#server-details').open = true");
 const checkTitle = async (title, count) => {
   await fill('#server-title-id', title);
-  const start = c.events.length;
-  await checkByKeyboard('server-check');
-  const reply = c.events.slice(start).find(e => e.method === 'Network.responseReceived' &&
-    new URL(e.params.response.url).pathname === '/api/servers/check');
-  if (!reply) throw new Error('Missing saved-server check');
-  const {body} = await c.call('Network.getResponseBody', {requestId: reply.params.requestId});
+  const body = await replyTo(c, '/api/servers/check', () => checkByKeyboard('server-check'));
   const entry = JSON.parse(body).servers.entries.find(row => row.server === watchAddr);
   if (entry?.check.status !== 'reachable' || entry.check.rooms !== count) {
     throw new Error('Unexpected live room count for ' + title);
