@@ -138,10 +138,11 @@ typedef struct psnr_lockstep_callbacks {
 /** @brief What psnr_lockstep_start needs. Call psnr_lockstep_config_init, then set input_size; or zero it and set input_size. */
 typedef struct psnr_lockstep_config {
     int input_size;       /**< bytes of one player's input for one frame, 1 to PSNR_LS_MAX_INPUT; both players must use the same */
-    int delay;            /**< input delay in frames, 1 to PSNR_LS_MAX_DELAY; 0 = from the round trip: 1 under 40 ms, 2 under 80, 3 under 130, else 4 (rollback: one less, 0 to 3) */
+    int delay;            /**< input delay in frames, 1 to PSNR_LS_MAX_DELAY; 0 = measured at start (psnr_lockstep_delay_for_samples; rollback: from the median round trip, 0 under 40 ms, 1 under 80, 2 under 130, else 3) */
     int hash_every;       /**< a state hash every this many frames (frames that are multiples of it, never frame 0); 0 = 30. Rollback hashes the confirmed snapshots of those frames */
     int wait_timeout_ms;  /**< give up on a peer that is late this long: PEER_TIMEOUT; 0 = 10000 */
     int mode;             /**< PSNR_LOCKSTEP_DELAY or PSNR_LOCKSTEP_ROLLBACK */
+    int frame_rate;       /**< frames per second the game runs at, for the automatic delay; 0 = 60 */
 } psnr_lockstep_config;
 
 /** @brief What psnr_lockstep_status fills in, for a status line. */
@@ -154,6 +155,9 @@ typedef struct psnr_lockstep_status_t {
     uint32_t desync_frame;     /**< the first frame whose state hashes differed, 0 for none */
     int      peer_gone;        /**< nonzero once the peer left or timed out, or the pair failed */
     uint32_t hashes_compared;  /**< state hashes compared so far (all equal unless desync_frame is set) */
+    int      delay_samples;    /**< automatic delay: the round trips measured at start (psnr_lockstep_delay_samples); 0 if delay was given or none came */
+    int      delay_rtt_ms;     /**< automatic delay: their 90th percentile, the round trip the delay covers; -1 if none */
+    int      delay_jitter_ms;  /**< automatic delay: that percentile minus the fastest sample; -1 if none */
 } psnr_lockstep_status_t;
 
 /** @brief What psnr_lockstep_rollback_stats fills in (rollback mode). */
@@ -182,19 +186,34 @@ typedef struct psnr_lockstep psnr_lockstep;
 void psnr_lockstep_config_init(psnr_lockstep_config* cfg);
 
 /**
- * @brief The automatic input delay for a round trip: 1 frame under 40 ms, 2 under 80, 3 under 130, else 4; 2 if rtt_ms is negative (unknown).
+ * @brief The automatic input delay for measured round trips: ceil((p90 / 2 + margin) / frame time), where p90 is the 90th
+ * percentile of the samples, margin is the larger of 10 ms and twice the jitter (p90 minus the fastest sample), and the frame
+ * time is 1000 / frame_rate ms; no extra frame is added. The result is clamped to 1..PSNR_LS_MAX_DELAY, and is 3 when no
+ * sample is usable. At 60 Hz with steady round trips: 20 and 40 ms give 2 frames, 60 ms 3, 85 ms 4, 120 ms 5, 200 ms 7.
+ *
+ * @param rtt_ms The round trips in milliseconds, in any order; negative ones are skipped. NULL with count 0 is "none".
+ * @param count How many; at most PSNR_PAIR_RTT_SAMPLES are read.
+ * @param frame_rate Frames per second; 0 or less means 60.
+ * @return A delay from 1 to PSNR_LS_MAX_DELAY.
+ */
+int psnr_lockstep_delay_for_samples(const int* rtt_ms, int count, int frame_rate);
+
+/**
+ * @brief psnr_lockstep_delay_for_samples for one round trip at 60 Hz (no jitter); 3 if rtt_ms is negative (unknown).
  *
  * @param rtt_ms The round trip in milliseconds.
- * @return A delay from 1 to 4.
+ * @return A delay from 1 to PSNR_LS_MAX_DELAY.
  */
 int psnr_lockstep_delay_for_rtt(int rtt_ms);
 
 /**
  * @brief Starts a lockstep on a READY pair and reports why it could not. psnr_lockstep_start is the same without the reason.
  *
- * With delay 0 it first waits up to 1.5 seconds for the pair's first round-trip measurement (and reads the peer's early
- * datagrams meanwhile); in rollback mode the wait also ends when the peer's first inputs arrive, since the peer is playing
- * by then. Give a delay to start without waiting. The first INPUT (the neutral inputs of frames below the delay) is sent here.
+ * With delay 0 it first measures the round trip: it asks the pair for a burst of 10 pings 70 ms apart
+ * (psnr_pair_measure_rtt) and waits, up to 1.5 seconds, for 8 answers (reading the peer's early datagrams meanwhile), then
+ * takes psnr_lockstep_delay_for_samples of what came; in rollback mode the wait also ends when the peer's first inputs arrive,
+ * since the peer is playing by then. psnr_lockstep_status and psnr_lockstep_delay_samples report the measurement, for a log
+ * line at start. Give a delay to start without waiting. The first INPUT (the neutral inputs of frames below the delay) is sent here.
  * Rollback mode needs save_state, load_state and advance_frame in cb, else PSNR_LS_E_ARG.
  *
  * @param pair The pair; it must be READY and must not be used for game datagrams by anything else. It is not closed by psnr_lockstep_close.
@@ -276,6 +295,15 @@ uint32_t psnr_lockstep_frame(const psnr_lockstep* ls);
 
 /** @brief This side's input delay in frames; 0 for a NULL lockstep. */
 int psnr_lockstep_delay(const psnr_lockstep* ls);
+
+/**
+ * @brief The round trips the automatic delay was chosen from, oldest first.
+ *
+ * @param out Where up to max samples go, in milliseconds; NULL to count only.
+ * @param max The room in out.
+ * @return How many there were (0 if the delay was given, or nothing was measured, or for a NULL lockstep).
+ */
+int psnr_lockstep_delay_samples(const psnr_lockstep* ls, int* out, int max);
 
 /**
  * @brief Fills out with the numbers a status line shows.
