@@ -7,7 +7,8 @@
  *   early pings 100, 300 and 700 ms after it until a round trip is measured, then one a second; a lost first ping or answer is
  *   measured from an early ping instead of a second later. Each link keeps its own schedule.
  * - Which member the first hello from a new source port is learned under (learn_source): only the one it names at that IP,
- *   never the only member left there, and UTF-8 names still match (hello_matching). The kit is live with no server
+ *   never the only member left there; whole names only, UTF-8 names still match, and a hello sent before the sender's join
+ *   arrived is learned from the next one (hello_matching). A refusal naming nobody changes nothing (unmatched_refusal). The kit is live with no server
  *   connection, no relay and members with no address, so its sends go nowhere and nothing opens a socket. */
 #include "psnr_room.c"
 
@@ -248,6 +249,51 @@ static void hello_matching(void)
     put_member(r, 1, nat, "Zo\xc3\xaa");
     CHECK(learn_source(r, nat, 40008, hello_from("Zo\xc3\xab"), PSNR_PEER_HELLO_LEN) == NULL);
     CHECK(!r->m[0].learned && !r->m[1].learned);
+
+    put_member(r, 0, nat, "alp");                           /* a name is matched whole, not as a prefix either way */
+    put_member(r, 1, nat, "alphabet");
+    CHECK(learn_source(r, nat, 40009, hello_from("alpha"), PSNR_PEER_HELLO_LEN) == NULL);
+    CHECK(!r->m[0].learned && !r->m[1].learned);
+    put_member(r, 0, nat, "abcdefghijklmnop");              /* PSNR_ONLINE_ID_MAX bytes: the whole name, no terminator */
+    CHECK(strlen(r->m[0].name) == PSNR_ONLINE_ID_MAX);
+    CHECK(learn_source(r, nat, 40010, hello_from("abcdefghijklmnop"), PSNR_PEER_HELLO_LEN) == &r->m[0]);
+
+    /* The race itself: a hello that arrives before the sender's MEMBER_JOINED teaches nothing, and its next hello, after it,
+     * is learned under the right member. */
+    memset(r->m, 0, sizeof(r->m));
+    put_member(r, 0, nat, "alpha");
+    CHECK(learn_source(r, nat, 40011, hello_from("echo"), PSNR_PEER_HELLO_LEN) == NULL && !r->m[0].learned);
+    put_member(r, 1, nat, "echo");                          /* echo's join arrives */
+    CHECK(learn_source(r, nat, 40011, hello_from("echo"), PSNR_PEER_HELLO_LEN) == &r->m[1]);
+    CHECK(r->m[1].port == 40011 && !r->m[0].learned && r->m[0].port == 7000);
+    free(r);
+}
+
+/* A refusal from a port nobody has learned, naming nobody in the roster, changes nothing: it is not taken as the only member
+ * left at that IP refusing the link (on_datagram, the path a datagram from the socket takes). */
+static void unmatched_refusal(void)
+{
+    static const uint8_t nat[4] = { 198, 51, 100, 7 };
+    psnr_room_kit* r = (psnr_room_kit*)calloc(1, sizeof(*r));
+    uint8_t key[PSNR_PEER_KEY_LEN];
+    int wrong_key;
+    CHECK(r != NULL);
+    r->c = (psnr_client*)(void*)r;           /* never used on this path; on_datagram only needs a connection to be there */
+    r->s = BAD_SOCK;
+    r->cfg.relay = PSNR_ROOM_DIRECT_ONLY;
+    r->state = PSNR_ROOM_IN_ROOM;
+    r->phase = PH_LIVE;
+    r->next_probe = UINT64_MAX;
+    memset(r->cfg.compat_key, 0x5A, sizeof(r->cfg.compat_key));
+    put_member(r, 0, nat, "alpha");
+    r->m[0].link = PSNR_ROOM_LINK_CONNECTING;
+    for (wrong_key = 0; wrong_key < 2; wrong_key++) {
+        memset(key, wrong_key ? 0x33 : 0x5A, sizeof key);
+        psnr_peer_hello_build(r->rx, wrong_key ? 0u : PSNR_PEER_HF_REJECT, key, "foxtrot");
+        on_datagram(r, nat, 40020, PSNR_PEER_HELLO_LEN);
+        CHECK(r->m[0].link == PSNR_ROOM_LINK_CONNECTING && !r->m[0].learned && r->m[0].port == 7000);
+        CHECK(r->ev_count == 0);
+    }
     free(r);
 }
 
@@ -263,6 +309,7 @@ int main(void)
     ping_schedule();
     pong_matching();
     hello_matching();
+    unmatched_refusal();
     printf("native room core passed\n");
     return 0;
 }
