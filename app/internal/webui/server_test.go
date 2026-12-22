@@ -172,8 +172,8 @@ func TestUIBootstrapOriginAndReopen(t *testing.T) {
 	}
 	callUI(t, f, nonce, "/api/open", struct{}{}, 200)
 	callUI(t, f, nonce, "/api/open", struct{}{}, 401)
-	if _, err = peer.Reopen(ctx, "different-profile", filepath.Join(f.dir, "missing-server")); err == nil {
-		t.Fatal("reopen silently ignored explicit profile")
+	if _, err = peer.Reopen(ctx, "different-profile", filepath.Join(f.dir, "missing-server")); err == nil || !strings.Contains(err.Error(), "different launch settings") {
+		t.Fatal("reopen did not refuse a different profile as different launch settings:", err)
 	}
 }
 func TestUIIntentAndLocalTrophyRoundTrip(t *testing.T) {
