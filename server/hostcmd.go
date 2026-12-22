@@ -46,7 +46,7 @@ func parseHostFlags(args []string, out io.Writer) (hostOptions, error) {
 	fs.StringVar(&o.public, "public", "127.0.0.1", "the host name or IP address friends use to reach this PC (the join link carries it)")
 	fs.IntVar(&o.port, "port", hostDefaultPort, "game port, TCP and UDP (0 picks a free one; not with -data, whose key is for one port)")
 	fs.StringVar(&o.listen, "listen", "", "interface address to listen on (default: every interface)")
-	fs.StringVar(&o.data, "data", dataMemory, "memory (nothing is saved, and passes made earlier stop working), or a folder that keeps the scores and the signing key (made with mode 0700)")
+	fs.StringVar(&o.data, "data", dataMemory, "memory (nothing is saved, and passes made earlier stop working), or a folder that keeps the scores and the signing key ("+privateFolderNote+")")
 	fs.StringVar(&o.name, "name", "", "a label shown with the server when a friend adds it (optional)")
 	fs.BoolVar(&o.relay, "relay", false, "carry traffic between friends who cannot reach each other directly (uses this PC's bandwidth)")
 	fs.BoolVar(&o.ignoreEnv, "ignore-env", false, "start although OPEN_NET_ settings are in the environment (host mode does not read them)")
@@ -59,6 +59,16 @@ func parseHostFlags(args []string, out io.Writer) (hostOptions, error) {
 	var err error
 	if o.public, err = checkPublicHost(o.public); err != nil {
 		return o, err
+	}
+	if ip := net.ParseIP(o.public); ip != nil && ip.IsUnspecified() {
+		return o, fmt.Errorf("-public %s means every interface of this PC, an address friends cannot dial: give the address or host name they use", o.public)
+	}
+	if o.listen != "" {
+		if bare := strings.TrimSuffix(strings.TrimPrefix(o.listen, "["), "]"); net.ParseIP(bare) != nil {
+			o.listen = bare // [::1] as well as ::1
+		} else if strings.Contains(o.listen, ":") {
+			return o, fmt.Errorf("-listen takes an interface address without a port (the port is -port), such as 127.0.0.1 or ::1, not %q", o.listen)
+		}
 	}
 	if o.port < 0 || o.port > 65535 {
 		return o, fmt.Errorf("the port must be a number from 1 to 65535 (or 0 for a free one), not %d", o.port)
@@ -223,9 +233,9 @@ func runHostWith(args, environ []string, stdin io.Reader, stdout, stderr io.Writ
 	if o.data == dataMemory {
 		fmt.Fprintf(stdout, "  Data    memory only: scores and the signing key are gone when this stops\n")
 	} else {
-		fmt.Fprintf(stdout, "  Data    %s (scores and the signing key; mode 0700)\n", o.data)
+		fmt.Fprintf(stdout, "  Data    %s (scores and the signing key; %s)\n", o.data, privateFolderNote)
 	}
-	if ip := net.ParseIP(o.public); o.public == "127.0.0.1" || (ip != nil && ip.IsLoopback()) {
+	if ip := net.ParseIP(o.public); (ip != nil && ip.IsLoopback()) || o.public == "localhost" || strings.HasSuffix(o.public, ".localhost") {
 		fmt.Fprintf(stdout, "  The link names this PC only: add -public <your address> so friends can use it.\n")
 	}
 	fmt.Fprintf(stdout, "\nThe link carries the address and port only. Each friend also needs a pass from you: type pass and press Enter here\n")
@@ -378,7 +388,8 @@ func runPassWith(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "open-net pass: %v\n", err)
 		return 2
 	}
-	fmt.Fprintf(stderr, "Pass for friend %s, valid until %s. To refuse this friend later, list %s in the revoked file.\n",
+	fmt.Fprintf(stderr, "Pass for friend %s, valid until %s. open-net host cannot cancel a pass before then. A server set up with\n"+
+		"open-net init refuses it sooner if %s is listed in its -pass-revoked-file (OPEN_NET_PASS_REVOKED_FILE).\n",
 		friendNo, now.Add(time.Duration(*minutes)*time.Minute).Format("15:04:05 MST"), friendSub(friendNo))
 	fmt.Fprintln(stdout, pass)
 	return 0

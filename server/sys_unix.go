@@ -35,3 +35,6 @@ func ignoreTerminalStops() { signal.Ignore(syscall.SIGTTIN, syscall.SIGTTOU) }
 
 // terminalRefused says whether a read failed because the terminal belongs to another job (EIO with SIGTTIN ignored).
 func terminalRefused(err error) bool { return errors.Is(err, syscall.EIO) }
+
+// privateFolderNote is how host describes a data folder's protection.
+const privateFolderNote = "mode 0700"

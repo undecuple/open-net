@@ -92,8 +92,11 @@ A pass is made for one friend number (random unless you give `-friend`; the serv
 `discord:<number>` names, and here the number is only a label nothing looks up), carries the connect and relay scopes and lives
 at most 60 minutes. Whoever holds it can use it until it runs out, so give it to one friend. The connection closes shortly after the
 pass runs out unless the client sends a new one, so a friend asks for a new pass for each hour of play; the passes are not
-a shared password. To refuse one friend list `github:<number>` in a `-pass-revoked-file` and reload; to refuse every pass made so
-far, replace the key. The pass crosses the game port in the clear like every token ([What you are taking on](#what-you-are-taking-on)).
+a shared password. On a server set up with `init`, to refuse one friend sooner, list `github:<number>` in a file, add
+`OPEN_NET_PASS_REVOKED_FILE=` with its path to `open-net.env` (init writes none) and restart; later edits are read again on
+SIGHUP. To refuse every pass made so far, make a new key (`init -force` with the same answers), put the new `pass-keys` where the
+unit loads it from and restart: systemd copies the file when the service starts, so a reload does not see it. `open-net host`
+has no revoked list: its passes end within the hour they were made for. The pass crosses the game port in the clear like every token ([What you are taking on](#what-you-are-taking-on)).
 The clients' side, [what a game sends](api.md#sign-in-passes) in AUTH, is up to the game or tool; the app has no place to type a pass today.
 
 ## Try a friends-only server with open-net host
@@ -112,11 +115,15 @@ secret. Friends open the link, then need a pass from you: type `pass` and press 
 `open-net pass -key FILE` in another terminal. Started in the background (`open-net host &`), it keeps serving and reads what you
 type once you bring it back with `fg`. With no input at all (`nohup`, a service, a closed pipe) it says that typing is off: with
 `-data` make passes with `open-net pass -key`; in memory no more can be made in that run. Without
-`-data` nothing is saved: the scores and the signing key last as long as the process. With `-data FOLDER` (made with mode 0700) the scores and
+`-data` nothing is saved: the scores and the signing key last as long as the process. With `-data FOLDER` (made with mode 0700; Windows
+has no modes, so keep it in a folder only you can open) the scores and
 `pass-signing.key` are kept there and a restart on the same address and port still accepts passes from `open-net pass -key`. The
 key is for that address and port, so `-data` needs a port number: `-port 0` (a free port, a new one at each start) is refused
 with it. The
-default `-public 127.0.0.1` is for trying it on one PC. `-relay` turns the relay on. Like `open-net dev`, `host` refuses to start with `OPEN_NET_`
+default `-public 127.0.0.1` is for trying it on one PC (`localhost` gets the same warning; `0.0.0.0` and `::` are refused, as
+no friend can dial them). Peer addresses and the UDP address check are IPv4 only, so a friend who joins over IPv6 gets no
+address for direct play: where friends have IPv4, give `-public` an IPv4 address or a name with one. `-listen` takes an
+interface address without a port, with or without brackets (`::1` or `[::1]`). `-relay` turns the relay on. Like `open-net dev`, `host` refuses to start with `OPEN_NET_`
 settings in the environment (`-ignore-env` overrides) and does not read them. For anything that should survive reboots, use `init`.
 
 ## Settings

@@ -228,6 +228,9 @@ func TestHostDataFolderKeepsTheKey(t *testing.T) {
 		if strings.Contains(h.out.String(), "Data    "+dir) == false {
 			t.Fatalf("the data folder is not shown:\n%s", h.out.String())
 		}
+		if modeSaid := strings.Contains(h.out.String(), "mode 0700"); modeSaid != (runtime.GOOS != "windows") {
+			t.Fatalf("on %s the banner says mode 0700: %v (Windows has no modes)\n%s", runtime.GOOS, modeSaid, h.out.String())
+		}
 		if code := h.shutdown(); code != 0 {
 			t.Fatalf("run %d: exit %d:\n%s", run, code, h.errOut.String())
 		}
@@ -284,6 +287,9 @@ func TestHostRefusals(t *testing.T) {
 		{"port too big", []string{"-port", "70000"}, nil, 2, "from 1 to 65535", false},
 		{"public empty", []string{"-public", ""}, nil, 2, "address is empty", false},
 		{"public bad", []string{"-public", "my server"}, nil, 2, "host name or an IP address", false},
+		{"public every interface", []string{"-public", "0.0.0.0"}, nil, 2, "every interface", false},
+		{"public every interface v6", []string{"-public", "::"}, nil, 2, "every interface", false},
+		{"listen with a port", []string{"-listen", "127.0.0.1:36100"}, nil, 2, "without a port", false},
 		{"label too long", []string{"-name", strings.Repeat("x", 65)}, nil, 2, "longer than 64", false},
 		{"data relative", []string{"-data", "scores"}, nil, 2, "full path", false},
 		{"stray argument", []string{"now"}, nil, 2, "unexpected argument", false},
@@ -383,6 +389,10 @@ func TestPassCommand(t *testing.T) {
 	if strings.Contains(errOut.String(), pass) || !strings.Contains(errOut.String(), "github:55") {
 		t.Fatalf("stderr: %q", errOut.String())
 	}
+	// host has no revoked list: the advice says a pass cannot be cancelled there, and names the setting a server from init has.
+	if e := errOut.String(); !strings.Contains(e, "open-net host cannot cancel") || !strings.Contains(e, "-pass-revoked-file") {
+		t.Fatalf("the advice on refusing a friend is wrong for host: %q", e)
+	}
 	for name, c := range map[string]struct {
 		args []string
 		want string
@@ -400,4 +410,24 @@ func TestPassCommand(t *testing.T) {
 			t.Errorf("%s: exit %d, stdout %q, stderr %q; want a refusal saying %q", name, code, o.String(), e.String(), c.want)
 		}
 	}
+}
+
+// TestHostLocalhostLinkIsWarned: -public localhost names this PC only, as 127.0.0.1 does, and gets the same warning.
+func TestHostLocalhostLinkIsWarned(t *testing.T) {
+	h := startHostCmd(t, "-port", "0", "-listen", "127.0.0.1", "-public", "localhost")
+	if !strings.Contains(h.out.String(), "names this PC only") {
+		t.Fatalf("no warning for -public localhost:\n%s", h.out.String())
+	}
+}
+
+// TestHostListenTakesBrackets: -listen "[::1]", the way an IPv6 address is often written, listens on ::1.
+func TestHostListenTakesBrackets(t *testing.T) {
+	probe, err := net.Listen("tcp", "[::1]:0")
+	if err != nil {
+		t.Skip("no IPv6 loopback")
+	}
+	probe.Close()
+	h := startHostCmd(t, "-port", "0", "-listen", "[::1]")
+	c := dialRaw(t, net.JoinHostPort("::1", strconv.Itoa(h.port)))
+	helloAck(t, c, "guest")
 }
