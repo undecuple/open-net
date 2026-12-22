@@ -270,9 +270,7 @@ func TestConformanceCompatKey(t *testing.T) {
 		t.Errorf("the same key twice: %v", err)
 	}
 	wantCode(t, alice.SetCompatKey(ctx, "other"), ErrBadRequest)
-	if err := alice.SetCompatKey(ctx, strings.Repeat("k", 64)); err == nil { // 64 bytes is allowed, but a second, different key is not
-		t.Error("a second key was accepted")
-	}
+	wantCode(t, alice.SetCompatKey(ctx, strings.Repeat("k", 64)), ErrBadRequest) // 64 bytes is allowed, but a second, different key is not
 	room, err := alice.CreateRoom(ctx, CreateRoom{Max: 4})
 	if err != nil {
 		t.Fatal(err)
@@ -440,9 +438,7 @@ func TestConformancePeerAuth(t *testing.T) {
 	}
 	// a player who never asked gets none
 	carol, _ := hello(t, addr, "carol", 0)
-	if _, err := carol.JoinRoom(ctx, room.ID, nil); err == nil { // the room is full: max 2
-		t.Error("a third member joined a room of 2")
-	}
+	wantCode(t, ignore(carol.JoinRoom(ctx, room.ID, nil)), ErrRoomFull) // the room is full: max 2
 }
 
 // refusedHere checks that err came from the client's own check, before anything was sent: it carries the prefix and is

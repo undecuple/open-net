@@ -54,9 +54,8 @@ func TestConformanceSearchRoomsFlags(t *testing.T) {
 		t.Errorf("page 1 of the unhidden: %q total %d, %v", flagsOf(l), l.Total, err)
 	}
 	// a value with a bit outside the mask is refused before it is sent
-	if _, err := seeker.SearchRoomsFlags(ctx, 0, 10, hidden, closed); err == nil || !strings.HasPrefix(err.Error(), "search rooms: ") {
-		t.Errorf("value outside the mask: %v", err)
-	}
+	_, err = seeker.SearchRoomsFlags(ctx, 0, 10, hidden, closed)
+	refusedHere(t, "value outside the mask", err, "search rooms: value ")
 	// and by the server, if one sent it anyway
 	_, err = seeker.call(ctx, "search rooms", typeSearchRooms, typeRoomList, func(e *encoder) {
 		e.u16(0)

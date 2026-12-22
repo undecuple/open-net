@@ -52,8 +52,8 @@ func TestProfileCommandsOfflineAndEncryptedRestore(t *testing.T) {
 		t.Fatal("plaintext archive", err)
 	}
 	before := append([]byte(nil), encrypted...)
-	if code := call("profile", "export", "--dir", dir, "--output", archive, "--passphrase-file", password); code == 0 {
-		t.Fatal("export replaced an existing backup")
+	if code := call("profile", "export", "--dir", dir, "--output", archive, "--passphrase-file", password); code != 1 || errs.String() != "open-net-app: output exists or cannot be created\n" {
+		t.Fatalf("export over an existing backup: exit %d, %q", code, errs.String())
 	}
 	after, _ := os.ReadFile(archive)
 	if !bytes.Equal(before, after) {
@@ -67,8 +67,8 @@ func TestProfileCommandsOfflineAndEncryptedRestore(t *testing.T) {
 	if err := json.Unmarshal(out.Bytes(), &view); err != nil || view.AccountID != initial.AccountID || len(view.Titles) != 1 {
 		t.Fatal("restore identity/catalog", err)
 	}
-	if code := call("profile", "restore", "--dir", restored, "--input", archive, "--passphrase-file", password); code == 0 {
-		t.Fatal("restore overwrote an existing profile")
+	if code := call("profile", "restore", "--dir", restored, "--input", archive, "--passphrase-file", password); code != 1 || errs.String() != "open-net-app: "+framework.ErrExists.Error()+"\n" {
+		t.Fatalf("restore over an existing profile: exit %d, %q", code, errs.String())
 	}
 	if code := call("profile", "show", "--dir", restored); code != 0 {
 		t.Fatal(code, errs.String())
@@ -112,8 +112,8 @@ func TestCatalogInputDoesNotOverrideDuplicateFields(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out, errs bytes.Buffer
-	if code := run([]string{"trophies", "install", "--dir", filepath.Join(root, "p"), "--input", path}, &out, &errs); code == 0 {
-		t.Fatal("duplicate catalog field accepted")
+	if code := run([]string{"trophies", "install", "--dir", filepath.Join(root, "p"), "--input", path}, &out, &errs); code != 1 || errs.String() != "open-net-app: "+framework.ErrInvalid.Error()+"\n" {
+		t.Fatalf("duplicate catalog field: exit %d, %q", code, errs.String())
 	}
 	v, err := framework.Read(filepath.Join(root, "p"))
 	if err != nil || len(v.Titles) != 0 {

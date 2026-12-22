@@ -1,6 +1,7 @@
 package appinstance
 
 import (
+	"errors"
 	"os"
 	"testing"
 
@@ -30,8 +31,10 @@ func TestInstanceFailedPublishRetainsOwnedIdentity(t *testing.T) {
 	}
 	err = owner.Publish(Locator{Profile: "second"})
 	closeErr := windows.CloseHandle(handle)
-	if err == nil {
-		t.Fatal("publication replacement succeeded despite denied delete sharing")
+	// The replacement must fail on the open reader, not for another reason. Windows can report a target held without
+	// delete sharing as a sharing violation or as access denied (the host package's status file check allows both too).
+	if !errors.Is(err, windows.ERROR_SHARING_VIOLATION) && !errors.Is(err, windows.ERROR_ACCESS_DENIED) {
+		t.Fatal("publication replacement was not refused by the denied delete sharing:", err)
 	}
 	if closeErr != nil {
 		t.Fatal(closeErr)
