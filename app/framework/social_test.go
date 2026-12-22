@@ -342,9 +342,12 @@ func TestSocialTLSIdentityAndEndpointBounds(t *testing.T) {
 	if _, err := clientIdentity(state); err == nil {
 		t.Fatal("expired client cert accepted")
 	}
+	// Only the version differs from the accepted state above, so the
+	// refusal can come from the TLS 1.3 check alone.
+	state.PeerCertificates = []*x509.Certificate{cert}
 	state.Version = tls.VersionTLS12
-	if _, err := clientIdentity(state); err == nil {
-		t.Fatal("old TLS accepted")
+	if _, err := clientIdentity(state); !errors.Is(err, ErrUnauthorized) {
+		t.Fatal("old TLS accepted", err)
 	}
 }
 func TestSocialAcceptBlockRace(t *testing.T) {
@@ -420,7 +423,9 @@ func TestSocialHTTPInputBoundaries(t *testing.T) {
 	}{
 		{"duplicate", "POST", "/v1/register", `{"label":"first","label":"second"}`, "", 400},
 		{"unknown", "POST", "/v1/register", `{"label":"Synthetic","unknown":true}`, "", 400},
-		{"oversize", "POST", "/v1/register", strings.Repeat("x", 1025), "", 400},
+		// A valid request padded past the 1024-byte limit with whitespace
+		// that strictJSON would otherwise accept.
+		{"oversize", "POST", "/v1/register", `{"label":"Synthetic HTTP player"}` + strings.Repeat(" ", 1024), "", 400},
 		{"browser", "POST", "/v1/register", `{"label":"Synthetic"}`, "https://example.invalid", 403},
 		{"statebody", "GET", "/v1/state", `{}`, "", 400},
 		{"wrongmethod", "DELETE", "/v1/state", "", "", 400},
