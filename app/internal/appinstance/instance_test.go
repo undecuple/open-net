@@ -304,15 +304,17 @@ func TestInstanceReopenAuthenticatesResponseOriginAndChallenge(t *testing.T) {
 					link = "http://" + r.Host + "/?token=synthetic#token=" + strings.Repeat("e", 64)
 				case "bad fragment":
 					link = "http://" + r.Host + "/#token=short"
-				case "oversize":
-					_, _ = io.WriteString(w, strings.Repeat(" ", 2049))
-					return
 				case "redirect":
 					http.Redirect(w, r, foreign.URL, http.StatusTemporaryRedirect)
 					return
 				}
 				w.Header().Set("Content-Type", "application/json")
-				_ = json.NewEncoder(w).Encode(map[string]string{"url": link, "proof": fixtureMAC(signingKey, domain, challenge+"\n"+link)})
+				reply, _ := json.Marshal(map[string]string{"url": link, "proof": fixtureMAC(signingKey, domain, challenge+"\n"+link)})
+				if mode == "oversize" {
+					// A correctly signed reply padded past the 2048-byte limit.
+					reply = append(reply, strings.Repeat(" ", 2049-len(reply))...)
+				}
+				_, _ = w.Write(reply)
 			}))
 			defer server.Close()
 			if err := owner.Publish(Locator{Origin: server.URL, Key: key, Profile: "synthetic-profile", Binary: "synthetic-server"}); err != nil {
@@ -327,6 +329,8 @@ func TestInstanceReopenAuthenticatesResponseOriginAndChallenge(t *testing.T) {
 				}
 			} else if err == nil || link != "" {
 				t.Fatal("untrusted reopen response accepted", mode)
+			} else if mode == "oversize" && err.Error() != "running app refused to reopen" {
+				t.Fatal("oversize reply refused for another reason", err)
 			}
 			if calls.Load() != 1 || foreignCalls.Load() != 0 {
 				t.Fatal("request count/redirect boundary", calls.Load(), foreignCalls.Load())

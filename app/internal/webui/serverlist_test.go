@@ -461,10 +461,19 @@ func TestServerImportRefusesBadFilesAndChangesNothing(t *testing.T) {
 	bad := []string{``, `nope`, `{"version": 3, "servers": []}`, `{"version": 1, "servers": [{"name":"a","server":"h:1","token_file":"/x"}]}`,
 		`{"version": 1, "servers": [{"name":"a","server":"h:1","status_url":"https://u:p@h/s"}]}`,
 		`{"version": 1, "servers": [{"name":"a","server":"h:1"},{"name":"b","server":"H:1"}]}`,
-		`{"version": 1, "servers": []} trailing`, `{"version": 1, "servers": [], "pad": "` + strings.Repeat("x", servers.MaxFileBytes) + `"}`}
+		`{"version": 1, "servers": []} trailing`}
 	for _, file := range bad {
 		callUI(t, f, f.token, "/api/servers/preview", map[string]string{"file": file}, 400)
 		callUI(t, f, f.token, "/api/servers/import", map[string]string{"file": file}, 400)
+	}
+	// A valid file with a new server, padded with whitespace: refused for its
+	// size alone.
+	valid := `{"version": 1, "servers": [{"name":"New","server":"new.example.org:1"}]}`
+	big := valid + strings.Repeat(" ", servers.MaxFileBytes+1-len(valid))
+	for _, path := range []string{"/api/servers/preview", "/api/servers/import"} {
+		if b := callUI(t, f, f.token, path, map[string]string{"file": big}, 400); !strings.Contains(string(b), "the server list is larger than") {
+			t.Errorf("%s of an oversize file: %s", path, b)
+		}
 	}
 	if l := serverState(t, f); len(l.Entries) != 1 {
 		t.Errorf("a refused file changed the list: %+v", l.Entries)
