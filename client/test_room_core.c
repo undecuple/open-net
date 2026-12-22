@@ -389,9 +389,9 @@ static void advertised_port_first(void)
     free(r);
 }
 
-/* A refusal, another version or another compat key in a hello from a port that is neither learned nor listed for the member
- * teaches nothing and decides nothing. From the listed port, or a port learned from a compatible hello, it still marks the
- * member INCOMPATIBLE. */
+/* A refusal, another version or another compat key in a hello marks a member INCOMPATIBLE only from the port the server
+ * listed for it (or through the relay). From any other port it decides nothing: not from an unknown port, and not from a
+ * port learned from the name alone, which the listed port may still replace. */
 static void verdicts_from_known_ports(void)
 {
     static const uint8_t nat[4] = { 198, 51, 100, 7 }, other[4] = { 198, 51, 100, 8 };
@@ -405,7 +405,12 @@ static void verdicts_from_known_ports(void)
     CHECK(r->m[0].link == PSNR_ROOM_LINK_CONNECTING && !r->m[0].learned && r->m[0].port == 7000 && r->ev_count == 0);
     hello_in(r, nat, 40042, 0, 0x5A, "alpha");                     /* then a compatible one from that IP is learned */
     CHECK(r->m[0].learned && r->m[0].port == 40042);
-    hello_in(r, nat, 40042, PSNR_PEER_HF_REJECT, 0x5A, "alpha");   /* a refusal from the learned port counts */
+    hello_in(r, nat, 40042, PSNR_PEER_HF_REJECT, 0x5A, "alpha");   /* a refusal from that name-learned port: nothing */
+    hello_in(r, nat, 40042, 0, 0x33, "alpha");                     /* nor another key */
+    CHECK(r->m[0].link == PSNR_ROOM_LINK_CONNECTING && r->ev_count == 0);
+    hello_in(r, nat, 7000, 0, 0x5A, "alpha");                      /* the listed port takes over: still connecting */
+    CHECK(r->m[0].port == 7000 && r->m[0].link == PSNR_ROOM_LINK_CONNECTING && r->m[0].got_hello && r->ev_count == 0);
+    hello_in(r, nat, 7000, PSNR_PEER_HF_REJECT, 0x5A, "alpha");    /* a refusal from the listed port counts */
     CHECK(r->m[0].link == PSNR_ROOM_LINK_INCOMPATIBLE && r->ev_count == 1);
     CHECK(psnr_room_next_event(r, &ev) && ev.type == PSNR_ROOM_EV_MEMBER_INCOMPATIBLE && ev.reason == PSNR_ROOM_WHY_REFUSED);
 
@@ -416,6 +421,17 @@ static void verdicts_from_known_ports(void)
     put_member(r, 2, nat, "charlie");                              /* and another kit version from charlie's */
     hello_in_version(r, nat, 7002, "charlie", PSNR_PEER_VERSION + 1);
     CHECK(r->m[2].link == PSNR_ROOM_LINK_INCOMPATIBLE);
+
+    put_member(r, 3, nat, "delta");                                /* through the relay it counts, whatever port was learned */
+    r->m[3].port = 40044;
+    r->m[3].learned = 1;
+    {
+        uint8_t key[PSNR_PEER_KEY_LEN];
+        memset(key, 0x5A, sizeof key);
+        psnr_peer_hello_build(r->rx, PSNR_PEER_HF_REJECT, key, "delta");
+        on_kit(r, &r->m[3], r->rx, PSNR_PEER_HELLO_LEN, 1);
+        CHECK(r->m[3].link == PSNR_ROOM_LINK_INCOMPATIBLE);
+    }
     free(r);
 }
 

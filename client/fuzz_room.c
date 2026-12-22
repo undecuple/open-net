@@ -63,8 +63,7 @@ int main(int argc, char** argv)
         uint16_t port;
         int src, nm = 1 + (int)fz_below(PSNR_ROOMKIT_MAX_MEMBERS - 1), i, target;   /* 1 to 15 others */
         size_t cmp;
-        int incompatible_before[PSNR_ROOMKIT_MAX_MEMBERS], learned_before[PSNR_ROOMKIT_MAX_MEMBERS];
-        uint16_t port_before[PSNR_ROOMKIT_MAX_MEMBERS];
+        int incompatible_before[PSNR_ROOMKIT_MAX_MEMBERS];
         char name[16];
 
         for (i = 0; i < (int)sizeof key; i++) key[i] = (uint8_t)(i * 7);
@@ -95,11 +94,7 @@ int main(int argc, char** argv)
             m->ping_id[7 % PING_SLOTS] = fz_below(2) ? 7 : 0;   /* ping 7 awaits its pong, or was answered */
             m->ping_t = m->ping_at[7 % PING_SLOTS] = now_ms() - fz_below(100);
         }
-        for (i = 0; i < PSNR_ROOMKIT_MAX_MEMBERS; i++) {
-            incompatible_before[i] = r->m[i].used && r->m[i].link == PSNR_ROOM_LINK_INCOMPATIBLE;
-            learned_before[i] = r->m[i].learned;
-            port_before[i] = r->m[i].port;
-        }
+        for (i = 0; i < PSNR_ROOMKIT_MAX_MEMBERS; i++) incompatible_before[i] = r->m[i].used && r->m[i].link == PSNR_ROOM_LINK_INCOMPATIBLE;
 
         target = (int)fz_below((uint32_t)nm);
         snprintf(name, sizeof name, "%s", fz_below(4) ? r->m[target].name : "stranger");
@@ -154,11 +149,10 @@ int main(int argc, char** argv)
         }
         for (i = 0; i < PSNR_ROOMKIT_MAX_MEMBERS; i++)
             if (incompatible_before[i]) FZ_CHECK(r->m[i].link == PSNR_ROOM_LINK_INCOMPATIBLE);   /* never relinked */
-        if (src == 2)   /* a direct verdict comes only from the member's learned port or its listed one */
+        if (src == 2)   /* a direct verdict comes only from the member's listed port */
             for (i = 0; i < PSNR_ROOMKIT_MAX_MEMBERS; i++)
                 if (!incompatible_before[i] && r->m[i].used && r->m[i].link == PSNR_ROOM_LINK_INCOMPATIBLE)
-                    FZ_CHECK(memcmp(r->m[i].ip, ip, 4) == 0 &&
-                             (port == r->m[i].adv_port || (learned_before[i] && port_before[i] == port)));
+                    FZ_CHECK(memcmp(r->m[i].ip, ip, 4) == 0 && port == r->m[i].adv_port);
         FZ_CHECK(r->ev_count >= 0 && r->ev_count <= EV_MAX && r->ev_head >= 0 && r->ev_head < EV_MAX);
         if (r->pend_len) {
             int found = 0;

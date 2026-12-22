@@ -16,7 +16,7 @@ import (
 // follow their schedule: one at READY, early ones 100, 300 and 700 ms after it until a round trip is measured, then one a
 // second; a lost first ping or answer is measured from an early ping, and a pong counts only for one of the last four pings.
 // Through on_datagram (hello_trust): only a hello naming the peer teaches its port, the port the server listed comes first,
-// a refusal, another version or another key counts only from a learned or listed port (or the relay), and a hello from the
+// a refusal, another version or another key counts only from the listed port (or the relay), and a hello from the
 // learned port must name the peer, while a relayed one is the peer's by user id.
 func TestCClientPairCore(t *testing.T) {
 	cc := nativeCC(t, "client/test_pair_core.c")

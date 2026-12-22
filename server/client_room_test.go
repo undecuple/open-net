@@ -16,7 +16,7 @@ import (
 // go out when it comes up and 100, 300 and 700 ms later until a round trip is measured, then once a second. Through
 // on_datagram, which hellos teach a member's port: the first hello from a new source port is learned only under the member
 // it names at that IP, so a member not yet in the roster cannot take another member's entry; a hello from the port the
-// server listed comes first; a refusal, another version or another key counts only from a learned or listed port (or the
+// server listed comes first; a refusal, another version or another key counts only from the listed port (or the
 // relay); a hello from a learned port must name its member, while a relayed one is the member's by user id.
 func TestCClientRoomCore(t *testing.T) {
 	cc := nativeCC(t, "client/test_room_core.c")
