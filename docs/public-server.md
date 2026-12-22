@@ -107,6 +107,8 @@ secret. Friends open the link, then need a pass from you: type `pass` and press 
 (valid for an hour, shown on that screen only, never logged), or run `open-net pass -key FILE` in another terminal. Without
 `-data` nothing is saved: the scores and the signing key last as long as the process. With `-data FOLDER` (made with mode 0700) the scores and
 `pass-signing.key` are kept there and a restart on the same address and port still accepts passes from `open-net pass -key`. The
+key is for that address and port, so `-data` needs a port number: `-port 0` (a free port, a new one at each start) is refused
+with it. The
 default `-public 127.0.0.1` is for trying it on one PC. `-relay` turns the relay on. Like `open-net dev`, `host` refuses to start with `OPEN_NET_`
 settings in the environment (`-ignore-env` overrides) and does not read them. For anything that should survive reboots, use `init`.
 

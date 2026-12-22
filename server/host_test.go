@@ -283,7 +283,8 @@ func TestHostRefusals(t *testing.T) {
 		{"stray argument", []string{"now"}, nil, 2, "unexpected argument", false},
 		{"production settings", nil, []string{"OPEN_NET_HTTP_TOKEN=hunter2"}, 2, "OPEN_NET_HTTP_TOKEN", false},
 		{"port in use", []string{"-port", heldPort}, nil, 1, "address already in use", true},
-		{"folder others can enter", []string{"-port", "0", "-data", wide}, nil, 1, "chmod 700", true}, // port 0: the host binds before it checks the folder
+		{"folder others can enter", []string{"-port", strconv.Itoa(freeTCPPort(t)), "-data", wide}, nil, 1, "chmod 700", true},
+		{"port 0 with a data folder", []string{"-port", "0", "-data", filepath.Join(root, "p0")}, nil, 2, "-port 0 picks another port", false},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -303,7 +304,7 @@ func TestHostRefusals(t *testing.T) {
 		dir := filepath.Join(root, "half")
 		os.Mkdir(dir, 0o700)
 		os.WriteFile(filepath.Join(dir, signingName), []byte("kid k1\n"), 0o600)
-		code, out, errOut := runHostRefused(t, []string{"-port", "0", "-listen", "127.0.0.1", "-data", dir}, nil)
+		code, out, errOut := runHostRefused(t, []string{"-port", strconv.Itoa(freeTCPPort(t)), "-listen", "127.0.0.1", "-data", dir}, nil)
 		if code != 1 || !strings.Contains(errOut, "incomplete") || strings.Contains(out, "Join link") {
 			t.Fatalf("a damaged key file: exit %d: %q", code, errOut)
 		}
@@ -315,7 +316,7 @@ func TestHostRefusals(t *testing.T) {
 			os.Chmod(dir, 0o755)
 			k, _ := newSigningKey("play.example.org:" + heldPort)
 			os.WriteFile(filepath.Join(dir, signingName), []byte(k.encode()), 0o600)
-			code, _, errOut := runHostRefused(t, []string{"-port", "0", "-listen", "127.0.0.1", "-data", dir}, nil)
+			code, _, errOut := runHostRefused(t, []string{"-port", strconv.Itoa(freeTCPPort(t)), "-listen", "127.0.0.1", "-data", dir}, nil)
 			if code != 1 || !strings.Contains(errOut, "chmod 700") {
 				t.Fatalf("exit %d: %q", code, errOut)
 			}
@@ -326,7 +327,7 @@ func TestHostRefusals(t *testing.T) {
 			k, _ := newSigningKey("play.example.org:" + heldPort)
 			os.WriteFile(filepath.Join(dir, signingName), []byte(k.encode()), 0o644)
 			os.Chmod(filepath.Join(dir, signingName), 0o644)
-			code, _, errOut := runHostRefused(t, []string{"-port", "0", "-listen", "127.0.0.1", "-data", dir}, nil)
+			code, _, errOut := runHostRefused(t, []string{"-port", strconv.Itoa(freeTCPPort(t)), "-listen", "127.0.0.1", "-data", dir}, nil)
 			if code != 1 || !strings.Contains(errOut, "chmod 600") {
 				t.Fatalf("exit %d: %q", code, errOut)
 			}

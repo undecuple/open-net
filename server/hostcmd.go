@@ -44,7 +44,7 @@ func parseHostFlags(args []string, out io.Writer) (hostOptions, error) {
 		fs.PrintDefaults()
 	}
 	fs.StringVar(&o.public, "public", "127.0.0.1", "the host name or IP address friends use to reach this PC (the join link carries it)")
-	fs.IntVar(&o.port, "port", hostDefaultPort, "game port, TCP and UDP (0 picks a free one)")
+	fs.IntVar(&o.port, "port", hostDefaultPort, "game port, TCP and UDP (0 picks a free one; not with -data, whose key is for one port)")
 	fs.StringVar(&o.listen, "listen", "", "interface address to listen on (default: every interface)")
 	fs.StringVar(&o.data, "data", dataMemory, "memory (nothing is saved, and passes made earlier stop working), or a folder that keeps the scores and the signing key (made with mode 0700)")
 	fs.StringVar(&o.name, "name", "", "a label shown with the server when a friend adds it (optional)")
@@ -71,6 +71,10 @@ func parseHostFlags(args []string, out io.Writer) (hostOptions, error) {
 			return o, fmt.Errorf("the data folder %q must be a full path, or the word memory", o.data)
 		}
 		o.data = filepath.Clean(o.data)
+		if o.port == 0 {
+			// The folder's key is for one address and port; a free port would differ at the next start and the key be refused.
+			return o, errors.New("-port 0 picks another port at each start, but the key in a -data folder is for one address and port: give a port number with -data")
+		}
 	}
 	return o, nil
 }
