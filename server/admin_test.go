@@ -81,19 +81,27 @@ func adminGet(t *testing.T, url, auth string, hdr map[string]string) (int, strin
 }
 
 func TestAdminOffByDefault(t *testing.T) {
-	// The status listener has no admin route, with or without a token.
+	// The status listener has no admin route, with or without a token. Without the status token the page's token check
+	// answers 401 before any route is looked up; with it, the request reaches the routes and finds none: 404.
 	s := NewServer(10, false)
 	s.httpToken = "status-token-for-the-test"
 	h := s.HTTP()
-	for _, auth := range []string{"", "Bearer " + testAdminToken, "Bearer status-token-for-the-test"} {
+	for _, c := range []struct {
+		auth string
+		want int
+	}{
+		{"", http.StatusUnauthorized},
+		{"Bearer " + testAdminToken, http.StatusUnauthorized},
+		{"Bearer status-token-for-the-test", http.StatusNotFound},
+	} {
 		rec := &respRecorder{h: http.Header{}}
 		req, _ := http.NewRequest("GET", "http://x/admin/v1/state", nil)
-		if auth != "" {
-			req.Header.Set("Authorization", auth)
+		if c.auth != "" {
+			req.Header.Set("Authorization", c.auth)
 		}
 		h.ServeHTTP(rec, req)
-		if rec.code == 200 {
-			t.Fatalf("status listener served /admin/v1/state with %q", auth)
+		if rec.code != c.want {
+			t.Fatalf("status listener answered /admin/v1/state with %q: %d, want %d", c.auth, rec.code, c.want)
 		}
 	}
 }
@@ -616,9 +624,14 @@ func TestAdminTLS(t *testing.T) {
 	if resp.StatusCode != 200 || resp.ProtoMajor != 1 {
 		t.Errorf("TLS request: %d, HTTP/%d (HTTP/2 must be off)", resp.StatusCode, resp.ProtoMajor)
 	}
-	old := &http.Client{Transport: &http.Transport{TLSClientConfig: &tls.Config{RootCAs: roots, MaxVersion: tls.VersionTLS11}}}
-	if _, err := old.Get("https://" + a.Addr() + "/admin/v1/state"); err == nil {
+	// The old client offers TLS 1.0 and 1.1 only (a client's own minimum is 1.2, which would refuse before the server is
+	// asked), so the refusal must come from the server: a protocol version alert.
+	old := &http.Client{Transport: &http.Transport{TLSClientConfig: &tls.Config{RootCAs: roots, MinVersion: tls.VersionTLS10, MaxVersion: tls.VersionTLS11}}}
+	if resp, err := old.Get("https://" + a.Addr() + "/admin/v1/state"); err == nil {
+		resp.Body.Close()
 		t.Error("a TLS 1.1 client connected")
+	} else if !strings.Contains(err.Error(), "remote error: tls: protocol version not supported") {
+		t.Errorf("a TLS 1.1 client: %v, want the server's protocol version alert", err)
 	}
 	// Over TLS a name in Host is accepted (the certificate vouches for it); plain HTTP refuses names.
 	if !a.hostOK("admin.example:8443") || a.hostOK("") {
