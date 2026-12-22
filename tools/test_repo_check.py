@@ -87,6 +87,36 @@ class RepoCheckTest(unittest.TestCase):
         self.track()
         self.good()
 
+    # The tested-scope rule: "What has been tested" in docs/connecting.md limits each result, and title rows give a path.
+
+    def write_tested_page(self, intro, row):
+        self.write("docs/connecting.md", "# Connecting\n\n## What has been tested\n\n" + intro + "\n\n"
+                   "| Claim | How it is known |\n|---|---|\n| A probe gets a reply | `TestProbe` |\n" + row + "\n\n## Next\n\n"
+                   "| Claim | How it is known |\n|---|---|\n| The port of B joins | a run |\n")
+        self.track()
+
+    SCOPE = "Each result covers only its own build, mode and network, as its row names them."
+
+    def test_tested_scope_and_title_path_pass(self):
+        self.write_tested_page(self.SCOPE, "| The port of A (US build) joins a room | a run. Network path: not measured |")
+        self.good()
+        self.write_tested_page(self.SCOPE, "| The port of A joins a room | a run. Network path: loopback on one PC |")
+        self.good()
+
+    def test_tested_scope_line_missing_fails(self):
+        self.write_tested_page("The table lists what has been run.", "| The port of A joins a room | a run. Network path: LAN |")
+        self.bad("docs/connecting.md:3: tested-scope: the section does not say 'Each result covers only its own build, mode and network'")
+
+    def test_title_row_without_path_fails(self):
+        self.write_tested_page(self.SCOPE, "| The port of A joins a room | a run, with the server log |")
+        err = self.bad("docs/connecting.md:10: tested-scope: a title row states no \"Network path:\"")
+        self.assertEqual(len(err.splitlines()), 1, "rows outside the section and plain claims are not title rows")
+
+    def test_tested_section_must_stay(self):
+        self.write("docs/connecting.md", "# Connecting\n\n## Tests\n")
+        self.track()
+        self.bad("docs/connecting.md:1: tested-scope: no '## What has been tested' section")
+
     def test_changelog_entry_repeated_under_one_version(self):
         self.write("CHANGELOG.md", """# Changelog
 

@@ -14,6 +14,10 @@ inline code and HTML comments are excluded. Bare code spans are examples, not
 links. HTML href, raw HTML headings, MDX and Markdown extensions are out of scope.
 Fragments are checked for Markdown targets only; other file types check existence.
 
+Tested-scope rule: when docs/connecting.md is tracked, its "What has been tested" section says that each result covers
+only its own build, mode and network (TESTED_SCOPE), and every table row about a game's port (its claim says "port of")
+states "Network path:" with the path its traffic took, or "Network path: not measured".
+
 Config checking is deliberately lexical, not a YAML or shell interpreter. It
 checks literal paths beginning with an allowed repository directory in workflow
 scalars/run blocks, explicit ./ or ../ file paths with suffixes, working-directory, local uses,
@@ -66,6 +70,11 @@ POLICY = "tools/repo_layout.json"
 DOCS_INDEX = "docs/README.md"
 CHANGELOG = "CHANGELOG.md"
 CHANGELOG_LABEL = re.compile(r"[^:.]{0,40}:\s+")
+CONNECTING = "docs/connecting.md"
+TESTED_HEADING = "## What has been tested"
+TESTED_SCOPE = "Each result covers only its own build, mode and network"
+TITLE_ROW = re.compile(r"\bport of\b", re.IGNORECASE)
+NETWORK_PATH = re.compile(r"\bNetwork path: \S")
 LABEL = re.compile(r"(?<!\\)\[((?:\\.|[^\[\]\\]|\[[^\[\]]*\])*)\]")
 DEFINITION = re.compile(r"^ {0,3}\[([^\]]+)\]:[ \t]*(.*)$", re.MULTILINE)
 LINK_TAIL = re.compile(r'''\s*(?:(?:"[^"\n]*"|'[^'\n]*'|\([^\n]*\))\s*)?\)''')
@@ -618,6 +627,7 @@ class Checker:
         self.docs_index()
         self.c_client_files()
         self.changelog()
+        self.tested_scope()
         return sorted(self.errors)
 
     def c_client_files(self):
@@ -762,6 +772,30 @@ class Checker:
                 if line.startswith("## "):
                     heading, seen = line[3:].strip(), {}
         close()
+
+    def tested_scope(self):
+        """docs/connecting.md's "What has been tested" states its scope, and each title row its network path."""
+        if CONNECTING not in self.files:
+            return
+        try:
+            lines = tracked_file(self.root, self.files, self.root / CONNECTING).read_text(encoding="utf-8").splitlines()
+        except (ValueError, OSError, RuntimeError, UnicodeDecodeError):
+            return  # run() reports a tracked file it cannot read
+        start = next((i for i, line in enumerate(lines) if line.strip() == TESTED_HEADING), None)
+        if start is None:
+            self.error(CONNECTING, 1, f"tested-scope: no {TESTED_HEADING!r} section")
+            return
+        end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith(("# ", "## "))), len(lines))
+        section = lines[start + 1:end]
+        if not any(TESTED_SCOPE in line for line in section):
+            self.error(CONNECTING, start + 1, f"tested-scope: the section does not say {TESTED_SCOPE!r}")
+        for number, line in enumerate(section, start + 2):
+            cells = [cell.strip() for cell in line.strip().strip("|").split("|")] if line.lstrip().startswith("|") else []
+            if len(cells) < 2 or set(cells[0]) <= set("-: ") or cells[0] == "Claim":
+                continue
+            if TITLE_ROW.search(cells[0]) and not NETWORK_PATH.search(line):
+                self.error(CONNECTING, number, "tested-scope: a title row states no \"Network path:\"; name the path its "
+                                               "traffic took (loopback, LAN, direct internet or relay) or \"not measured\"")
 
 
 def main(argv=None):

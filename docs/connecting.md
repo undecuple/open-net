@@ -261,6 +261,10 @@ The C client's Windows build sends its request only to 255.255.255.255, which ma
 
 ## What has been tested
 
+Each result covers only its own build, mode and network, as its row names them; it is not evidence for another build,
+another mode or another network. A row for a game's port also states its network path (loopback, LAN, direct internet
+or relay), or "not measured".
+
 | Claim | How it is known |
 |---|---|
 | A `local_ip` in 100.64/10, private or link-local ranges is kept; a public one that is not the source is dropped | `TestUsableLocalIP` and `TestProbeDropsPublicLocalIP` in `server/udp_test.go` |
@@ -268,7 +272,7 @@ The C client's Windows build sends its request only to 255.255.255.255, which ma
 | Players behind NATing routers, with and without `-relay` | the [NAT lab](../lab/README.md) scenarios |
 | Two players with 100.64.0.x addresses reach each other directly, with and without `-relay` | a local simulation: Linux network namespaces with 100.64.0.1 (server), 100.64.0.2 and 100.64.0.3 (players), routed with no NAT, running the server and two `lab/natcheck` players. Both pinged and streamed directly. This imitates an overlay's addressing only; no VPN software was involved. |
 | A player connected by `127.0.0.1` is handed to others as `127.0.0.1` | the same simulation, with one player connecting by loopback: the other player was given `127.0.0.1:3658` and its ping failed |
-| The port of J-STARS Victory VS+ (US build) creates and joins a room on open-net v0.3.0: two copies on one Linux PC over loopback, both reached the same Friendly Match and its fight, and the title's NP signaling connected both ways | the title's own test run, with the open-net log: one room created by the first player, joined by the second, closed at the end, no warnings or refusals. Not run: Rank Match (no leaderboard calls were made), a Windows build, two separate PCs, the EU build |
+| The port of J-STARS Victory VS+ (US build) creates and joins a room on open-net v0.3.0: two copies on one Linux PC over loopback, both reached the same Friendly Match and its fight, and the title's NP signaling connected both ways | the title's own test run, with the open-net log: one room created by the first player, joined by the second, closed at the end, no warnings or refusals. Port revision: not recorded. Network path: loopback on one PC; whether the game's own traffic went direct or through a relay was not measured. Not run: Rank Match (no leaderboard calls were made), a Windows build, two separate PCs, the EU build |
 | open-net over a real Tailscale tailnet or ZeroTier network | **not tested here** |
 | open-net over NetBird, Headscale or plain WireGuard | **not tested here** |
 | A Tailscale subnet router or ZeroTier managed route in front of players | **not tested here**; the caution above is reasoning from the code |

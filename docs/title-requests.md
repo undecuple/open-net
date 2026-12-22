@@ -78,6 +78,8 @@ One of:
 - **Decline** when the title needs something out of scope, or the request holds game material.
 
 Whatever the result, the reply states the test level. The form's level choice is your own view; the maintainers state the level from what you sent.
+A run recorded under [What has been tested](connecting.md#what-has-been-tested) covers only the build, mode and network it
+names, and states its network path or "not measured".
 
 ## What tested means
 
