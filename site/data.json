@@ -509,7 +509,7 @@
    "id": "client-c",
    "area": "Client",
    "feature": "C client",
-   "detail": "One file with no dependencies and no threads: `psnr_send` returns a request id, and `psnr_poll` hands out replies and pushes; sends and automatic heartbeat writes can wait for socket writability. It also builds the UDP probe and relay packets.",
+   "detail": "Two files, `psnr.c` and `psnr.h`, with no dependencies and no threads: `psnr_send` returns a request id, and `psnr_poll` hands out replies and pushes; sends and automatic heartbeat writes can wait for socket writability. It also builds the UDP probe and relay packets.",
    "status": "available",
    "since": "0.1.0",
    "evidence": "client/psnr.c, client/test_psnr.c, TestCClient",
