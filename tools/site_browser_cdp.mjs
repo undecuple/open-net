@@ -1,23 +1,35 @@
 // Optional browser-test support using the Chromium DevTools Protocol; Node built-ins only.
 import {writeFile} from 'node:fs/promises';
 
-// Chromium can answer a read of a response body (Network.getResponseBody) with this error although the response has
-// arrived, when the body is not stored yet. Such a command is sent again, up to NO_DATA_TRIES times in all, with a short
-// wait that grows each time, and each retry is logged. Any other error, and this one on the last try, is thrown as before.
-export const NO_DATA = 'No data found for resource with given identifier';
-export const NO_DATA_TRIES = 3;
-
-export async function retryNoData(send, method, {tries = NO_DATA_TRIES, delayMs = 100, log = console.error} = {}) {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      return await send();
-    } catch (error) {
-      if (attempt >= tries || !String(error?.message).includes(NO_DATA)) throw error;
-      const wait = delayMs * attempt;
-      log(`cdp: ${method}: "${NO_DATA}" (try ${attempt} of ${tries}); trying again in ${wait} ms`);
-      await new Promise(resolve => setTimeout(resolve, wait));
+// replyTo runs act and gives the body of the answer to the page's next request for pathname. The browser holds that answer
+// until it has been read, and only then lets the page have it. Network.getResponseBody, asked once the page has the answer,
+// can find that Chromium no longer keeps it, and no number of retries brings it back.
+export async function replyTo({call, events}, pathname, act, {waitMs = 10000} = {}) {
+  let next = events.length, failure, held;
+  await call('Fetch.enable', {patterns: [{urlPattern: '*' + pathname, requestStage: 'Response'}]});
+  try {
+    const acting = act().catch(error => { failure = error; });
+    for (const end = Date.now() + waitMs; !held;) {
+      while (!held && next < events.length) {
+        const {method, params} = events[next++];
+        if (method !== 'Fetch.requestPaused') continue;
+        if (new URL(params.request.url).pathname === pathname) held = params;
+        else await call('Fetch.continueRequest', {requestId: params.requestId});
+      }
+      if (held) break;
+      if (failure) throw failure;
+      if (Date.now() >= end) throw new Error('No answer to ' + pathname + ' within ' + waitMs + ' ms');
+      await new Promise(resolve => setTimeout(resolve, 10));
     }
-  }
+    let reply;
+    try {
+      if (held.responseStatusCode !== 200) throw new Error(pathname + ' answered ' + (held.responseStatusCode ?? held.responseErrorReason));
+      reply = await call('Fetch.getResponseBody', {requestId: held.requestId});
+    } finally { await call('Fetch.continueRequest', {requestId: held.requestId}); }
+    await acting;
+    if (failure) throw failure;
+    return reply.base64Encoded ? Buffer.from(reply.body, 'base64').toString('utf8') : reply.body;
+  } finally { await call('Fetch.disable'); }
 }
 
 export async function connect(port) {
@@ -44,13 +56,12 @@ export async function connect(port) {
     for(const p of pending.values()) {clearTimeout(p.timer);p.reject(new Error('Browser connection closed'));}
     pending.clear();
   });
-  const send = (method, params) => new Promise((resolve, reject) => {
+  const call = (method, params = {}) => new Promise((resolve, reject) => {
     const id = ++next;
     const timer=setTimeout(()=>{pending.delete(id);reject(new Error('Browser command timed out: '+method));},10000);
     pending.set(id, {resolve, reject, timer});
     ws.send(JSON.stringify({id, method, params}));
   });
-  const call = (method, params = {}) => retryNoData(() => send(method, params), method);
   const evaluate = async expression => {
     const r = await call('Runtime.evaluate', {expression, returnByValue: true, awaitPromise: true});
     if (r.exceptionDetails) throw new Error(JSON.stringify(r.exceptionDetails));
