@@ -8,7 +8,10 @@
  *   later. The handle is READY on direct with no peer address, so the kit's sends go nowhere and nothing opens a socket.
  * - Which hellos the peer's address is learned from, through on_datagram (hello_trust): only one naming the peer; the port the
  *   server listed for the peer comes first and replaces one learned from the name; a refusal, another version or another
- *   key fails the pair only from the listed port (or the relay); a hello from the learned port must name the peer. */
+ *   key fails the pair only from the listed port (or the relay); a hello from the learned port must name the peer.
+ * - How a pair ends (punch_failure, timeout_verdicts, error_codes): direct only, no answer within fallback_ms ends with
+ *   E_PUNCH, while fallback with a relay moves to RELAYING; at the overall timeout each state gets its own error; the
+ *   server's error codes map to the pair's, and every error has its own text. */
 #include "psnr_pair.c"
 
 #include <stdio.h>
@@ -261,6 +264,79 @@ static void hello_trust(void)
     free(p);
 }
 
+/* Direct only: punching with no answer fails with E_PUNCH at fallback_ms, not before. Fallback with a relay relays instead. */
+static void punch_failure(void)
+{
+    psnr_pair* p = peer_pair();               /* direct only, punching since t_punch */
+    uint64_t t0 = p->t_punch;
+    p->cfg.fallback_ms = 3000;
+    p->next_hello = UINT64_MAX;               /* no hellos: nothing is sent */
+    peer_tick(p, t0 + 2999);
+    CHECK(p->state == PSNR_PAIR_PUNCHING && psnr_pair_error(p) == PSNR_PAIR_E_NONE);
+    peer_tick(p, t0 + 3000);
+    CHECK(p->state == PSNR_PAIR_FAILED && psnr_pair_error(p) == PSNR_PAIR_E_PUNCH);
+    free(p);
+
+    p = peer_pair();
+    t0 = p->t_punch;
+    p->cfg.fallback_ms = 3000;
+    p->cfg.relay = PSNR_PAIR_RELAY_FALLBACK;
+    p->relay_avail = 1;
+    p->next_hello = UINT64_MAX;
+    peer_tick(p, t0 + 3000);
+    CHECK(p->state == PSNR_PAIR_RELAYING && psnr_pair_error(p) == PSNR_PAIR_E_NONE);
+    free(p);
+}
+
+/* At the overall timeout: still connecting is E_SERVER, nobody joined is E_TIMEOUT, punching with no relay to fall back to
+ * is E_PUNCH, and anything else (the relay was there) is E_TIMEOUT. */
+static void timeout_verdicts(void)
+{
+    static const struct { int state, relay, relay_avail, want; } c[] = {
+        { PSNR_PAIR_CONNECTING_SERVER, PSNR_PAIR_RELAY_FALLBACK, 1, PSNR_PAIR_E_SERVER },
+        { PSNR_PAIR_WAITING_FOR_PEER,  PSNR_PAIR_RELAY_FALLBACK, 1, PSNR_PAIR_E_TIMEOUT },
+        { PSNR_PAIR_WAITING_FOR_PEER,  PSNR_PAIR_DIRECT_ONLY,    0, PSNR_PAIR_E_TIMEOUT },
+        { PSNR_PAIR_PUNCHING,          PSNR_PAIR_DIRECT_ONLY,    1, PSNR_PAIR_E_PUNCH },
+        { PSNR_PAIR_PUNCHING,          PSNR_PAIR_RELAY_FALLBACK, 0, PSNR_PAIR_E_PUNCH },
+        { PSNR_PAIR_PUNCHING,          PSNR_PAIR_RELAY_FALLBACK, 1, PSNR_PAIR_E_TIMEOUT },
+        { PSNR_PAIR_RELAYING,          PSNR_PAIR_RELAY_ONLY,     1, PSNR_PAIR_E_TIMEOUT },
+    };
+    size_t i;
+    for (i = 0; i < sizeof c / sizeof c[0]; i++) {
+        psnr_pair* p = (psnr_pair*)calloc(1, sizeof(*p));
+        CHECK(p != NULL);
+        p->s = BAD_SOCK;
+        p->phase = PH_PEER;                   /* fail() keeps the (absent) server connection */
+        p->state = c[i].state;
+        p->cfg.relay = c[i].relay;
+        p->relay_avail = c[i].relay_avail;
+        timeout_fail(p);
+        if (p->state != PSNR_PAIR_FAILED || p->error != c[i].want)
+            fprintf(stderr, "case %d: state %d error %d, want error %d\n", (int)i, p->state, p->error, c[i].want);
+        CHECK(p->state == PSNR_PAIR_FAILED && p->error == c[i].want);
+        free(p);
+    }
+}
+
+/* The server's error codes map to the pair's, anything unknown is E_REFUSED, and each error code has its own text. */
+static void error_codes(void)
+{
+    static const char unknown[] = "unknown pair error";
+    int i, j;
+    CHECK(map_error(PSNR_E_NOT_FOUND) == PSNR_PAIR_E_ROOM);
+    CHECK(map_error(PSNR_E_ROOM_FULL) == PSNR_PAIR_E_ROOM_FULL);
+    CHECK(map_error(PSNR_E_INCOMPATIBLE) == PSNR_PAIR_E_INCOMPATIBLE);
+    CHECK(map_error(PSNR_E_NAME_TAKEN) == PSNR_PAIR_E_NAME_TAKEN);
+    CHECK(map_error(0xFFFFu) == PSNR_PAIR_E_REFUSED);
+    for (i = PSNR_PAIR_E_NONE; i <= PSNR_PAIR_E_SYSTEM; i++) {
+        const char* a = psnr_pair_error_text(i);
+        CHECK(a != NULL && a[0] != 0 && strcmp(a, unknown) != 0);
+        for (j = PSNR_PAIR_E_NONE; j < i; j++) CHECK(strcmp(a, psnr_pair_error_text(j)) != 0);
+    }
+    CHECK(strcmp(psnr_pair_error_text(-1), unknown) == 0);
+    CHECK(strcmp(psnr_pair_error_text(PSNR_PAIR_E_SYSTEM + 1), unknown) == 0);
+}
+
 int main(void)
 {
     CHECK(since(1000, 400) == 600);
@@ -273,6 +349,9 @@ int main(void)
     ping_schedule();
     pong_matching();
     hello_trust();
+    punch_failure();
+    timeout_verdicts();
+    error_codes();
     printf("native pair core passed\n");
     return 0;
 }

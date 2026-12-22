@@ -11,7 +11,10 @@
  *   arrived is learned from the next one (hello_matching). A refusal naming nobody changes nothing (unmatched_refusal). The
  *   port the server listed for a member comes first (advertised_port_first); a refusal or another key decides nothing from a
  *   port that is neither learned nor listed (verdicts_from_known_ports); a hello from a learned port must name its member
- *   (learned_port_names). The kit is live with no server
+ *   (learned_port_names).
+ * - A KICKED push for the room ends it with E_KICKED and one ROOM_CLOSED event carrying that reason; one for another room
+ *   or too short changes nothing (kicked). The server's error codes map to the kit's, and every error has its own text
+ *   (error_codes). The kit is live with no server
  *   connection, no relay and members with no address, so its sends go nowhere and nothing opens a socket. */
 #include "psnr_room.c"
 
@@ -462,6 +465,65 @@ static void learned_port_names(void)
     free(r);
 }
 
+/* A KICKED push (room_id u64) for this room: FAILED with E_KICKED, one ROOM_CLOSED event with that reason, the roster
+ * retired. One for another room, or one too short to carry a room id, changes nothing. */
+static void kicked(void)
+{
+    static const uint8_t nat[4] = { 198, 51, 100, 7 };
+    psnr_room_kit* r = live_kit();
+    uint8_t body[8];
+    psnr_msg m;
+    psnr_room_event ev;
+    int closed = 0;
+    r->room = 41;
+    put_member(r, 0, nat, "alpha");
+    memset(&m, 0, sizeof m);
+    m.type = PSNR_KICKED;
+    m.data = body;
+    m.len = 8;
+    psnr_put64(body, 42);                                    /* another room */
+    on_push(r, &m);
+    CHECK(psnr_room_state(r) == PSNR_ROOM_IN_ROOM && psnr_room_error(r) == PSNR_ROOM_E_NONE);
+    psnr_put64(body, 41);
+    m.len = 7;                                               /* too short */
+    on_push(r, &m);
+    CHECK(psnr_room_state(r) == PSNR_ROOM_IN_ROOM && psnr_room_error(r) == PSNR_ROOM_E_NONE && r->m[0].used);
+    m.len = 8;
+    on_push(r, &m);
+    CHECK(psnr_room_state(r) == PSNR_ROOM_FAILED && psnr_room_error(r) == PSNR_ROOM_E_KICKED);
+    CHECK(!r->m[0].used);
+    while (psnr_room_next_event(r, &ev)) {
+        if (ev.type == PSNR_ROOM_EV_ROOM_CLOSED) {
+            CHECK(ev.reason == PSNR_ROOM_E_KICKED);
+            closed++;
+        }
+    }
+    CHECK(closed == 1);
+    free(r);
+}
+
+/* The server's error codes map to the kit's, anything unknown is E_REFUSED, and each error code has its own text (7 is not
+ * used). */
+static void error_codes(void)
+{
+    static const char unknown[] = "unknown room error";
+    int i, j;
+    CHECK(map_error(PSNR_E_NOT_FOUND) == PSNR_ROOM_E_NOT_FOUND);
+    CHECK(map_error(PSNR_E_ROOM_FULL) == PSNR_ROOM_E_FULL);
+    CHECK(map_error(PSNR_E_INCOMPATIBLE) == PSNR_ROOM_E_INCOMPATIBLE);
+    CHECK(map_error(PSNR_E_NAME_TAKEN) == PSNR_ROOM_E_NAME_TAKEN);
+    CHECK(map_error(0xFFFFu) == PSNR_ROOM_E_REFUSED);
+    for (i = PSNR_ROOM_E_NONE; i <= PSNR_ROOM_E_SYSTEM; i++) {
+        const char* a = psnr_room_error_text(i);
+        CHECK(a != NULL && a[0] != 0);
+        if (i == 7) { CHECK(strcmp(a, unknown) == 0); continue; }
+        CHECK(strcmp(a, unknown) != 0);
+        for (j = PSNR_ROOM_E_NONE; j < i; j++) CHECK(j == 7 || strcmp(a, psnr_room_error_text(j)) != 0);
+    }
+    CHECK(strcmp(psnr_room_error_text(-1), unknown) == 0);
+    CHECK(strcmp(psnr_room_error_text(PSNR_ROOM_E_SYSTEM + 1), unknown) == 0);
+}
+
 int main(void)
 {
     CHECK(since(1000, 400) == 600);
@@ -478,6 +540,8 @@ int main(void)
     advertised_port_first();
     verdicts_from_known_ports();
     learned_port_names();
+    kicked();
+    error_codes();
     printf("native room core passed\n");
     return 0;
 }
