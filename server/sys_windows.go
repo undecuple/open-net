@@ -17,3 +17,6 @@ func ignoreTerminalStops() {}
 
 // terminalRefused: no read on Windows fails for belonging to another job.
 func terminalRefused(error) bool { return false }
+
+// privateFolderNote: Windows applies no Unix mode; the folder has the access its parent gives.
+const privateFolderNote = "Windows gives it the access of the folder it is in: keep it where only you can open it"
