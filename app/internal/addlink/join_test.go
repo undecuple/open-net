@@ -42,6 +42,15 @@ func TestParseJoinRefusesBadLinks(t *testing.T) {
 	if _, err := ParseJoin(good); err != nil {
 		t.Fatal(err)
 	}
+	// The good link made too long by empty "&" separators, which the query
+	// parser skips: the length check is the only reason to refuse it.
+	padded := func(n int) string { return good + strings.Repeat("&", n-len(good)) }
+	if got, err := ParseJoin(padded(MaxLinkBytes)); err != nil || got.Room != "7" {
+		t.Fatalf("link at the length limit: %+v, %v", got, err)
+	}
+	if _, err := ParseJoin(padded(MaxLinkBytes + 1)); err == nil || err.Error() != "the link is too long" {
+		t.Fatalf("long link: %v, want \"the link is too long\"", err)
+	}
 	for _, link := range []string{
 		// Not a join link, or not one in the shared form.
 		"",
@@ -111,8 +120,7 @@ func TestParseJoinRefusesBadLinks(t *testing.T) {
 		"open-net://join?server=play.example.org&title=T&room=1%3B+rm+-rf",
 		"open-net://join?server=play.example.org&title=T&room=%EF%BC%91",
 		// Too long.
-		good + "&x=" + strings.Repeat("a", MaxLinkBytes),
-		"open-net://join?server=play.example.org&title=T&room=" + strings.Repeat("1", MaxLinkBytes),
+		padded(MaxLinkBytes + 1),
 	} {
 		if got, err := ParseJoin(link); err == nil {
 			t.Errorf("ParseJoin(%q) = %+v, want an error", link, got)

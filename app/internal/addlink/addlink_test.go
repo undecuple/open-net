@@ -44,7 +44,19 @@ func TestParseAcceptsGoodLinks(t *testing.T) {
 }
 
 func TestParseRefusesHostileLinks(t *testing.T) {
-	long := "open-net://add?server=" + strings.Repeat("a", MaxLinkBytes)
+	// A valid link made too long by spaces ("+") that Name would trim from the
+	// label: the length check is the only reason to refuse it.
+	padded := func(n int) string {
+		link := "open-net://add?server=play.example.org&name=Synthetic"
+		return link + strings.Repeat("+", n-len(link))
+	}
+	long := padded(MaxLinkBytes + 1)
+	if got, err := Parse(padded(MaxLinkBytes)); err != nil || got.Name != "Synthetic" {
+		t.Fatalf("link at the length limit: %+v, %v", got, err)
+	}
+	if _, err := Parse(long); err == nil || err.Error() != "the link is too long" {
+		t.Fatalf("long link: %v, want \"the link is too long\"", err)
+	}
 	for _, link := range []string{
 		"",
 		"play.example.org",
