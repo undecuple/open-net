@@ -181,6 +181,28 @@ static void poll_reply(psnr_client* c, uint32_t req, uint8_t type)
     }
 }
 
+/* 1 if no HEARTBEAT reached the server within ms, nor before its reply to a GET_CAPS sent after that. The server reports
+ * a HEARTBEAT before it reads the next request, so one the client sent earlier, however late it got there, is in the
+ * pipe once that reply has been read. Otherwise prints a FAIL line naming the check and returns 0. The GET_CAPS is a
+ * send: the next heartbeat is due HEARTBEAT_MS after it. */
+static int no_heartbeat(psnr_client* c, int rd, int ms, const char* check)
+{
+    int len, val;
+    uint32_t req;
+    if (heartbeat_seen(rd, ms, &len, &val)) {
+        fprintf(stderr, "FAIL %s: a HEARTBEAT reached the server within %d ms\n", check, ms);
+        return 0;
+    }
+    req = psnr_send(c, PSNR_GET_CAPS, NULL, 0);
+    assert(req);
+    poll_reply(c, req, PSNR_CAPS);
+    if (heartbeat_seen(rd, 0, &len, &val)) {
+        fprintf(stderr, "FAIL %s: a HEARTBEAT reached the server before its reply to a later GET_CAPS\n", check);
+        return 0;
+    }
+    return 1;
+}
+
 static void test_heartbeat(void)
 {
     int port, rd, len, val;
@@ -201,9 +223,14 @@ static void test_heartbeat(void)
     fake_wall += 7200;
     fake_ms += 1000;
     assert(psnr_poll(c, &m) == 0);
-    assert(!heartbeat_seen(rd, 300, &len, &val));
-    /* 20 s after the heartbeat the next one is due. */
-    fake_ms += 19000;
+    if (!no_heartbeat(c, rd, 300, "no heartbeat 1 s after the last one, the wall clock two hours ahead")) {
+        psnr_close(c);
+        armed = 0;
+        stop_server(child);
+        exit(1);
+    }
+    /* 20 s after the last send (that GET_CAPS) the next one is due. */
+    fake_ms += 20000;
     assert(psnr_poll(c, &m) == 0);
     assert(heartbeat_seen(rd, 2000, &len, &val));
     psnr_close(c);
