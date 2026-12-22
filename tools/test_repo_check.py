@@ -619,6 +619,32 @@ updates:
                 self.assertNotIn("\n", reason)
                 self.assertTrue(where is not None or pattern is not None, "an entry for every file and every text would allow everything")
 
+    # The C client files rule: the core is psnr.c and psnr.h, so no feature row or guide calls it one file.
+
+    def test_c_client_one_file_claims_fail(self):
+        self.write("docs/features.tsv", "id\tarea\tfeature\tdetail\nclient-c\tClient\tC client\tOne file with no threads.\n")
+        self.write("docs/guides/port.md", "# Port\n\n| The C client: one file, no threads | `client-c` | available |\n")
+        self.write("ROADMAP.md", "# Roadmap\n- [client-c] A one-file C client with no dependencies.\n")
+        self.write("docs/guide.md", "# Guide\nThe C client is a single file.\n")
+        self.track()
+        err = self.bad("docs/features.tsv:2: c-client-files: the C client is two files, psnr.c and psnr.h")
+        for needle in ("docs/guides/port.md:3: c-client-files", "ROADMAP.md:2: c-client-files", "docs/guide.md:2: c-client-files"):
+            self.assertIn(needle, err)
+        self.assertEqual(len(err.splitlines()), 4)
+
+    def test_c_client_two_files_and_other_one_file_text_pass(self):
+        self.write("docs/features.tsv", "id\tarea\tfeature\tdetail\nclient-c\tClient\tC client\tTwo files, `psnr.c` and `psnr.h`.\n"
+                   "client-connect-policy\tClient\tPolicy\tOne file of rules.\n")
+        self.write("docs/guides/port.md", "# Port\n\n| The C client: two files (`psnr.c`, `psnr.h`) | `client-c` | available |\n"
+                   "| Vendor one file: `psnr_single.h` holds `psnr.h` and `psnr.c` | `client-c` | available |\n")
+        self.write("docs/guide.md", "# Guide\nBuild the C client, or use the single-file Python client.\n"
+                   "Tests sit one file per behaviour. The C client's tests are C programs.\n")
+        self.write("CHANGELOG.md", "# Changelog\n- [client-c] A one-file C client.\n")
+        self.write("site/index.html", "<p>C client: one file</p>\n")
+        self.write("site/notes.md", "The C client: one file\n")
+        self.track()
+        self.good()
+
 
 class RealTreeTest(unittest.TestCase):
     """The old-name rule against this repository's own tracked files."""

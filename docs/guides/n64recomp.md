@@ -15,7 +15,7 @@ What a port can use today is the general part: the C client and the kits built o
 
 | What | Where | Status |
 |---|---|---|
-| The C client: one file, no dependencies, no threads | `client-c` in [Client](../features.md#client) | available |
+| The C client: two files (`psnr.c`, `psnr.h`), no dependencies, no threads | `client-c` in [Client](../features.md#client) | available |
 | Rooms, joined by an 8-character invite code | `rooms-basic`, `rooms-codes` in [Rooms and matchmaking](../features.md#rooms-and-matchmaking) | available |
 | UDP hole punching, and a relay when punching fails and the server runs with `-relay` | `net-punch`, `net-relay` in [Network](../features.md#network) | available |
 | Leaderboards, through the C client | `scores-boards` in [Leaderboards](../features.md#leaderboards) | available |

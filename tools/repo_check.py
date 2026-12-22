@@ -34,6 +34,10 @@ Old-name rule: no tracked text file may contain re-psn, re_psn, RE_PSN or re:psn
 docs/renamed.md) except where OLD_NAME_ALLOWED says so. Each allowlist entry names a file, a directory or a pattern
 inside a file, and carries a one-line reason. Matches are reported as file:line. Files that are not UTF-8 text are skipped.
 
+C client files rule: the C client's core is two files, client/psnr.c and client/psnr.h. In tracked Markdown and TSV files
+outside site/ (generated) and CHANGELOG.md (history), a line about the C client (one that names the `client-c` feature,
+or says "C client: one file" or "one-file C client") may not call it one file or a single file unless it names psnr.h.
+
 Changelog rule: under one version heading of CHANGELOG.md, no entry may say the same as an earlier one. Entries are
 compared without their leading label ("Server:", "App, fix:", "**Fixed (C client):**"), bold markers, case and line
 breaks, so a copy that a rebase carried back in under another label is caught too.
@@ -137,6 +141,12 @@ OLD_NAME_ALLOWED = [
     ("docs/ci-action.md", re.escape("RE_PSN_") + "|" + re.escape("uses the re-psn names"), "says the action removes the old setting names, and that the newest release still uses the old file names"),
 ]
 OLD_NAME_COMPILED = [(where, None if pattern is None else re.compile(pattern), reason) for where, pattern, reason in OLD_NAME_ALLOWED]
+
+# The C client files rule (see the module docstring).
+CLIENT_C_ID = re.compile(r"(?<![\w-])client-c(?![\w-])")
+CLIENT_C_DIRECT = re.compile(r"\bC client(?::| is)? (?:an? )?(?:one|single)[ -]file\b|\b(?:one|single)[ -]file C client\b", re.IGNORECASE)
+ONE_FILE = re.compile(r"\b(?:one|single)[ -]file\b", re.IGNORECASE)
+CLIENT_C_SKIP = ("site/", "CHANGELOG.md")
 
 
 def blank(text):
@@ -606,8 +616,24 @@ class Checker:
                         self.target(name, line, value, base=base, glob=True)
         self.release_note()
         self.docs_index()
+        self.c_client_files()
         self.changelog()
         return sorted(self.errors)
+
+    def c_client_files(self):
+        """Report a line that calls the C client one file without naming psnr.h, its second file."""
+        for name in sorted(self.files):
+            if not name.endswith((".md", ".tsv")) or name.startswith(CLIENT_C_SKIP):
+                continue
+            try:
+                text = tracked_file(self.root, self.files, self.root / name).read_text(encoding="utf-8")
+            except (ValueError, OSError, RuntimeError, UnicodeDecodeError):
+                continue  # run() reports a tracked file it cannot read
+            for number, line in enumerate(text.splitlines(), 1):
+                about = CLIENT_C_DIRECT.search(line) or (CLIENT_C_ID.search(line) and ONE_FILE.search(line))
+                if about and "psnr.h" not in line:
+                    self.error(name, number, "c-client-files: the C client is two files, psnr.c and psnr.h; this line calls it "
+                                             "one file without naming psnr.h")
 
     def old_name(self, name, path):
         """Report each line of a tracked text file that still says re-psn, re_psn, RE_PSN or re:psn.

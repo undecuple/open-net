@@ -119,7 +119,7 @@ distinguishes packages from source. For each item, [feature evidence](docs/featu
 - [net-lan-public-addr] `-lan-public-addr IP`, off by default, gives players on public addresses the host's address and P2P port for a player who connected from a private address. In v0.5.0.
 - [client-lan-discover] `psnr_discover` in the C client broadcasts one UDP request and returns the LAN servers that answer; it finds only servers started with `-discover`. In v0.5.0.
 - [client-connect-policy] `psnr_set_connect_policy` in the C client registers one callback asked before each TCP connection the client opens, including relay legs; a refusal skips that address. In v0.6.0.
-- [client-c] A one-file C client with no dependencies.
+- [client-c] A C client in two files, `psnr.c` and `psnr.h`, with no dependencies.
 - [app-tui] The released terminal app provides a first-run choice, Rooms/Leaderboards, Settings and dark/light themes. An optional HTTP status source adds version, totals, public room members/age and board summaries, with game-protocol fallback. Since v0.7.0 it is the advanced `open-net-app tui`, with an owned Host pane; see the client work below. It does not launch or join a game.
 - [app-client] Since v0.18.0 it includes control requests for codes, messages, invitations, kicks, lookups and member data. The Go package leaves gameplay UDP and stream relay legs to the game.
 - [client-python] The standard-library Python client covers the control requests from v0.18.0. The original client shipped in v0.9.0.
