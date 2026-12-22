@@ -126,10 +126,6 @@ func TestHostServesFriendsOnly(t *testing.T) {
 	if rt, code := c.auth(foreign); rt != msgError || code != errPass {
 		t.Fatalf("a pass from another key: 0x%02X %d", rt, code)
 	}
-	wrongAud, _ := newSigningKey("elsewhere.example.org:1")
-	if rt, code := dialRaw(t, h.addr()).authAfterHello(t, wrongAud); rt != msgError || code != errPass {
-		t.Fatalf("a pass for another address: 0x%02X %d", rt, code)
-	}
 	pass := h.pass()
 	if rt, _ := c.auth(pass); rt != msgOK {
 		t.Fatalf("the pass host printed: 0x%02X", rt)
@@ -161,7 +157,7 @@ func TestHostServesFriendsOnly(t *testing.T) {
 	}
 }
 
-// authAfterHello says HELLO and AUTH with a pass from k for the server's own address.
+// authAfterHello says HELLO and AUTH with a pass from k, for the audience k carries.
 func (c *tc) authAfterHello(t *testing.T, k *signingKey) (byte, uint32) {
 	helloAck(t, c, "other")
 	pass, err := k.mintPass(friendSub("8"), time.Now(), time.Hour)
@@ -218,6 +214,16 @@ func TestHostDataFolderKeepsTheKey(t *testing.T) {
 		helloAck(t, c, "friend")
 		if rt, _ := c.auth(strings.TrimSpace(out.String())); rt != msgOK {
 			t.Fatalf("run %d: a pass from the key file: 0x%02X", run, rt)
+		}
+		// The same key signing for another address: only the audience check can refuse it.
+		k, err := readSigningKey(key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		elsewhere := *k
+		elsewhere.audience = "elsewhere.example.org:" + port
+		if rt, code := dialRaw(t, h.addr()).authAfterHello(t, &elsewhere); rt != msgError || code != errPass {
+			t.Fatalf("run %d: the host's own key signing for another address: 0x%02X %d", run, rt, code)
 		}
 		if strings.Contains(h.out.String(), "Data    "+dir) == false {
 			t.Fatalf("the data folder is not shown:\n%s", h.out.String())
