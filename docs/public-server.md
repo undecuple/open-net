@@ -108,7 +108,10 @@ open-net host -public play.example.org -port 40000 -data ~/open-net-host
 It prints `Join link: open-net://add?server=play.example.org&port=36100`, the form of the app's add links
 (`app/internal/addlink` reads it): the public address and port, and the `-name` label if you gave one, and nothing
 secret. Friends open the link, then need a pass from you: type `pass` and press Enter in the running command, and it prints one
-(valid for an hour, shown on that screen only, never logged), or run `open-net pass -key FILE` in another terminal. Without
+(valid for an hour, printed on the command's output, never logged: `open-net host > file` puts passes in that file), or run
+`open-net pass -key FILE` in another terminal. Started in the background (`open-net host &`), it keeps serving and reads what you
+type once you bring it back with `fg`. With no input at all (`nohup`, a service, a closed pipe) it says that typing is off: with
+`-data` make passes with `open-net pass -key`; in memory no more can be made in that run. Without
 `-data` nothing is saved: the scores and the signing key last as long as the process. With `-data FOLDER` (made with mode 0700) the scores and
 `pass-signing.key` are kept there and a restart on the same address and port still accepts passes from `open-net pass -key`. The
 key is for that address and port, so `-data` needs a port number: `-port 0` (a free port, a new one at each start) is refused

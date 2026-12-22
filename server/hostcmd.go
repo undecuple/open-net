@@ -162,6 +162,7 @@ func runHost(args []string) int {
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, stopSignals()...)
 	defer signal.Stop(stop)
+	ignoreTerminalStops() // `open-net host &`: reading the terminal must not stop the server
 	return runHostWith(args, os.Environ(), os.Stdin, os.Stdout, os.Stderr, stop)
 }
 
@@ -228,8 +229,8 @@ func runHostWith(args, environ []string, stdin io.Reader, stdout, stderr io.Writ
 		fmt.Fprintf(stdout, "  The link names this PC only: add -public <your address> so friends can use it.\n")
 	}
 	fmt.Fprintf(stdout, "\nThe link carries the address and port only. Each friend also needs a pass from you: type pass and press Enter here\n")
-	fmt.Fprintf(stdout, "for one that lasts an hour (it is shown only on this screen). Press Ctrl-C to stop.\n")
-	go hostConsole(stdin, stdout, k)
+	fmt.Fprintf(stdout, "for one that lasts an hour (it is printed on this command's output and never logged). Press Ctrl-C to stop.\n")
+	go hostConsole(stdin, stdout, k, o.data)
 
 	var serveErr error
 	clean := false
@@ -259,18 +260,59 @@ func runHostWith(args, environ []string, stdin io.Reader, stdout, stderr io.Writ
 	return 0
 }
 
-// hostConsole answers the lines the admin types: "pass" prints a new pass. It ends when the input does.
-func hostConsole(stdin io.Reader, stdout io.Writer, k *signingKey) {
-	sc := bufio.NewScanner(stdin)
-	for sc.Scan() {
-		switch strings.TrimSpace(sc.Text()) {
-		case "":
-		case "pass":
-			fmt.Fprint(stdout, passMessage(k, "", time.Now(), time.Hour))
-		default:
-			fmt.Fprintf(stdout, "Type pass to make a pass for a friend, or press Ctrl-C to stop.\n")
+// consoleRetry is how long the console waits before reading again after the terminal refused a read.
+var consoleRetry = time.Second
+
+// consoleLineMax is the longest line the console keeps; a longer one is skipped.
+const consoleLineMax = 4096
+
+// hostConsole answers the lines the admin types: "pass" prints a new pass. A read the terminal refuses because host runs as
+// a background job is tried again every consoleRetry, so typing works after `fg`. At the end of the input (nohup, a service,
+// a closed pipe) it says that typing is off and how passes can still be made, and returns; the server keeps running.
+func hostConsole(stdin io.Reader, stdout io.Writer, k *signingKey, data string) {
+	r := bufio.NewReaderSize(stdin, consoleLineMax)
+	skipping := false
+	for {
+		line, err := r.ReadSlice('\n')
+		switch {
+		case err == bufio.ErrBufferFull:
+			skipping = true
+			continue
+		case err != nil && terminalRefused(err):
+			time.Sleep(consoleRetry)
+			continue
+		}
+		if skipping {
+			skipping = false
+			fmt.Fprintf(stdout, "That line was too long. Type pass to make a pass for a friend, or press Ctrl-C to stop.\n")
+		} else {
+			switch strings.TrimSpace(string(line)) {
+			case "":
+			case "pass":
+				fmt.Fprint(stdout, passMessage(k, "", time.Now(), time.Hour))
+			default:
+				fmt.Fprintf(stdout, "Type pass to make a pass for a friend, or press Ctrl-C to stop.\n")
+			}
+		}
+		if err != nil {
+			fmt.Fprint(stdout, consoleClosed(err, data))
+			return
 		}
 	}
+}
+
+// consoleClosed is what the console says when its input ends: typing is off, and how passes can still be made.
+func consoleClosed(err error, data string) string {
+	why := "Input closed"
+	if err != io.EOF {
+		why = fmt.Sprintf("Input closed (%v)", err)
+	}
+	if data == dataMemory {
+		return why + ": typing pass here is off. The signing key is in this process only (-data memory),\n" +
+			"so no more passes can be made in this run; restart with -data FOLDER and a port to make them with open-net pass -key.\n" +
+			"The server keeps running.\n"
+	}
+	return fmt.Sprintf("%s: typing pass here is off. Make passes with: open-net pass -key %s\nThe server keeps running.\n", why, filepath.Join(data, signingName))
 }
 
 // passMessage makes one pass and the text that shows it. friend is the friend's number, or empty for a new random one.
