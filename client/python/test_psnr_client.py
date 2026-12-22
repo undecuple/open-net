@@ -7,6 +7,7 @@ test builds ./server into a temporary directory. Without either, the tests are s
 from collections import deque
 import errno
 import os
+import re
 import shutil
 import socket
 import struct
@@ -23,6 +24,13 @@ import psnr_client as pc  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(HERE))
 COMM = "OPENNET-TEST"
+
+# The ValueError messages the client's own checks raise; a test names the one it expects, so a
+# refusal for another reason (or a bug that happens to raise ValueError) does not pass it.
+BLOB = "^blobs are at most 4096 bytes$"
+ROOM_CODE = "^a room code is 8 symbols of "
+ONLINE_ID = "^online id .*: want 1-16 bytes without NUL$"
+SHORT = "^short reply"
 
 
 def free_port():
@@ -95,9 +103,9 @@ class ClientTest(ServerCase):
             for _ in range(50):
                 old.heartbeat()
                 time.sleep(0.01)
-        with self.assertRaises(ValueError):
+        with self.assertRaisesRegex(ValueError, "^'x{17}' is longer than 16 bytes$"):
             pc._name("x" * 17, 16)
-        with self.assertRaises(ValueError):
+        with self.assertRaisesRegex(ValueError, BLOB):
             pc.blob(b"x" * 4097)
 
     def test_rooms_pushes_and_messages(self):
@@ -208,21 +216,22 @@ class OfflineTest(unittest.TestCase):
                                      struct.pack(">BHII", pc.GET_CAPS, 8, 2, 2),
                                      struct.pack(">BHII", pc.GET_CAPS, 8, 3, 3),
                                      struct.pack(">BHII", pc.GET_CAPS, 8, 4, 0)])
-        with self.assertRaises(ValueError):
+        with self.assertRaisesRegex(ValueError, "^unknown GET_CAPS want bits$"):
             c.caps(4)  # reserved
 
     def test_score_preflight(self):
         sock = FakeSocket(recv_chunks=[struct.pack(">BHII", pc.ERROR, 8, req, 1) for req in range(1, 4)])
         c = offline_client(sock)
-        for fn in (lambda **kw: c.record_score(1, 2, comment=bytes(65), **kw),
-                   lambda **kw: c.get_ranking(1, count=101, **kw),
-                   lambda **kw: c.get_ranking(1, start=0, **kw)):
-            with self.assertRaises(ValueError):
+        rows = "^want a positive u32 start and 0 to 100 rows$"
+        for fn, message in ((lambda **kw: c.record_score(1, 2, comment=bytes(65), **kw), "^comment is at most 64 bytes$"),
+                            (lambda **kw: c.get_ranking(1, count=101, **kw), rows),
+                            (lambda **kw: c.get_ranking(1, start=0, **kw), rows)):
+            with self.assertRaisesRegex(ValueError, message):
                 fn(preflight=True)
             with self.assertRaises(pc.ServerError) as e:
                 fn()
             self.assertEqual(e.exception.code, pc.E_BAD_REQUEST)
-        with self.assertRaises(ValueError):
+        with self.assertRaisesRegex(ValueError, BLOB):
             c.set_member_data(1, bytes(4097))
         self.assertEqual(len(sock.sent), 3)
         c.call = mock.Mock(return_value=struct.pack(">I", 1))
@@ -326,12 +335,12 @@ class LaterRequestsTest(ServerCase):
         self.assertEqual(b.get_room_access(room["room_id"]), (True, code))
         # codes that are no code are refused here and never counted as misses by the server
         for bad in ("", "ABC", "ABCDEFGHJ", "UUUUUUUU", "ABCD EFG", "ABCDEFG\0"):
-            with self.assertRaises(ValueError, msg=repr(bad)):
+            with self.assertRaisesRegex(ValueError, ROOM_CODE, msg=repr(bad)):
                 c.join_by_code(bad)
-        with self.assertRaises(ValueError):
+        with self.assertRaisesRegex(ValueError, BLOB):
             c.join_by_code(code, b"x" * 4097)
         for _ in range(8):
-            with self.assertRaises(ValueError):
+            with self.assertRaisesRegex(ValueError, ROOM_CODE):
                 c.join_by_code("ABCDEFG!")
         self.refused(pc.E_NOT_FOUND, c.join_by_code, "ZZZZZZZZ")
         c.join_by_code(code)                                     # the connection still works
@@ -343,7 +352,7 @@ class LaterRequestsTest(ServerCase):
     def test_compat_key(self):
         a, same, other, none, late = (self.client("ck_" + n) for n in ("a", "same", "other", "none", "late"))
         for bad in ("", "k" * 65, "a b", "a\x01b", "a\x7fb", "cl\u00e9"):
-            with self.assertRaises(ValueError, msg=repr(bad)):
+            with self.assertRaisesRegex(ValueError, "^a compatibility key is 1-64 bytes, each 0x21-0x7E$", msg=repr(bad)):
                 a.set_compat_key(bad)
         a.set_compat_key("b7-3f9a")
         a.set_compat_key("b7-3f9a")                              # the same key again
@@ -373,7 +382,7 @@ class LaterRequestsTest(ServerCase):
         self.assertEqual(struct.unpack_from(">QH", payload, 0)[0], pub["room_id"])
         self.assertTrue(payload.endswith(b"new"))
         self.refused(pc.E_NOT_IN_ROOM, third.set_member_data, pub["room_id"], b"x")
-        with self.assertRaises(ValueError):
+        with self.assertRaisesRegex(ValueError, BLOB):
             b.set_member_data(pub["room_id"], b"x" * 4097)
 
         res = third.get_rooms_external([pub["room_id"], 424242, priv["room_id"], pub["room_id"]])
@@ -383,7 +392,7 @@ class LaterRequestsTest(ServerCase):
                          ("Look_a", 2, 2, 7, b"pub"))
         self.assertEqual(c.get_rooms_external([priv["room_id"]])[0]["external"], b"priv")
         for ids in ([], [1] * 21):
-            with self.assertRaises(ValueError):
+            with self.assertRaisesRegex(ValueError, "^1 to 20 room ids$"):
                 third.get_rooms_external(ids)
         self.assertEqual(len(third.get_rooms_external([1] * 20)), 20)
 
@@ -393,8 +402,10 @@ class LaterRequestsTest(ServerCase):
         self.assertEqual([u["online_id"] for u in users], ["LOOK_A", "look_c", "nobody", "look_b"])
         rooms = b.get_users(["look_a", "look_c", "look_b"], with_rooms=True)
         self.assertEqual([u["room_id"] for u in rooms], [pub["room_id"], 0, pub["room_id"]])
-        for names in ([], ["x"] * 21, ["a", ""], ["n" * 17], ["a\0b"]):
-            with self.assertRaises(ValueError, msg=repr(names)):
+        count = "^1 to 20 names$"
+        for names, message in (([], count), (["x"] * 21, count), (["a", ""], ONLINE_ID), (["n" * 17], ONLINE_ID),
+                               (["a\0b"], ONLINE_ID)):
+            with self.assertRaisesRegex(ValueError, message, msg=repr(names)):
                 b.get_users(names)
         self.assertEqual(len(b.get_users(["n" * 16])), 1)
 
@@ -421,9 +432,9 @@ class LaterRequestsTest(ServerCase):
         self.assertEqual(ids(flag_mask=0x10, flag_value=0x10), sorted([r1["room_id"], r2["room_id"]]))
         self.assertEqual(ids(flag_mask=0x20, flag_value=0x20), [r2["room_id"]])
         self.assertEqual(ids(flag_mask=0x20, flag_value=0), [r1["room_id"]])
-        with self.assertRaises(ValueError):
+        with self.assertRaisesRegex(ValueError, "^flag_value 0x2 has bits outside flag_mask 0x1$"):
             a.search_rooms(flag_mask=1, flag_value=2)
-        with self.assertRaises(ValueError):
+        with self.assertRaisesRegex(ValueError, "^flag_value needs a flag_mask$"):
             a.search_rooms(flag_value=1)
         # latest score: the later, worse score replaces the better one
         self.assertEqual(a.record_score(30, 90, latest=True), 1)
@@ -444,8 +455,8 @@ class LaterRequestsTest(ServerCase):
         self.assertEqual([(r["rank"], r["online_id"], r["score"]) for r in rows],
                          [(2, "rk_a", 5), (0, "nobody", 0), (1, "rk_b", 9), (0, "RK_B", 0)])   # one per name, case-sensitive
         self.assertEqual(c.get_ranking_by_id(40, [])[1], [])
-        for names in (["x"] * 101, ["n" * 17], [""]):
-            with self.assertRaises(ValueError):
+        for names, message in ((["x"] * 101, "^at most 100 names$"), (["n" * 17], ONLINE_ID), ([""], ONLINE_ID)):
+            with self.assertRaisesRegex(ValueError, message):
                 c.get_ranking_by_id(40, names)
         self.refused(pc.E_BAD_REQUEST, c.get_ranking, 40, start=0)                 # the server answers these, as before
         self.refused(pc.E_BAD_REQUEST, c.get_ranking, 40, count=101)
@@ -462,11 +473,13 @@ class LaterRequestsTest(ServerCase):
         a.send_invite("inv_b")
         b.caps()
         self.assertNotIn(0xAB, [t for t, _ in b.pop_pushes()])
-        for kw in ({"subject": b"s" * 55}, {"body": b"b" * 513}, {"data": b"d" * 1025}):
-            with self.assertRaises(ValueError):
+        for kw, message in (({"subject": b"s" * 55}, "^invite subject is at most 54 bytes$"),
+                            ({"body": b"b" * 513}, "^invite body is at most 512 bytes$"),
+                            ({"data": b"d" * 1025}, "^invite data is at most 1024 bytes$")):
+            with self.assertRaisesRegex(ValueError, message):
                 a.send_invite("inv_b", **kw)
         for to in ("", "t" * 17):
-            with self.assertRaises(ValueError):
+            with self.assertRaisesRegex(ValueError, ONLINE_ID):
                 a.send_invite(to)
         self.refused(pc.E_NOT_IN_ROOM, a.send_invite, "inv_b", room_id=999)
 
@@ -474,7 +487,7 @@ class LaterRequestsTest(ServerCase):
         a = self.client("auth_a")
         self.refused(pc.E_BAD_REQUEST, a.auth, b"x")           # this server has no pass settings
         for bad in (b"", b"x" * 2049):
-            with self.assertRaises(ValueError):
+            with self.assertRaisesRegex(ValueError, "^a pass is 1 to 2048 bytes$"):
                 a.auth(bad)
 
 
@@ -489,7 +502,7 @@ class ReplyParserTest(unittest.TestCase):
             c = pc.Client.__new__(pc.Client)
             c.sock, c._req, c.pushes = a, iter([7]), []
             b.sendall(struct.pack(">BH", 0x93, 4) + struct.pack(">I", 7))
-            with self.assertRaises(ValueError):
+            with self.assertRaisesRegex(ValueError, "^reply type 0x93 to request 0x04, want 0x94$"):
                 c.call(pc.GET_CAPS)
             b.sendall(struct.pack(">BH", 0x94, 6) + struct.pack(">I", 8) + b"\x00\x00")
             c._req = iter([8])
@@ -501,9 +514,11 @@ class ReplyParserTest(unittest.TestCase):
     def test_room_access(self):
         self.assertEqual(pc.parse_room_access(b"\x01K7M2Q9XA"), (True, "K7M2Q9XA"))
         self.assertEqual(pc.parse_room_access(b"\x00" + bytes(8)), (False, ""))
-        for bad in (b"", b"\x01K7M2Q9X", b"\x01K7M2Q9XAB", b"\x02K7M2Q9XA",
-                    b"\0K7M2Q9XA", bytes(8) + b"A", b"\x01" + bytes(8), b"\x0186\x001R250"):
-            with self.assertRaises(ValueError, msg=repr(bad)):
+        size, mode = "^bad ROOM_ACCESS reply$", "^bad ROOM_ACCESS reply: code does not match mode$"
+        for bad, message in ((b"", size), (b"\x01K7M2Q9X", size), (b"\x01K7M2Q9XAB", size), (b"\x02K7M2Q9XA", size),
+                             (b"\0K7M2Q9XA", mode), (bytes(8) + b"A", mode), (b"\x01" + bytes(8), mode),
+                             (b"\x0186\x001R250", mode)):
+            with self.assertRaisesRegex(ValueError, message, msg=repr(bad)):
                 pc.parse_room_access(bad)
 
     def entry(self, rid, found, extra=b""):
@@ -514,11 +529,15 @@ class ReplyParserTest(unittest.TestCase):
         ok = b"\x02" + self.entry(5, 1, found) + self.entry(6, 0)
         res = pc.parse_rooms_external(ok, [5, 6])
         self.assertEqual((res[0]["owner"], res[0]["external"], res[1]["found"]), ("own", b"x", False))
-        for name, p, ids in (("count byte 3 over two entries", b"\x03" + ok[1:], [5, 6]), ("count byte 1 over two entries", b"\x01" + ok[1:], [5, 6]),
-                             ("fewer results", ok, [5, 6, 7]), ("more results", ok, [5]), ("order", ok, [6, 5]),
-                             ("found byte 2", b"\x01" + self.entry(5, 2), [5]), ("truncated", ok[:-3], [5, 6]),
-                             ("trailing byte", ok + b"\0", [5, 6]), ("empty", b"", [5])):
-            with self.assertRaises(ValueError, msg=name):
+        count, entry = "^bad ROOMS_EXTERNAL reply: count$", "^bad ROOMS_EXTERNAL reply: entry for room 5$"
+        for name, p, ids, message in (("count byte 3 over two entries", b"\x03" + ok[1:], [5, 6], count),
+                                      ("count byte 1 over two entries", b"\x01" + ok[1:], [5, 6], count),
+                                      ("fewer results", ok, [5, 6, 7], count), ("more results", ok, [5], count),
+                                      ("order", ok, [6, 5], entry), ("found byte 2", b"\x01" + self.entry(5, 2), [5], entry),
+                                      ("truncated", ok[:-3], [5, 6], SHORT),
+                                      ("trailing byte", ok + b"\0", [5, 6], "^bad ROOMS_EXTERNAL reply: trailing bytes$"),
+                                      ("empty", b"", [5], count)):
+            with self.assertRaisesRegex(ValueError, message, msg=name):
                 pc.parse_rooms_external(p, ids)
 
     def user(self, name, online, count, room=None):
@@ -531,13 +550,17 @@ class ReplyParserTest(unittest.TestCase):
         self.assertEqual(pc.parse_users(plain, names, False)[0], {"online_id": "alice", "online": True, "rooms": 2, "room_id": 0})
         self.assertEqual(pc.parse_users(withroom, names, True)[0]["room_id"], 77)
         self.assertEqual(pc.parse_users(plain, names, True)[0]["room_id"], 0)     # a server without the room id
-        for name, p, rooms in (("26 for a plain request", withroom, False), ("a byte too many", plain + b"\0", False),
-                               ("a byte too few", plain[:-1], False),
-                               ("other names", self.user("bob", 1, 1) + self.user("alice", 0, 0), False),
-                               ("online byte 2", self.user("alice", 2, 1) + self.user("bob", 0, 0), False),
-                               ("nothing", b"", False),
-                               ("mixed sizes", self.user("alice", 1, 2, 77) + self.user("bob", 0, 0), True)):
-            with self.assertRaises(ValueError, msg=name):
+        size = "^bad USERS reply: %d bytes for 2 names$"
+        entry = "^bad USERS reply: entry 0$"
+        for name, p, rooms, message in (("26 for a plain request", withroom, False, size % 52),
+                                        ("a byte too many", plain + b"\0", False, size % 37),
+                                        ("a byte too few", plain[:-1], False, size % 35),
+                                        ("other names", self.user("bob", 1, 1) + self.user("alice", 0, 0), False, entry),
+                                        ("online byte 2", self.user("alice", 2, 1) + self.user("bob", 0, 0), False, entry),
+                                        ("nothing", b"", False, size % 0),
+                                        ("mixed sizes", self.user("alice", 1, 2, 77) + self.user("bob", 0, 0), True,
+                                         size % 44)):
+            with self.assertRaisesRegex(ValueError, message, msg=name):
                 pc.parse_users(p, names, rooms)
 
     # ---- found by test_decoder_fuzz.py: each case names the input that failed -----------------------------------------
@@ -571,14 +594,14 @@ class ReplyParserTest(unittest.TestCase):
         self.assertEqual(pc.parse_users(users, [raw], False)[0]["online_id"], want)
         row = struct.pack(">IHI", 0, 1, 0) + name + bytes(18)
         self.assertEqual(self.stub(row).get_ranking_by_id(1, [raw])[1][0]["online_id"], want)
-        with self.assertRaises(ValueError):
+        with self.assertRaisesRegex(ValueError, "^bad USERS reply: entry 0$"):
             pc.parse_users(users, [want], False)
-        with self.assertRaises(ValueError):
+        with self.assertRaisesRegex(ValueError, "^bad RANKING reply: rows do not answer the names asked$"):
             self.stub(row).get_ranking_by_id(1, [want])
         self.assertEqual(pc.parse_room_access(b"\x01AB\x01\x1f\x7f\xffCD"), (True, "AB????CD"))
 
     def test_recorded_rank(self):
-        with self.assertRaises(ValueError):
+        with self.assertRaisesRegex(ValueError, "^bad SCORE_RECORDED reply: rank 0$"):
             self.stub(bytes(4)).record_score(1, 2)
         self.assertEqual(self.stub(struct.pack(">I", 1)).record_score(1, 2), 1)
 
@@ -596,25 +619,27 @@ class ReplyParserTest(unittest.TestCase):
                 ("ROOM_LIST of 3 bytes", lambda c: c.search_rooms(), b"\0\0\0"),
                 ("ROOM_LIST naming one entry, none sent", lambda c: c.search_rooms(), struct.pack(">HH", 1, 1)),
                 ("SCORE_RECORDED of 3 bytes", lambda c: c.record_score(1, 2), b"\0\0\0")):
-            with self.assertRaises(ValueError, msg=name) as e:
+            with self.assertRaisesRegex(ValueError, SHORT, msg=name) as e:
                 fn(self.stub(bad))
             self.assertIs(type(e.exception), ValueError, name)
 
     def test_short_error_reply_is_a_value_error(self):
         for n in range(4):
             c = offline_client(FakeSocket(recv_chunks=(struct.pack(">BHI", 0x8F, 4 + n, 1) + bytes(n),)))
-            with self.assertRaises(ValueError):
+            with self.assertRaisesRegex(ValueError, "^short ERROR reply$"):
                 c.call(pc.GET_CAPS)
 
     def test_failed_hello_closes_the_socket(self):
         # ERROR 8 (name taken), a HELLO_ACK of 5 bytes and a connection that ends mid-reply all left the socket open.
         ok = struct.pack(">IIIIB", 1, 7, 0, 9, 6)
-        for what, stream, want in (("ERROR 8", struct.pack(">BHII", 0x8F, 8, 1, 8), pc.ServerError),
-                                   ("HELLO_ACK of 5 bytes", struct.pack(">BHI", 0x81, 9, 1) + bytes(5), ValueError),
-                                   ("a reply cut short", struct.pack(">BH", 0x81, 21) + ok[:6], ConnectionError)):
+        for what, stream, want, message in (
+                ("ERROR 8", struct.pack(">BHII", 0x8F, 8, 1, 8), pc.ServerError, re.escape("server error 8 (name taken)")),
+                ("HELLO_ACK of 5 bytes", struct.pack(">BHI", 0x81, 9, 1) + bytes(5), ValueError, SHORT),
+                ("a reply cut short", struct.pack(">BH", 0x81, 21) + ok[:6], ConnectionError,
+                 "^connection closed by the server$")):
             sock = FakeSocket(recv_chunks=(stream,))
             with mock.patch.object(pc.socket, "create_connection", return_value=sock):
-                with self.assertRaises(want, msg=what):
+                with self.assertRaisesRegex(want, message, msg=what):
                     pc.Client("127.0.0.1", 1, COMM, "x")
             self.assertTrue(sock.closed, what)
 
@@ -624,11 +649,12 @@ class ReplyParserTest(unittest.TestCase):
         head = lambda n: struct.pack(">IH", 2, n)
         ok = head(2) + row("a") + row("b", 2)
         self.assertEqual([r["online_id"] for r in self.stub(ok).get_ranking_by_id(1, ["a", "b"])[1]], ["a", "b"])
-        for what, reply in (("one row for two names", head(1) + row("a")),
-                            ("three rows for two names", head(3) + row("a") + row("b") + row("c")),
-                            ("rows in the other order", head(2) + row("b") + row("a")),
-                            ("another name (case differs)", head(2) + row("A") + row("b"))):
-            with self.assertRaises(ValueError, msg=what):
+        count, rows = "^bad RANKING reply: count$", "^bad RANKING reply: rows do not answer the names asked$"
+        for what, reply, message in (("one row for two names", head(1) + row("a"), count),
+                                     ("three rows for two names", head(3) + row("a") + row("b") + row("c"), count),
+                                     ("rows in the other order", head(2) + row("b") + row("a"), rows),
+                                     ("another name (case differs)", head(2) + row("A") + row("b"), rows)):
+            with self.assertRaisesRegex(ValueError, message, msg=what):
                 self.stub(reply).get_ranking_by_id(1, ["a", "b"])
 
     def test_auth_token_reply(self):
@@ -636,7 +662,7 @@ class ReplyParserTest(unittest.TestCase):
         c = self.stub(struct.pack(">I", 0xABCDEF01) + b"extra")      # bytes after the last field are ignored, as in other OKs
         self.assertEqual(c.auth(b"p"), 0xABCDEF01)
         self.assertEqual(c.token, 0xABCDEF01)
-        with self.assertRaises(ValueError):                           # 2 bytes: a token cut short, not "no token"
+        with self.assertRaisesRegex(ValueError, "^short OK reply: a token is 4 bytes$"):   # cut short, not "no token"
             self.stub(b"\x01\x02").auth(b"p")
 
 
@@ -647,7 +673,7 @@ class ReplyParserTest(unittest.TestCase):
                     "AAAAAAAß", "AAAAAAAı"):
             self.assertIsNone(pc.normalize_room_code(bad), bad)
         c = offline_client(FakeSocket())
-        with self.assertRaises(ValueError):
+        with self.assertRaisesRegex(ValueError, ROOM_CODE):
             c.join_by_code("AAAAAAAß", b"x")
         self.assertEqual(c.sock.sent, [])
 
@@ -673,9 +699,11 @@ class ReplyParserTest(unittest.TestCase):
         replies[0x1C] += bytes(8)
         c.get_users(["a"], with_rooms=True)
         n = len(sent)
-        for call_ in (lambda: c.get_users(["a\0b"]), lambda: c.send_invite("a\0b"), lambda: c.get_ranking_by_id(1, ["a\0b"]),
-                      lambda: c.get_rooms_external([]), lambda: c.join_by_code("ABCDEFG!")):
-            with self.assertRaises(ValueError):
+        for call_, message in ((lambda: c.get_users(["a\0b"]), ONLINE_ID), (lambda: c.send_invite("a\0b"), ONLINE_ID),
+                               (lambda: c.get_ranking_by_id(1, ["a\0b"]), ONLINE_ID),
+                               (lambda: c.get_rooms_external([]), "^1 to 20 room ids$"),
+                               (lambda: c.join_by_code("ABCDEFG!"), ROOM_CODE)):
+            with self.assertRaisesRegex(ValueError, message):
                 call_()
         self.assertEqual(len(sent), n, "a refused request was sent")
         self.assertEqual(sent, [
