@@ -95,6 +95,50 @@ static int wait_notice(psnr_client* c, int ms, char* text, uint32_t* seconds)
     return 0;
 }
 
+/* 1 if no push of the given type reaches c within ms, nor before the reply to a GET_CAPS sent after that. The server
+ * queues a push to c ahead of any reply it sends c later, so one on its way, however late, is read before that reply.
+ * Other pushes are skipped. Otherwise prints a FAIL line naming the check and returns 0. */
+static int no_push(psnr_client* c, uint8_t type, int ms, const char* check)
+{
+    psnr_msg m;
+    uint32_t req = 0;   /* the GET_CAPS, once the wait is over */
+    int left = ms;
+    for (;;) {
+        int r = psnr_poll(c, &m);
+        if (r < 0) {
+            fprintf(stderr, "FAIL %s: the connection ended %s\n", check, req ? "before the GET_CAPS reply" : "during the wait");
+            return 0;
+        }
+        if (r == 1) {
+            int mine = req && m.req == req, caps = m.type == PSNR_CAPS, pushed = !mine && m.type == type;
+            psnr_msg_free(&m);
+            if (pushed) {
+                fprintf(stderr, "FAIL %s: a push of type 0x%02X came %s\n", check, type,
+                        req ? "before the GET_CAPS reply" : "during the wait");
+                return 0;
+            }
+            if (mine && !caps) fprintf(stderr, "FAIL %s: the GET_CAPS reply is not CAPS\n", check);
+            if (mine) return caps;
+            continue;
+        }
+        if (left <= 0) {
+            if (req) {
+                fprintf(stderr, "FAIL %s: no GET_CAPS reply within 2000 ms\n", check);
+                return 0;
+            }
+            req = psnr_send(c, PSNR_GET_CAPS, NULL, 0);   /* no want field: what c asked for stays as it is */
+            if (!req) {
+                fprintf(stderr, "FAIL %s: the GET_CAPS was not sent\n", check);
+                return 0;
+            }
+            left = 2000;
+            continue;
+        }
+        sleep_ms(10);
+        left -= 10;
+    }
+}
+
 int main(int argc, char** argv)
 {
     uint16_t port = (uint16_t)(argc > 1 ? atoi(argv[1]) : 36100);
@@ -116,13 +160,13 @@ int main(int argc, char** argv)
 
     /* bob asks for nothing: no notice, before or after */
     assert(caps(b, 0, 0) & PSNR_CAP_NOTICE);
-    assert(!wait_notice(b, 200, text, &seconds));
+    assert(no_push(b, PSNR_NOTICE, 200, "no notice for bob, who did not ask, after his GET_CAPS"));
 
     printf("ready\n");
     fflush(stdout);
     assert(wait_notice(a, 5000, text, &seconds));
     assert(strcmp(text, "live") == 0 && seconds == 0);
-    assert(!wait_notice(b, 300, text, &seconds));
+    assert(no_push(b, PSNR_NOTICE, 300, "no live notice for bob, who did not ask"));
 
     psnr_close(a);
     psnr_close(b);
