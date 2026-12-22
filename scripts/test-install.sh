@@ -133,6 +133,7 @@ run() {
     FAKE_UID="$uid" ${EXTRA_ENV:+"$EXTRA_ENV"} "$sh_under_test" "$installer" "$@" > "$T/out" 2>&1 || rc=$?
 }
 has() { grep -qF -- "$1" "$T/out"; }
+moved() { grep -qxF -- "$1" "$F/mv.log"; }   # the stub mv (below) logged exactly this call
 empty() { [ -z "$(ls -A "$1" 2>/dev/null)" ]; }
 nothing_written() { empty "$T/home" && empty "$T/tmp"; }
 bin="$T/home/.local/bin"
@@ -172,6 +173,7 @@ check "missing SHA256SUMS line: nothing installed" nothing_written
 
 run Linux x86_64 1000 --version v0.7.0
 check "release without the asset: exits non-zero, nothing installed" test "$rc" != 0 -a -z "$(ls -A "$T/home")"
+check "release without the asset: says why" has "could not download SHA256SUMS for v0.7.0"
 
 run Darwin arm64 1000
 check "Darwin: exits 1 and says macOS is not supported" test "$rc" = 1
@@ -179,6 +181,7 @@ check "Darwin: message" has "macOS is not supported"
 check "Darwin: nothing fetched or written" test ! -e "$F/calls" -a -z "$(ls -A "$T/home")"
 run FreeBSD amd64 1000
 check "FreeBSD: exits 1" test "$rc" = 1
+check "FreeBSD: message" has "FreeBSD is not supported: there are release builds for Linux"
 run Linux riscv64 1000
 check "riscv64: exits 1 and names the CPU" test "$rc" = 1
 check "riscv64: message" has "CPU riscv64 is not supported"
@@ -260,6 +263,7 @@ check "--app --no-links: says links are off" has "off (--no-links)"
 check "--app --no-links: the entry passes no link to the app" grep -qxF "Exec=\"$bin/open-net-app\"" "$desk"
 run Linux x86_64 1000 --no-links
 check "--no-links without --app: refused before any download" test "$rc" = 1 -a ! -e "$F/calls"
+check "--no-links without --app: says why" has "--no-links is for --app only."
 run Linux x86_64 1000 --app --version v0.8.0 --dir "$T/odd\$dir"
 check "--app into a folder a desktop entry cannot quote: installed, no entry" \
   test "$rc" = 0 -a -x "$T/odd\$dir/open-net-app" -a ! -e "$desk"
@@ -278,6 +282,7 @@ check "--app on a release without app archives: refused, nothing installed" \
 check "--app on an old release: says the app archives start after v0.4.0" has "start after v0.4.0"
 run Linux x86_64 1000 --app --appimage
 check "--app with --appimage: refused before any download" test "$rc" = 1 -a ! -e "$F/calls"
+check "--app with --appimage: says why" has "--app and --appimage cannot be combined."
 run Linux x86_64 1000 --app --dry-run --version v0.8.0
 check "--app dry run: exits 0, no download, nothing written" test "$rc" = 0 -a ! -e "$F/calls"
 check "--app dry run: nothing written" nothing_written
@@ -329,19 +334,31 @@ check "--app with a linked window in the archive: refused, nothing replaced" \
   test "$rc" != 0 -a "$(cat "$winpair/open-net-app")" = 'old app' -a "$(cat "$winpair/open-net-host")" = 'old host' -a "$(cat "$winpair/open-net-window")" = 'old window'
 check "--app with a linked window: names the window" has "open-net-window"
 
-# A failure while the app is replaced restores the host and the window too.
+# A failure while the app is replaced restores the host and the window too. The stub mv logs each call, so the checks
+# see that the planted move ran and failed and that the rollback moved each old file back, not only that the old bytes
+# are still there (which a run that stopped before any move would also leave).
 real_mv="$(command -v mv)"
 rm "$B/mv"
 cat > "$B/mv" <<EOF
 #!/bin/sh
 for arg in "\$@"; do
-  case "\$arg" in */.open-net-app.install.lock/new-app) exit 75 ;; esac
+  case "\$arg" in */.open-net-app.install.lock/new-app) echo "failed mv \$*" >> "\$FAKE/mv.log"; exit 75 ;; esac
 done
+echo "mv \$*" >> "\$FAKE/mv.log"
 exec "$real_mv" "\$@"
 EOF
 chmod 0755 "$B/mv"
+rm -f "$F/mv.log"
 run Linux x86_64 1000 --app --version v0.10.0 --dir "$winpair"
-check "--app failure after the window moved: exits nonzero" test "$rc" != 0
+wl="$winpair/.open-net-app.install.lock"
+check "--app failure after the window moved: exits with the failed move's code" test "$rc" = 75
+check "--app failure after the window moved: the window move ran" moved "mv -f $wl/new-window $winpair/open-net-window"
+check "--app failure after the window moved: the planted app move ran and failed" \
+  moved "failed mv -f $wl/new-app $winpair/open-net-app"
+check "--app failure after the window moved: rollback moved the old app back" moved "mv -f $wl/old-app $winpair/open-net-app"
+check "--app failure after the window moved: rollback moved the old window back" \
+  moved "mv -f $wl/old-window $winpair/open-net-window"
+check "--app failure after the window moved: rollback moved the old host back" moved "mv -f $wl/old-host $winpair/open-net-host"
 check "--app failure after the window moved: all three old files restored" \
   test "$(cat "$winpair/open-net-app")" = 'old app' -a "$(cat "$winpair/open-net-host")" = 'old host' -a "$(cat "$winpair/open-net-window")" = 'old window'
 check "--app failure after the window moved: no staging left" test "$(names "$winpair")" = "open-net-app open-net-host open-net-window "
@@ -365,13 +382,16 @@ printf 'old host\n' > "$pair/open-net-host"
 printf 'standalone stays\n' > "$pair/open-net"
 run Linux x86_64 1000 --app --version v0.9.0 --dir "$pair"
 check "--app missing host: refused before replacement" test "$rc" != 0
+check "--app missing host: says why" has "the app archive has no matching open-net-host component; nothing was installed."
 check "--app missing host: app preserved" test "$(cat "$pair/open-net-app")" = 'old app'
 check "--app missing host: host preserved" test "$(cat "$pair/open-net-host")" = 'old host'
 check "--app missing host: standalone preserved" test "$(cat "$pair/open-net")" = 'standalone stays'
 run Linux x86_64 1000 --app --version v0.5.0 --dir "$pair"
 check "--app bad checksum: pair preserved" test "$rc" != 0 -a "$(cat "$pair/open-net-app")" = 'old app' -a "$(cat "$pair/open-net-host")" = 'old host'
+check "--app bad checksum: says why" has "checksum mismatch for open-net-app-v0.5.0-linux-amd64.tar.gz"
 run Linux x86_64 1000 --app --version v0.6.0 --dir "$pair"
 check "--app missing checksum line: pair preserved" test "$rc" != 0 -a "$(cat "$pair/open-net-app")" = 'old app' -a "$(cat "$pair/open-net-host")" = 'old host'
+check "--app missing checksum line: says why" has "SHA256SUMS has no line for open-net-app-v0.6.0-linux-amd64.tar.gz"
 
 
 # Refuse an existing update lock without removing another installer's marker.
@@ -379,21 +399,29 @@ mkdir "$pair/.open-net-app.install.lock"
 echo other > "$pair/.open-net-app.install.lock/owner"
 run Linux x86_64 1000 --app --version v0.8.0 --dir "$pair"
 check "--app concurrent/stale lock: refused and left intact" test "$rc" != 0 -a "$(cat "$pair/.open-net-app.install.lock/owner")" = other
+check "--app concurrent/stale lock: says why" has "app update lock exists or cannot be created: $pair/.open-net-app.install.lock"
 rm -rf "$pair/.open-net-app.install.lock"
 
-# Force the second replacement to fail: rollback must restore both old bytes.
+# Force the second replacement to fail: rollback must restore both old bytes. The stub mv logs each call, as above.
 real_mv="$(command -v mv)"
 rm "$B/mv"
 cat > "$B/mv" <<EOF
 #!/bin/sh
 for arg in "\$@"; do
-  case "\$arg" in */.open-net-app.install.lock/new-app) exit 73 ;; esac
+  case "\$arg" in */.open-net-app.install.lock/new-app) echo "failed mv \$*" >> "\$FAKE/mv.log"; exit 73 ;; esac
 done
+echo "mv \$*" >> "\$FAKE/mv.log"
 exec "$real_mv" "\$@"
 EOF
 chmod 0755 "$B/mv"
+rm -f "$F/mv.log"
 run Linux x86_64 1000 --app --version v0.8.0 --dir "$pair"
-check "--app second replacement failure: exits nonzero" test "$rc" != 0
+pl="$pair/.open-net-app.install.lock"
+check "--app second replacement failure: exits with the failed move's code" test "$rc" = 73
+check "--app second replacement failure: the host move ran" moved "mv -f $pl/new-host $pair/open-net-host"
+check "--app second replacement failure: the planted app move ran and failed" moved "failed mv -f $pl/new-app $pair/open-net-app"
+check "--app second replacement failure: rollback moved the old app back" moved "mv -f $pl/old-app $pair/open-net-app"
+check "--app second replacement failure: rollback moved the old host back" moved "mv -f $pl/old-host $pair/open-net-host"
 check "--app second replacement failure: both old bytes restored" test "$(cat "$pair/open-net-app")" = 'old app' -a "$(cat "$pair/open-net-host")" = 'old host'
 check "--app rollback: no staging left" test "$(names "$pair")" = "open-net open-net-app open-net-host "
 # A failed rollback must retain recovery bytes and the lock, not hide the failure.
@@ -422,14 +450,17 @@ rm "$pair/open-net-app"
 mkdir "$pair/open-net-app"
 run Linux x86_64 1000 --app --version v0.8.0 --dir "$pair"
 check "--app non-file target: refused" test "$rc" != 0 -a -d "$pair/open-net-app"
+check "--app non-file target: says why" has "app component target is not a regular file: $pair/open-net-app; nothing was replaced."
 rmdir "$pair/open-net-app"
 echo unrelated > "$T/unrelated"
 ln -s "$T/unrelated" "$pair/open-net-app"
 run Linux x86_64 1000 --app --version v0.8.0 --dir "$pair"
 check "--app symlink target: refused, unrelated bytes retained" test "$rc" != 0 -a -L "$pair/open-net-app" -a "$(cat "$T/unrelated")" = unrelated
+check "--app symlink target: says why" has "app component target is not a regular file: $pair/open-net-app; nothing was replaced."
 
 run Linux aarch64 1000 --appimage
 check "--appimage on arm64: refused" test "$rc" = 1 -a -z "$(ls -A "$T/home")"
+check "--appimage on arm64: says why" has "the AppImage is built for x86_64 only; leave out --appimage on aarch64."
 
 # Other SHA-256 tools: shasum, then openssl, when sha256sum is missing.
 for keep in shasum openssl; do
@@ -444,6 +475,7 @@ for keep in shasum openssl; do
   check "$keep fallback: installs" test "$rc" = 0 -a -x "$bin/open-net"
   TEST_PATH="$T/bin2" run Linux x86_64 1000 --version v0.5.0
   check "$keep fallback: mismatch refused" test "$rc" != 0 -a ! -e "$bin"
+  check "$keep fallback: says why" has "checksum mismatch for open-net-v0.5.0-linux-amd64.tar.gz"
 done
 
 # No curl and no GNU wget: a clear refusal.
@@ -456,10 +488,13 @@ check "no curl, BusyBox wget: message" has "needs curl, or a GNU wget"
 
 run Linux x86_64 1000 --version v1.2
 check "bad --version: refused" test "$rc" = 1 -a ! -e "$F/calls"
+check "bad --version: says why" has "version 'v1.2' is not vMAJOR.MINOR.PATCH"
 run Linux x86_64 1000 --version 'v1.2.3;x'
 check "odd --version: refused" test "$rc" = 1 -a ! -e "$F/calls"
+check "odd --version: says why" has "version 'v1.2.3;x' is not vMAJOR.MINOR.PATCH"
 run Linux x86_64 1000 --bogus
 check "unknown option: refused" test "$rc" != 0
+check "unknown option: says why" has "unknown option: --bogus"
 run Linux x86_64 1000 --help
 check "--help: exits 0 and prints usage" test "$rc" = 0
 check "--help: text" has "usage: sh install.sh"
