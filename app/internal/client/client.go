@@ -62,8 +62,16 @@ func (e *ServerError) Error() string {
 	return fmt.Sprintf("%s: server answered error %d (%s)", e.Op, uint32(e.Code), e.Code)
 }
 
-// ErrClosed is returned by requests on a connection that has ended.
+// ErrClosed is returned by requests on a connection that has ended. When the server or the network ended it, the error
+// also wraps the cause and names it, but errors.Is(err, ErrClosed) still holds.
 var ErrClosed = errors.New("connection closed")
+
+// endedError is why a connection the client did not close ended. It is ErrClosed and unwraps to the cause.
+type endedError struct{ cause error }
+
+func (e *endedError) Error() string        { return "connection ended: " + e.cause.Error() }
+func (e *endedError) Unwrap() error        { return e.cause }
+func (e *endedError) Is(target error) bool { return target == ErrClosed }
 
 type frame struct {
 	t byte
@@ -203,7 +211,7 @@ func (c *Conn) fail(err error) {
 		err = ErrClosed
 	default:
 		c.nc.Close()
-		err = fmt.Errorf("connection ended: %w", err)
+		err = &endedError{err}
 	}
 	c.mu.Lock()
 	c.err = err

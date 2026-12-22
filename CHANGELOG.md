@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+- App: when the server or the network ends the desktop app's connection, requests and the keep-alive return an error
+  that matches `ErrClosed`, as its comment says, and that still names the cause. Before, only a connection the app
+  closed itself matched.
+
 ## [0.18.1] - 2026-12-22
 
 Summary: a fix release for the room and pair kits: when players share one address, each player's messages now stay with that player, a port the server listed for a player is preferred, and a player is marked incompatible only on word from its own listed port or through the relay. The wire format is unchanged, so 0.18.0 and 0.18.1 kits play together.
