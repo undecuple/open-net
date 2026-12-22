@@ -3,12 +3,15 @@ package main
 import (
 	"crypto/ed25519"
 	crand "crypto/rand"
+	"errors"
+	"io"
 	"net"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -268,15 +271,28 @@ func TestRelayReloadRacingStreamSetup(t *testing.T) {
 		}()
 		start.Done()
 		wg.Wait()
+		// Refused means ERROR with the pass code; cut means end of file or a reset. Any other frame (READY, or an ERROR
+		// with another code) or a read that only times out is neither.
 		leg.conn.SetReadDeadline(time.Now().Add(2 * time.Second))
-		rt, _, err := readPacket(leg.conn)
-		if ne, ok := err.(net.Error); ok && ne.Timeout() {
+		rt, p, err := readPacket(leg.conn)
+		var ne net.Error
+		switch {
+		case errors.As(err, &ne) && ne.Timeout():
 			t.Fatalf("round %d: the stream was left waiting after its key was removed", i)
-		}
-		if err == nil && rt == msgError {
-			sawRefused++
-		} else {
+		case errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, syscall.ECONNRESET) ||
+			errors.Is(err, syscall.Errno(10054)): // WSAECONNRESET: a reset as Windows reports it
 			sawCut++
+		case err != nil:
+			t.Fatalf("round %d: %v after its key was removed, want ERROR %d or the leg closed", i, err, errPass)
+		case rt != msgError:
+			t.Fatalf("round %d: frame 0x%02X after its key was removed, want ERROR %d or the leg closed", i, rt, errPass)
+		default:
+			r := &reader{b: p}
+			r.u32()
+			if code := r.u32(); r.err != nil || code != errPass {
+				t.Fatalf("round %d: ERROR %d (%v) after its key was removed, want %d", i, code, r.err, errPass)
+			}
+			sawRefused++
 		}
 		leg.conn.Close()
 		drain(b.c)
