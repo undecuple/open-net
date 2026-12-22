@@ -5,6 +5,7 @@ package main
 import (
 	"errors"
 	"os"
+	"os/signal"
 	"syscall"
 )
 
@@ -27,3 +28,10 @@ func alive(pid int) bool {
 }
 
 func terminate(pid int) error { return syscall.Kill(pid, syscall.SIGTERM) }
+
+// ignoreTerminalStops keeps a background job that reads its terminal from being stopped (SIGTTIN) or stopped for writing
+// to it (SIGTTOU): the read fails with EIO instead, which terminalRefused recognises.
+func ignoreTerminalStops() { signal.Ignore(syscall.SIGTTIN, syscall.SIGTTOU) }
+
+// terminalRefused says whether a read failed because the terminal belongs to another job (EIO with SIGTTIN ignored).
+func terminalRefused(err error) bool { return errors.Is(err, syscall.EIO) }
