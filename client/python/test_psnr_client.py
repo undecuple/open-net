@@ -33,6 +33,13 @@ ONLINE_ID = "^online id .*: want 1-16 bytes without NUL$"
 SHORT = "^short reply"
 
 
+def server_env():
+    """The environment without server settings (`OPEN_NET_*`, the older `RE_PSN_*` and `PSNR_*`, any case, as
+    tools/loopback.py does), so a developer's own settings do not change the server under test."""
+    return {key: value for key, value in os.environ.items()
+            if not key.upper().startswith(("OPEN_NET_", "RE_PSN_", "PSNR_"))}
+
+
 def free_port():
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -45,7 +52,7 @@ class ServerCase(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        binary = os.environ.get("PSNR_SERVER")
+        binary = os.environ.get("PSNR_SERVER")      # read here; server_env() keeps it from the server itself
         if not binary and shutil.which("go"):
             cls.tmp = tempfile.mkdtemp()
             binary = os.path.join(cls.tmp, "server")
@@ -58,7 +65,7 @@ class ServerCase(unittest.TestCase):
             raise unittest.SkipTest("no PSNR_SERVER and no go on PATH")
         cls.port = free_port()
         cls.proc = subprocess.Popen([binary, "-addr", "127.0.0.1:%d" % cls.port, "-http", "", "-db", "memory"],
-                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                                    env=server_env(), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         for _ in range(100):
             try:
                 socket.create_connection(("127.0.0.1", cls.port), 0.2).close()
@@ -158,6 +165,27 @@ class ClientTest(ServerCase):
         # lower is better on a different board
         self.assertEqual(a.record_score(10, 30, higher_is_better=False), 1)
         self.assertEqual(b.record_score(10, 20, higher_is_better=False), 1)
+
+
+# A room limit of one under every name the server reads (server/config.go): the current name and both older ones.
+PLANTED_SETTINGS = {prefix + "MAX_ROOMS": "1" for prefix in ("OPEN_NET_", "RE_PSN_", "PSNR_")}
+
+
+class InheritedSettingsTest(ServerCase):
+    """Server settings in the test's own environment do not reach the server under test."""
+
+    @classmethod
+    def setUpClass(cls):
+        with mock.patch.dict(os.environ, PLANTED_SETTINGS):
+            super().setUpClass()
+
+    def test_planted_room_limit_is_not_inherited(self):
+        a, b = self.client("env_a"), self.client("env_b")
+        a.create_room(2)
+        try:
+            b.create_room(2)
+        except pc.ServerError as e:
+            self.fail("second room refused (%s): the server took a planted room limit from the environment" % e)
 
 
 class FakeSocket:
