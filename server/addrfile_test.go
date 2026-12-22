@@ -70,11 +70,12 @@ func TestHTTPAddrFileNamesBoundListener(t *testing.T) {
 					got = b
 					break
 				}
-				if !errors.Is(err, os.ErrNotExist) {
+				if !errors.Is(err, os.ErrNotExist) && !addrFileNotYet(err) {
 					t.Fatal(err)
 				}
 				select {
 				case err := <-done:
+					done <- err // the deferred cleanup waits for it too
 					outMu.Lock()
 					defer outMu.Unlock()
 					t.Fatalf("server stopped before writing the file: %v\n%s", err, out.String())
