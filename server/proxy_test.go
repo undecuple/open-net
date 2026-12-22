@@ -221,6 +221,12 @@ func TestTrustCFConnectingIPFlagAndEnv(t *testing.T) {
 
 // startProxied starts a server whose trusted proxies are the given list.
 func startProxied(t *testing.T, trusted string, perAddr int) string {
+	_, addr := startProxiedServer(t, trusted, perAddr)
+	return addr
+}
+
+// startProxiedServer is startProxied that also returns the server, for a test that looks at its state.
+func startProxiedServer(t *testing.T, trusted string, perAddr int) (*Server, string) {
 	s := NewServer(10, false)
 	var err error
 	if s.trustedProxies, err = parseTrusted(trusted); err != nil {
@@ -233,7 +239,7 @@ func startProxied(t *testing.T, trusted string, perAddr int) string {
 	}
 	t.Cleanup(func() { ln.Close() })
 	go s.Serve(ln)
-	return ln.Addr().String()
+	return s, ln.Addr().String()
 }
 
 func helloAfter(t *testing.T, addr string, prefix []byte, name string) (*tc, byte, *reader) {
@@ -263,23 +269,62 @@ func TestProxyHeaderGivesRealAddress(t *testing.T) {
 // Control for the test above: a peer that is not trusted gets its header
 // ignored. Its bytes are read as a frame header (a type and a length of about
 // 2.5 KB), so the HELLO sent after them is swallowed as that frame's payload
-// and never answered; no address from the header is ever used.
+// and never answered; no address from the header is ever used. The test then
+// sends the rest of that frame: its answer, ERROR (no HELLO), must be the
+// first frame back, so an answer to the HELLO would have come before it. A
+// real HELLO on the same connection then shows the peer's own address.
 func TestProxyHeaderFromUntrustedPeerIsJunk(t *testing.T) {
-	addr := startProxied(t, "10.0.0.0/8", 0)
+	s, addr := startProxiedServer(t, "192.0.2.0/24", 0)
 	conn, err := net.Dial("tcp", addr)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer conn.Close()
-	conn.Write(v2tcp4([4]byte{198, 51, 100, 4}))
+	hdr := v2tcp4([4]byte{198, 51, 100, 4})
 	w := &writer{}
+	w.u32(1)
 	w.str("NPWR00001_00", 12)
 	w.str("alice", 16)
 	w.u16(1)
-	writePacket(conn, msgHello, append([]byte{0, 0, 0, 1}, w.b...))
-	conn.SetReadDeadline(time.Now().Add(500 * time.Millisecond))
-	if rt, _, err := readPacket(conn); err == nil {
-		t.Fatalf("answered a peer that is not trusted: 0x%02X", rt)
+	helloFrame := append([]byte{msgHello, 0, byte(len(w.b))}, w.b...)
+	// the junk frame: type hdr[0], payload length hdr[1:3], payload the rest of the header, the HELLO and padding. The
+	// padding is itself shaped as one frame of an unknown type, so a server that did take the header would answer the
+	// HELLO first and then send one ERROR for the padding.
+	junkLen := int(hdr[1])<<8 | int(hdr[2])
+	pad := make([]byte, junkLen-(len(hdr)-3)-len(helloFrame))
+	pad[0], pad[1], pad[2] = 0x7E, byte((len(pad)-3)>>8), byte(len(pad)-3)
+	payload := append(append(append([]byte{}, hdr[3:]...), helloFrame...), pad...)
+	junkID := uint32(payload[0])<<24 | uint32(payload[1])<<16 | uint32(payload[2])<<8 | uint32(payload[3])
+	if _, err := conn.Write(append(hdr, helloFrame...)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := conn.Write(payload[len(hdr)-3+len(helloFrame):]); err != nil {
+		t.Fatalf("the rest of the junk frame could not be sent: %v", err)
+	}
+	conn.SetReadDeadline(time.Now().Add(2 * time.Second))
+	rt, p, err := readPacket(conn)
+	if err != nil {
+		t.Fatalf("no answer to the junk frame; the connection ended or failed: %v", err)
+	}
+	r := &reader{b: p}
+	if id, code := r.u32(), r.u32(); rt != msgError || id != junkID || code != errNoHello {
+		t.Fatalf("answered a peer that is not trusted: first frame 0x%02X for request %#x (code %d), want ERROR %d for the junk frame %#x", rt, id, code, errNoHello, junkID)
+	}
+	c := &tc{t: t, conn: conn, req: 1}
+	rt, r = hello(c, "NPWR00001_00", "alice")
+	if rt != msgHelloAck {
+		t.Fatalf("HELLO after the junk frame: 0x%02X", rt)
+	}
+	r.u32() // client id
+	if ip := r.take(4); !bytes.Equal(ip, []byte{127, 0, 0, 1}) {
+		t.Fatalf("public_ip %v, want the peer's own address 127.0.0.1", ip)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, cl := range s.clients {
+		if cl.addr == netip.AddrFrom4([4]byte{198, 51, 100, 4}) {
+			t.Fatalf("client %d is known by the address in the header of a peer that is not trusted", cl.id)
+		}
 	}
 }
 
