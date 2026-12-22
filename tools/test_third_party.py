@@ -87,8 +87,10 @@ class Expressions(unittest.TestCase):
         self.assertTrue(self.ok("mit or apache-2.0"))
 
     def test_malformed(self):
-        for bad in ("", "MIT OR", "(MIT", "MIT)", "AND MIT", "MIT WITH", "MIT AND OR Zlib"):
-            with self.assertRaises(ValueError, msg=bad):
+        for bad, reason in (("", "empty licence expression"), ("MIT OR", "unexpected end of expression"),
+                            ("(MIT", "missing \\)"), ("MIT)", "unexpected '\\)'"), ("AND MIT", "unexpected 'AND'"),
+                            ("MIT WITH", "WITH needs an exception identifier"), ("MIT AND OR Zlib", "unexpected 'OR'")):
+            with self.assertRaisesRegex(ValueError, "^%s$" % reason, msg=bad):
                 third_party.parse(bad)
 
     def test_source_offer(self):
@@ -396,8 +398,10 @@ class Slash(unittest.TestCase):
         self.assertFalse(third_party.acceptable(tree))
 
     def test_dangling_slash(self):
-        for bad in ("MIT/", "/MIT", "MIT//Zlib", "MIT / "):
-            with self.assertRaises(ValueError, msg=bad):
+        # A slash reads as OR, so a dangling one is an OR without an operand.
+        for bad, reason in (("MIT/", "unexpected end of expression"), ("/MIT", "unexpected 'OR'"),
+                            ("MIT//Zlib", "unexpected 'OR'"), ("MIT / ", "unexpected end of expression")):
+            with self.assertRaisesRegex(ValueError, "^%s$" % reason, msg=bad):
                 third_party.parse(bad)
 
 
@@ -458,7 +462,7 @@ class Graph(unittest.TestCase):
         f = Fixture()
         meta = f.meta()
         meta["resolve"]["nodes"][0]["deps"] = [{"name": "x", "pkg": "ghost 1.0.0", "dep_kinds": []}]
-        with self.assertRaises(third_party.Failure):
+        with self.assertRaisesRegex(third_party.Failure, "names packages that are not listed: ghost 1.0.0$"):
             third_party.build(meta)
 
 
@@ -484,19 +488,23 @@ class Failures(unittest.TestCase):
         text, problems = f.build()
         self.assertIsNone(text)
         self.assertEqual(len(problems), 2)
+        for name, expr in (("ssl", "OpenSSL"), ("gpl", "GPL-3.0-only")):
+            self.assertTrue(any(p.startswith(name + " 1.0.0") and "licence %r is not allowed" % expr in p
+                                for p in problems), problems)
 
     def test_unreadable_expression(self):
         f = Fixture()
         f.link(ROOT, f.add("bad", "1.0.0", "MIT OR", {"LICENSE": "x"}))
         _, problems = f.build()
-        self.assertTrue(any("bad 1.0.0" in p for p in problems))
+        self.assertTrue(any("bad 1.0.0" in p and "cannot read licence expression 'MIT OR'" in p for p in problems),
+                        problems)
 
     def test_no_resolve_or_root(self):
-        with self.assertRaises(third_party.Failure):
+        with self.assertRaisesRegex(third_party.Failure, "the metadata has no 'resolve' section"):
             third_party.build({"packages": []})
         f = Fixture()
         m = f.meta()
-        with self.assertRaises(third_party.Failure):
+        with self.assertRaisesRegex(third_party.Failure, "package 'other-root' is not in the metadata"):
             third_party.build(m, "other-root")
 
 

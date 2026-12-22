@@ -229,7 +229,7 @@ class Test(unittest.TestCase):
     def test_unlinked_on_one_target_unknown_licence_on_other_still_fails(self):
         self.t.module("example.invalid/bad", "v1.0.0", {"LICENSE": GPL})
         lists = [("a", self.t.lists("a")[0][1]), ("b", self.t.lists("b")[0][1][:2])]
-        with self.assertRaises(tpg.Failure):
+        with self.assertRaisesRegex(tpg.Failure, r"^example\.invalid/bad v1\.0\.0: LICENSE is not one of "):
             self.t.build(lists)
 
     def test_standard_only_target_has_no_modules_section(self):

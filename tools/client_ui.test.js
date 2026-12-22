@@ -105,7 +105,8 @@ test('API errors are bounded text, redact capabilities and distinguish an expire
   await assert.rejects(api.post('/api/settings', {}), error => error.message === '<script>bad</script> [redacted]');
   await assert.rejects(ui.makeAPI(token, async () => json({}, 401)).state(), error => error.status === 401 && /session expired/.test(error.message));
   await assert.rejects(ui.makeAPI(token, async () => new Response('{malformed')).state(), SyntaxError);
-  await assert.rejects(ui.makeAPI(token, async () => new Response(new Uint8Array([0xff]))).state(), TypeError);
+  // Refused by the strict UTF-8 decode itself, not by any other TypeError on the way.
+  await assert.rejects(ui.makeAPI(token, async () => new Response(new Uint8Array([0xff]))).state(), error => error instanceof TypeError && error.code === 'ERR_ENCODING_INVALID_ENCODED_DATA');
 });
 test('the window key comes only from the window object, rides on every request and is redacted from errors', async () => {
   const key = 'a3'.repeat(32);

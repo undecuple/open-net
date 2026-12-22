@@ -137,9 +137,11 @@ class CheckTest(unittest.TestCase):
         self.assertEqual(out, single_header.render(ROOT).encode("utf-8"))
 
     def test_out_and_check_exclusive(self):
-        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as cm:
+        usage = io.StringIO()
+        with contextlib.redirect_stderr(usage), self.assertRaises(SystemExit) as cm:
             single_header.main(["--out", "a", "--check", "b"])
         self.assertEqual(cm.exception.code, 2)
+        self.assertIn("error: argument --check: not allowed with argument --out", usage.getvalue())
 
 
 class FixtureTest(unittest.TestCase):

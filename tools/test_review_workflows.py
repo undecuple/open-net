@@ -269,6 +269,8 @@ class ReviewWorkflows(unittest.TestCase):
                     run, out_file = gate("true", "true", "", "v0.18.0", ref)
                     self.assertNotEqual(run.returncode, 0)
                     self.assertEqual(out_file.read_text(encoding="utf-8"), "")
+                    # Refused by the branch check itself, not by a later step that happened to fail.
+                    self.assertIn(f"::error::the nightly build runs only on the nightly branch, not {ref} ", run.stdout)
             for scheduled, publish_input, published, newest, build, publish in cases:
                 with self.subTest(scheduled=scheduled, input=publish_input, published=bool(published), newest=newest):
                     run, out_file = gate(scheduled, publish_input, published, newest)
