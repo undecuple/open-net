@@ -17,6 +17,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"math/big"
 	"net"
 	"net/url"
@@ -174,6 +175,9 @@ func (k *signingKey) encode() string {
 // to its own key files. Errors name the file, never its content.
 func readSigningKey(path string) (*signingKey, error) {
 	b, err := openPassFile("signing key file", path, passFileMax)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, fmt.Errorf("signing key file %s does not exist", path) // the same words on every system
+	}
 	if err != nil {
 		return nil, err
 	}
