@@ -101,7 +101,8 @@ nix shell nixpkgs#godot_4 nixpkgs#scons -c client/godot/tests/run.sh   # on NixO
 | offline (`test_offline.gd`) | Online off means no network. The classes are instanced, refuse requests locally and are polled for 120 frames: no signal fires and every state stays idle. On Linux, `run.sh` counts the sockets in `/proc/<pid>/fd` of three waiting processes: Godot without the extension, with it loaded, and with the classes in use. The counts must match. It also checks `parse_server`, `DEFAULT_PORT` and `public_host()` |
 
 Every wait has a time limit. A test that hangs fails, and `GODOT_TEST_LIMIT` (default 120 s) kills any Godot run
-that goes past it. Temporary files go to `GODOT_TEST_WORK` (default: a new `mktemp -d`).
+that goes past it. Temporary files go to `GODOT_TEST_WORK` (default: a new `mktemp -d`). The folder may be reused:
+each test's own folder in it is emptied before the test starts, so no file from an earlier run is read as this run's.
 
 A CI job needs Go, Python 3, a C/C++ toolchain, SCons and a Godot 4.3+ binary that can run `--headless`. It runs
 `sh client/godot/fetch-godot-cpp.sh`, which needs network access to github.com, and then `client/godot/tests/run.sh`.

@@ -33,7 +33,38 @@ GODOT=${GODOT:-godot}
 SCONS=${SCONS:-scons}
 LIMIT=${GODOT_TEST_LIMIT:-120}           # seconds per Godot process
 work=${GODOT_TEST_WORK:-$(mktemp -d "${TMPDIR:-/tmp}/open-net-godot.XXXXXX")}
-mkdir -p "$work"
+mkdir -p -- "$work"
+work=$(cd -- "$work" && pwd -P)     # absolute, with no symlinks or "..", so fresh can compare paths
+case "$work" in
+/?*) ;;
+*) echo "run.sh: unusable work folder '$work'" >&2; exit 2 ;;
+esac
+
+# The tests hand over through files in their own folder (a room code, "ready", "-done" and "host-end" markers). In a
+# reused GODOT_TEST_WORK such a file from an earlier run would be read as this run's, so each test's folder starts empty.
+# fresh empties only a folder directly inside the work folder: the work folder must be an absolute path other than /,
+# the argument must have no "." or ".." component, and its parent, resolved, must be the work folder.
+fresh() {
+    local parent
+    case "$work" in
+    /?*) ;;
+    *) echo "run.sh: not emptying $1: the work folder '$work' is not an absolute path other than /" >&2; exit 2 ;;
+    esac
+    case "/$1/" in
+    */../*|*/./*) echo "run.sh: not emptying $1: it has a . or .. component" >&2; exit 2 ;;
+    esac
+    case "$1" in
+    "$work"/?*) ;;
+    *) echo "run.sh: not emptying $1: it is not inside $work" >&2; exit 2 ;;
+    esac
+    parent=$(cd -- "${1%/*}" 2>/dev/null && pwd -P) || parent=
+    if [ "$parent" != "$work" ]; then
+        echo "run.sh: not emptying $1: it is not directly inside $work" >&2
+        exit 2
+    fi
+    rm -rf -- "$1"
+    mkdir -p -- "$1"
+}
 
 pids=()
 last_pid=
@@ -48,7 +79,7 @@ if [ "${1:-}" != "--no-build" ]; then
     (cd "$here" && "$SCONS" -j"${JOBS:-4}" -Q)
 fi
 (cd "$repo" && go build -o "$work/open-net" ./server)
-mkdir -p "$work/pass"
+fresh "$work/pass"
 (cd "$repo" && go run ./client/godot/tests/passgen "$work/pass")
 
 # Godot loads an extension listed in .godot/extension_list.cfg. The editor writes that file when it imports a project;
@@ -109,7 +140,7 @@ record signin $?
 for mode in "fallback direct" "only relay"; do
     set -- $mode
     dir="$work/room-$2"
-    mkdir -p "$dir"
+    fresh "$dir"
     godot_run "$dir/host.log" test_room_peer.gd host "$dev" "$dir" "$1" "$2" &
     host=$!
     godot_run "$dir/join.log" test_room_peer.gd join "$dev" "$dir" "$1" "$2"
@@ -121,7 +152,7 @@ for mode in "fallback direct" "only relay"; do
 done
 
 dir="$work/rollback"
-mkdir -p "$dir"
+fresh "$dir"
 godot_run "$dir/host.log" test_lockstep_rollback.gd host "$dev" "$dir" &
 host=$!
 godot_run "$dir/join.log" test_lockstep_rollback.gd join "$dev" "$dir"
@@ -134,7 +165,7 @@ record "rollback (joiner)" "$join"
 # The host runs under libpathcut.so, built here from client/tools/pathcut (test-only, never part of the extension). Only
 # Godot gets the preload (through env), not timeout. The library prints its dropped counts at exit: both must be above 0.
 dir="$work/failover"
-mkdir -p "$dir"
+fresh "$dir"
 if [ "$(uname -s)" != Linux ]; then
     skip failover "pathcut needs Linux"
 elif ! make -s -C "$repo/client/tools/pathcut" LIB="$work/libpathcut.so" > "$dir/build.log" 2>&1; then
@@ -159,7 +190,7 @@ fi
 
 start_server doomed "$work/doomed-server.log" dev -port "$(free_port)"
 doomed_pid=$last_pid
-mkdir -p "$work/errors"
+fresh "$work/errors"
 godot_run "$work/errors.log" test_errors.gd "$dev" "$(free_port)" "$doomed" "$work/errors" &
 errors=$!
 for i in $(seq 1 300); do
@@ -176,6 +207,7 @@ record errors $?
 # Godot with it loaded but the classes untouched, and with the classes in use. All three counts must match. Off Linux
 # (no /proc) only the checks inside the script run.
 dir="$work/offline"
+fresh "$dir"
 mkdir -p "$dir/noext"
 if [ ! -d /proc/self/fd ]; then
     godot_run "$dir/classes.log" test_offline.gd classes -
