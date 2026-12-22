@@ -119,6 +119,7 @@ func TestLauncherRestartRechecksProgramAfterQuit(t *testing.T) {
 }
 
 func TestLauncherRestartIsBoundToTargetAndTimesOut(t *testing.T) {
+	errBus := errors.New("synthetic bus failure")
 	for _, what := range []string{"room", "changed owner", "expired", "stuck", "bus error", "quit refused", "program changed"} {
 		t.Run(what, func(t *testing.T) {
 			args := []string{"run", "com.recomplauncher.RecompLauncher", "--play", "demo"}
@@ -132,7 +133,7 @@ func TestLauncherRestartIsBoundToTargetAndTimesOut(t *testing.T) {
 					return ":1.2", nil
 				}
 				if stopped && what == "bus error" {
-					return "", errors.New("unavailable")
+					return "", errBus
 				}
 				return ":1.1", nil
 			}
@@ -163,8 +164,25 @@ func TestLauncherRestartIsBoundToTargetAndTimesOut(t *testing.T) {
 			defer cancel()
 			_, err = s.prepareLauncher(ctx, q, stamp, cmd)
 			mustStop := what == "stuck" || what == "changed owner" || what == "bus error" || what == "quit refused"
-			if err == nil || stopped != mustStop || !slices.Equal(args, cmd.Args) {
+			if stopped != mustStop || !slices.Equal(args, cmd.Args) {
 				t.Fatalf("err=%v stopped=%v args=%v", err, stopped, cmd.Args)
+			}
+			// Each case must end for its own reason, not merely with some error.
+			var named bool
+			switch what {
+			case "room", "changed owner", "expired", "program changed":
+				named = errors.Is(err, errRestartChanged)
+			case "bus error":
+				named = errors.Is(err, errBus)
+			case "quit refused":
+				named = err != nil && err.Error() == "RecompLauncher could not be asked to close. Quit it from the tray and try again"
+			case "stuck":
+				// The caller's deadline ends the wait while the launcher keeps its bus name.
+				named = err != nil && err.Error() == "RecompLauncher is still open. Finish any active games, quit it from the tray and try again" &&
+					errors.Is(ctx.Err(), context.DeadlineExceeded)
+			}
+			if !named {
+				t.Fatalf("%s: wrong error: %v (ctx: %v)", what, err, ctx.Err())
 			}
 		})
 	}

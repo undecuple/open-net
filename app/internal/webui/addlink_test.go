@@ -132,8 +132,9 @@ func TestAddLinkReachesOnlyThePageThatOpensItsLaunchLink(t *testing.T) {
 			t.Fatalf("reopen add %q status%d want%d", c.body["add"], got, c.want)
 		}
 	}
-	if _, err := peer.ReopenWith(ctx, profile, binary, "open-net://add?server=a\nb"); err == nil {
-		t.Fatal("a link with a line break was sent")
+	// Refused before it is sent: a link sent and refused by the app would end with another error.
+	if _, err := peer.ReopenWith(ctx, profile, binary, "open-net://add?server=a\nb"); err == nil || err.Error() != "invalid open-net link" {
+		t.Fatal("a link with a line break was not refused before sending:", err)
 	}
 }
 

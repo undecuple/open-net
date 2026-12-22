@@ -337,8 +337,8 @@ func TestManagerRealLifecycleAuthenticatedStatusAndRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	requireReleased(t, address)
-	if err := m.Start(ctx, address, false); err == nil {
-		t.Fatal("closed manager started a new process")
+	if err := m.Start(ctx, address, false); err == nil || err.Error() != "host unavailable, already running or closed" {
+		t.Fatal("closed manager was not refused as closed:", err)
 	}
 }
 
@@ -371,8 +371,9 @@ func TestManagerOccupiedPortsFailWithoutReplacingOwners(t *testing.T) {
 		defer m.Close()
 		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 		defer cancel()
-		if err := m.Start(ctx, address, false); err == nil || m.View().Running {
-			t.Fatal("occupied TCP port reported ready")
+		// The child exits on the bind failure; a readiness timeout would mean it hung on the taken port instead.
+		if err := m.Start(ctx, address, false); err == nil || err.Error() != errBindPorts || m.View().Running {
+			t.Fatal("occupied TCP port was not refused as a bind failure:", err)
 		}
 		if !original.View().Running {
 			t.Fatal("same-name server was replaced")
@@ -401,8 +402,9 @@ func TestManagerOccupiedPortsFailWithoutReplacingOwners(t *testing.T) {
 		defer m.Close()
 		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 		defer cancel()
-		if err := m.Start(ctx, address, false); err == nil || m.View().Running {
-			t.Fatal("occupied UDP port reported ready")
+		// The child exits on the bind failure; a readiness timeout would mean it hung on the taken port instead.
+		if err := m.Start(ctx, address, false); err == nil || err.Error() != errBindPorts || m.View().Running {
+			t.Fatal("occupied UDP port was not refused as a bind failure:", err)
 		}
 		sender, err := net.DialUDP("udp4", nil, a)
 		if err != nil {

@@ -6,7 +6,6 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"net"
 	"net/http"
 	"os"
@@ -178,11 +177,12 @@ func TestJoinLinkPassesThroughTheAuthenticatedReopen(t *testing.T) {
 			t.Fatalf("reopen %q status%d want%d", c.body, got, c.want)
 		}
 	}
-	if _, err := peer.ReopenWith(ctx, profile, binary, "open-net://join?server=a\nb"); err == nil {
-		t.Fatal("a link with a line break was sent")
+	// Both are refused before they are sent: a link sent and refused by the app would end with another error.
+	if _, err := peer.ReopenWith(ctx, profile, binary, "open-net://join?server=a\nb"); err == nil || err.Error() != "invalid open-net link" {
+		t.Fatal("a link with a line break was not refused before sending:", err)
 	}
-	if _, err := peer.ReopenWith(ctx, profile, binary, "open-net://launch?x=1"); err == nil || errors.Is(err, context.DeadlineExceeded) {
-		t.Fatal("a link that is neither add nor join was sent", err)
+	if _, err := peer.ReopenWith(ctx, profile, binary, "open-net://launch?x=1"); err == nil || err.Error() != "invalid open-net link" {
+		t.Fatal("a link that is neither add nor join was not refused before sending:", err)
 	}
 }
 
