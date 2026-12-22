@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/binary"
 	"encoding/json"
@@ -12,6 +13,7 @@ import (
 	"net/netip"
 	"os"
 	"os/exec"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -344,6 +346,203 @@ func TestUDPProbeWriteErrorsAndSourceMismatch(t *testing.T) {
 			}
 			if got := s.udpDrops.snapshot(); got != tc.want {
 				t.Fatalf("drops %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}
+
+// udpSpyConn passes everything to PacketConn and keeps the source addresses it delivered and the datagrams the server sent.
+type udpSpyConn struct {
+	net.PacketConn
+	mu      sync.Mutex
+	sources []net.IP
+	sent    [][]byte
+}
+
+func (c *udpSpyConn) ReadFrom(b []byte) (int, net.Addr, error) {
+	n, addr, err := c.PacketConn.ReadFrom(b)
+	if ua, ok := addr.(*net.UDPAddr); ok && err == nil {
+		c.mu.Lock()
+		c.sources = append(c.sources, ua.IP)
+		c.mu.Unlock()
+	}
+	return n, addr, err
+}
+
+func (c *udpSpyConn) WriteTo(b []byte, addr net.Addr) (int, error) {
+	c.mu.Lock()
+	c.sent = append(c.sent, append([]byte(nil), b...))
+	c.mu.Unlock()
+	return c.PacketConn.WriteTo(b, addr)
+}
+
+func probePkt(id, token uint32) []byte {
+	pkt := append([]byte(udpMagic), udpProbe)
+	pkt = binary.BigEndian.AppendUint32(pkt, id)
+	pkt = binary.BigEndian.AppendUint32(pkt, token)
+	return append(pkt, 127, 0, 0, 1)
+}
+
+// needIPv6Loopback skips the test where [::1] can't be bound; TestUDPProbeSourceFamily covers the same rules there.
+func needIPv6Loopback(t *testing.T) {
+	t.Helper()
+	u, err := net.ListenUDP("udp6", &net.UDPAddr{IP: net.IPv6loopback})
+	if err != nil {
+		t.Skipf("no IPv6 loopback, can't bind [::1]: %v", err)
+	}
+	u.Close()
+}
+
+// startDualStackUDP serves TCP on 127.0.0.1 and UDP on one socket that takes both IPv6 and IPv4, as the default -addr
+// does, with DISCOVER answered. It returns the TCP address and the UDP port.
+func startDualStackUDP(t *testing.T, anySource bool) (*Server, *udpSpyConn, string, int) {
+	t.Helper()
+	s := NewServer(10, false)
+	s.discover, s.udpAnySource = true, anySource
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ln.Close() })
+	pc, err := net.ListenPacket("udp", "[::]:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { pc.Close() })
+	spy := &udpSpyConn{PacketConn: pc}
+	go s.Serve(ln)
+	go s.ServeUDP(spy)
+	return s, spy, ln.Addr().String(), pc.LocalAddr().(*net.UDPAddr).Port
+}
+
+// wantProbeReply reads the next datagram on u, which must be the PROBE_REPLY naming u's own 127.0.0.1 address.
+func wantProbeReply(t *testing.T, u *net.UDPConn) {
+	t.Helper()
+	port := uint16(u.LocalAddr().(*net.UDPAddr).Port)
+	want := binary.BigEndian.AppendUint16(append([]byte(udpMagic), udpProbeReply, 127, 0, 0, 1), port)
+	if got := recvWithin(u, 3*time.Second); string(got) != string(want) {
+		t.Fatalf("answer to the IPv4 probe = %x, want PROBE_REPLY %x", got, want)
+	}
+}
+
+// A probe from an IPv6 source is dropped without a reply, counted malformed and records nothing, also with
+// -udp-any-source, where no address check could be the reason. The same bytes from 127.0.0.1 are then answered.
+//
+// No reply is shown without a wait: the server answers datagrams in order, so the answer to a DISCOVER sent after the
+// probe on the same socket has to be the first thing that comes back.
+func TestUDPProbeFromIPv6Dropped(t *testing.T) {
+	needIPv6Loopback(t)
+	for _, anySource := range []bool{false, true} {
+		t.Run(map[bool]string{false: "source check", true: "any source"}[anySource], func(t *testing.T) {
+			s, _, tcpAddr, port := startDualStackUDP(t, anySource)
+			p := join(t, tcpAddr, "alice")
+			pkt := probePkt(p.id, p.token)
+
+			u6, err := net.ListenUDP("udp6", &net.UDPAddr{IP: net.IPv6loopback})
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { u6.Close() })
+			to := net.JoinHostPort("::1", strconv.Itoa(port))
+			sendGuardPacket(t, u6, to, pkt)
+			sendGuardPacket(t, u6, to, discoverPkt(0x6d61726b))
+			got := recvWithin(u6, 3*time.Second)
+			if len(got) >= 5 && got[4] == udpProbeReply {
+				t.Fatalf("the IPv6 probe was answered: %x", got)
+			}
+			if len(got) != discoverReplyLen || got[4] != udpDiscoverReply || binary.BigEndian.Uint32(got[5:]) != 0x6d61726b {
+				t.Fatalf("first datagram after the IPv6 probe = %x, want the DISCOVER_REPLY", got)
+			}
+			if got := s.udpDrops.snapshot(); got != (udpDropStats{Malformed: 1}) {
+				t.Fatalf("drops after the IPv6 probe %+v, want one malformed and nothing else", got)
+			}
+			if n := s.udpProbesAccepted.Load(); n != 0 {
+				t.Fatalf("%d probes accepted after the IPv6 probe, want 0", n)
+			}
+			if ip, port := recorded(s, p.id); ip != ([4]byte{}) || port != 0 {
+				t.Fatalf("the IPv6 probe recorded %v:%d", ip, port)
+			}
+
+			// Control: nothing but the source family was wrong with that packet.
+			u4 := udpSock(t)
+			sendGuardPacket(t, u4, net.JoinHostPort("127.0.0.1", strconv.Itoa(port)), pkt)
+			wantProbeReply(t, u4)
+			if got, n := s.udpDrops.snapshot(), s.udpProbesAccepted.Load(); got != (udpDropStats{Malformed: 1}) || n != 1 {
+				t.Fatalf("after the IPv4 probe: drops %+v, %d accepted, want the one malformed and 1 accepted", got, n)
+			}
+		})
+	}
+}
+
+// On a socket that takes both families an IPv4 datagram's source reaches the server as ::ffff:127.0.0.1, 16 bytes. It is
+// IPv4 to the server: the probe is accepted under the source check, answered and recorded with the 4-byte address.
+func TestUDPProbeFromIPv4MappedAccepted(t *testing.T) {
+	needIPv6Loopback(t)
+	s, spy, tcpAddr, port := startDualStackUDP(t, false)
+	p := join(t, tcpAddr, "alice")
+	u := udpSock(t)
+	sendGuardPacket(t, u, net.JoinHostPort("127.0.0.1", strconv.Itoa(port)), probePkt(p.id, p.token))
+	wantProbeReply(t, u)
+	spy.mu.Lock()
+	sources := spy.sources
+	spy.mu.Unlock()
+	if len(sources) != 1 || len(sources[0]) != net.IPv6len || sources[0].To4() == nil {
+		t.Fatalf("sources delivered to the server %x, want one IPv4-mapped address of 16 bytes", sources)
+	}
+	if got, n := s.udpDrops.snapshot(), s.udpProbesAccepted.Load(); got != (udpDropStats{}) || n != 1 {
+		t.Fatalf("drops %+v, %d accepted, want none dropped and 1 accepted", got, n)
+	}
+	if ip, port := recorded(s, p.id); ip != ([4]byte{127, 0, 0, 1}) || port != uint16(u.LocalAddr().(*net.UDPAddr).Port) {
+		t.Fatalf("recorded %v:%d, want the socket's address %v", ip, port, u.LocalAddr())
+	}
+}
+
+// The same rules without a real socket, so a machine with no IPv6 checks them too: one probe, the same bytes each time,
+// and only its source address differs. The read loop has returned when the checks run, so nothing can come later.
+func TestUDPProbeSourceFamily(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		source    net.IP
+		anySource bool
+		accepted  bool
+	}{
+		{"IPv6 loopback", net.ParseIP("::1"), false, false},
+		{"IPv6 loopback, any source", net.ParseIP("::1"), true, false},
+		{"IPv6 ending in 127.0.0.1's bytes", net.ParseIP("2001:db8::7f00:1"), false, false},
+		{"IPv4 in 4 bytes", net.IP{127, 0, 0, 1}, false, true},
+		{"IPv4-mapped in 16 bytes", net.IP{10: 0xff, 11: 0xff, 12: 127, 15: 1}, false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := NewServer(10, false)
+			s.udpAnySource = tc.anySource
+			s.clients[1] = &client{id: 1, token: 42, ip: [4]byte{127, 0, 0, 1}, commID: "NPWR00001_00"}
+			spy := &udpSpyConn{PacketConn: &udpGuardPacketConn{udpWriteResult: udpWriteResult{n: 11}, packets: 1, packet: probePkt(1, 42),
+				address: func(int) *net.UDPAddr { return &net.UDPAddr{IP: tc.source, Port: 1000} }}}
+			if err := s.ServeUDP(spy); !errors.Is(err, io.EOF) {
+				t.Fatal(err)
+			}
+			var (
+				wantDrops = udpDropStats{Malformed: 1}
+				wantCount uint64
+				wantIP    [4]byte
+				wantPort  uint16
+				wantSent  string
+			)
+			if tc.accepted {
+				wantDrops, wantCount, wantIP, wantPort = udpDropStats{}, 1, [4]byte{127, 0, 0, 1}, 1000
+				wantSent = udpMagic + "\x81\x7f\x00\x00\x01\x03\xe8"
+			}
+			if got := s.udpDrops.snapshot(); got != wantDrops {
+				t.Errorf("drops %+v, want %+v", got, wantDrops)
+			}
+			if got := s.udpProbesAccepted.Load(); got != wantCount {
+				t.Errorf("%d probes accepted, want %d", got, wantCount)
+			}
+			if ip, port := recorded(s, 1); ip != wantIP || port != wantPort {
+				t.Errorf("recorded %v:%d, want %v:%d", ip, port, wantIP, wantPort)
+			}
+			if got := string(bytes.Join(spy.sent, nil)); got != wantSent {
+				t.Errorf("the server sent %x, want %x", got, wantSent)
 			}
 		})
 	}
