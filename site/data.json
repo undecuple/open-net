@@ -1,5 +1,5 @@
 {
- "version": "0.17.0",
+ "version": "0.18.0",
  "stage": "pre-release",
  "repository": "https://github.com/undecuple/open-net",
  "go": "1.22",
@@ -1323,7 +1323,7 @@
   }
  ],
  "roadmap": {
-  "Done": [
+  "In source": [
    "rooms-basic",
    "rooms-data",
    "rooms-codes",
@@ -1480,6 +1480,12 @@
    "description": "Required outside loopback. Send Authorization: Bearer or ?token="
   },
   {
+   "flag": "-http-addr-file",
+   "variable": "OPEN_NET_HTTP_ADDR_FILE",
+   "default": "none",
+   "description": "After the -http listener binds, write the address it bound (host:port) to this file (mode 0600, written whole or not at all, removed at stop), for a program that starts the server with -http 127.0.0.1:0. Requires -http; the folder must not be writable by group or others"
+  },
+  {
    "flag": "-public-rooms",
    "variable": "OPEN_NET_PUBLIC_ROOMS",
    "default": "off",
@@ -1538,6 +1544,12 @@
    "variable": "OPEN_NET_MAX_PLAYER_ROOMS",
    "default": "8",
    "description": "Rooms one player may be in at once (0: no limit)"
+  },
+  {
+   "flag": "-max-rooms-per-addr",
+   "variable": "OPEN_NET_MAX_ROOMS_PER_ADDR",
+   "default": "32",
+   "description": "Open rooms the players of one address may have created; an IPv6 address counts as its /64 (0: no limit). A room counts under its creator's address until it closes, also after the creator has left it"
   },
   {
    "flag": "-max-room-members",
@@ -1774,6 +1786,18 @@
    "description": "Read the -db setting from this file instead"
   },
   {
+   "flag": "-max-scores-per-addr",
+   "variable": "OPEN_NET_MAX_SCORES_PER_ADDR",
+   "default": "5000",
+   "description": "Leaderboard entries the players of one address (IPv6: its /64) may add since the start, and while set at most 64 titles they may start (0: no limit)"
+  },
+  {
+   "flag": "-max-scores-per-name",
+   "variable": "OPEN_NET_MAX_SCORES_PER_NAME",
+   "default": "2000",
+   "description": "Leaderboard entries one online ID may hold across all titles (0: no limit)"
+  },
+  {
    "flag": "-replace",
    "variable": "OPEN_NET_REPLACE",
    "default": "off",
@@ -1788,8 +1812,8 @@
    "counts": {}
   },
   "latest": {
-   "version": "0.17.0",
-   "date": "2026-12-15",
+   "version": "0.18.0",
+   "date": "2026-12-22",
    "sections": {},
    "counts": {}
   }
@@ -1803,18 +1827,18 @@
   "notice": "Unofficial; not affiliated with Sony, Microsoft or Nintendo. No game files, keys or firmware are in the repository or needed from it. Play only games you own."
  },
  "install": {
-  "release_tag": "v0.17.0",
-  "release_url": "https://github.com/undecuple/open-net/releases/tag/v0.17.0",
+  "release_tag": "v0.18.0",
+  "release_url": "https://github.com/undecuple/open-net/releases/tag/v0.18.0",
   "archives": "Archives for Linux (amd64, arm64) and Windows (amd64), and a Linux x86_64 AppImage, all unsigned, with a `SHA256SUMS` file. Check a download on Linux:",
   "verify_unix": [
    "sha256sum -c SHA256SUMS --ignore-missing"
   ],
   "verify_windows": "On Windows, compare the output of `Get-FileHash <archive>` with the line in `SHA256SUMS`.",
   "container": [
-   "docker build -f docker/Dockerfile -t open-net .",
-   "docker run --rm -p 36100:36100 -p 36100:36100/udp open-net"
+   "docker pull ghcr.io/undecuple/open-net:0.18.0",
+   "docker run --rm -p 36100:36100 -p 36100:36100/udp ghcr.io/undecuple/open-net:0.18.0"
   ],
-  "container_note": "Run from the repository root for a source build. For older images, see [published names and settings](docs/renamed.md#container-tags).",
+  "container_note": "Podman works the same way. See [docker/README.md](docker/README.md).",
   "source_note": "You need Go 1.22 or newer; a C compiler only for the C client and its tests.",
   "source": [
    "go build -o open-net ./server",
