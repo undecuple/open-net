@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"strings"
 	"testing"
-	"time"
 )
 
 // The requests added after the first eleven, against the real server: room data, messages, kicks, access and codes,
@@ -25,13 +24,50 @@ func rawPush(t *testing.T, c *Conn, typ byte) []byte {
 	}
 }
 
-// noPush reports whether c gets no push for a short while.
-func noPush(c *Conn) bool {
+// endMark is queued by noPush behind everything the connection had read.
+type endMark struct{}
+
+func (*endMark) push() {}
+
+// noPush fails the test, saying what, when c was pushed anything up to now. A SEARCH_ROOMS round trip is the barrier:
+// the server queues a push before its reply to any later request on the same connection, and the read loop queues a
+// push before it hands over a reply read after it. Events are delivered in order, so a mark queued once the reply is
+// back comes after every such push; what Events gives before the mark is a push that should not have come, and a closed
+// connection fails the round trip or closes Events first. No timer decides the result.
+func noPush(t *testing.T, c *Conn, what string) {
+	t.Helper()
+	ctx := testCtx(t)
+	if _, err := c.SearchRooms(ctx, 0, 1); err != nil {
+		t.Errorf("%s: the round trip that ends the check failed: %v", what, err)
+		return
+	}
+	mark := &endMark{}
+	c.mu.Lock()
+	c.queue = append(c.queue, mark)
+	c.mu.Unlock()
 	select {
-	case <-c.Events():
-		return false
-	case <-time.After(200 * time.Millisecond):
-		return true
+	case c.wake <- struct{}{}:
+	default:
+	}
+	for {
+		select {
+		case p, ok := <-c.Events():
+			if !ok {
+				t.Errorf("%s: events closed before the round trip's mark", what)
+				return
+			}
+			if p == Push(mark) {
+				return
+			}
+			got := fmt.Sprintf("%+v", p)
+			if len(got) > 160 {
+				got = got[:160] + "..."
+			}
+			t.Errorf("%s: push %T %s", what, p, got)
+		case <-ctx.Done():
+			t.Errorf("%s: the mark queued after the round trip did not come", what)
+			return
+		}
 	}
 }
 
@@ -74,9 +110,7 @@ func TestConformanceRoomDataMessagesAndKick(t *testing.T) {
 	if err != nil || len(l.Rooms) != 1 || l.Rooms[0].Flags != 0x80000001 || string(l.Rooms[0].External) != "E2" {
 		t.Errorf("search after SetRoomData: %+v, %v", l, err)
 	}
-	if !noPush(alice) {
-		t.Error("the owner who set the data was told of it")
-	}
+	noPush(t, alice, "the owner who set the data was told of it")
 	// not the owner, not in the room, and the refusals made before sending
 	wantCode(t, bob.SetRoomData(ctx, room.ID, RoomExternal, []byte("x")), ErrNotOwner)
 	wantCode(t, alice.SetRoomData(ctx, room.ID+1, RoomExternal, nil), ErrNotInRoom)
@@ -112,9 +146,8 @@ func TestConformanceRoomDataMessagesAndKick(t *testing.T) {
 	if err := alice.RoomMessage(ctx, room.ID, room.MyMember, []byte("me")); err != nil { // to oneself: OK, nothing delivered
 		t.Errorf("message to oneself: %v", err)
 	}
-	if !noPush(bob) || !noPush(alice) {
-		t.Error("a message to an absent member or to oneself was delivered")
-	}
+	noPush(t, bob, "a message to an absent member or to oneself reached the other member")
+	noPush(t, alice, "a message to an absent member or to oneself reached the sender")
 	wantCode(t, alice.RoomMessage(ctx, room.ID+1, 0, nil), ErrNotInRoom)
 	refusedHere(t, "a message over 4096 bytes", alice.RoomMessage(ctx, room.ID, 0, make([]byte, 4097)), "room message to room ")
 

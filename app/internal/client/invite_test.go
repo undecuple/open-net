@@ -6,7 +6,6 @@ import (
 	"bytes"
 	"strings"
 	"testing"
-	"time"
 )
 
 func inviteBody(from string, room uint64, subject, body, data []byte) []byte {
@@ -98,11 +97,7 @@ func TestConformanceInvite(t *testing.T) {
 			t.Errorf("invite to %s: %v", to, err)
 		}
 	}
-	select {
-	case p := <-carol.Events():
-		t.Fatalf("push to a client that did not ask: %+v", p)
-	case <-time.After(200 * time.Millisecond):
-	}
+	noPush(t, carol, "an invite to a client that did not ask for them")
 
 	wantCode(t, alice.SendInvite(ctx, OutInvite{To: "bob", Room: room.ID + 1}), ErrNotInRoom)
 	if err := alice.SendInvite(ctx, OutInvite{To: "bob", Subject: make([]byte, maxInviteSubject+1)}); err == nil || !strings.HasPrefix(err.Error(), "send invite: ") {

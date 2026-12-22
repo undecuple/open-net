@@ -126,11 +126,7 @@ func TestConformanceNotice(t *testing.T) {
 	if _, err := plain.Caps(ctx, 0); err != nil {
 		t.Fatal(err)
 	}
-	select {
-	case p := <-plain.Events():
-		t.Fatalf("push to a client that did not ask: %+v", p)
-	case <-time.After(200 * time.Millisecond):
-	}
+	noPush(t, plain, "a notice to a client that did not ask for them")
 	if _, ok := plain.LastNotice(); ok {
 		t.Fatal("a notice for a client that did not ask")
 	}
