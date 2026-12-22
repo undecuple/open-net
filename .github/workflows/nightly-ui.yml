@@ -73,7 +73,7 @@ jobs:
           python3 tools/badges.py --check
           python3 -m unittest tools.art.test_ui tools.test_status tools.test_site tools.test_project_facts
           node --test tools/*.test.js
-      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c
       - name: Capture two independent sets with the pinned renderer
         run: sh tools/art/screens.sh --write
       - name: Save verified synthetic screenshots for review
