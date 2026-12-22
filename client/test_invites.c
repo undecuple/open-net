@@ -135,6 +135,50 @@ static int wait_push(psnr_client* c, uint8_t type, int ms, psnr_msg* out)
     return 0;
 }
 
+/* 1 if no push of the given type reaches c within ms, nor before the reply to a GET_CAPS sent after that. The server
+ * queues a push to c ahead of any reply it sends c later, so one on its way, however late, is read before that reply.
+ * Other pushes are skipped. Otherwise prints a FAIL line naming the check and returns 0. */
+static int no_push(psnr_client* c, uint8_t type, int ms, const char* check)
+{
+    psnr_msg m;
+    uint32_t req = 0;   /* the GET_CAPS, once the wait is over */
+    int left = ms;
+    for (;;) {
+        int r = psnr_poll(c, &m);
+        if (r < 0) {
+            fprintf(stderr, "FAIL %s: the connection ended %s\n", check, req ? "before the GET_CAPS reply" : "during the wait");
+            return 0;
+        }
+        if (r == 1) {
+            int mine = req && m.req == req, caps = m.type == PSNR_CAPS, pushed = !mine && m.type == type;
+            psnr_msg_free(&m);
+            if (pushed) {
+                fprintf(stderr, "FAIL %s: a push of type 0x%02X came %s\n", check, type,
+                        req ? "before the GET_CAPS reply" : "during the wait");
+                return 0;
+            }
+            if (mine && !caps) fprintf(stderr, "FAIL %s: the GET_CAPS reply is not CAPS\n", check);
+            if (mine) return caps;
+            continue;
+        }
+        if (left <= 0) {
+            if (req) {
+                fprintf(stderr, "FAIL %s: no GET_CAPS reply within 2000 ms\n", check);
+                return 0;
+            }
+            req = psnr_send(c, PSNR_GET_CAPS, NULL, 0);   /* no want field: what c asked for stays as it is */
+            if (!req) {
+                fprintf(stderr, "FAIL %s: the GET_CAPS was not sent\n", check);
+                return 0;
+            }
+            left = 2000;
+            continue;
+        }
+        sleep_ms(10);
+        left -= 10;
+    }
+}
+
 /* GET_CAPS with the want field; returns the CAPS bits. */
 static uint32_t caps(psnr_client* c, uint32_t want)
 {
@@ -216,7 +260,7 @@ int main(int argc, char** argv)
     assert(psnr_send_invite(a, "xavier", 0, NULL, 0, NULL, 0, NULL, 0, 2000) == 0);
     assert(psnr_send_invite(a, "nobody", 0, NULL, 0, NULL, 0, NULL, 0, 2000) == 0);
     assert(psnr_send_invite(a, "alice", 0, NULL, 0, NULL, 0, NULL, 0, 2000) == 0);
-    assert(!wait_push(x, PSNR_INVITE, 200, &m));
+    assert(no_push(x, PSNR_INVITE, 200, "no INVITE for xavier, who did not ask"));
 
     /* the server's refusals: a room the sender is not in */
     assert(psnr_send_invite(x, "bob", room, "s", 1, "b", 1, NULL, 0, 2000) == PSNR_E_NOT_IN_ROOM);

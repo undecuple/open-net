@@ -137,8 +137,11 @@ or a reset counts, a frame or a read that only times out does not.
 The app's client tests do the same with their own `noPush` (`app/internal/client/requests_more_test.go`): after the
 SEARCH_ROOMS round trip it queues an end mark on the connection's events, and any push read before the mark fails.
 
-Each of these checks was shown to fail with the fault it is about planted (the push sent, or the connection closed
-instead), while the wait it replaced stayed green.
+The C client's tests (`client/test_notice.c`, `test_matching2.c` and `test_invites.c`) each have a `no_push` that waits
+as before, then sends GET_CAPS and reads up to its reply: a push of the forbidden type, or the connection ending, fails.
+
+These checks were shown to fail with planted faults that the waits they replaced let through: a push that comes after
+the wait or, in the server tests, a connection that closes instead.
 
 ## Room delivery ordering
 
