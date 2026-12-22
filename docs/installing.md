@@ -28,7 +28,8 @@ no macOS builds, and the Linux script says so and stops.
 ## Install, step by step
 
 Replace every `vX.Y.Z` below with the same tag from the [releases page](https://github.com/undecuple/open-net/releases).
-For example, use `v0.17.0` throughout to install that version. Use the executable name and path printed by its installer.
+For the newest release, use the tag named in the README's [release archives](../README.md#release-archives) note.
+Use the executable name and path printed by its installer.
 
 **Linux**
 

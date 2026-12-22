@@ -11,6 +11,9 @@ All notable changes to this project are documented here. The format follows
   closed itself matched.
 - Server: the `open-net dev` banner says its room code lines are for a game on the pair or room kit, and gives the
   room-number form (`PSNR_ROOM=ROOM`) for a game on the core client's `psnr_env_room64`, which reads no code.
+- Docs: the README's release archives note names the current release inside a version span, so a version bump keeps
+  it current, and the install guide points to it instead of naming v0.17.0. `tools/repo_check.py` fails when the note
+  names a release outside a span or another than `VERSION`, or the install steps name a fixed release.
 
 ## [0.18.1] - 2026-12-22
 
