@@ -226,10 +226,9 @@ func TestStopNoticeBeforeShutdown(t *testing.T) {
 	if seconds, text := readNotice(t, asked.next(msgNotice)); seconds != 0 || text != stopNoticeText {
 		t.Fatalf("NOTICE %d %q", seconds, text)
 	}
-	for _, c := range []*tc{asked, plain} {
-		c.conn.SetReadDeadline(time.Now().Add(2 * time.Second))
-		if typ, _, err := readPacket(c.conn); err == nil {
-			t.Fatalf("frame 0x%02X after the stop notice, want the connection closed", typ)
+	for name, c := range map[string]*tc{"asked": asked, "plain": plain} {
+		if !closedByServer(t, c.conn) { // end of file or a reset; a frame or a read that only times out fails
+			t.Fatalf("%s: the connection was not closed after the stop notice", name)
 		}
 	}
 }
