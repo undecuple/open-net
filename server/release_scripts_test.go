@@ -166,9 +166,18 @@ func TestReleaseNotes(t *testing.T) {
 			t.Errorf("%v:\n got %q\nwant %q", c.args, out, c.want)
 		}
 	}
-	for _, args := range [][]string{{"0.9.9"}, {"0.3"}, {}, {"0.3.1", "0.3.0"}} {
-		if out, _, err := run(t, root, "sh", append([]string{"scripts/release-notes.sh"}, args...)...); err == nil {
-			t.Errorf("%v: want an error, got %q", args, out)
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"0.9.9"}, "CHANGELOG.md has no '## [0.9.9]' heading"},
+		{[]string{"0.3"}, "'0.3' is not X.Y.Z"},
+		{[]string{}, "usage: scripts/release-notes.sh"},
+		{[]string{"0.3.1", "0.3.0"}, "usage: scripts/release-notes.sh"},
+	} {
+		if out, errout, err := run(t, root, "sh", append([]string{"scripts/release-notes.sh"}, c.args...)...); err == nil ||
+			!strings.Contains(errout, c.want) {
+			t.Errorf("%v: want an error %q, got %v %q (stdout %q)", c.args, c.want, err, errout, out)
 		}
 	}
 
@@ -186,14 +195,14 @@ func TestReleaseNotes(t *testing.T) {
 			t.Errorf("summary %v:\n got %q (%v %s)\nwant %q", c.args, out, err, errout, c.want)
 		}
 	}
-	for name, changelog := range map[string]string{
-		"empty summary":      "## [Unreleased]\n\nSummary: \n\n- A.\n",
-		"summary only":       "## [Unreleased]\n\nSummary: Only this.\n",
-		"blank-only summary": "## [Unreleased]\n\nSummary:   \t\n\n- A.\n",
+	for name, c := range map[string]struct{ changelog, want string }{
+		"empty summary":      {"## [Unreleased]\n\nSummary: \n\n- A.\n", "the Summary line of 'Unreleased' is empty"},
+		"summary only":       {"## [Unreleased]\n\nSummary: Only this.\n", "'Unreleased' has a Summary but no entries"},
+		"blank-only summary": {"## [Unreleased]\n\nSummary:   \t\n\n- A.\n", "the Summary line of 'Unreleased' is empty"},
 	} {
-		bad := newTree(t, map[string]string{"VERSION": "0.3.1\n", "CHANGELOG.md": changelog})
-		if out, _, err := run(t, bad, "sh", "scripts/release-notes.sh", "--unreleased"); err == nil {
-			t.Errorf("%s: want an error, got %q", name, out)
+		bad := newTree(t, map[string]string{"VERSION": "0.3.1\n", "CHANGELOG.md": c.changelog})
+		if out, errout, err := run(t, bad, "sh", "scripts/release-notes.sh", "--unreleased"); err == nil || !strings.Contains(errout, c.want) {
+			t.Errorf("%s: want an error %q, got %v %q (stdout %q)", name, c.want, err, errout, out)
 		}
 	}
 
@@ -203,8 +212,9 @@ func TestReleaseNotes(t *testing.T) {
 		t.Errorf("1.0.0: %q %v %s", out, err, errout)
 	}
 	// An empty section is refused.
-	if out, _, err := run(t, one, "sh", "scripts/release-notes.sh", "--unreleased"); err == nil {
-		t.Errorf("empty Unreleased: want an error, got %q", out)
+	if out, errout, err := run(t, one, "sh", "scripts/release-notes.sh", "--unreleased"); err == nil ||
+		!strings.Contains(errout, "CHANGELOG.md has nothing under '## [Unreleased]'") {
+		t.Errorf("empty Unreleased: want an error, got %v %q (stdout %q)", err, errout, out)
 	}
 
 	// Relative links point into the repository at the release's tag (the Unreleased notes: at nightly), because the release
@@ -251,9 +261,16 @@ func TestBumpVersion(t *testing.T) {
 	}
 
 	// Refused: not X.Y.Z, not newer, a dirty tree.
-	for _, v := range []string{"0.3", "v0.4.0", "0.3.1", "0.3.0", "0.2.9", "00.4.0"} {
-		if out, _, err := bump(v); err == nil {
-			t.Errorf("%s: want a refusal, got %q", v, out)
+	for v, want := range map[string]string{
+		"0.3":    "'0.3' is not X.Y.Z",
+		"v0.4.0": "'v0.4.0' is not X.Y.Z",
+		"00.4.0": "'00.4.0' is not X.Y.Z",
+		"0.3.1":  "0.3.1 is not newer than the current 0.3.1 (VERSION)",
+		"0.3.0":  "0.3.0 is not newer than the current 0.3.1 (VERSION)",
+		"0.2.9":  "0.2.9 is not newer than the current 0.3.1 (VERSION)",
+	} {
+		if out, errout, err := bump(v); err == nil || !strings.Contains(errout, "bump-version: "+want) {
+			t.Errorf("%s: want a refusal %q, got %v %q (stdout %q)", v, want, err, errout, out)
 		}
 	}
 	if err := os.WriteFile(filepath.Join(root, "stray"), []byte("x"), 0o644); err != nil {
@@ -308,8 +325,9 @@ func TestBumpVersion(t *testing.T) {
 	if err != nil || !strings.Contains(notes, "- New thing.\n  More of it.\n\n### Fixed\n- A fix.\n\nNext release: when ready\n") {
 		t.Errorf("notes for 0.4.0: %v %s\n%s", err, errout, notes)
 	}
-	if _, _, err := run(t, root, "sh", "scripts/release-notes.sh", "--unreleased"); err == nil {
-		t.Error("Unreleased should be empty after the bump")
+	if _, errout, err := run(t, root, "sh", "scripts/release-notes.sh", "--unreleased"); err == nil ||
+		!strings.Contains(errout, "CHANGELOG.md has nothing under '## [Unreleased]'") {
+		t.Errorf("Unreleased should be empty after the bump: got %v %q", err, errout)
 	}
 
 	// Committed, a second bump with nothing under Unreleased is refused.
