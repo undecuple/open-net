@@ -103,7 +103,7 @@ func TestCClientDecodesLiveFrames(t *testing.T) {
 	var frames []liveFrame
 	reply := func(rt byte, r *reader) { frames = append(frames, liveFrame{rt, append([]byte(nil), r.b...)}) }
 	pushes := func(c *tc) {
-		for _, p := range collect(c) {
+		for _, p := range collect(t, c) {
 			frames = append(frames, liveFrame{p.t, append([]byte(nil), p.p...)})
 		}
 	}

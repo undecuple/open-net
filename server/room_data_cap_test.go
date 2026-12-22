@@ -27,7 +27,7 @@ func TestSetRoomDataReplyLimit(t *testing.T) {
 	members := capFill(t, s, addr, owner, room, func(c *tc, data []byte) (byte, *reader) {
 		return c.call(msgJoinRoom, joinBody(room, data))
 	})
-	capDrain(members[1])
+	capDrain(t, members[1])
 
 	s.mu.Lock()
 	slack := maxPayload - joinedSize(s.rooms[room], -1)
@@ -46,7 +46,7 @@ func TestSetRoomDataReplyLimit(t *testing.T) {
 	if ext, in := capBlobLens(s, room); ext != 0 || in != 0 {
 		t.Fatalf("a refused write changed the room: external %d, internal %d", ext, in)
 	}
-	if n := capDrain(members[1]); n != 0 {
+	if n := capDrain(t, members[1]); n != 0 {
 		t.Fatalf("a member got %d pushes for refused writes", n)
 	}
 

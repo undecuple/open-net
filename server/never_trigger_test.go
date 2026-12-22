@@ -237,10 +237,9 @@ func TestDeadHostHandsTheRoomToAKnownMember(t *testing.T) {
 			t.Errorf("%s: the new owner is %d, want the longest-standing member %d", name, owner, aID)
 		}
 	}
-	// no second push for the same event
-	a.conn.SetReadDeadline(time.Now().Add(300 * time.Millisecond))
-	if tp, _, err := readPacket(a.conn); err == nil {
-		t.Errorf("ann got another push 0x%02X after MEMBER_LEFT", tp)
+	// no second push for the same event, shown by a round trip on ann's connection
+	if ps := pushesUntilReply(t, a); len(ps) != 0 {
+		t.Errorf("ann got %d more pushes after MEMBER_LEFT, the first 0x%02X", len(ps), ps[0].t)
 	}
 	// the new owner acts as owner: SET_ROOM_DATA works for ann, not for ben
 	setFlags := func(c *tc) byte {

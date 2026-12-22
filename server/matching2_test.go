@@ -59,27 +59,17 @@ func m2SetMember(c *tc, room uint64, data []byte) (byte, *reader) {
 	return c.call(msgSetMemberData, joinBody(room, data))
 }
 
-// m2MemberData returns the MEMBER_DATA pushes c has, from its stash and the wire, and clears them. Other pushes are
-// dropped.
-func m2MemberData(c *tc) []*reader {
+// m2MemberData returns the MEMBER_DATA pushes sent to c so far, from its stash and the wire up to the reply of a round
+// trip (pushesUntilReply), and clears them. Other pushes are dropped.
+func m2MemberData(t *testing.T, c *tc) []*reader {
+	t.Helper()
 	var out []*reader
-	take := func(p pkt) {
+	for _, p := range pushesUntilReply(t, c) {
 		if p.t == msgMemberData {
 			out = append(out, &reader{b: p.p})
 		}
 	}
-	for _, p := range c.pushes {
-		take(p)
-	}
-	c.pushes = nil
-	c.conn.SetReadDeadline(time.Now().Add(150 * time.Millisecond))
-	for {
-		t, p, err := readPacket(c.conn)
-		if err != nil {
-			return out
-		}
-		take(pkt{t, p})
-	}
+	return out
 }
 
 // m2Joined reads a ROOM_JOINED reply and returns each member's data by member id.
@@ -120,15 +110,15 @@ func TestSetMemberData(t *testing.T) {
 	r := alice.next(msgMemberJoined) // bob's join
 	r.u64()
 	bobID := r.u16()
-	capDrain(alice)
-	capDrain(bob)
-	capDrain(carol)
+	capDrain(t, alice)
+	capDrain(t, bob)
+	capDrain(t, carol)
 
 	if rt, _ := m2SetMember(bob, room, []byte("b1")); rt != msgOK {
 		t.Fatalf("set member data: got 0x%02X", rt)
 	}
 	for name, c := range map[string]*tc{"alice": alice, "carol": carol} {
-		got := m2MemberData(c)
+		got := m2MemberData(t, c)
 		if len(got) != 1 {
 			t.Fatalf("%s got %d MEMBER_DATA pushes, want 1", name, len(got))
 		}
@@ -138,7 +128,7 @@ func TestSetMemberData(t *testing.T) {
 			t.Fatalf("%s: MEMBER_DATA room %d member %d data %q (err %v, %d left)", name, id, m, d, p.err, len(p.b))
 		}
 	}
-	if got := m2MemberData(bob); len(got) != 0 {
+	if got := m2MemberData(t, bob); len(got) != 0 {
 		t.Fatalf("the sender got %d MEMBER_DATA pushes", len(got))
 	}
 
@@ -155,7 +145,7 @@ func TestSetMemberData(t *testing.T) {
 	if rt, _ := m2SetMember(bob, room, nil); rt != msgOK {
 		t.Fatalf("empty member data: got 0x%02X", rt)
 	}
-	if got := m2MemberData(dave); len(got) != 1 {
+	if got := m2MemberData(t, dave); len(got) != 1 {
 		t.Fatalf("dave got %d MEMBER_DATA pushes, want 1", len(got))
 	}
 }
@@ -189,7 +179,7 @@ func TestSetMemberDataRefusals(t *testing.T) {
 	if rt, r := bob.call(msgSetMemberData, []byte{0, 0, 0}); rt != msgError || r.u32() != errBadRequest {
 		t.Fatalf("short body: got 0x%02X", rt)
 	}
-	if got := m2MemberData(alice); len(got) != 0 {
+	if got := m2MemberData(t, alice); len(got) != 0 {
 		t.Fatalf("refused requests pushed %d times", len(got))
 	}
 }
@@ -203,7 +193,7 @@ func TestSetMemberDataReplyLimit(t *testing.T) {
 	members := capFill(t, s, addr, owner, room, func(c *tc, data []byte) (byte, *reader) {
 		return c.call(msgJoinRoom, joinBody(room, data))
 	})
-	capDrain(members[1])
+	capDrain(t, members[1])
 	s.mu.Lock()
 	slack := maxPayload - joinedSize(s.rooms[room], -1)
 	s.mu.Unlock()
@@ -214,7 +204,7 @@ func TestSetMemberDataReplyLimit(t *testing.T) {
 	if rt, r := m2SetMember(owner, room, make([]byte, slack+1)); rt != msgError || r.u32() != errLimitReached {
 		t.Fatalf("slack+1 bytes: got 0x%02X, want error %d", rt, errLimitReached)
 	}
-	if got := m2MemberData(members[1]); len(got) != 0 {
+	if got := m2MemberData(t, members[1]); len(got) != 0 {
 		t.Fatalf("a refused write pushed %d times", len(got))
 	}
 	s.mu.Lock()
@@ -226,7 +216,7 @@ func TestSetMemberDataReplyLimit(t *testing.T) {
 	if rt, _ := m2SetMember(owner, room, make([]byte, slack)); rt != msgOK {
 		t.Fatalf("exactly slack bytes: got 0x%02X", rt)
 	}
-	if got := m2MemberData(members[1]); len(got) != 1 {
+	if got := m2MemberData(t, members[1]); len(got) != 1 {
 		t.Fatalf("an accepted write pushed %d times, want 1", len(got))
 	}
 	if rt, _ := m2SetMember(owner, room, make([]byte, slack)); rt != msgOK { // the old blob counts out
