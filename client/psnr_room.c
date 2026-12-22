@@ -415,9 +415,13 @@ static void on_hello(psnr_room_kit* r, member* m, const uint8_t* pkt, size_t len
     if (!psnr_peer_hello_parse(pkt, len, &hello)) return;
     if (!via_relay && !same_hello_name(m->name, hello.name)) return;   /* from this member's port, but not in its name */
     flags = hello.flags;
-    if (flags & PSNR_PEER_HF_REJECT) { incompatible(r, m, PSNR_ROOM_WHY_REFUSED, 0); return; }
-    if (hello.version != PSNR_PEER_VERSION || memcmp(hello.key, r->cfg.compat_key, PSNR_ROOMKIT_KEY_LEN) != 0) {
-        incompatible(r, m, PSNR_ROOM_WHY_KEY, 1);
+    if ((flags & PSNR_PEER_HF_REJECT) || hello.version != PSNR_PEER_VERSION ||
+        memcmp(hello.key, r->cfg.compat_key, PSNR_ROOMKIT_KEY_LEN) != 0) {
+        /* A verdict comes only from the port the server listed for the member, or through the relay: never from a port
+         * learned from the name alone, which the listed port may still replace. */
+        if (!via_relay && m->port != m->adv_port) return;
+        if (flags & PSNR_PEER_HF_REJECT) incompatible(r, m, PSNR_ROOM_WHY_REFUSED, 0);
+        else incompatible(r, m, PSNR_ROOM_WHY_KEY, 1);
         return;
     }
     if (!via_relay) m->direct_seen = 1;   /* proves only that the member reaches us: see the pong in on_kit */
@@ -467,7 +471,7 @@ static void on_kit(psnr_room_kit* r, member* m, const uint8_t* pkt, size_t len, 
 
 /* A hello from the port the server listed for a member (its advertised P2P port) at that member's IP, naming it: that
  * member, or NULL. The listed port comes first: it is learned even after another port was learned from the name alone, and
- * then no other port replaces it. A refusal or another key from it counts, as from any learned port. Two entries that both
+ * then no other port replaces it. A refusal or another key from it counts (on_hello). Two entries that both
  * match (one player reconnecting) are ambiguous: NULL, until one leaves. */
 static member* listed_source(psnr_room_kit* r, const uint8_t ip[4], uint16_t port, const uint8_t* pkt, size_t len)
 {
@@ -493,8 +497,8 @@ static member* listed_source(psnr_room_kit* r, const uint8_t ip[4], uint16_t por
  * would otherwise teach its port to someone else, and its datagrams would be delivered as theirs for the session. A hello
  * that names nobody, or two members whose names read the same in a hello, teaches nothing; the sender's hellos repeat, and
  * a link that never learns relays as usual. Only a compatible hello teaches: one that refuses, or carries another version
- * or compat key, from a port that is neither learned nor listed decides nothing (the verdict comes from a learned or listed
- * port, or the relay). */
+ * or compat key, from a port that is neither learned nor listed decides nothing (a verdict comes only from the listed
+ * port or the relay). */
 static member* learn_source(psnr_room_kit* r, const uint8_t ip[4], uint16_t port, const uint8_t* pkt, size_t len)
 {
     psnr_peer_hello hello;

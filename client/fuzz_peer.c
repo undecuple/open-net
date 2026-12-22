@@ -61,8 +61,7 @@ static void fuzz_pair_datagrams(long n)
         fz_buf pkt = { 0, 0, 0 }, dg = { 0, 0, 0 };
         uint8_t ip[4];
         uint16_t port;
-        int src, state_before, learned_before;
-        uint16_t port_before;
+        int src, state_before;
         unsigned i;
         static uint8_t snap[sizeof(struct psnr_pair)];
         size_t cmp;
@@ -127,8 +126,6 @@ static void fuzz_pair_datagrams(long n)
         cmp = offsetof(struct psnr_pair, rx);
         memcpy(snap, p, cmp);
         state_before = p->state;
-        learned_before = p->peer_learned;
-        port_before = p->peer_port;
         on_datagram(p, ip, port, dg.n);
         on_datagram(p2, ip, port, dg.n);
         if (memcmp(p, p2, cmp) != 0) FZ_FAIL("the result depends on bytes after the datagram (src %d, %zu bytes)", src, dg.n);
@@ -144,7 +141,7 @@ static void fuzz_pair_datagrams(long n)
         }
         if (state_before == PSNR_PAIR_FAILED) FZ_CHECK(p->state == PSNR_PAIR_FAILED);
         if (src == 2 && state_before != PSNR_PAIR_FAILED && p->state == PSNR_PAIR_FAILED && p->error == PSNR_PAIR_E_INCOMPATIBLE)
-            FZ_CHECK(port == p->peer_listed_port || (learned_before && port == port_before));   /* only from a known port */
+            FZ_CHECK(port == p->peer_listed_port);   /* a direct verdict comes only from the listed port */
         if (p->pend_len) {
             FZ_CHECK(p->state == PSNR_PAIR_READY && p->got_hello);
             FZ_CHECK(p->pend_off >= 1 && p->pend_off + p->pend_len <= sizeof p->rx);

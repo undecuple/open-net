@@ -7,8 +7,8 @@
  *   round trip is measured, then one a second; a lost first ping or answer is measured from an early ping instead of a second
  *   later. The handle is READY on direct with no peer address, so the kit's sends go nowhere and nothing opens a socket.
  * - Which hellos the peer's address is learned from, through on_datagram (hello_trust): only one naming the peer; the port the
- *   server listed for the peer comes first and replaces one learned from the name; a refusal or another key from a port that
- *   is neither learned nor listed fails nothing; a hello from the learned port must name the peer. */
+ *   server listed for the peer comes first and replaces one learned from the name; a refusal, another version or another
+ *   key fails the pair only from the listed port (or the relay); a hello from the learned port must name the peer. */
 #include "psnr_pair.c"
 
 #include <stdio.h>
@@ -220,9 +220,14 @@ static void hello_trust(void)
     CHECK(p->state == PSNR_PAIR_FAILED && p->error == PSNR_PAIR_E_INCOMPATIBLE);
     free(p);
     p = peer_pair();
-    hello_in(p, nat, 40072, 0, 0x5A, "peer");                  /* and from a port learned from a compatible hello */
+    hello_in(p, nat, 40072, 0, 0x5A, "peer");                  /* not from a port learned from the name alone */
     CHECK(p->peer_learned && p->peer_port == 40072);
     hello_in(p, nat, 40072, 0, 0x33, "peer");
+    hello_in(p, nat, 40072, HF_REJECT, 0x5A, "peer");
+    CHECK(p->state == PSNR_PAIR_PUNCHING);
+    hello_in(p, nat, 7000, 0, 0x5A, "peer");                   /* the listed port takes over, and the pair goes on */
+    CHECK(p->peer_port == 7000 && p->state == PSNR_PAIR_PUNCHING);
+    hello_in(p, nat, 7000, 0, 0x33, "peer");                   /* where another key counts */
     CHECK(p->state == PSNR_PAIR_FAILED && p->error == PSNR_PAIR_E_INCOMPATIBLE);
     free(p);
     p = peer_pair();                                           /* another kit version from the listed port counts too */
@@ -247,6 +252,11 @@ static void hello_trust(void)
         psnr_peer_hello_build(p->rx, 0, key, "someone");
         on_kit(p, p->rx, PSNR_PEER_HELLO_LEN, 1);
         CHECK(p->got_hello);
+        p->peer_port = 40090;                                  /* and a refusal counts there, whatever port was learned */
+        p->peer_learned = 1;
+        psnr_peer_hello_build(p->rx, HF_REJECT, key, "peer");
+        on_kit(p, p->rx, PSNR_PEER_HELLO_LEN, 1);
+        CHECK(p->state == PSNR_PAIR_FAILED && p->error == PSNR_PAIR_E_INCOMPATIBLE);
     }
     free(p);
 }

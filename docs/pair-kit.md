@@ -142,11 +142,12 @@ fine for a game with no variants.
 
 The keys are compared in the kit's hello on the pair channel, before READY. A mismatch fails both sides with
 `PSNR_PAIR_E_INCOMPATIBLE`, "the other player runs a different build or settings": the side that sees it first tells the
-other. A refusal, another kit version or another key counts from the other player's learned port, the port the server
-gave, or the relay; from any other port it is ignored, so in direct-only mode a player with another build whose
-datagrams arrive only from a port the server did not give ends with `E_PUNCH` instead. This check is the kit's own and
-is separate from the server's room compat key (`psnr_set_compat_key`), which the kit does not set; a game that wants
-rooms filtered on the server can set it too.
+other. A refusal, another kit version or another key counts only from the port the server gave for the other player, or
+through the relay; from any other port, one learned from the name included, it is ignored. A player with another build
+whose datagrams never come from that port (behind a NAT that changes the port) is therefore refused through the relay
+after the fallback time, or in direct-only mode the pair ends with `E_PUNCH` instead. This check is the kit's own and is
+separate from the server's room compat key (`psnr_set_compat_key`), which the kit does not set; a game that wants rooms
+filtered on the server can set it too.
 
 ## Environment variables
 

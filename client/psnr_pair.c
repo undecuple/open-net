@@ -347,6 +347,9 @@ static void on_hello(psnr_pair* p, const uint8_t* pkt, size_t len, int via_relay
     if (!via_relay && !same_hello_name(p->peer_name, hello.name)) return;   /* from the peer's port, not in its name */
     flags = hello.flags;
     if (hello.version != PAIR_VERSION || (flags & HF_REJECT) || memcmp(hello.key, p->cfg.compat_key, PSNR_PAIR_KEY_LEN) != 0) {
+        /* A verdict comes only from the port the server listed for the peer, or through the relay: never from a port
+         * learned from the name alone, which the listed port may still replace. */
+        if (!via_relay && p->peer_port != p->peer_listed_port) return;
         incompatible(p, !(flags & HF_REJECT));
         return;
     }
@@ -402,7 +405,7 @@ static void on_kit(psnr_pair* p, const uint8_t* pkt, size_t len, int via_relay)
  * peer does. The port the server listed for the peer comes first: a hello from it is learned even after another port was
  * learned from the name, and a refusal or another key from it counts. From any other port, only while no port is learned,
  * and only a compatible hello: one that refuses, or carries another version or compat key, decides nothing from a port that
- * is neither learned nor listed (the verdict comes from those ports or the relay). */
+ * is neither learned nor listed (a verdict comes only from the listed port or the relay). */
 static int teaches_port(const psnr_pair* p, uint16_t port, const uint8_t* pkt, size_t len)
 {
     psnr_peer_hello hello;
