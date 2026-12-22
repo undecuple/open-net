@@ -152,7 +152,7 @@ One saved server. Main action: **Check server**.
   Settings → Details ([decision 3](#8-decisions)).
 - The Servers section's own page (its heading in the sidebar) holds the list-wide actions: **Check all**,
   **Export list**, **Import a list**, **Clear history**, and the count "3 of 64".
-- **+ Add server** opens a form with **Find on my network** under it (the broadcast keeps its confirmation), and a
+- **+ Add server** opens a form with **Find nearby servers** under it (the broadcast keeps its confirmation), and a
   **Check without saving** that is today's Play target check for an address you only want to try.
 
 ### Host page
@@ -174,7 +174,7 @@ Shown in Host and Both. Main action: **Start server** or **Stop server**.
   "Add a game", "Press Play") with the same done marks, read only from saved settings, and **Skip setup** / **Finish
   setup** as today (`setup_done` is unchanged). For Host it is the empty Host page: "Choose who can join", "Start
   server", "Give friends the address".
-- **Empty Servers:** "No saved servers yet." with **+ Add server**, **Find on my network** and a link to
+- **Empty Servers:** "No saved servers yet." with **+ Add server**, **Find nearby servers** and a link to
   [Servers you can try](servers.md).
 - **A join or add-server link** opens the game page of a matching game (join), or **+ Add server** filled in (add), with
   today's notes; in a Host only workspace it says where to go, as today.
@@ -188,7 +188,7 @@ describe; a player who skips lands on those rows, so nothing is lost by leaving 
 | Screen | Asks | Does when you press Next |
 |---|---|---|
 | 1 of 4: What do you want to do? | The three first-run choices ("Play games online", "Run a server for friends", "Both") | Saves the workspace; starts nothing |
-| 2 of 4: Add the server you play on (Play, Both) | Address and a name; **Find on my network** with its existing question before the broadcast; a line saying a friend or community gives you the address, and a link to [Servers you can try](servers.md) | Saves the server with today's request; contacts it only if you press **Check it** |
+| 2 of 4: Add the server you play on (Play, Both) | Address and a name; **Find nearby servers** with its existing question before the broadcast; a line saying a friend or community gives you the address, and a link to [Servers you can try](servers.md) | Saves the server with today's request; contacts it only if you press **Check it** |
 | 3 of 4: Add your game (Play, Both) | Game name, the server from screen 2 (or another saved one), the program path | Saves the game with today's request; title ID and the rest stay in the game's Details |
 | 4 of 4: Ready | A short summary of what was saved, and where things are now (the sidebar) | Opens the new game's page with **Play** focused; does not start the game |
 
@@ -205,7 +205,7 @@ describe; a player who skips lands on those rows, so nothing is lost by leaving 
   game page's **Play** at the end.
 - **Tests** (node, in `tools/client_ui.test.js`): the wizard shows once on a new settings file and never with
   `setup_done`; Skip on each screen marks it seen and lands on Getting started; Next saves with today's requests and no
-  other request is sent (fetch recorded); Find on my network still asks first; Host only never starts the server on
+  other request is sent (fetch recorded); Find nearby servers still asks first; Host only never starts the server on
   Next; Back keeps typed values; the end focuses Play; Run the setup wizard again reopens it. Each with a must-fail control.
 
 ```
@@ -214,7 +214,7 @@ describe; a player who skips lands on those rows, so nothing is lost by leaving 
 │                                             │
 │ Address  [ 192.0.2.10:36100              ]  │
 │ Name     [ Friends' server               ]  │
-│ [ Find on my network ]                      │
+│ [ Find nearby servers ]                     │
 │                                             │
 │ A friend or community gives you this        │
 │ address. Servers you can try ›              │

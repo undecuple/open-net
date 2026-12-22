@@ -116,8 +116,13 @@
     if (rows.length) return linkedRoomWords(room);
     return 'Room ' + room + (partial ? ' is missing from this partial list.' : ' is not listed for this game.');
   }
-  // The connection doctor checks the saved game server, so it waits while the Play boxes hold unsaved edits.
-  function doctorGate(dirty) { return dirty ? 'Save & check the server first; the doctor checks the saved game server.' : ''; }
+  // The connection doctor checks the saved game server, so it waits while the Play boxes hold unsaved edits. The note
+  // says which edits are unsaved and names the saved server the doctor would check; the button names it too.
+  function doctorGate(dirty, server) {
+    if (!dirty) return '';
+    return 'The Game server form above has unsaved edits. ' + (server ? 'The doctor checks the saved game server, ' + clean(server) + ', so press Save & check server first to check what you typed.' : 'The doctor checks only a saved game server, so press Save & check server first.');
+  }
+  function doctorLabel(server) { return 'Run connection doctor on ' + (server ? clean(server) : 'the saved server'); }
   // What the person does next. game is a Games entry with this title on this server, or null; playable says a saved game
   // with this title has a program, so the Play button below can start it. A link never starts anything by itself.
   function joinLaunchNote(fields, game, playable = false) {
@@ -340,7 +345,7 @@
     }
     return steps;
   }
-  // Find on my network. The list comes from the network, so every row is cleaned and the count capped again here.
+  // Find nearby servers. The list comes from the network, so every row is cleaned and the count capped again here.
   const LAN_MAX = 16;
   // The port typed in a "host:port" box, or 0 when there is none or it is out of range (the app then uses the saved server's port, else 36100).
   function lanPortFrom(value) {
@@ -571,7 +576,7 @@
     if (args[args.length - 2] !== '--play' || !id || catalogID(id) !== id) return null;
     return {mode: flatpak ? 'flatpak' : 'recomp', id};
   }
-  const exported = {catalogID, launcherArgs, savedLauncher, archipelagoTarget, recompOptions, noticeLine, filterRooms, buildWords, displayName, memberLabels, homeCard, recentKeys, copyAddressNote, copyAddressLabel, statusWord, hostWord, statusTone, pingWord, pingTone, gameLine, MAX_ARCHIVE, SESSION_KEY, personal, hosting, ageWords, historyLine, historySpark, historySparkLabel, historyAge, historyClearWords, setupSteps, roomsNote, failureHints, copyText, lanPortFrom, lanRows, lanNote, inviteKind, inviteLoopbackOnly, inviteWanted, statusUptime, statusSummary, statusRows, statusKey, readGuard, clean, fragmentToken, takeToken, openSession, windowKeyOf, windowOnlyNote, WINDOW_HEADER, WINDOW_ONLY_NOTE, catalogBody, base64, clientAddress, localBind, selectedRelay, responseBytes, makeAPI, serverFormBody, doctorWord, doctorSteps, doctorNote, addOfferFields, addOfferNote, addOfferElsewhere, LINK_REFUSED, joinOfferFields, joinOfferNote, joinLaunchNote, joinOfferElsewhere, linkedRoomWords, linkedRoomPendingWords, linkedRoomState, doctorGate, COLOUR_SLOTS, COLOUR_DERIVED, validColour, contrast, colourSet, colourWarnings, mixColour, colourVars, exportColours, importColours, joinPlayGames, joinPlayChoice, joinPlayProblem, joinPlayWait, playConfirmText, ALLOW_SHARED_OPTION, playStarts, playBody, playTitle, playRoom, gameFormBody};
+  const exported = {catalogID, launcherArgs, savedLauncher, archipelagoTarget, recompOptions, noticeLine, filterRooms, buildWords, displayName, memberLabels, homeCard, recentKeys, copyAddressNote, copyAddressLabel, statusWord, hostWord, statusTone, pingWord, pingTone, gameLine, MAX_ARCHIVE, SESSION_KEY, personal, hosting, ageWords, historyLine, historySpark, historySparkLabel, historyAge, historyClearWords, setupSteps, roomsNote, failureHints, copyText, lanPortFrom, lanRows, lanNote, inviteKind, inviteLoopbackOnly, inviteWanted, statusUptime, statusSummary, statusRows, statusKey, readGuard, clean, fragmentToken, takeToken, openSession, windowKeyOf, windowOnlyNote, WINDOW_HEADER, WINDOW_ONLY_NOTE, catalogBody, base64, clientAddress, localBind, selectedRelay, responseBytes, makeAPI, serverFormBody, doctorWord, doctorSteps, doctorNote, addOfferFields, addOfferNote, addOfferElsewhere, LINK_REFUSED, joinOfferFields, joinOfferNote, joinLaunchNote, joinOfferElsewhere, linkedRoomWords, linkedRoomPendingWords, linkedRoomState, doctorGate, doctorLabel, COLOUR_SLOTS, COLOUR_DERIVED, validColour, contrast, colourSet, colourWarnings, mixColour, colourVars, exportColours, importColours, joinPlayGames, joinPlayChoice, joinPlayProblem, joinPlayWait, playConfirmText, ALLOW_SHARED_OPTION, playStarts, playBody, playTitle, playRoom, gameFormBody};
   if (typeof module !== 'undefined' && module.exports) module.exports = exported;
   if (typeof document === 'undefined') return;
 
@@ -665,7 +670,7 @@
       // Both typing and opening a room link can change the title on Play.
       if (currentPage === 'play') renderDoctor();
     }
-    text('doctor-dirty', doctorGate(playDirty)); show('doctor-dirty', currentPage === 'play' && playDirty);
+    text('doctor-dirty', doctorGate(playDirty, state.settings.server)); show('doctor-dirty', currentPage === 'play' && playDirty);
     off('use-host', blocked || state.settings.mode !== 'both' || !state.host.running);
   }
   async function action(fn, success) {
@@ -1331,6 +1336,7 @@
     if (!state) return;
     const target = doctorTarget(), game = currentPage === 'game' && activeGame();
     const server = currentPage === 'server' ? activeServer()?.server : game ? gameServer(game)?.server : state.settings.server;
+    text('doctor-run', doctorLabel(server));
     if (doctorServer !== target) doctor = null;
     const running = doctorRunning && doctorServer === target;
     const key = JSON.stringify([target, doctor, running]); if (key === doctorShown) return; doctorShown = key;
@@ -2712,7 +2718,7 @@
     text('friend-freshness', relay ? 'Cached authenticated snapshot · fetched ' + ageWords(relay.fetched_at, Date.now()) + '. Refresh to check changes; online presence is not provided.' : 'No authenticated snapshot yet. Register or refresh explicitly.');
     titled('friend-freshness', relay && relay.fetched_at);
     const s = relay && relay.state || {}, count = (s.friends || []).length;
-    text('overview-friends', relay ? count + (count === 1 ? ' friend on this relay' : ' friends on this relay') :
+    text('overview-friends', relay ? count + (count === 1 ? ' friend on this service' : ' friends on this service') :
       state.settings.social_origin ? 'No friends list yet: register or refresh on Friends' : 'No friends service set up'); text('nav-friends', count);
     const focused = document.activeElement, peer = focused && focused.dataset.peer, oldAction = focused && focused.dataset.friendAction;
     const fragment = document.createDocumentFragment();
@@ -2752,7 +2758,7 @@
     for (const e of document.querySelectorAll('[data-needs-profile]')) show(e, !profile);
     show('profile-details', !!profile); show('profile-create-form', !profile);
     text('profile-label', profile ? profile.label : 'Local profile'); $('profile-id').value = profile ? profile.account_id : '';
-    text('profile-error', state.profile_error || ''); text('restore-note', profile ? 'A profile already exists here. Restore into a new private profile location using the CLI; this interface never replaces it.' : 'Restore into this new, empty profile. Remote registration and friendships are fetched from each relay after authentication.');
+    text('profile-error', state.profile_error || ''); text('restore-note', profile ? 'A profile already exists here. Restore into a new private profile location using the CLI; this interface never replaces it.' : 'Restore into this new, empty profile. Remote registration and friendships are fetched from each friends service after authentication.');
     text('grant-message', state.grant.message || (state.grant.active ? 'Game reporting is enabled. Keep this app running; revoke it when finished.' : 'Local game reporting is off.')); show('grant-path', state.grant.active && !!state.grant.path); text('grant-path', state.grant.active ? 'Private descriptor: ' + state.grant.path : '');
     fillSettings(); fillColours(); renderPlay(); renderAge(); renderPartners(); renderServers(); renderPicker(); renderHistoryAges(); renderHistoryConfirm(); renderGames(); renderHomeGames(savedGames().entries); renderGameServers(); renderLan(); renderJoin(); renderTrophies(); renderFriends(); showPage(currentPage); controls(); renderSidebar(); renderGamesPage();
     text('bridge-state', 'Private app session · local state updated'); text('bridge-time', new Date().toLocaleTimeString());
@@ -2766,7 +2772,7 @@
     finally { reading = false; controls(); }
   }
   function friendAction(name, id = '') {
-    return action(async () => { if (name === 'register' && !await confirm('Register on this friends service?', 'This shares your public identity with ' + state.settings.social_origin + '. Reusing it makes your registrations linkable across relays. It does not publish trophies or create a provider badge.', 'Register identity')) return null; return api.post('/api/friends', {action: name, id}); }, 'Friend relay action completed. The list is a cached snapshot.');
+    return action(async () => { if (name === 'register' && !await confirm('Register on this friends service?', 'This shares your public identity with ' + state.settings.social_origin + '. Reusing it makes your registrations linkable across friends services. It does not publish trophies or create a provider badge.', 'Register identity')) return null; return api.post('/api/friends', {action: name, id}); }, 'Friends service action completed. The list is a cached snapshot.');
   }
   function submit(id, fn) { $(id).addEventListener('submit', event => { event.preventDefault(); action(fn); }); }
   for (const b of document.querySelectorAll('[data-page]')) b.addEventListener('click', () => navigate(b.dataset.page));

@@ -45,7 +45,7 @@ Enter advances when the fields are valid. A refused save leaves the screen open 
 2. For Play or Both, name the server you play on and type its address and port. Add its status page if you
    know it. A friend or community gives you the address; the screen points to Servers you can try in the
    project documentation. **Check it** asks that address once without saving anything, the same check as
-   **Check without saving**. **Find on my network** asks before broadcasting. Choosing **Use** fills the new
+   **Check without saving**. **Find nearby servers** asks before broadcasting. Choosing **Use** fills the new
    address and clears the status page and previous result. Press **Check it** to test this server. **Next** saves the server
    without checking it or turning on room watching. When you run the wizard again with servers already
    saved, you can leave the boxes empty and choose one on the next screen.
@@ -158,8 +158,8 @@ Ctrl+C. When a check fails, the page lists a few things that may be the cause (t
 does not forward it, a server that is not running, a status page that needs a token). They are places to look, not a
 diagnosis. Checking a server does not join rooms or start games.
 
-The Play page also has a **Find on your network** panel. **Find on my network (broadcasts to this subnet)** first asks
-one question in the page; if you press **Send the broadcast**, the app sends one small discovery message to the
+The Play page also has a **Find on your network** panel. **Find nearby servers** first asks one question in the page,
+which says the broadcast reaches every computer on this network; if you press **Send the broadcast**, the app sends one small discovery message to the
 networks this computer is connected to and listens for about two seconds. Only servers on the same local network that
 were started with discovery turned on answer, and the message does not cross a router. Each answer is shown with the
 server's address, the name it gives itself, its player count and version (up to 16 are listed, and the text is what the
@@ -170,15 +170,17 @@ server, and is never refreshed on its own. A second press while a search runs is
 
 ### Connection doctor
 
-Open **Details** on a game or server page and press **Run connection doctor** to check that saved server. The app looks up
+Open **Details** on a game or server page and press **Run connection doctor on** (the button names the saved server's
+address) to check that saved server. The app looks up
 the game address and status URL together in Saved servers. If the entry is gone, it refuses the check before looking up
 a host or making a connection. The doctor contacts only the game address. It leaves your Play settings alone.
 
 The same button on **Play / connect** checks the saved Play target. Each page shows a checklist. Each line has a word and a
 sign, not only a colour: OK, Check, Problem, Could not tell or Not tried. A line that fails or looks risky says what to
 try. A run takes up to about 15 seconds; it is never repeated on its own, and the answer is kept only in the page and
-cleared when the saved server or the title filter changes. On Play only, while the boxes hold unsaved edits the button waits and says to press Save &
-check server first.
+cleared when the saved server or the title filter changes. On Play only, while the boxes hold unsaved edits the button waits, and a note says the
+Game server form has unsaved edits, names the saved game server the doctor checks, and says to press Save & check server
+first.
 
 A server can have its own rules for each game, such as whether it relays. So the doctor says hello under a title
 communication ID. It uses the game’s saved ID on a game page or the ID under **Protocol filters** on the server page or Play. If empty, it uses the ID your saved games
@@ -211,14 +213,14 @@ post it publicly.
 If the browser blocks copying, the report is selected for Ctrl+C.
 
 **Refresh** beside the session line at the foot of the window reads the local controller/profile state. It does not automatically check the remote game
-server or refresh a friend relay. Those network actions have their own explicit controls.
+server or refresh a friends service. Those network actions have their own explicit controls.
 
 ## What the words mean
 
 Open **What do these words mean?** at the bottom of the sidebar (below the cards or checklist during setup).
 It explains Game ID, Your name in this game, Ready, Answers, No answer and Your server, along with Play target, game
 server, status URL, Reachable (the last check completed; not a live game session), saved servers, owned host, Both, the relay
-on a host (game traffic between players who cannot reach each other) and the friend relay (a separate friends service).
+on a host (game traffic between players who cannot reach each other) and the friends service (a separate HTTPS service for friend lists).
 
 ## Saved servers
 
@@ -230,7 +232,7 @@ Choose **Servers** in the sidebar for the count (up to 64) and the whole list. *
 name or address and gives the number of matches. Open a name for its page.
 **Check all** asks before contacting the list. **Export list** downloads a JSON file. **Import a list**
 previews how many entries will be added or skipped. **Clear history** asks on the page before clearing
-all kept checks. An empty list offers **+ Add server** and **Find on my network**.
+all kept checks. An empty list offers **+ Add server** and **Find nearby servers**.
 
 ### Add server
 
@@ -241,7 +243,7 @@ regular room requests. Leave it off to keep checks manual.
 
 **Check without saving** tries the addresses once, even without a name, and shows the result here.
 It leaves the saved list, check history, settings and last Play check alone. It sends no saved reader
-credential. **Find on my network** below the form uses the same in-page question as Play. Only
+credential. **Find nearby servers** below the form uses the same in-page question as Play. Only
 **Send the broadcast** sends anything. **Use** fills this form and clears the status page.
 
 ### Server page
@@ -580,7 +582,7 @@ insecure TLS bypass, automatic enrollment or public account directory.
 
 Send a request using the other player's public account ID. Incoming, sent, accepted and blocked lists expose their
 appropriate actions. Only the recipient accepts a pending request. Removing/blocking clears the relationship;
-unblocking never restores consent. **Refresh from relay** checks remote state; cached snapshots show their fetch time.
+unblocking never restores consent. **Refresh from friends service** checks remote state; cached snapshots show their fetch time.
 Online presence, invitations and join-a-friend are not provided.
 
 The same portable identity can register at several hosts. This makes those registrations linkable; each host still

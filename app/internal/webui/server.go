@@ -153,7 +153,7 @@ type State struct {
 	Partners     []PartnerFeed   `json:"partners"`
 	Games        GameList        `json:"games"`
 	Recent       Recent          `json:"recent"`      // when each saved game and server was last opened, added or started (recent.json)
-	LAN          []LANServer     `json:"lan"`         // last "Find on my network" answer: at most 16, memory only, cleared by a settings change
+	LAN          []LANServer     `json:"lan"`         // last "Find nearby servers" answer: at most 16, memory only, cleared by a settings change
 	WindowOnly   bool            `json:"window_only"` // the open-net window started the app: actions need its window key
 }
 type Server struct {
