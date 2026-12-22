@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -156,6 +157,20 @@ func TestFailedReplacementDoesNotClaimUnlock(t *testing.T) {
 		t.Fatal("old state not preserved", v, err)
 	}
 }
+
+// readCounter counts the bytes a reader hands out, so a test can tell a
+// bounded read from one that drains the whole input.
+type readCounter struct {
+	r io.Reader
+	n int64
+}
+
+func (c *readCounter) Read(p []byte) (int, error) {
+	n, err := c.r.Read(p)
+	c.n += int64(n)
+	return n, err
+}
+
 func TestArchiveRestoreBoundaries(t *testing.T) {
 	s := fixtureStore(t, "Synthetic portable player")
 	if err := s.InstallCatalog(fixtureCatalog("SYNTHETIC")); err != nil {
@@ -198,13 +213,19 @@ func TestArchiveRestoreBoundaries(t *testing.T) {
 			case "ciphertext":
 				data[len(data)-1] ^= 1
 			case "oversize":
-				data = make([]byte, MaxStateBytes+archiveHeader+17)
+				// The real archive with its magic intact, padded past the
+				// read limit.
+				data = append(data, make([]byte, MaxStateBytes+archiveHeader+16+4096-len(data))...)
 			case "short":
 				pass = []byte("short")
 			}
 			target := filepath.Join(privateTempDir(t), "rejected")
-			if _, err := Restore(target, bytes.NewReader(data), pass); err == nil {
-				t.Fatal("accepted invalid archive")
+			in := &readCounter{r: bytes.NewReader(data)}
+			if _, err := Restore(target, in, pass); !errors.Is(err, ErrInvalid) {
+				t.Fatal("accepted invalid archive", err)
+			}
+			if limit := int64(MaxStateBytes + archiveHeader + 16 + 1); which == "oversize" && in.n > limit {
+				t.Fatalf("read %d bytes of an oversize archive, limit %d", in.n, limit)
 			}
 			if _, err := os.Stat(target); !os.IsNotExist(err) {
 				t.Fatal("failed validation wrote destination", err)
@@ -251,9 +272,22 @@ func TestDecodeCatalogBoundaries(t *testing.T) {
 	}
 	duplicate := bytes.Replace(b, []byte(`"title_id":`), []byte(`"title_id":"OTHER","title_id":`), 1)
 	unknown := append(bytes.Clone(b[:len(b)-1]), []byte(`,"unknown":true}`)...)
-	for _, bad := range [][]byte{duplicate, unknown, append(bytes.Clone(b), []byte(` {}`)...), make([]byte, MaxStateBytes+1)} {
+	for _, bad := range [][]byte{duplicate, unknown, append(bytes.Clone(b), []byte(` {}`)...)} {
 		if _, err := DecodeCatalog(bytes.NewReader(bad)); !errors.Is(err, ErrInvalid) {
 			t.Fatal("accepted invalid catalog", err)
 		}
+	}
+	// The valid catalog padded with whitespace: accepted at exactly
+	// MaxStateBytes, so size is the only reason the longer input is refused.
+	pad := func(n int) []byte { return append(bytes.Clone(b), bytes.Repeat([]byte(" "), n-len(b))...) }
+	if _, err := DecodeCatalog(bytes.NewReader(pad(MaxStateBytes))); err != nil {
+		t.Fatal("refused a catalog at the size limit", err)
+	}
+	in := &readCounter{r: bytes.NewReader(pad(MaxStateBytes + 4096))}
+	if _, err := DecodeCatalog(in); !errors.Is(err, ErrInvalid) {
+		t.Fatal("accepted oversize catalog", err)
+	}
+	if in.n > MaxStateBytes+1 {
+		t.Fatalf("read %d bytes of an oversize catalog, limit %d", in.n, MaxStateBytes+1)
 	}
 }
