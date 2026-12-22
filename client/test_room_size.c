@@ -17,6 +17,7 @@
 #include "psnr_room.h"
 
 #include <pthread.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -42,6 +43,7 @@ typedef struct {
     psnr_room_kit* room;
     /* written by the member's thread under mu */
     int in_room, linked, bad, closed;
+    char first_bad[200];             /* what the first unexpected event or datagram was, for the failure message */
     int count, all_expected;         /* the member's roster as its own thread last read it: size, and all on the expected path */
     uint16_t owner;                  /* the owner it last saw */
     int linked_ev[MAXN];             /* MEMBER_LINKED events about member i */
@@ -103,16 +105,64 @@ static void fill(uint8_t* b, int e, int kind, int from, int to)
     for (i = 5; i < DG_LEN; i++) b[i] = (uint8_t)(i * 29 + e * 7 + kind * 3 + from * 11 + to);
 }
 
+static const char* stage_name(int s)
+{
+    static const char* const names[] = { "start", "link", "first exchange", "leave", "second exchange", "finish" };
+    return s >= S_START && s <= S_FINISH ? names[s] : "?";
+}
+
+static const char* event_name(int type)
+{
+    switch (type) {
+    case PSNR_ROOM_EV_MEMBER_JOINED: return "MEMBER_JOINED";
+    case PSNR_ROOM_EV_MEMBER_LINKED: return "MEMBER_LINKED";
+    case PSNR_ROOM_EV_MEMBER_INCOMPATIBLE: return "MEMBER_INCOMPATIBLE";
+    case PSNR_ROOM_EV_MEMBER_LEFT: return "MEMBER_LEFT";
+    case PSNR_ROOM_EV_OWNER_CHANGED: return "OWNER_CHANGED";
+    case PSNR_ROOM_EV_ROOM_CLOSED: return "ROOM_CLOSED";
+    case PSNR_ROOM_EV_MEMBER_PATH: return "MEMBER_PATH";
+    default: return "an unknown event";
+    }
+}
+
+/* Counts something unexpected and keeps a description of the first one (mu held). */
+static void note_bad(player* p, const char* fmt, ...)
+{
+    if (p->bad++ == 0) {
+        va_list ap;
+        int n = snprintf(p->first_bad, sizeof(p->first_bad), "at stage %s: ", stage_name(stage));
+        va_start(ap, fmt);
+        if (n > 0 && (size_t)n < sizeof(p->first_bad)) vsnprintf(p->first_bad + n, sizeof(p->first_bad) - (size_t)n, fmt, ap);
+        va_end(ap);
+    }
+}
+
+/* The unexpected event ev, described (mu held). */
+static void bad_event(player* p, const psnr_room_event* ev, int s)
+{
+    note_bad(p, "%s about member slot %d (id %u), path %d (want %d), reason %d", event_name(ev->type), s,
+             (unsigned)ev->member_id, ev->path, g_expect, ev->reason);
+}
+
 static void on_datagram(player* p, uint16_t from_id, const uint8_t* b, int n)   /* mu held */
 {
     uint8_t want[DG_LEN];
     int from = slot_of(from_id), e, kind, to;
-    if (n != DG_LEN || from < 0 || from == p->idx || b[0] != 'Z') { p->bad++; return; }
+    if (n != DG_LEN || from < 0 || from == p->idx || b[0] != 'Z') {
+        note_bad(p, "a datagram of %d bytes from slot %d (id %u) starting 0x%02x", n, from, (unsigned)from_id, n > 0 ? b[0] : 0);
+        return;
+    }
     e = b[1]; kind = b[2]; to = kind ? -1 : b[4];
     if ((e != 1 && e != 2) || kind > 1 || b[3] != from || (kind == 0 && to != p->idx) || (kind == 1 && b[4] != 0xFF) ||
-        !in_epoch(e, from) || !in_epoch(e, p->idx)) { p->bad++; return; }
+        !in_epoch(e, from) || !in_epoch(e, p->idx)) {
+        note_bad(p, "a datagram from slot %d with header epoch %d, kind %d, from %d, to %d", from, e, kind, b[3], b[4]);
+        return;
+    }
     fill(want, e, kind, from, kind ? 0xFF : p->idx);
-    if (memcmp(want, b, DG_LEN) != 0) { p->bad++; return; }
+    if (memcmp(want, b, DG_LEN) != 0) {
+        note_bad(p, "a datagram from slot %d (epoch %d, kind %d) whose body differs", from, e, kind);
+        return;
+    }
     p->got[e][kind][from] = 1;   /* repeats are expected: the exchange is resent until everyone has it */
 }
 
@@ -136,11 +186,11 @@ static void drain(player* p)   /* mu held */
             p->joined_ev++;
             break;
         case PSNR_ROOM_EV_MEMBER_LINKED:
-            if (s < 0 || s == p->idx || ev.path != g_expect) p->bad++;
+            if (s < 0 || s == p->idx || ev.path != g_expect) bad_event(p, &ev, s);
             else p->linked_ev[s]++;
             break;
         case PSNR_ROOM_EV_MEMBER_LEFT:
-            if (s < 0) p->bad++;
+            if (s < 0) bad_event(p, &ev, s);
             else p->left_ev[s]++;
             break;
         case PSNR_ROOM_EV_OWNER_CHANGED:
@@ -150,7 +200,7 @@ static void drain(player* p)   /* mu held */
         case PSNR_ROOM_EV_MEMBER_INCOMPATIBLE:
         case PSNR_ROOM_EV_ROOM_CLOSED:
         default:
-            p->bad++;
+            bad_event(p, &ev, s);
             break;
         }
     }
@@ -291,7 +341,11 @@ static long wait_all(const char* what, member_test test, int e, long limit_ms)
         pthread_mutex_lock(&mu);
         for (i = 0; i < g_n; i++) {
             if (!in_epoch(e ? e : 1, i)) continue;
-            if (pl[i].bad) { pthread_mutex_unlock(&mu); fprintf(stderr, "member %d: %d unexpected events or datagrams\n", i, pl[i].bad); exit(1); }
+            if (pl[i].bad) {
+                fprintf(stderr, "member %d: %d unexpected events or datagrams; the first %s\n", i, pl[i].bad, pl[i].first_bad);
+                pthread_mutex_unlock(&mu);
+                exit(1);
+            }
             if (!test(&pl[i], e)) { all = 0; missing = i; }
         }
         pthread_mutex_unlock(&mu);
@@ -389,7 +443,13 @@ int main(int argc, char** argv)
 
     set_stage(S_FINISH);
     for (i = 0; i < g_n; i++) CHECK(pthread_join(pl[i].th, NULL) == 0);
-    for (i = 0; i < g_n; i++) CHECK(pl[i].closed && pl[i].bad == 0);
+    for (i = 0; i < g_n; i++) {
+        if (pl[i].bad) {
+            fprintf(stderr, "member %d: %d unexpected events or datagrams; the first %s\n", i, pl[i].bad, pl[i].first_bad);
+            exit(1);
+        }
+        CHECK(pl[i].closed);
+    }
     printf("native room size passed\n");
     return 0;
 }
