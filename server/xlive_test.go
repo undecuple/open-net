@@ -581,13 +581,20 @@ func TestXLiveLimits(t *testing.T) {
 		}
 	})
 	t.Run("rooms per address", func(t *testing.T) {
-		s, addr := startXLive(t, func(s *Server) { s.maxRoomsPerAddr = 1 })
+		logs := &syncBuf{}
+		s, addr := startXLive(t, func(s *Server) {
+			s.maxRoomsPerAddr = 1
+			s.log = slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelInfo}))
+		})
 		a := xlDial(t, addr, xlTitle, "XNADDR-a", "a")
 		b := xlDial(t, addr, xlTitle, "XNADDR-b", "b") // the same address
 		a.send(xlRegister, xlRegisterBody(xlKey(1), 2, nil))
 		a.search(0)
 		b.send(xlRegister, xlRegisterBody(xlKey(9), 2, nil))
 		b.expectError(xlErrLimit)
+		if l := logs.String(); !strings.Contains(l, `request="xlive register" reason="room limit per address"`) {
+			t.Errorf("the refusal's log line does not name the per-address limit:\n%s", l)
+		}
 		a.send(xlRegister, xlRegisterBody(xlKey(2), 2, nil)) // replacing is not a second session
 		if n := xlCount(a.search(0)); n != 1 {
 			t.Errorf("%d sessions after a replacing REGISTER", n)

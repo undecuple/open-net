@@ -7,6 +7,8 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -157,5 +159,49 @@ func TestAdminScoresClear(t *testing.T) {
 	clear(`{"title":"NPWR00001_00"}`, `{"schema":1,"removed":0}`)
 	if boards, _ := a.s.scores.Boards(context.Background()); len(boards) != 0 {
 		t.Fatalf("boards left: %+v", boards)
+	}
+}
+
+// A player's score source is the same key as the connection limit's: an IPv6 address counts as its /64, so the
+// addresses of one /64 share the per-address score limits and another /64 does not.
+func TestScoreSourceIsTheAddressKey(t *testing.T) {
+	s := NewServer(10, false)
+	source := func(a string) string {
+		c := &client{commID: "NPWR00001_00", onlineID: "alice", addr: netip.MustParseAddr(a)}
+		who, ok := s.scoreIdentity(c)
+		if !ok {
+			t.Fatalf("%s: no identity", a)
+		}
+		return who.source
+	}
+	if a, b := source("2001:db8:1:2::1"), source("2001:db8:1:2:ffff::9"); a != b {
+		t.Fatalf("one /64 gave two sources: %q and %q", a, b)
+	}
+	if a, b := source("2001:db8:1:2::1"), source("2001:db8:1:3::1"); a == b {
+		t.Fatalf("two /64s gave one source %q", a)
+	}
+	if a, b := source("192.0.2.7"), source("192.0.2.8"); a == b {
+		t.Fatalf("two IPv4 addresses gave one source %q", a)
+	}
+}
+
+// The two settings reach the store each as itself, through the real start-up: with -max-scores-per-name 1 a name gets
+// one entry and a second name from the same address still gets its own, which -max-scores-per-addr 1 would refuse.
+func TestScoreLimitFlagsReachTheStore(t *testing.T) {
+	_, log := startMain(t, nil, "-db", "memory", "-max-scores-per-name", "1", "-max-scores-per-addr", "1000")
+	m := regexp.MustCompile(`clients=(\S+)`).FindStringSubmatch(log)
+	if m == nil {
+		t.Fatalf("no address in the start-up log:\n%s", log)
+	}
+	a := dial(t, m[1], "NPWR00001_00", "alice", 0)
+	if rt, _ := a.call(msgRecordScore, recordBody(1, 1)); rt != msgScoreRecorded {
+		t.Fatalf("alice's first entry: 0x%02X", rt)
+	}
+	if rt, _ := a.call(msgRecordScore, recordBody(2, 1)); rt != msgError {
+		t.Fatalf("alice's second entry with -max-scores-per-name 1: 0x%02X, want ERROR", rt)
+	}
+	b := dial(t, m[1], "NPWR00001_00", "bob", 0)
+	if rt, _ := b.call(msgRecordScore, recordBody(1, 1)); rt != msgScoreRecorded {
+		t.Fatalf("bob's first entry from the same address: 0x%02X, want SCORE_RECORDED (the per-address limit is 1000)", rt)
 	}
 }
