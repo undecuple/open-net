@@ -1,6 +1,6 @@
 # One image for the lab's routers and players: natcheck, plus the tools a
 # router needs to NAT.
-FROM alpine:3.20
+FROM alpine:3.25
 RUN apk add --no-cache build-base iproute2 iptables
 WORKDIR /src
 COPY client/ client/
