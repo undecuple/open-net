@@ -297,15 +297,28 @@ func TestSocialTLSIdentityAndEndpointBounds(t *testing.T) {
 	a := fixtureStore(t, "Synthetic A")
 	_, origin, roots, _ := startSocial(t, privateTempDir(t), []string{a.View().AccountID})
 	ctx := context.Background()
-	untrusted := socialClient(t, a, origin, x509.NewCertPool())
-	if _, err := untrusted.Register(ctx, "Synthetic A"); err == nil {
-		t.Fatal("accepted untrusted server")
+	// The client reports a failed connection without its cause, so the cause is read from its own transport: each
+	// refusal must come from the certificate check it is about, not from any other failure on the way.
+	refusedBy := func(c *SocialClient, what string, cause any) {
+		t.Helper()
+		var tripErr error
+		c.client.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			res, err := c.transport.RoundTrip(r)
+			tripErr = err
+			return res, err
+		})
+		if _, err := c.Register(ctx, "Synthetic A"); err == nil || err.Error() != "framework: social connection unavailable" {
+			t.Fatalf("%s: %v", what, err)
+		}
+		if !errors.As(tripErr, cause) {
+			t.Fatalf("%s: refused for another reason: %v", what, tripErr)
+		}
 	}
+	untrusted := socialClient(t, a, origin, x509.NewCertPool())
+	refusedBy(untrusted, "untrusted server", new(x509.UnknownAuthorityError))
 	wrongName := socialClient(t, a, origin, roots)
 	wrongName.transport.TLSClientConfig.ServerName = "wrong.example.invalid"
-	if _, err := wrongName.Register(ctx, "Synthetic A"); err == nil {
-		t.Fatal("accepted wrong server hostname")
-	}
+	refusedBy(wrongName, "wrong server hostname", new(x509.HostnameError))
 	other := fixtureStore(t, "Synthetic forged label")
 	forged := socialClient(t, other, origin, roots)
 	tmpl := &x509.Certificate{SerialNumber: big.NewInt(3), Subject: pkix.Name{CommonName: a.View().AccountID}, NotBefore: time.Now().Add(-time.Minute), NotAfter: time.Now().Add(time.Hour), KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}}

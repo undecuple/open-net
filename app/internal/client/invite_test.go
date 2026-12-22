@@ -100,9 +100,7 @@ func TestConformanceInvite(t *testing.T) {
 	noPush(t, carol, "an invite to a client that did not ask for them")
 
 	wantCode(t, alice.SendInvite(ctx, OutInvite{To: "bob", Room: room.ID + 1}), ErrNotInRoom)
-	if err := alice.SendInvite(ctx, OutInvite{To: "bob", Subject: make([]byte, maxInviteSubject+1)}); err == nil || !strings.HasPrefix(err.Error(), "send invite: ") {
-		t.Fatalf("an over-long subject: %v", err)
-	}
+	refusedHere(t, "an over-long subject", alice.SendInvite(ctx, OutInvite{To: "bob", Subject: make([]byte, maxInviteSubject+1)}), "send invite: subject of ")
 	// 10 a minute. Alice has sent four that count (the refused and the invalid ones do not), so six more pass and the next is refused.
 	for i := 0; i < 6; i++ {
 		if err := alice.SendInvite(ctx, OutInvite{To: "bob"}); err != nil {
