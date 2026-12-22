@@ -35,7 +35,7 @@ Report security concerns [privately](SECURITY.md#reporting-a-vulnerability).
   port forward or a shared VPN ([connecting.md](docs/connecting.md)).
 - [Peer keys](docs/api.md#peer-keys) travel over plain TCP. The SDK does not automatically secure game packets.
 - [UDP limits](docs/udp-guardrails.md) apply per source. Players behind a NAT share the budget. The receive loop has fuzz coverage. Separate server payload limits and repeated-failure blocking remain open.
-- The [Go client](app/internal/client/) and [Python client](docs/sdk.md#python-client) handle control messages, including codes, kicks and member updates on nightly. Use the [C SDK](docs/sdk-guide.md) or the port’s transport for gameplay.
-- [Lockstep](docs/lockstep-kit.md) supports two deterministic simulations, in delay mode or, in nightly, with [rollback](docs/lockstep-kit.md#rollback). Rollback is for two players only, with no spectators. It has been tested on loopback and through `open-net netem`, not yet in a game port or across the internet. The kit does not limit snapshot sizes.
+- The [Go client](app/internal/client/) and [Python client](docs/sdk.md#python-client) handle control messages, including codes, kicks and member updates (from v0.18.0). Use the [C SDK](docs/sdk-guide.md) or the port’s transport for gameplay.
+- [Lockstep](docs/lockstep-kit.md) supports two deterministic simulations, in delay mode or, from v0.18.0, with [rollback](docs/lockstep-kit.md#rollback). Rollback is for two players only, with no spectators. It has been tested on loopback and through `open-net netem`, not yet in a game port or across the internet. The kit does not limit snapshot sizes.
 
 Check the [CHANGELOG](CHANGELOG.md) and the [releases page](https://github.com/undecuple/open-net/releases).

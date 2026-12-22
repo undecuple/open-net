@@ -342,14 +342,14 @@ The lengths include the request ID and exclude the frame header. Bytes after `wa
 | 7 | 0x80 | pass needed for relay | `-relay`, `-require-pass relay`, the title is not in `-no-peer-titles` and its `-title-rules` entry sets neither `peer` nor `relay` false |
 | 8 | 0x100 | compatibility keys | always (from 0.13.0): SET_COMPAT_KEY is understood and rooms are matched by key, see [7.5](#75-compatibility-keys) |
 | 9 | 0x200 | notice | always (from 0.14.0): the server sends NOTICE to a client that sets `want` bit 0 |
-| 10 | 0x400 | matching2 calls | always (after 0.17.0): SET_MEMBER_DATA, GET_ROOMS_EXTERNAL and GET_USERS are understood, see [7.6](#76-matching2-calls) |
-| 11 | 0x800 | invites | always (after 0.17.0): SEND_INVITE is understood and the server sends INVITE to a client that sets `want` bit 1, see [7.7](#77-invites) |
-| 12 | 0x1000 | search filter | always (after 0.17.0): SEARCH_ROOMS accepts a flags mask and value, see [7.2](#72-requests). |
-| 13 | 0x2000 | latest score | always (after 0.17.0): RECORD_SCORE `order` 2 and 3 keep the player's latest score, see [8. Scores](#8-scores). |
-| 14 | 0x4000 | users with room | always (after 0.17.0): GET_USERS may end with a flags byte and then returns each player's room id, see [7.6](#76-matching2-calls). |
+| 10 | 0x400 | matching2 calls | always (from 0.18.0): SET_MEMBER_DATA, GET_ROOMS_EXTERNAL and GET_USERS are understood, see [7.6](#76-matching2-calls) |
+| 11 | 0x800 | invites | always (from 0.18.0): SEND_INVITE is understood and the server sends INVITE to a client that sets `want` bit 1, see [7.7](#77-invites) |
+| 12 | 0x1000 | search filter | always (from 0.18.0): SEARCH_ROOMS accepts a flags mask and value, see [7.2](#72-requests). |
+| 13 | 0x2000 | latest score | always (from 0.18.0): RECORD_SCORE `order` 2 and 3 keep the player's latest score, see [8. Scores](#8-scores). |
+| 14 | 0x4000 | users with room | always (from 0.18.0): GET_USERS may end with a flags byte and then returns each player's room id, see [7.6](#76-matching2-calls). |
 
 Bit 7 needs `-relay` as well as `-require-pass relay`. Under connect mode, before AUTH, `bits` is 0x80 or 0 and the
-version blob is empty; the whole set is returned after AUTH. With default settings, nightly answers 0x7F1F and the v0.17.0 tag answers 0x031F. Check the bits even when the version text matches. A `want` sent before AUTH is kept for after it: if it sets
+version blob is empty; the whole set is returned after AUTH. With default settings, v0.18.0 answers 0x7F1F and v0.17.0 answers 0x031F. Check the bits even when the version text matches. A `want` sent before AUTH is kept for after it: if it sets
 bit 0 and a notice is kept, the first AUTH that is accepted sends that notice immediately before its OK.
 
 Only bit 5 says whether this player can use the relay now. A client MUST NOT treat any capability bit, or an ERROR 1 in
@@ -574,7 +574,7 @@ The reply is `93 0004 00000007`. A JOIN_ROOM with `req` 8 into a room with anoth
 
 ### 7.6 Matching2 calls
 
-After 0.17.0; CAPS bit 10 ([6.3](#63-get_caps-0x04)). Three requests and one push. A server from before them answers the
+From 0.18.0; CAPS bit 10 ([6.3](#63-get_caps-0x04)). Three requests and one push. A server from before them answers the
 requests ERROR 1 (an unknown type). Like every request they count toward the per-connection request rate, and before
 HELLO they get ERROR 7.
 
@@ -610,7 +610,7 @@ The reply carries no user id, address or token, and a room id only when flags bi
 
 ### 7.7 Invites
 
-After 0.17.0; CAPS bit 11 ([6.3](#63-get_caps-0x04)). One request and one push, for a title's message "come to my room"
+From 0.18.0; CAPS bit 11 ([6.3](#63-get_caps-0x04)). One request and one push, for a title's message "come to my room"
 (sceNpBasic SendMessageGui of the invite type, in the PS3 titles read so far). The server carries what the title puts in
 it and does not look inside. A server from before it answers SEND_INVITE ERROR 1 (an unknown type). Like every request it
 counts toward the per-connection request rate, and before HELLO it gets ERROR 7.
@@ -891,7 +891,7 @@ being exactly these.
    up and GET_CAPS `want` bits 2 and up are reserved. CAPS bit 8 and SET_COMPAT_KEY came in 0.13.0, without a protocol
    version change, as point 3 allows. CAPS bit 9 (notice) came in 0.14.0, and so did the GET_CAPS `want` field and
    the NOTICE push: a server from 0.13.0 or before ignores `want` and never sends NOTICE. CAPS bit 10 (the Matching2
-   calls, [7.6](#76-matching2-calls)) came after 0.17.0; a server without it answers those requests with ERROR 1.
+   calls, [7.6](#76-matching2-calls)) came in 0.18.0; a server without it answers those requests with ERROR 1.
 7. **Names are title-scoped.** Two titles never see each other's rooms or boards.
 8. The release marks in api.md ("0.3 on", "after 0.4") name released versions of this server, not protocol numbers.
 

@@ -337,15 +337,15 @@ Run it against your server:
 ./first 127.0.0.1 36100 alice
 ```
 
-Against a fresh 0.9.0 server it prints this (user ids and port will differ):
+Against a fresh v0.18.0 server with default settings it prints this (user ids and port will differ):
 
 ```text
 user_id=1 public_ip=127.0.0.1 relay_flag=0
-caps=0x7f1f version=0.17.0
+caps=0x7f1f version=0.18.0
 0 room(s) in total
 ```
 
-The output above is from a default nightly source build reporting `0.17.0`. The v0.17.0 tag returns `0x31f` with the same settings. `user_id` counts up from 1 for each connection, so it is higher on a
+The v0.17.0 tag returns `0x31f` with the same settings. `user_id` counts up from 1 for each connection, so it is higher on a
 server that has seen others. A plain 0.9.0 server reported `caps=0x1f version=0.9.0` and a plain 0.16.0 server `caps=0x31f
 version=0.16.0` (compatibility keys and notices are bits 8 and 9); the other lines are the same.
 
@@ -1364,16 +1364,16 @@ the server answers `CAPS`, a `u32` of bits and a blob with its version text. The
 | `PSNR_CAP_PASS_RELAY` | 7 | `-relay` plus `-require-pass relay`, and the title is not in `-no-peer-titles` and has no `-title-rules` entry with `peer` or `relay` false: the relay needs a pass; a hint |
 | `PSNR_CAP_COMPAT_KEY` | 8 | always, from 0.13.0: `psnr_set_compat_key` is understood and rooms match only players with the same key ([integrating.md](integrating.md#compatibility-keys)) |
 | `PSNR_CAP_NOTICE` | 9 | always, from 0.14.0: the server sends NOTICE pushes (0xA9) to a client that asks with `PSNR_WANT_NOTICE` |
-| `PSNR_CAP_MATCHING2` | 10 | always, after 0.17.0: SET_MEMBER_DATA, GET_ROOMS_EXTERNAL and GET_USERS, and the MEMBER_DATA push |
-| `PSNR_CAP_INVITES` | 11 | always, after 0.17.0: SEND_INVITE, and INVITE pushes to a client that asks with `PSNR_WANT_INVITE` |
-| `PSNR_CAP_SEARCH_FILTER` | 12 | always, after 0.17.0: SEARCH_ROOMS may end with a flags mask and value |
-| `PSNR_CAP_SCORE_LATEST` | 13 | always, after 0.17.0: RECORD_SCORE orders 2 and 3 keep the latest score |
-| `PSNR_CAP_USERS_ROOM` | 14 | always, after 0.17.0: GET_USERS can also return each player's room id |
+| `PSNR_CAP_MATCHING2` | 10 | always, from 0.18.0: SET_MEMBER_DATA, GET_ROOMS_EXTERNAL and GET_USERS, and the MEMBER_DATA push |
+| `PSNR_CAP_INVITES` | 11 | always, from 0.18.0: SEND_INVITE, and INVITE pushes to a client that asks with `PSNR_WANT_INVITE` |
+| `PSNR_CAP_SEARCH_FILTER` | 12 | always, from 0.18.0: SEARCH_ROOMS may end with a flags mask and value |
+| `PSNR_CAP_SCORE_LATEST` | 13 | always, from 0.18.0: RECORD_SCORE orders 2 and 3 keep the latest score |
+| `PSNR_CAP_USERS_ROOM` | 14 | always, from 0.18.0: GET_USERS can also return each player's room id |
 
 Bits 15 and up are reserved. A clear bit means "not offered to this player". `GET_CAPS` before HELLO gets `ERROR 7`. Under
 `-require-pass connect`, before `AUTH` is accepted `GET_CAPS` shows only bit 7 (or 0) and an empty version. A plain 0.9.0 server
 answered `0x1f` with the version text `0.9.0`; the Python client's `caps()` returns `(31, '0.9.0')` against it. A plain
-0.16.0 server answers `0x31f` (bits 0 to 4, 8 and 9) with `0.16.0`, and the v0.17.0 tag has the same default bits. Current nightly source can still report `0.17.0` while returning `0x7f1f` (bits 0 to 4 and 8 to 14). Negotiate capabilities on each connection. See
+0.16.0 server answers `0x31f` (bits 0 to 4, 8 and 9) with `0.16.0`, and the v0.17.0 tag has the same default bits. v0.18.0 returns `0x7f1f` (bits 0 to 4 and 8 to 14) with `0.18.0`. Negotiate capabilities on each connection. See
 [protocol.md 6.3](protocol.md#63-get_caps-0x04) and [api.md](api.md#session).
 
 ### Checking relay eligibility
