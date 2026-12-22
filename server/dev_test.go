@@ -153,6 +153,27 @@ func TestRenderDevBanner(t *testing.T) {
 	}
 }
 
+// TestDevBannerSaysWhichGamesReadACode: only the pair and room kits' environment helpers read an invite code from
+// PSNR_ROOM; the core client's psnr_env_room64 and the desktop app's Play take a room number there. The banner's join
+// line must say whom the code form is for and give the number form too, on the plain and the -lan banner.
+func TestDevBannerSaysWhichGamesReadACode(t *testing.T) {
+	for _, b := range []devBanner{{Port: 36100, StatusPort: 36101}, {Port: 36102, StatusPort: 36103, LAN: true}} {
+		got := renderDevBanner(b)
+		join := strings.Index(got, "PSNR_ROOM=CODE")
+		if join < 0 {
+			t.Fatalf("banner has no PSNR_ROOM=CODE join line:\n%s", got)
+		}
+		if !strings.Contains(got[:join], "pair or room kit") {
+			t.Errorf("banner does not say, before the join line, that the room code is for a game on the pair or room kit:\n%s", got)
+		}
+		for _, want := range []string{"psnr_env_room64", "room number", "PSNR_ROOM=ROOM"} {
+			if !strings.Contains(got, want) {
+				t.Errorf("banner does not give the room-number form for the core client (lacks %q):\n%s", want, got)
+			}
+		}
+	}
+}
+
 // TestDevServerRuns starts the whole subcommand on loopback: the banner, a development title accepted, the status page
 // without a token, and a clean stop. -ignore-env lets it start although a production setting is in the environment.
 func TestDevServerRuns(t *testing.T) {

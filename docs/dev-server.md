@@ -34,7 +34,9 @@ for other people: for that see [Running the server](running.md).
    ```
 
 3. Start the host in one terminal. In a second terminal, set `ROOM_CODE` to the printed code before
-   starting the guest. These examples use the pair or room kit’s environment helpers.
+   starting the guest. These examples use the pair or room kit’s environment helpers, which read a code or a room
+   number from `PSNR_ROOM`. A game on the core client’s `psnr_env_room64` reads only a room number there, not a code
+   (the desktop app’s Play passes a number too); the banner shows that form as well.
 
    ```sh
    PSNR_SERVER=127.0.0.1:36100 PSNR_TITLE=DEVL00001_00 ./your-game

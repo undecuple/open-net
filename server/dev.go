@@ -189,10 +189,14 @@ func renderDevBanner(b devBanner) string {
 	fmt.Fprintf(&w, "Set these for the game:\n\n")
 	fmt.Fprintf(&w, "  PSNR_SERVER=%s\n", server)
 	fmt.Fprintf(&w, "  PSNR_TITLE=%s\n\n", devExampleTitle)
-	fmt.Fprintf(&w, "Run the game twice. The first copy hosts and shows a room code:\n\n")
+	fmt.Fprintf(&w, "Run the game twice. These lines are for a game on the pair or room kit, whose environment helpers read\n")
+	fmt.Fprintf(&w, "a room code from PSNR_ROOM. The first copy hosts and shows a room code:\n\n")
 	fmt.Fprintf(&w, "  %s ./your-game\n\n", env)
 	fmt.Fprintf(&w, "The second copy joins with that code. Replace CODE with it:\n\n")
 	fmt.Fprintf(&w, "  %s PSNR_ROOM=CODE ./your-game\n\n", env)
+	fmt.Fprintf(&w, "A game on the core client (psnr_env_room64) reads only a room number from PSNR_ROOM, not a code.\n")
+	fmt.Fprintf(&w, "Replace ROOM with the room's number instead:\n\n")
+	fmt.Fprintf(&w, "  %s PSNR_ROOM=ROOM ./your-game\n\n", env)
 	if b.LAN {
 		fmt.Fprintf(&w, "On a second PC, set PSNR_SERVER to this PC's LAN address with port %d.\n\n", b.Port)
 	}
