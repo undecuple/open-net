@@ -74,7 +74,7 @@ Each row pairs a command-line flag with its environment variable. See
 | `-admin-tls-key` | `OPEN_NET_ADMIN_TLS_KEY` | none | Private key file for the admin listener |
 | `-max-rooms` | `OPEN_NET_MAX_ROOMS` | `1000` | Rooms across all titles |
 | `-max-player-rooms` | `OPEN_NET_MAX_PLAYER_ROOMS` | `8` | Rooms one player may be in at once (0: no limit) |
-| `-max-rooms-per-addr` | `OPEN_NET_MAX_ROOMS_PER_ADDR` | `32` | Open rooms the players of one address may have created; an IPv6 address counts as its /64 (0: no limit) |
+| `-max-rooms-per-addr` | `OPEN_NET_MAX_ROOMS_PER_ADDR` | `32` | Open rooms the players of one address may have created; an IPv6 address counts as its /64 (0: no limit). A room counts under its creator's address until it closes, also after the creator has left it |
 | `-max-room-members` | `OPEN_NET_MAX_ROOM_MEMBERS` | `16` | The largest room, 2 to 255 members including the owner; a room asked for larger gets this size |
 | `-max-conns` | `OPEN_NET_MAX_CONNS` | `4096` | Open TCP connections in total, players and relay legs (0: no limit) |
 | `-max-conns-per-addr` | `OPEN_NET_MAX_CONNS_PER_ADDR` | `32` | Open connections per remote address; an IPv6 address counts as its /64 (0: no limit) |
@@ -577,7 +577,10 @@ board can still improve. The defaults are far above normal play: a player who se
 boards holds 200 entries, and 20 such players behind one address add 4000. Raise `-max-scores-per-addr` for a server where many
 players share one address (a LAN event behind one router, a large carrier NAT). The per-address counts are kept in memory
 only (the score file holds no addresses) and start again at each start. A score file that already holds more than a share
-(from an older version) still loads; the title or name then takes no new entries until it is below its share.
+(from an older version) still loads; the title or name then takes no new entries until it is below its share. The per-name
+count does include the entries read from the file, and a name is held only while its player is connected (unless
+`-require-pass` ties names to passes), so entries someone else recorded under a player's name count against that player's
+share until they are removed.
 
 To remove scores, use the admin API (with moderation enabled): `POST /admin/v1/scores/clear` with a title, an online ID or
 both removes that title's boards, that player's entries everywhere, or that player's entries in that title, and the next

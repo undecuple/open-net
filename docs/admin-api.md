@@ -125,7 +125,7 @@ curl -sS -H "Authorization: Bearer $(cat write.token)" -H 'Content-Type: applica
 
 | Request | JSON body or response |
 |---|---|
-| `POST /admin/v1/scores/clear` | `title` (the communication ID, up to 12 bytes), `online_id` (up to 16 bytes), or both. Only `title`: every board of that title. Only `online_id`: that player's entries on every board of every title. Both: that player's entries on that title's boards. Names match exactly, as in GET_RANKING_BY_ID. The answer is `200` with `{"schema":1,"removed":N}`, the number of entries removed (0 when nothing matched). |
+| `POST /admin/v1/scores/clear` | `title` (the communication ID, up to 12 bytes), `online_id` (up to 16 bytes), or both. Only `title`: every board of that title. Only `online_id`: that player's entries on every board of every title. Both: that player's entries on that title's boards. Names match exactly, as in GET_RANKING_BY_ID, case included, although the server holds a name against another connection regardless of case: clearing `alice` leaves the entries of `Alice`. A name that is not valid UTF-8, or an empty one, cannot be given in JSON yet; a later version adds encoded fields for them. The answer is `200` with `{"schema":1,"removed":N}`, the number of entries removed (0 when nothing matched). |
 
 A board left with no entries is removed. Removed entries stop counting against every limit, the per-address and per-name
 ones included ([running.md](running.md#storage)). With `-db file:PATH` the change is written at the next save (at most 30

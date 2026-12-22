@@ -345,8 +345,13 @@ func (s *Server) xliveRegister(c *client, p []byte) []push {
 	}
 	lim := s.limitsFor(c.commID)
 	if len(s.rooms)-replacing >= s.maxRooms || lim.rooms > 0 && s.titleRooms[c.commID]-replacing >= lim.rooms ||
-		lim.roomSize > 0 && int(max) > lim.roomSize || s.addrRoomsFull(c, replacing) {
+		lim.roomSize > 0 && int(max) > lim.roomSize {
 		s.refused(c, "xlive register", "room limit")
+		xliveError(c, xlErrLimit, "limit reached")
+		return nil
+	}
+	if s.addrRoomsFull(c, replacing) {
+		s.refused(c, "xlive register", "room limit per address") // the same reason as CREATE_ROOM's, so the log names the limit
 		xliveError(c, xlErrLimit, "limit reached")
 		return nil
 	}
