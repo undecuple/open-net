@@ -791,8 +791,7 @@ func TestReloadClosesRevokedAccountsAndKeepsOldSettingsOnError(t *testing.T) {
 	if err := s.reloadPass(keyFile, revFile); err != nil {
 		t.Fatal(err)
 	}
-	a.c.conn.SetReadDeadline(time.Now().Add(2 * time.Second))
-	if _, _, err := readPacket(a.c.conn); err == nil {
+	if !closedByServer(t, a.c.conn) { // end of file or a reset; a read that only times out is a connection left open
 		t.Fatal("the revoked account's connection stayed open")
 	}
 	if rt, _ := b.c.call(msgGetCaps, nil); rt != msgCaps {
