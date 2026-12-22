@@ -67,7 +67,8 @@ The files are `open-net.env` (the `OPEN_NET_` settings: address, JSON log, the s
 settings), `open-net.service` or `docker-compose.open-net.yml`, and for friends-only `pass-keys` (the public key file the server reads) and
 `pass-signing.key` (the secret). With no `-out` the settings and the snippet are printed and nothing is written; a friends-only
 server needs `-out`, because its key is never printed. Files are written with mode 0600 into a folder made with mode 0700.
-`init` never replaces a file that exists: it stops before writing anything and says which file, and `-force` replaces it. A folder
+`init` never replaces a file that exists: it stops before writing anything and says which file, and `-force` replaces it.
+With `-force` the files are replaced all or none: if one cannot be, the old ones are put back. A folder
 others can enter is refused when a secret would go in it. With systemd the data folder is `/var/lib/<name>`, one folder
 directly under `/var/lib` (the unit's `StateDirectory` makes it; a deeper folder is refused, because nothing would make it); with
 Docker it is `/var/lib/open-net`, the folder the image prepares; the unit and the snippet say which files to copy where. A

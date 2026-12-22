@@ -320,9 +320,13 @@ func checkTargets(dir string, files []outFile, force bool) error {
 	return nil
 }
 
-// writeFiles writes files into dir (made with mode 0700 if missing), each with mode 0600. A file that exists is replaced only
-// with force, through a new file in the same folder and a rename, so a failure leaves the old one. If a write fails, the files
-// this call made are removed.
+// renameFile is os.Rename; a test makes it fail to check that writeFiles puts everything back.
+var renameFile = os.Rename
+
+// writeFiles writes files into dir (made with mode 0700 if missing), each with mode 0600, all or nothing. Every file is written
+// before any is replaced: a new one under its own name, one that exists (replaced only with force) as NAME.new. Then each old
+// file moves to NAME.old and NAME.new takes its place. If any step fails, the old files are put back and the files this call
+// made are removed; the .old copies are removed when every file is in place.
 func writeFiles(dir string, files []outFile, force bool) error {
 	if err := checkTargets(dir, files, force); err != nil {
 		return err
@@ -330,8 +334,14 @@ func writeFiles(dir string, files []outFile, force bool) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
-	var made []string
-	fail := func(err error) error {
+	var made, staged, swapped []string // made: new files; staged: files with a NAME.new; swapped: files whose old copy is NAME.old
+	undo := func(err error) error {
+		for i := len(swapped) - 1; i >= 0; i-- {
+			os.Rename(swapped[i]+".old", swapped[i])
+		}
+		for _, p := range staged {
+			os.Remove(p + ".new")
+		}
 		for _, p := range made {
 			os.Remove(p)
 		}
@@ -343,11 +353,14 @@ func writeFiles(dir string, files []outFile, force bool) error {
 		exists := statErr == nil
 		target := p
 		if exists {
+			if _, err := os.Lstat(p + ".old"); !os.IsNotExist(err) {
+				return undo(fmt.Errorf("%s.old exists, perhaps from an interrupted run: move it away first", p))
+			}
 			target = p + ".new"
 		}
 		fh, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 		if err != nil {
-			return fail(err)
+			return undo(err)
 		}
 		if _, err = io.WriteString(fh, f.body); err == nil {
 			err = fh.Chmod(0o600)
@@ -357,16 +370,25 @@ func writeFiles(dir string, files []outFile, force bool) error {
 		}
 		if err != nil {
 			os.Remove(target)
-			return fail(err)
+			return undo(err)
 		}
 		if exists {
-			if err := os.Rename(target, p); err != nil {
-				os.Remove(target)
-				return fail(err)
-			}
+			staged = append(staged, p)
 		} else {
 			made = append(made, p)
 		}
+	}
+	for _, p := range staged {
+		if err := renameFile(p, p+".old"); err != nil {
+			return undo(err)
+		}
+		swapped = append(swapped, p)
+		if err := renameFile(p+".new", p); err != nil {
+			return undo(err)
+		}
+	}
+	for _, p := range swapped {
+		os.Remove(p + ".old")
 	}
 	return nil
 }

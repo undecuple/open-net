@@ -7,6 +7,7 @@ package main
 import (
 	"bytes"
 	"encoding/base64"
+	"errors"
 	"net"
 	"os"
 	"path/filepath"
@@ -538,5 +539,46 @@ func TestInitSystemdOutPath(t *testing.T) {
 	}
 	if strings.Contains(string(unit), "for example /etc/open-net/"+keysFileName) || !strings.Contains(string(unit), "change the path") {
 		t.Fatalf("the comment does not say the path is the -out folder's:\n%s", unit)
+	}
+}
+
+// TestWriteFilesForceIsAllOrNothing: with -force, a failure while files are swapped in leaves every old file as it was and
+// no new or leftover file; without the failure every file is replaced and nothing else is left.
+func TestWriteFilesForceIsAllOrNothing(t *testing.T) {
+	dir := t.TempDir()
+	for _, n := range []string{"a", "b"} {
+		if err := os.WriteFile(filepath.Join(dir, n), []byte("old "+n), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	files := []outFile{{name: "a", body: "new a"}, {name: "b", body: "new b"}, {name: "c", body: "new c"}}
+	look := func() string {
+		var s []string
+		ents, _ := os.ReadDir(dir)
+		for _, e := range ents {
+			b, _ := os.ReadFile(filepath.Join(dir, e.Name()))
+			s = append(s, e.Name()+"="+string(b))
+		}
+		return strings.Join(s, ",")
+	}
+	renameFile = func(from, to string) error {
+		if filepath.Base(from) == "b.new" {
+			return errors.New("planted rename failure")
+		}
+		return os.Rename(from, to)
+	}
+	err := writeFiles(dir, files, true)
+	renameFile = os.Rename
+	if err == nil || !strings.Contains(err.Error(), "planted") {
+		t.Fatalf("the failed swap was not reported: %v", err)
+	}
+	if got := look(); got != "a=old a,b=old b" {
+		t.Fatalf("after a failed swap the folder holds %s, want the old a and b only", got)
+	}
+	if err := writeFiles(dir, files, true); err != nil {
+		t.Fatal(err)
+	}
+	if got := look(); got != "a=new a,b=new b,c=new c" {
+		t.Fatalf("after a replace the folder holds %s", got)
 	}
 }
