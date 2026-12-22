@@ -17,7 +17,7 @@ next to the recompiled game, with one of the two paths below. Nothing on this pa
 | What | Where | Status |
 |---|---|---|
 | The xlive listener: session register, search, join and leave for ports whose session code speaks the [sp00nznet/xlive](https://github.com/sp00nznet/xlive) session protocol | `net-xlive` in [Network](../features.md#network), [The xlive listener](../xlive.md) | partial: tested with a synthetic client only; no relay for the game's own traffic, no sign-in |
-| The C client: one file, no dependencies, no threads | `client-c` in [Client](../features.md#client) | available |
+| The C client: two files (`psnr.c`, `psnr.h`), no dependencies, no threads | `client-c` in [Client](../features.md#client) | available |
 | Rooms, joined by an 8-character invite code | `rooms-basic`, `rooms-codes` in [Rooms and matchmaking](../features.md#rooms-and-matchmaking) | available |
 | UDP hole punching, and a relay when punching fails and the server runs with `-relay` | `net-punch`, `net-relay` in [Network](../features.md#network) | available |
 | Two players in a few calls: a room code, punching with relay fallback, a build check | [The pair kit](../pair-kit.md) | [`client-pair`](../features.md#client) · v0.18.0 |

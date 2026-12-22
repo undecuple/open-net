@@ -14,7 +14,7 @@ under `platform-pc` in [Platforms](../features.md#platforms).
 
 | What | Where | Status |
 |---|---|---|
-| The C client: one file, no dependencies, no threads | `client-c` in [Client](../features.md#client) | available |
+| The C client: two files (`psnr.c`, `psnr.h`), no dependencies, no threads | `client-c` in [Client](../features.md#client) | available |
 | Rooms and search, room and member data | `rooms-basic`, `rooms-data` in [Rooms and matchmaking](../features.md#rooms-and-matchmaking) | available |
 | Rooms joined by an 8-character invite code | `rooms-codes` in [Rooms and matchmaking](../features.md#rooms-and-matchmaking) | available |
 | Compatibility keys, so search shows only rooms of the same build and mods | `rooms-compat` in [Rooms and matchmaking](../features.md#rooms-and-matchmaking) | available |
