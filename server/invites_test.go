@@ -33,7 +33,8 @@ type invitePush struct {
 	data          []byte
 }
 
-// invites returns the INVITE pushes c has, from its stash and the wire, and clears them. Other pushes are dropped.
+// invites returns the INVITE pushes sent to c so far, from its stash and the wire up to the reply of a round trip
+// (pushesUntilReply), and clears them. Other pushes are dropped.
 func invites(t *testing.T, c *tc) []invitePush {
 	t.Helper()
 	var out []invitePush
@@ -48,18 +49,10 @@ func invites(t *testing.T, c *tc) []invitePush {
 		}
 		out = append(out, got)
 	}
-	for _, p := range c.pushes {
+	for _, p := range pushesUntilReply(t, c) {
 		take(p)
 	}
-	c.pushes = nil
-	c.conn.SetReadDeadline(time.Now().Add(150 * time.Millisecond))
-	for {
-		rt, p, err := readPacket(c.conn)
-		if err != nil {
-			return out
-		}
-		take(pkt{rt, p})
-	}
+	return out
 }
 
 // inviteTo sends an invite with the given room and no text, and returns the reply type and, for an error, its code.

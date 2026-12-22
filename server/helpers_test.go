@@ -5,6 +5,7 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"net"
 	"os/exec"
@@ -46,6 +47,56 @@ func cCompiler(t testing.TB, what string) string {
 
 // isPushType reports whether a frame of type t is a push (0xA0-0xAF), which carries no request id.
 func isPushType(t byte) bool { return t >= 0xA0 && t < 0xB0 }
+
+// pushesUntilReply makes a round trip on c with SEARCH_ROOMS, a request that brings no push of its own, and returns the
+// pushes c got before its reply: those already stashed in c.pushes and those read now. The stash is cleared. Each
+// connection's frames go out in order, so anything the server sent c before the round trip has arrived by the time the
+// reply has: an empty result means nothing was sent, not that nothing came within a wait. It fails, by name, if the
+// connection ends or a read fails, if no reply comes within 2 seconds, or if the first frame that is not a push is not
+// this request's ROOM_LIST (a reply to an earlier frame, which should have had none, included).
+func pushesUntilReply(t *testing.T, c *tc) []pkt {
+	t.Helper()
+	c.req++
+	id := c.req
+	w := &writer{}
+	w.u32(id)
+	w.u16(0) // start
+	w.u16(1) // count
+	if err := writePacket(c.conn, msgSearchRooms, w.b); err != nil {
+		t.Fatalf("round trip: SEARCH_ROOMS could not be sent: %v", err)
+	}
+	out := c.pushes
+	c.pushes = nil
+	c.conn.SetReadDeadline(time.Now().Add(2 * time.Second))
+	for {
+		rt, p, err := readPacket(c.conn)
+		if err != nil {
+			var ne net.Error
+			if errors.As(err, &ne) && ne.Timeout() {
+				t.Fatalf("round trip: no reply to SEARCH_ROOMS within 2 s (%d pushes before it)", len(out))
+			}
+			t.Fatalf("round trip: the connection ended or failed before the reply to SEARCH_ROOMS: %v", err)
+		}
+		if isPushType(rt) {
+			out = append(out, pkt{rt, p})
+			continue
+		}
+		r := &reader{b: p}
+		if got := r.u32(); rt != msgRoomList || r.err != nil || got != id {
+			t.Fatalf("round trip: the first reply was 0x%02X for request %d, want ROOM_LIST (0x%02X) for request %d", rt, got, msgRoomList, id)
+		}
+		return out
+	}
+}
+
+// noPush checks, with a round trip (pushesUntilReply), that nothing was pushed to c and that no reply came to a frame
+// sent before it.
+func noPush(t *testing.T, c *tc) {
+	t.Helper()
+	if ps := pushesUntilReply(t, c); len(ps) != 0 {
+		t.Fatalf("unexpected pushes: %+v", ps)
+	}
+}
 
 // roomBody is CREATE_ROOM's request for a public room of max seats, with short external, internal and member data.
 func roomBody(max uint8) []byte {

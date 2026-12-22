@@ -18,18 +18,11 @@ import (
 // plen is the payload length of a reply whose reader has been read up to the field after `req`.
 func plen(r *reader) int { return 4 + len(r.b) }
 
-// collect returns every push waiting on c, those already stashed by call and those still coming for a short while.
-func collect(c *tc) []pkt {
-	out := c.pushes
-	c.pushes = nil
-	for {
-		c.conn.SetReadDeadline(time.Now().Add(150 * time.Millisecond))
-		rt, p, err := readPacket(c.conn)
-		if err != nil {
-			return out
-		}
-		out = append(out, pkt{rt, p})
-	}
+// collect returns every push sent to c so far, those already stashed by call and those on the wire, read up to the
+// reply of a round trip (pushesUntilReply), which fails the test if the connection ends instead.
+func collect(t *testing.T, c *tc) []pkt {
+	t.Helper()
+	return pushesUntilReply(t, c)
 }
 
 // ofType is the payload lengths of the pushes of one type.
@@ -167,7 +160,7 @@ func TestProtocolLayouts(t *testing.T) {
 		t.Fatalf("JOIN_ROOM answered 0x%02X", rt)
 	}
 	want("ROOM_JOINED with two members", plen(r), 26+len("ext")+len("int")+2*(29+2+len("md-a")))
-	pa := collect(ca)
+	pa := collect(t, ca)
 	var order []byte
 	for _, p := range pa {
 		order = append(order, p.t)
@@ -184,7 +177,7 @@ func TestProtocolLayouts(t *testing.T) {
 	for _, n := range ofType(pa, msgPeerKey) {
 		note("PEER_KEY", n)
 	}
-	collect(cb)
+	collect(t, cb)
 
 	// the relay: STREAM_CONNECT -> STREAM_OFFER to the target, STREAM_ACCEPT -> STREAM_READY on both legs
 	w := &writer{}
@@ -257,7 +250,7 @@ func TestProtocolLayouts(t *testing.T) {
 	if rt, _ = ca.call(msgSetMemberData, xw.b); rt != msgOK {
 		t.Fatalf("SET_MEMBER_DATA answered 0x%02X", rt)
 	}
-	pb := collect(cb)
+	pb := collect(t, cb)
 	for _, n := range ofType(pb, msgRoomData) {
 		want("ROOM_DATA", n, 11+len("E2"))
 	}
@@ -368,7 +361,7 @@ func TestProtocolLayouts(t *testing.T) {
 	if rt, _ = ca.call(msgKickMember, kw.b); rt != msgOK {
 		t.Fatalf("KICK_MEMBER answered 0x%02X", rt)
 	}
-	for _, n := range ofType(collect(cb), msgKicked) {
+	for _, n := range ofType(collect(t, cb), msgKicked) {
 		note("KICKED", n)
 	}
 	lw := &writer{}
@@ -388,12 +381,12 @@ func TestProtocolLayouts(t *testing.T) {
 	if rt, _ = cb.call(msgJoinRoom, jw.b); rt != msgRoomJoined {
 		t.Fatalf("JOIN_ROOM of the second room answered 0x%02X", rt)
 	}
-	collect(ca)
-	collect(cb)
+	collect(t, ca)
+	collect(t, cb)
 	lw = &writer{}
 	lw.u64(room2)
 	cb.call(msgLeaveRoom, lw.b)
-	for _, n := range ofType(collect(ca), msgMemberLeft) {
+	for _, n := range ofType(collect(t, ca), msgMemberLeft) {
 		note("MEMBER_LEFT", n)
 	}
 
@@ -479,13 +472,13 @@ func TestProtocolEdgeAnswers(t *testing.T) {
 		}
 	}
 
-	// a payload under 4 bytes is dropped silently: no reply, and the connection still answers the next request
+	// a payload under 4 bytes is dropped silently: no reply, and the connection still answers the next request. The round
+	// trip's reply is the next frame: a reply to the short frame would come first and fail it.
 	if err := writePacket(a.conn, msgHeartbeat, []byte{1, 2}); err != nil {
 		t.Fatal(err)
 	}
-	a.conn.SetReadDeadline(time.Now().Add(200 * time.Millisecond))
-	if rt, _, err := readPacket(a.conn); err == nil {
-		t.Errorf("a payload of 2 bytes was answered with 0x%02X", rt)
+	if ps := pushesUntilReply(t, a); len(ps) != 0 {
+		t.Errorf("a payload of 2 bytes brought %d pushes, the first 0x%02X", len(ps), ps[0].t)
 	}
 
 	// HEARTBEAT has no reply, with or without rtt_ms; a 1-byte body is ignored
@@ -497,9 +490,8 @@ func TestProtocolEdgeAnswers(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	a.conn.SetReadDeadline(time.Now().Add(200 * time.Millisecond))
-	if rt, _, err := readPacket(a.conn); err == nil {
-		t.Errorf("a HEARTBEAT was answered with 0x%02X", rt)
+	if ps := pushesUntilReply(t, a); len(ps) != 0 { // a reply to a HEARTBEAT would come before the round trip's and fail it
+		t.Errorf("a HEARTBEAT brought %d pushes, the first 0x%02X", len(ps), ps[0].t)
 	}
 
 	// scores: order 5 acts as 0, and the ranking limits
@@ -560,7 +552,7 @@ func TestProtocolEdgeAnswers(t *testing.T) {
 			t.Errorf("ROOM_MESSAGE to member %d answered 0x%02X, want OK", to, rt)
 		}
 	}
-	if got := collect(a); len(got) != 0 {
+	if got := collect(t, a); len(got) != 0 {
 		t.Errorf("the sender got %d pushes from its own messages", len(got))
 	}
 }

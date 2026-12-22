@@ -8,6 +8,7 @@ pull request are in [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 - [Local loopback checks](#local-loopback-checks): [run](#run), [what runs](#what-runs),
   [isolation and cleanup](#isolation-and-cleanup), [limits](#limits)
+- [Checks that something fails or never arrives](#checks-that-something-fails-or-never-arrives)
 - [Room delivery ordering](#room-delivery-ordering)
 - [Fuzzing the Go client](#fuzzing-the-go-client)
 - [Fuzzing the Python client's decoders](#fuzzing-the-python-clients-decoders)
@@ -119,6 +120,22 @@ A loopback pass covers the listed client paths. For a port, continue with the
 
 For two people testing an actual game, the [match worksheet](../lab/pilot.md) records direct and automatic
 relay attempts separately. Its offline checks cover reported values only.
+
+## Checks that something fails or never arrives
+
+A test that expects a refusal, an error or silence names what it expects: the error value or code, the message or the
+state. "Some error", a non-zero exit or a read that timed out is not enough, because a different failure (a broken
+setup, a missing tool, a closed connection) would pass for the one under test.
+
+In the server tests, "nothing was pushed" is shown with a round trip, not a wait. `pushesUntilReply`
+(`server/helpers_test.go`) sends SEARCH_ROOMS on the same connection and returns every push that came before its reply,
+including pushes an earlier `call` had already set aside; `noPush` wants none. Frames to one connection go out in
+order, so an empty result means nothing was sent. A closed connection, no reply within 2 s, or a first reply that is not
+this request's ROOM_LIST fails by name. A connection the server must close is checked with `closedByServer`: end of file
+or a reset counts, a frame or a read that only times out does not.
+
+Each of these checks was shown to fail with the fault it is about planted (the push sent, or the connection closed
+instead), while the wait it replaced stayed green.
 
 ## Room delivery ordering
 

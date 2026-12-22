@@ -39,20 +39,6 @@ func readNotice(t *testing.T, r *reader) (uint32, string) {
 	return seconds, string(text)
 }
 
-// noPush checks, with a round trip that cannot itself bring a notice, that nothing was pushed to c.
-func noPush(t *testing.T, c *tc) {
-	t.Helper()
-	w := &writer{}
-	w.u16(0)
-	w.u16(1)
-	if rt, _ := c.call(msgSearchRooms, w.b); rt != msgRoomList {
-		t.Fatalf("SEARCH_ROOMS: reply 0x%02X", rt)
-	}
-	if len(c.pushes) != 0 {
-		t.Fatalf("unexpected pushes: %+v", c.pushes)
-	}
-}
-
 // Only a client that set the want bit gets a NOTICE; one that sends GET_CAPS without the field, or never sends it (every
 // client from before NOTICE), gets nothing new.
 func TestNoticeOnlyToClientsThatAsked(t *testing.T) {

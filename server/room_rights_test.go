@@ -1,9 +1,6 @@
 package main
 
-import (
-	"testing"
-	"time"
-)
+import "testing"
 
 // Rights and size checks on the room requests that carry a blob (ROOM_MESSAGE, JOIN_ROOM, JOIN_BY_CODE), found
 // uncovered by `go test -cover`: who may send into a room, and that an oversize blob is refused before anything is
@@ -24,11 +21,11 @@ func codeBody(code string, member []byte) []byte {
 	return w.b
 }
 
-// hearsNothing reports whether c gets no frame for a short while.
-func hearsNothing(c *tc) bool {
-	c.conn.SetReadDeadline(time.Now().Add(150 * time.Millisecond))
-	_, _, err := readPacket(c.conn)
-	return err != nil
+// hearsNothing reports whether c was sent nothing, shown by a round trip (pushesUntilReply) that fails the test if the
+// connection ends instead.
+func hearsNothing(t *testing.T, c *tc) bool {
+	t.Helper()
+	return len(pushesUntilReply(t, c)) == 0
 }
 
 // ROOM_MESSAGE needs a seat in the room: a player outside it, a room of another title and an unknown room all get
@@ -47,7 +44,7 @@ func TestRoomMessageNeedsMembership(t *testing.T) {
 	if got := call(alice, msgRoomMessage, messageBody(room+1000, 0, []byte("hi"))).errCode(t); got != errNotInRoom {
 		t.Errorf("unknown room: ERROR %d, want %d", got, errNotInRoom)
 	}
-	if !hearsNothing(alice) {
+	if !hearsNothing(t, alice) {
 		t.Error("the member heard a message from outside the room")
 	}
 	// once bob is in, the same message is delivered
@@ -89,7 +86,7 @@ func TestRoomBlobsOverTheLimitAreRefused(t *testing.T) {
 	if got := call(bob, msgJoinRoom, joinBody(room, big)).errCode(t); got != errBadRequest {
 		t.Errorf("JOIN_ROOM with %d bytes of member data: ERROR %d, want 1", len(big), got)
 	}
-	if !hearsNothing(alice) {
+	if !hearsNothing(t, alice) {
 		t.Error("a refused JOIN_ROOM told the room about a member")
 	}
 

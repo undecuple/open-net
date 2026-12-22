@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"net"
 	"testing"
-	"time"
 )
 
 // A ROOM_JOINED reply must fit one packet. These tests fill a room with members whose data is capBlob bytes until
@@ -48,25 +47,17 @@ func capRaw(c *tc, t byte, body []byte) (byte, []byte) {
 	return c.reply()
 }
 
-// capDrain returns how many MEMBER_JOINED pushes c has waiting, and clears them.
-func capDrain(c *tc) int {
+// capDrain returns how many MEMBER_JOINED pushes were sent to c so far, from its stash and the wire up to the reply of a
+// round trip (pushesUntilReply), and clears them.
+func capDrain(t *testing.T, c *tc) int {
+	t.Helper()
 	n := 0
-	for _, p := range c.pushes {
+	for _, p := range pushesUntilReply(t, c) {
 		if p.t == msgMemberJoined {
 			n++
 		}
 	}
-	c.pushes = nil
-	c.conn.SetReadDeadline(time.Now().Add(150 * time.Millisecond))
-	for {
-		t, _, err := readPacket(c.conn)
-		if err != nil {
-			return n
-		}
-		if t == msgMemberJoined {
-			n++
-		}
-	}
+	return n
 }
 
 // capFill joins members with capBlob bytes of data until the next such join would not fit one reply. Each join
@@ -123,7 +114,7 @@ func capRefused(t *testing.T, s *Server, addr string, room uint64, joiner *tc, r
 		t.Fatalf("search after refusal: total %d count %d", total, count)
 	}
 	for _, m := range stay {
-		if n := capDrain(m); n != 0 {
+		if n := capDrain(t, m); n != 0 {
 			t.Fatalf("a member got %d MEMBER_JOINED for the refused joiner", n)
 		}
 	}
@@ -149,7 +140,7 @@ func TestJoinReplyLimitJoinRoom(t *testing.T) {
 	if rt, _ := late.call(msgJoinRoom, joinBody(room, nil)); rt != msgRoomJoined {
 		t.Fatalf("small joiner after refusal: got 0x%02X, want ROOM_JOINED", rt)
 	}
-	if n := capDrain(owner); n != 1 {
+	if n := capDrain(t, owner); n != 1 {
 		t.Fatalf("owner got %d MEMBER_JOINED for the small joiner, want 1", n)
 	}
 }
