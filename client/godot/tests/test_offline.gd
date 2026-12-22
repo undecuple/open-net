@@ -102,7 +102,7 @@ func run_classes() -> void:
 			"OpenNetRoom":
 				var e_not_in_room := ClassDB.class_get_integer_constant("OpenNetRoom", "E_NOT_IN_ROOM")
 				check(obj.send(1, PackedByteArray([1])) == e_not_in_room, "OpenNetRoom.send refuses offline")
-				check(obj.broadcast(PackedByteArray([1])) <= 0, "OpenNetRoom.broadcast reaches nobody offline")
+				check(obj.broadcast(PackedByteArray([1])) == e_not_in_room, "OpenNetRoom.broadcast refuses offline")
 				check(obj.receive().is_empty(), "OpenNetRoom.receive has nothing offline")
 				obj.close()
 
