@@ -99,7 +99,9 @@ again; waits that keep running out end at the overall timeout with `E_SERVER`; `
 
 The existing fixtures explicitly bind loopback: the C test uses `127.0.0.1`, and the app tests select free TCP/UDP
 loopback ports and disable the HTTP status page. The runner removes `OPEN_NET_*` and the older `RE_PSN_*` and `PSNR_*`
-settings from child environments, so personal server settings are not applied. Test files and server binaries use temporary directories.
+settings from child environments, so personal server settings are not applied. The Python client's tests clear the same
+settings from the server they start (after reading `PSNR_SERVER`), and `InheritedSettingsTest` checks that a planted room
+limit under all three names does not reach it. Test files and server binaries use temporary directories.
 
 The fixtures stop their servers on normal completion. Each phase also has a process deadline: on POSIX the runner
 creates its own process group and kills remaining group members on completion, timeout or interruption. On Windows it
