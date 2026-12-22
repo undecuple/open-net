@@ -64,17 +64,38 @@ static size_t deliver(psnr_lockstep* a, psnr_lockstep* b, int loss)
     return n;
 }
 
+static int one_rtt(int rtt, int rate) { return psnr_lockstep_delay_for_samples(&rtt, 1, rate); }
+
 static void tables(void)
 {
-    CHECK(psnr_lockstep_delay_for_rtt(-1) == 2);
-    CHECK(psnr_lockstep_delay_for_rtt(0) == 1 && psnr_lockstep_delay_for_rtt(39) == 1);
-    CHECK(psnr_lockstep_delay_for_rtt(40) == 2 && psnr_lockstep_delay_for_rtt(79) == 2);
-    CHECK(psnr_lockstep_delay_for_rtt(80) == 3 && psnr_lockstep_delay_for_rtt(129) == 3);
-    CHECK(psnr_lockstep_delay_for_rtt(130) == 4 && psnr_lockstep_delay_for_rtt(5000) == 4);
+    /* The automatic delay: ceil((p90 / 2 + margin) / frame time), margin = max(10 ms, 2 x jitter), jitter = p90 - fastest, no
+     * extra frame; clamped to 1..PSNR_LS_MAX_DELAY; 3 when nothing was measured. One sample has no jitter. */
+    CHECK(one_rtt(20, 60) == 2 && one_rtt(40, 60) == 2 && one_rtt(60, 60) == 3);
+    CHECK(one_rtt(85, 60) == 4 && one_rtt(120, 60) == 5 && one_rtt(200, 60) == 7);
+    CHECK(one_rtt(0, 60) == 1 && one_rtt(5000, 60) == PSNR_LS_MAX_DELAY);
+    CHECK(one_rtt(85, 30) == 2 && one_rtt(85, 0) == 4);                  /* a 30 Hz game; 0 means 60 */
+    CHECK(psnr_lockstep_delay_for_samples(NULL, 0, 60) == 3);
+    {
+        int none[3] = { -1, -1, -1 };
+        CHECK(psnr_lockstep_delay_for_samples(none, 3, 60) == 3);         /* unknown */
+    }
+    CHECK(psnr_lockstep_delay_for_rtt(-1) == 3 && psnr_lockstep_delay_for_rtt(85) == 4 && psnr_lockstep_delay_for_rtt(120) == 5);
+    {
+        int calm[10] = { 60, 61, 60, 62, 60, 61, 60, 62, 61, 60 };      /* p90 62, jitter 2: margin 10 */
+        int jittery[10] = { 60, 62, 61, 95, 63, 60, 64, 61, 90, 62 };   /* p90 90, jitter 30: margin 60 */
+        int one_late[10] = { 30, 30, 30, 30, 30, 30, 30, 30, 30, 400 }; /* one late answer of ten is past p90 */
+        int rev[10];
+        int i;
+        CHECK(psnr_lockstep_delay_for_samples(calm, 10, 60) == 3);
+        CHECK(psnr_lockstep_delay_for_samples(jittery, 10, 60) == 7);
+        for (i = 0; i < 10; i++) rev[i] = jittery[9 - i];
+        CHECK(psnr_lockstep_delay_for_samples(rev, 10, 60) == 7);       /* the order does not matter */
+        CHECK(psnr_lockstep_delay_for_samples(one_late, 10, 60) == 2);
+    }
     {
         psnr_lockstep_config c;
         psnr_lockstep_config_init(&c);
-        CHECK(c.hash_every == 30 && c.wait_timeout_ms == 10000 && c.delay == 0 && c.mode == PSNR_LOCKSTEP_DELAY);
+        CHECK(c.hash_every == 30 && c.wait_timeout_ms == 10000 && c.delay == 0 && c.mode == PSNR_LOCKSTEP_DELAY && c.frame_rate == 0);
     }
     {   /* rollback mode without its callbacks is refused before the pair is looked at (test_rollback_core.c covers the mode) */
         psnr_lockstep_config c;
@@ -290,6 +311,7 @@ int main(void)
     exchange(0, 2, 2);
     exchange(30, 2, 2);
     exchange(30, 1, 4);   /* the delay is per side */
+    exchange(30, 2, 7);   /* automatic delays measured apart: 40 ms on one side, 200 ms on the other (2 and 7 frames) */
     acks_and_resend();
     parsing();
     hashes();

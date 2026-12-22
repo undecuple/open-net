@@ -149,14 +149,55 @@ static void pong_matching(void)
     CHECK(p->rtt == 12 && p->early == 0 && p->next_ping == t0 + PING_EVERY_MS);
     ping_answered(p, 1, t0 + 90);                 /* a duplicate */
     CHECK(p->rtt == 12);
-    for (i = 1; i <= 5; i++) peer_tick(p, t0 + (uint64_t)i * PING_EVERY_MS);   /* pings 2 to 6, once a second */
-    CHECK(p->ping_seq == 6);
-    ping_answered(p, 2, t0 + 5 * PING_EVERY_MS + 1);   /* older than the last PING_SLOTS pings */
-    CHECK(p->rtt == 12);
-    ping_answered(p, 3, t0 + 5 * PING_EVERY_MS + 1);   /* the oldest remembered */
-    CHECK(p->rtt == 3 * PING_EVERY_MS + 1);
-    ping_answered(p, 6, t0 + 5 * PING_EVERY_MS + 20);
-    CHECK(p->rtt == 20);
+    {   /* pings 2 to PING_SLOTS + 2, once a second: ping 2's slot is taken by the last one */
+        const uint64_t last = (uint64_t)PING_SLOTS + 1u;   /* seconds after t0 of the last ping */
+        for (i = 1; (uint64_t)i <= last; i++) peer_tick(p, t0 + (uint64_t)i * PING_EVERY_MS);
+        CHECK(p->ping_seq == PING_SLOTS + 2u);
+        ping_answered(p, 2, t0 + last * PING_EVERY_MS + 1);   /* older than the last PING_SLOTS pings */
+        CHECK(p->rtt == 12);
+        ping_answered(p, 3, t0 + last * PING_EVERY_MS + 1);   /* the oldest remembered, sent at t0 + 2 s */
+        CHECK(p->rtt == (int)((last - 2u) * PING_EVERY_MS + 1u));
+        ping_answered(p, PING_SLOTS + 2u, t0 + last * PING_EVERY_MS + 20);
+        CHECK(p->rtt == 20);
+    }
+    free(p);
+}
+
+/* The measuring burst (psnr_pair_measure_rtt): refused for a bad size or spacing, before READY, and within
+ * PSNR_PAIR_MEASURE_EVERY_MS of the last burst; otherwise exactly count pings spacing_ms apart, then one a second again. A burst
+ * forgets the samples before it, and the ring keeps the last PSNR_PAIR_RTT_SAMPLES round trips and never more. */
+static void measure_burst(void)
+{
+    psnr_pair* p = ready_pair();
+    uint64_t t0 = p->t_ready + 5000;   /* the early pings' times are long past */
+    int out[PSNR_PAIR_RTT_SAMPLES + 8];
+    int i;
+    CHECK(!measure_at(p, 0, 80, t0) && !measure_at(p, PSNR_PAIR_RTT_SAMPLES + 1, 80, t0));
+    CHECK(!measure_at(p, 10, PSNR_PAIR_MEASURE_MIN_SPACING_MS - 1, t0) && !measure_at(p, 10, 1001, t0));
+    p->state = PSNR_PAIR_PUNCHING;
+    CHECK(!measure_at(p, 10, 80, t0));
+    p->state = PSNR_PAIR_READY;
+    CHECK(measure_at(p, 10, 80, t0));
+    for (i = 0; i < 10; i++) {
+        uint32_t id;
+        CHECK(p->next_ping == t0 + 80u * (unsigned)i);
+        id = ping_next(p, p->next_ping);
+        ping_answered(p, id, t0 + 80u * (unsigned)i + 30u);
+    }
+    CHECK(p->next_ping == t0 + 80u * 9u + PING_EVERY_MS);   /* ten pings, then one a second */
+    CHECK(psnr_pair_rtt_samples(p, out, PSNR_PAIR_RTT_SAMPLES + 8) == 10 && out[0] == 30 && out[9] == 30);
+    CHECK(!measure_at(p, 10, 80, t0 + PSNR_PAIR_MEASURE_EVERY_MS - 1));   /* not again so soon: no burst loop */
+    CHECK(measure_at(p, 4, PSNR_PAIR_MEASURE_MIN_SPACING_MS, t0 + PSNR_PAIR_MEASURE_EVERY_MS));
+    CHECK(psnr_pair_rtt_samples(p, NULL, 0) == 0);                       /* the old samples are forgotten */
+    for (i = 0; i < 40; i++) {                                           /* 40 answers: the ring holds the last 16 */
+        uint64_t at = t0 + PSNR_PAIR_MEASURE_EVERY_MS + 100u * (unsigned)i;
+        ping_answered(p, ping_next(p, at), at + (unsigned)i);
+    }
+    CHECK(psnr_pair_rtt_samples(p, NULL, 0) == PSNR_PAIR_RTT_SAMPLES);
+    CHECK(psnr_pair_rtt_samples(p, out, PSNR_PAIR_RTT_SAMPLES + 8) == PSNR_PAIR_RTT_SAMPLES);
+    CHECK(out[0] == 40 - PSNR_PAIR_RTT_SAMPLES && out[PSNR_PAIR_RTT_SAMPLES - 1] == 39);
+    CHECK(psnr_pair_rtt_samples(p, out, 3) == PSNR_PAIR_RTT_SAMPLES && out[2] == 40 - PSNR_PAIR_RTT_SAMPLES + 2);
+    CHECK(psnr_pair_measure_rtt(NULL, 10, 80) == 0 && psnr_pair_rtt_samples(NULL, out, 3) == 0);
     free(p);
 }
 
@@ -352,6 +393,7 @@ int main(void)
     punch_failure();
     timeout_verdicts();
     error_codes();
+    measure_burst();
     printf("native pair core passed\n");
     return 0;
 }

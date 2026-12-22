@@ -62,11 +62,28 @@ frames below the delay play with all-zero inputs. Each side sends those too, so 
 (each is only the lead of its own input), but there is no reason to.
 
 - `delay` in the config is 1 to 8 frames.
-- `delay = 0` (the default) chooses from the pair's round trip, measured at start: 1 frame under 40 ms, 2 under 80, 3 under
-  130, else 4 (`psnr_lockstep_delay_for_rtt`; 2 if there is no measurement). An automatic start waits for the first answer:
-  usually one round trip. The pair pings at READY and, until one is answered, again 100, 300 and 700 ms after READY, so a lost
-  ping or answer costs about a tenth of a second rather than a second. The wait ends after 1.5 seconds at most (rollback also
-  stops waiting once the peer plays: see [the design](#the-design)). Give a delay to start at once.
+- `delay = 0` (the default) measures the round trip at start and adds a margin. `psnr_lockstep_start` asks the pair for a
+  burst of 10 pings 70 ms apart and waits for 8 answers (about half a second plus a round trip; 1.5 seconds at most). Then
+  `delay = ceil((p90 / 2 + margin) / frame time)`: p90 is the 90th percentile of the round trips, the margin is the larger of
+  10 ms and twice the jitter (p90 minus the fastest round trip), and the frame time is 1000 / `frame_rate` ms (`frame_rate` in
+  the config, 0 = 60). No extra frame is added. The result is clamped to 1..8, and is 3 when nothing could be measured
+  (`psnr_lockstep_delay_for_samples`; `psnr_lockstep_delay_for_rtt` is the same for one round trip). At 60 Hz on a steady
+  link:
+
+  | Round trip | 20 ms | 40 ms | 60 ms | 85 ms | 120 ms | 200 ms |
+  |---|---|---|---|---|---|---|
+  | Delay (frames) | 2 | 2 | 3 | 4 | 5 | 7 |
+  | Before 0.19 | 1 | 2 | 2 | 3 | 3 | 4 |
+
+  Jitter raises it: round trips of 60 to 95 ms (p90 90, jitter 30) give 7. The limit of 8 clamps only steady round trips above about
+  250 ms; the old table stopped at 4. A player on a slow or jittery link therefore gets a higher delay (controls answer a few
+  frames later) instead of a game that stalls every few frames waiting for the other player's input.
+- Each side measures and chooses its own delay; nothing about it is sent. The two sides may end up with different delays,
+  which the kit supports (each delay is only the lead of its own input; `TestCClientLockstepCore` plays 1 against 4 and 2
+  against 7 over a lossy link).
+- `psnr_lockstep_status` reports what the delay came from (`delay_samples`, `delay_rtt_ms` for the p90, `delay_jitter_ms`),
+  and `psnr_lockstep_delay_samples` the round trips themselves: log them once at start. Give a delay to start at once,
+  without measuring.
 - The delay is fixed for the session. Controls feel `delay` frames late: at 60 Hz, 1 frame is 17 ms. If the round trip rises
   above what the delay covers, the game waits (below) rather than skipping input.
 
@@ -276,11 +293,12 @@ follows it.
 - **Redundancy.** As in delay mode, every datagram carries every input the peer has not acknowledged (up to 32 frames), so a
   lost datagram is covered by the next one, one frame later.
 - **Delay.** Rollback can still add input delay, which trades a little latency for fewer rollbacks. `delay` 1 to 8 is used as
-  given; 0 picks one frame less than delay mode would: 0 frames under 40 ms round trip, 1 under 80, 2 under 130, else 3.
-- **Starting together.** With `delay = 0`, `psnr_lockstep_start` waits for the pair's first round trip: a lost ping or
-  answer would start this side later than the peer (until one of the pair's early pings, 100 to 700 ms after READY, is
-  answered, or 1.5 s), and the peer would play its window and stall for that long. So in rollback mode the wait also ends as
-  soon as the peer's first inputs arrive (the peer is playing by then), with the delay for an unknown round trip (1). The two
+  given; 0 measures as delay mode does but adds no jitter margin, since prediction covers a late input: from the median round
+  trip, 0 frames under 40 ms, 1 under 80, 2 under 130, else 3 (1 when nothing was measured).
+- **Starting together.** With `delay = 0`, `psnr_lockstep_start` waits for its measuring burst: lost pings or answers
+  would start this side later than the peer (up to 1.5 s), and the peer would play its window and stall for that long. So in
+  rollback mode the wait also ends as soon as the peer's first inputs arrive (the peer is playing by then), with the delay
+  for the round trips measured so far (1 if none). The two
   sides then start about one trip apart, as with a measured start. Delay mode keeps waiting for the measurement: its delay is
   the input lag of the whole session.
 

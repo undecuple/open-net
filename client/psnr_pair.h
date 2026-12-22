@@ -289,10 +289,40 @@ int psnr_pair_path(const psnr_pair* p);
 /**
  * @brief The round trip to the peer in milliseconds, from the kit's own pings on the pair channel (sent by psnr_pair_recv), or
  * -1 before the first answer. The pair pings at READY and, until one is answered, again 100, 300 and 700 ms after READY, so a
- * lost ping or answer delays the first measurement by a fraction of a second; then once a second. A pong to any of the last four
- * pings counts. This is the path between the two players, not psnr_rtt_ms's trip to the server.
+ * lost ping or answer delays the first measurement by a fraction of a second; then once a second. A pong to any of the last
+ * PSNR_PAIR_RTT_SAMPLES pings counts. This is the path between the two players, not psnr_rtt_ms's trip to the server.
  */
 int psnr_pair_rtt_ms(const psnr_pair* p);
+
+/** @brief The most round trips psnr_pair_rtt_samples keeps, and the most pings in one measuring burst. */
+#define PSNR_PAIR_RTT_SAMPLES 16
+/** @brief The shortest spacing between the pings of a measuring burst, in milliseconds. */
+#define PSNR_PAIR_MEASURE_MIN_SPACING_MS 20
+/** @brief The least time between the starts of two measuring bursts on one pair, in milliseconds. */
+#define PSNR_PAIR_MEASURE_EVERY_MS 5000
+
+/**
+ * @brief Starts a short burst of pings that measures the round trip more closely than the one ping a second: count pings,
+ * spacing_ms apart, from the next psnr_pair_recv on, on the pair's current path, with the kit's own ping messages; then one a
+ * second again. The samples measured before it are forgotten. The lockstep kit calls it once when it chooses an automatic
+ * delay (docs/lockstep-kit.md).
+ *
+ * @param count 1 to PSNR_PAIR_RTT_SAMPLES.
+ * @param spacing_ms PSNR_PAIR_MEASURE_MIN_SPACING_MS to 1000.
+ * @return 1 if the burst starts; 0 for a NULL pair, a count or spacing out of range, a pair that is not READY, or a burst
+ * started less than PSNR_PAIR_MEASURE_EVERY_MS ago (so a game that retries cannot loop bursts).
+ */
+int psnr_pair_measure_rtt(psnr_pair* p, int count, int spacing_ms);
+
+/**
+ * @brief The round trips measured since the last measuring burst started (or since READY), oldest first: every answered
+ * ping, the last PSNR_PAIR_RTT_SAMPLES of them.
+ *
+ * @param out Where up to max samples go, in milliseconds; NULL to count only.
+ * @param max The room in out.
+ * @return How many samples the pair holds (it may be more than max); 0 for a NULL pair.
+ */
+int psnr_pair_rtt_samples(const psnr_pair* p, int* out, int max);
 
 /** @brief Nonzero if this player is the host. */
 int psnr_pair_is_host(const psnr_pair* p);

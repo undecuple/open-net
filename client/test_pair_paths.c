@@ -15,7 +15,8 @@
  *   firstping Each side's first ping is lost, then (a new pair) each side's first pong: both sides still measure the round
  *             trip within FIRST_RTT_LIMIT_MS of READY, from the pings the kit sends 100, 300 and 700 ms after READY, not a
  *             second later. Then two delay-mode lockstep kits with an automatic delay, each side's first ping lost: both
- *             open within FIRST_RTT_LIMIT_MS with a measured round trip, and play 60 frames with identical inputs.
+ *             open within AUTO_OPEN_LIMIT_MS with a delay from at least 8 round trips of the measuring burst, and play 60
+ *             frames with identical inputs.
  * With no SCENARIO all five run in this order. */
 #include "psnr_lockstep.h"
 #include "psnr_pair.h"
@@ -44,6 +45,7 @@
 /* The first ping or pong lost: the round trip is measured from the next early ping, 100 ms after READY, and one more round
  * trip on loopback; the limit leaves room for a loaded machine and stays well under the one-second ping interval. */
 #define FIRST_RTT_LIMIT_MS 450
+#define AUTO_OPEN_LIMIT_MS 1400   /* the measuring burst: 8 answers from 10 pings 70 ms apart, under the kit's 1.5 s cap */
 #define TAG_PING 0xC2
 #define TAG_PONG 0xC3
 
@@ -594,6 +596,7 @@ typedef struct {
     const char* name;
     long open_ms;     /* psnr_lockstep_open's wait for the round trip */
     int rtt, delay, frames_done;
+    int samples[PSNR_PAIR_RTT_SAMPLES], n_samples;   /* the round trips the automatic delay came from */
     uint8_t log[START_FRAMES][2][IN];
 } startplayer;
 
@@ -616,6 +619,7 @@ static void* run_start_player(void* arg)
     pl->open_ms = ms_now() - t0;
     pl->rtt = psnr_pair_rtt_ms(p);
     pl->delay = psnr_lockstep_delay(ls);
+    pl->n_samples = psnr_lockstep_delay_samples(ls, pl->samples, PSNR_PAIR_RTT_SAMPLES);
     for (f = 0; f < START_FRAMES; f++) {
         uint8_t in[IN], p1[IN], p2[IN];
         int r;
@@ -661,10 +665,13 @@ static void lockstep_start(void)
     shim_clear();
     if (shim_dropped(0) - d0 != 1 || shim_dropped(1) - d1 != 1)
         fail("lockstep start", "dropped %ld (host) and %ld (guest) pings, want one each", shim_dropped(0) - d0, shim_dropped(1) - d1);
-    if (h.rtt < 0 || g.rtt < 0 || h.open_ms > FIRST_RTT_LIMIT_MS || g.open_ms > FIRST_RTT_LIMIT_MS)
+    if (h.rtt < 0 || g.rtt < 0 || h.open_ms > AUTO_OPEN_LIMIT_MS || g.open_ms > AUTO_OPEN_LIMIT_MS)
         fail("lockstep start", "open waited %ld ms (host) and %ld ms (guest), limit %d, round trip %d/%d ms", h.open_ms, g.open_ms,
-             FIRST_RTT_LIMIT_MS, h.rtt, g.rtt);
-    CHECK(h.delay == psnr_lockstep_delay_for_rtt(h.rtt) && g.delay == psnr_lockstep_delay_for_rtt(g.rtt));
+             AUTO_OPEN_LIMIT_MS, h.rtt, g.rtt);
+    if (h.n_samples < 8 || g.n_samples < 8)   /* the burst measured, not the first answer alone */
+        fail("lockstep start", "the delay came from %d (host) and %d (guest) round trips, want at least 8", h.n_samples, g.n_samples);
+    CHECK(h.delay == psnr_lockstep_delay_for_samples(h.samples, h.n_samples, 60) &&
+          g.delay == psnr_lockstep_delay_for_samples(g.samples, g.n_samples, 60));
     CHECK(h.frames_done == START_FRAMES && g.frames_done == START_FRAMES);
     for (f = 0; f < START_FRAMES; f++) {
         uint8_t e1[IN], e2[IN];
@@ -675,8 +682,9 @@ static void lockstep_start(void)
         CHECK(memcmp(h.log[f][0], e1, IN) == 0 && memcmp(h.log[f][1], e2, IN) == 0);
         CHECK(memcmp(g.log[f][0], e1, IN) == 0 && memcmp(g.log[f][1], e2, IN) == 0);
     }
-    printf("lockstep start: first pings lost, open waited %ld/%ld ms (limit %d) for a %d/%d ms round trip, delay %d/%d, "
-           "%d frames with identical inputs\n", h.open_ms, g.open_ms, FIRST_RTT_LIMIT_MS, h.rtt, g.rtt, h.delay, g.delay, START_FRAMES);
+    printf("lockstep start: first pings lost, open waited %ld/%ld ms (limit %d) for %d/%d round trips (last %d/%d ms), "
+           "delay %d/%d, %d frames with identical inputs\n", h.open_ms, g.open_ms, AUTO_OPEN_LIMIT_MS, h.n_samples, g.n_samples,
+           h.rtt, g.rtt, h.delay, g.delay, START_FRAMES);
 }
 
 int main(int argc, char** argv)

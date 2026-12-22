@@ -178,9 +178,16 @@ from the learned port that names anyone else is ignored. Relayed datagrams are u
 and must come from the other player's user id. `psnr_pair_rtt_ms` is the round trip of the kit's own ping, measured on
 the pair channel: the path between the two players, not to the server. The kit pings at READY and, until one is answered
 (the room kit does the same on each link), again 100, 300 and 700 ms after READY, then once a second; a pong to any of
-its last four pings counts. A lost first ping or answer therefore delays the first measurement by a tenth of a second or
+its last 16 pings counts. A lost first ping or answer therefore delays the first measurement by a tenth of a second or
 so, not a second. The early pings are ordinary 5-byte pings: the wire format is the same, and a peer with an older kit
-answers them. `TestCClientPairCore` checks the schedule on a simulated clock, and `TestCClientPairPaths` with each
+answers them.
+`psnr_pair_measure_rtt(p, count, spacing_ms)` asks for a short measuring burst: `count` more of the same pings (1 to 16),
+`spacing_ms` apart (20 to 1000), on the current path (direct or relay), then once a second again. It forgets the earlier
+samples, and the pair refuses a burst within 5 seconds of the last one, so a game that retries cannot loop bursts.
+`psnr_pair_rtt_samples` gives the round trips measured since then, oldest first, the last 16 at most. The lockstep kit uses
+both for its automatic delay ([lockstep-kit.md](lockstep-kit.md#delay)). Ten pings in under a second are a few hundred bytes,
+far below the server's UDP and relay limits.
+`TestCClientPairCore` checks the schedule and the burst's limits on a simulated clock, and `TestCClientPairPaths` with each
 side's first ping, then its first pong, dropped.
 
 ## Limits

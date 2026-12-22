@@ -51,7 +51,12 @@
 #define T_BYE 2
 #define RESEND_MS 40
 #define WAITING_EVENT_MS 250
-#define AUTO_RTT_WAIT_MS 1500   /* the pair pings at READY and 100, 300 and 700 ms after it until one is answered */
+#define AUTO_RTT_WAIT_MS 1500   /* the longest an automatic start waits for its round trips */
+#define AUTO_PINGS 10           /* the measuring burst: 10 pings 70 ms apart (psnr_pair_measure_rtt) ... */
+#define AUTO_SPACING_MS 70
+#define AUTO_MIN_SAMPLES 8      /* ... and 8 answers are enough */
+#define AUTO_UNKNOWN_DELAY 3    /* the delay when nothing could be measured */
+#define AUTO_MIN_MARGIN_MS 10
 #define SLICE_MS 20
 #define DEFAULT_HASH_EVERY 30
 #define DEFAULT_WAIT_TIMEOUT_MS 10000
@@ -72,6 +77,7 @@ struct psnr_lockstep {
     psnr_lockstep_config cfg;
     psnr_lockstep_callbacks cb;
     int host, delay;
+    int auto_rtt[PSNR_PAIR_RTT_SAMPLES], auto_n;   /* the round trips an automatic delay came from */
     uint32_t frame;          /* the current frame */
     uint32_t local_next;     /* local frames below this one have an input */
     uint32_t peer_ack;       /* local frames below this one reached the peer */
@@ -125,13 +131,50 @@ void psnr_lockstep_config_init(psnr_lockstep_config* cfg)
     cfg->mode = PSNR_LOCKSTEP_DELAY;
 }
 
-int psnr_lockstep_delay_for_rtt(int rtt_ms)
+/* The usable samples (at most PSNR_PAIR_RTT_SAMPLES, none negative), sorted into s; their 90th percentile and jitter (the
+ * percentile minus the fastest). Returns how many; with none, *p90 and *jitter are -1. */
+static int rtt_spread(const int* rtt_ms, int count, int* s, int* p90, int* jitter)
 {
-    if (rtt_ms < 0) return 2;
-    if (rtt_ms < 40) return 1;
-    if (rtt_ms < 80) return 2;
-    if (rtt_ms < 130) return 3;
-    return 4;
+    int n = 0, i, j;
+    for (i = 0; rtt_ms && i < count && i < PSNR_PAIR_RTT_SAMPLES; i++) {
+        int v = rtt_ms[i];
+        if (v < 0) continue;
+        for (j = n; j > 0 && s[j - 1] > v; j--) s[j] = s[j - 1];
+        s[j] = v;
+        n++;
+    }
+    *p90 = *jitter = -1;
+    if (n == 0) return 0;
+    *p90 = s[(9 * n + 9) / 10 - 1];   /* the ceil(0.9 n)-th smallest */
+    *jitter = *p90 - s[0];
+    return n;
+}
+
+int psnr_lockstep_delay_for_samples(const int* rtt_ms, int count, int frame_rate)
+{
+    int s[PSNR_PAIR_RTT_SAMPLES], p90, jitter, margin;
+    long long d;
+    if (rtt_spread(rtt_ms, count, s, &p90, &jitter) == 0) return AUTO_UNKNOWN_DELAY;
+    if (frame_rate <= 0) frame_rate = 60;
+    margin = 2 * jitter > AUTO_MIN_MARGIN_MS ? 2 * jitter : AUTO_MIN_MARGIN_MS;
+    /* ceil((p90 / 2 + margin) / (1000 / frame_rate)) = ceil((p90 + 2 margin) * frame_rate / 2000), in integers */
+    d = ((long long)p90 + 2LL * margin) * frame_rate;
+    d = (d + 1999) / 2000;
+    if (d < 1) d = 1;
+    if (d > PSNR_LS_MAX_DELAY) d = PSNR_LS_MAX_DELAY;
+    return (int)d;
+}
+
+int psnr_lockstep_delay_for_rtt(int rtt_ms) { return psnr_lockstep_delay_for_samples(&rtt_ms, rtt_ms < 0 ? 0 : 1, 60); }
+
+/* Rollback's automatic delay, as before the measured margin: from the median round trip, 0 frames under 40 ms, 1 under 80, 2
+ * under 130, else 3; 1 when nothing was measured. Prediction covers a late input, so jitter is not added as delay. */
+static int rollback_delay_for_samples(const int* rtt_ms, int count)
+{
+    int s[PSNR_PAIR_RTT_SAMPLES], p90, jitter, n = rtt_spread(rtt_ms, count, s, &p90, &jitter), median;
+    if (n == 0) return 1;
+    median = s[(n - 1) / 2];
+    return median < 40 ? 0 : median < 80 ? 1 : median < 130 ? 2 : 3;
 }
 
 /* ---- core ------------------------------------------------------------------------------------------------------ */
@@ -165,14 +208,13 @@ static void core_begin(psnr_lockstep* ls, int delay)
     ls->need_send = 1;
 }
 
-/* Whether psnr_lockstep_open, choosing the delay, still waits for the pair's first round trip (rtt_ms < 0). Rollback stops
+/* Whether psnr_lockstep_open, choosing the delay, still waits for round trips (samples: how many the pair holds). Rollback stops
  * waiting once the peer's first inputs arrive: the peer's frames run from then on, and every moment more is a stall once its
- * window is full (a lost ping or answer holds this side back until a later one is answered: the pair pings again 100, 300 and
- * 700 ms after READY). The delay is then the one for an unknown round trip, which rollback absorbs. Delay mode keeps waiting:
- * its delay is the session's lag. */
-static int core_rtt_wait(const psnr_lockstep* ls, int rtt_ms)
+ * window is full. The delay is then the one for the samples so far (or an unknown round trip), which rollback absorbs. Delay
+ * mode keeps waiting: its delay is the session's lag. */
+static int core_rtt_wait(const psnr_lockstep* ls, int samples)
 {
-    return rtt_ms < 0 && !(ls->rb && ls->remote_next != 0);
+    return samples < AUTO_MIN_SAMPLES && !(ls->rb && ls->remote_next != 0);
 }
 
 static int is_hash_frame(const psnr_lockstep* ls, uint32_t frame)
@@ -644,12 +686,16 @@ int psnr_lockstep_open(psnr_pair* pair, const psnr_lockstep_config* cfg, const p
     ls->window = PSNR_LS_DEFAULT_WINDOW;
     delay = cfg->delay;
     if (delay == 0) {
-        /* Wait for the first round trip, taking in what the peer sends meanwhile (frames wait in the ring). */
+        /* Measure the round trip with one burst of pings, taking in what the peer sends meanwhile (frames wait in the ring). A
+         * burst the pair refuses (one ran in the last few seconds) leaves the samples since that one. */
         uint64_t end = now_ms() + AUTO_RTT_WAIT_MS;
-        while (core_rtt_wait(ls, psnr_pair_rtt_ms(pair)) && now_ms() < end && !ls->peer_gone) pump(ls, SLICE_MS);
+        psnr_pair_measure_rtt(pair, AUTO_PINGS, AUTO_SPACING_MS);
+        while (core_rtt_wait(ls, psnr_pair_rtt_samples(pair, NULL, 0)) && now_ms() < end && !ls->peer_gone) pump(ls, SLICE_MS);
         if (ls->peer_gone) { free(ls); return PSNR_LS_E_PAIR; }
-        delay = psnr_lockstep_delay_for_rtt(psnr_pair_rtt_ms(pair));
-        if (ls->rb) delay--;   /* rollback covers the rest */
+        ls->auto_n = psnr_pair_rtt_samples(pair, ls->auto_rtt, PSNR_PAIR_RTT_SAMPLES);
+        if (ls->auto_n > PSNR_PAIR_RTT_SAMPLES) ls->auto_n = PSNR_PAIR_RTT_SAMPLES;
+        delay = ls->rb ? rollback_delay_for_samples(ls->auto_rtt, ls->auto_n)   /* prediction covers the rest */
+                       : psnr_lockstep_delay_for_samples(ls->auto_rtt, ls->auto_n, ls->cfg.frame_rate);
     }
     core_begin(ls, delay);
     send_input(ls);
@@ -780,6 +826,14 @@ void psnr_lockstep_end_frame(psnr_lockstep* ls, uint64_t state_hash)
 uint32_t psnr_lockstep_frame(const psnr_lockstep* ls) { return ls ? ls->frame : 0; }
 int psnr_lockstep_delay(const psnr_lockstep* ls) { return ls ? ls->delay : 0; }
 
+int psnr_lockstep_delay_samples(const psnr_lockstep* ls, int* out, int max)
+{
+    int i;
+    if (!ls) return 0;
+    for (i = 0; out && i < max && i < ls->auto_n; i++) out[i] = ls->auto_rtt[i];
+    return ls->auto_n;
+}
+
 int psnr_lockstep_status(const psnr_lockstep* ls, psnr_lockstep_status_t* out)
 {
     if (!ls || !out) return PSNR_LS_E_ARG;
@@ -792,6 +846,10 @@ int psnr_lockstep_status(const psnr_lockstep* ls, psnr_lockstep_status_t* out)
     out->desync_frame = ls->desync_frame;
     out->peer_gone = ls->peer_gone;
     out->hashes_compared = ls->compared;
+    {
+        int s[PSNR_PAIR_RTT_SAMPLES];
+        out->delay_samples = rtt_spread(ls->auto_rtt, ls->auto_n, s, &out->delay_rtt_ms, &out->delay_jitter_ms);
+    }
     return PSNR_LS_OK;
 }
 

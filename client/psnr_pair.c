@@ -42,8 +42,9 @@
  * first measurement by about a tenth of a second rather than a second. Then once a second. */
 static const unsigned early_ping_ms[] = { 100, 300, 700 };
 #define EARLY_PINGS ((int)(sizeof(early_ping_ms) / sizeof(early_ping_ms[0])))
-/* A pong measures the round trip if it answers one of our last PING_SLOTS pings: the one at READY and the early ones fit. */
-#define PING_SLOTS 4u
+/* A pong measures the round trip if it answers one of our last PING_SLOTS pings: the one at READY and the early ones fit, and
+ * so does a whole measuring burst. */
+#define PING_SLOTS ((unsigned)PSNR_PAIR_RTT_SAMPLES)
 /* READY on direct: this long without a round trip on the direct path (a pong over direct to one of our pings sent direct)
  * and the link moves to the relay: three ping intervals and half a second for the round trip. */
 #define DIRECT_SILENCE_MS (3 * PING_EVERY_MS + 500)
@@ -90,6 +91,12 @@ struct psnr_pair {
     int path;
     int rtt;
     int early;                   /* early pings still to send (EARLY_PINGS at READY, 0 once a round trip is measured) */
+    int burst;                   /* measuring-burst pings still to send (psnr_pair_measure_rtt), 0 for none */
+    unsigned burst_spacing;      /* ms between them */
+    uint64_t burst_t;            /* when the last burst started */
+    int burst_started;           /* nonzero once a burst has started (burst_t is set) */
+    int samples[PSNR_PAIR_RTT_SAMPLES];  /* the round trips measured since the last burst started, oldest first */
+    int n_samples;
     uint32_t ping_id[PING_SLOTS];   /* the pings whose pong measures rtt, by id % PING_SLOTS; 0 once answered */
     uint64_t ping_at[PING_SLOTS];   /* when each went out */
     uint32_t ping_seq;           /* the last ping id sent; never 0 */
@@ -293,6 +300,7 @@ static void incompatible(psnr_pair* p, int tell)
  * whose time passed while the game did not call the kit is skipped, not sent late), then once a second. */
 static uint64_t ping_after(psnr_pair* p, uint64_t now)
 {
+    if (p->burst > 0) return now + p->burst_spacing;
     while (p->early > 0) {
         uint64_t at = p->t_ready + early_ping_ms[EARLY_PINGS - p->early--];
         if (at > now) return at;
@@ -307,11 +315,13 @@ static uint32_t ping_next(psnr_pair* p, uint64_t now)
     p->ping_id[p->ping_seq % PING_SLOTS] = p->ping_seq;
     p->ping_at[p->ping_seq % PING_SLOTS] = now;
     p->ping_t = now;
+    if (p->burst > 0) p->burst--;
     p->next_ping = ping_after(p, now);
     return p->ping_seq;
 }
 
-/* A pong to one of our last PING_SLOTS pings measures the round trip. The first measurement ends the early pings. */
+/* A pong to one of our last PING_SLOTS pings measures the round trip, and the sample is kept (the last PSNR_PAIR_RTT_SAMPLES).
+ * The first measurement ends the early pings; a measuring burst keeps its own schedule. */
 static void ping_answered(psnr_pair* p, uint32_t id, uint64_t now)
 {
     uint64_t d;
@@ -319,10 +329,30 @@ static void ping_answered(psnr_pair* p, uint32_t id, uint64_t now)
     p->ping_id[id % PING_SLOTS] = 0;
     d = since(now, p->ping_at[id % PING_SLOTS]);
     p->rtt = d > 60000u ? 60000 : (int)d;
+    if (p->n_samples == PSNR_PAIR_RTT_SAMPLES) {
+        memmove(p->samples, p->samples + 1, (PSNR_PAIR_RTT_SAMPLES - 1) * sizeof(p->samples[0]));
+        p->n_samples--;
+    }
+    p->samples[p->n_samples++] = p->rtt;
     if (p->early) {
         p->early = 0;
-        p->next_ping = p->ping_t + PING_EVERY_MS;
+        if (!p->burst) p->next_ping = p->ping_t + PING_EVERY_MS;
     }
+}
+
+/* psnr_pair_measure_rtt at now: count pings spacing_ms apart from now on, at most one burst every PSNR_PAIR_MEASURE_EVERY_MS. */
+static int measure_at(psnr_pair* p, int count, int spacing_ms, uint64_t now)
+{
+    if (!p || p->state != PSNR_PAIR_READY || count < 1 || count > PSNR_PAIR_RTT_SAMPLES ||
+        spacing_ms < PSNR_PAIR_MEASURE_MIN_SPACING_MS || spacing_ms > 1000) return 0;
+    if (p->burst_started && since(now, p->burst_t) < PSNR_PAIR_MEASURE_EVERY_MS) return 0;
+    p->burst_started = 1;
+    p->burst_t = now;
+    p->burst = count;
+    p->burst_spacing = (unsigned)spacing_ms;
+    p->n_samples = 0;
+    p->next_ping = now;
+    return 1;
 }
 
 /* ---- incoming datagrams ----------------------------------------------------------------------------------------- */
@@ -787,6 +817,16 @@ int psnr_pair_state(const psnr_pair* p) { return p ? p->state : PSNR_PAIR_FAILED
 uint64_t psnr_pair_room(const psnr_pair* p) { return p && p->state != PSNR_PAIR_FAILED && p->phase == PH_PEER ? p->room : 0; }
 int psnr_pair_path(const psnr_pair* p) { return p && p->state == PSNR_PAIR_READY ? p->path : PSNR_PAIR_PATH_NONE; }
 int psnr_pair_rtt_ms(const psnr_pair* p) { return p ? p->rtt : -1; }
+
+int psnr_pair_measure_rtt(psnr_pair* p, int count, int spacing_ms) { return p ? measure_at(p, count, spacing_ms, now_ms()) : 0; }
+
+int psnr_pair_rtt_samples(const psnr_pair* p, int* out, int max)
+{
+    int i;
+    if (!p) return 0;
+    for (i = 0; out && i < max && i < p->n_samples; i++) out[i] = p->samples[i];
+    return p->n_samples;
+}
 int psnr_pair_is_host(const psnr_pair* p) { return p ? p->host : 0; }
 const char* psnr_pair_peer_name(const psnr_pair* p) { return p && p->got_hello ? p->peer_name : ""; }
 int psnr_pair_error(const psnr_pair* p) { return p ? p->error : PSNR_PAIR_E_NONE; }

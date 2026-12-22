@@ -358,12 +358,15 @@ static void late_start(void)
         deliver(now);
         tick(&A, 1, now, frames);
         if (opened_at < 0) {   /* the guest's open loop: wait, read and acknowledge, as pump does */
-            int rtt = now >= rtt_at ? 110 : -1;
-            if (core_rtt_wait(B.ls, rtt)) {
+            int samples = now >= rtt_at ? AUTO_MIN_SAMPLES : 0;   /* the burst's answers, all at once here */
+            if (core_rtt_wait(B.ls, samples)) {
                 if (B.ls->need_send) send_from(&B, 0, now);
                 continue;
             }
-            core_begin(B.ls, psnr_lockstep_delay_for_rtt(rtt) - 1);
+            {
+                int rtt[AUTO_MIN_SAMPLES] = { 110, 110, 110, 110, 110, 110, 110, 110 };
+                core_begin(B.ls, rollback_delay_for_samples(rtt, samples));
+            }
             opened_at = now;
         }
         tick(&B, 0, now, frames);
@@ -371,15 +374,22 @@ static void late_start(void)
     CHECK(A.played == frames && B.played == frames);
     CHECK(A.stall_ticks <= 4 && B.stall_ticks <= 4);
     CHECK(opened_at >= 0 && opened_at <= lat + 1);   /* when the host's first datagram arrived */
-    CHECK(B.ls->delay == 1);                         /* an unknown round trip: 2, one less for rollback */
+    CHECK(B.ls->delay == 1);                         /* nothing measured yet: rollback's delay for an unknown round trip */
     CHECK(psnr_lockstep_rollback_stats(A.ls, &sa) == PSNR_LS_OK && psnr_lockstep_rollback_stats(B.ls, &sb) == PSNR_LS_OK);
     n = sa.confirmed_frame < sb.confirmed_frame ? sa.confirmed_frame : sb.confirmed_frame;
     CHECK(n + 8u >= (uint32_t)frames);
     check_reference(n, 1, 1);
+    {   /* rollback's automatic delay: the median round trip, no jitter margin (prediction covers late inputs) */
+        int calm[3] = { 39, 39, 39 }, mid[5] = { 60, 400, 79, 70, 75 }, slow[2] = { 129, 200 }, none[1] = { -1 };
+        int jittery[10] = { 60, 62, 61, 95, 63, 60, 64, 61, 90, 62 };
+        CHECK(rollback_delay_for_samples(calm, 3) == 0 && rollback_delay_for_samples(mid, 5) == 1);
+        CHECK(rollback_delay_for_samples(slow, 2) == 2 && rollback_delay_for_samples(none, 1) == 1);
+        CHECK(rollback_delay_for_samples(jittery, 10) == 1 && psnr_lockstep_delay_for_samples(jittery, 10, 60) == 7);
+    }
     B.ls->rb = 0;   /* delay mode: the same arrived inputs do not end the wait */
-    CHECK(core_rtt_wait(B.ls, -1) == 1 && core_rtt_wait(B.ls, 110) == 0);
+    CHECK(core_rtt_wait(B.ls, 0) == 1 && core_rtt_wait(B.ls, AUTO_MIN_SAMPLES - 1) == 1 && core_rtt_wait(B.ls, AUTO_MIN_SAMPLES) == 0);
     B.ls->rb = 1;
-    printf("late start: the guest starts at tick %d (round trip known at %d), stall ticks %d/%d\n", opened_at, rtt_at,
+    printf("late start: the guest starts at tick %d (round trips known at %d), stall ticks %d/%d\n", opened_at, rtt_at,
            A.stall_ticks, B.stall_ticks);
     finish(&A); finish(&B);
 }
