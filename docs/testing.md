@@ -134,6 +134,9 @@ order, so an empty result means nothing was sent. A closed connection, no reply 
 this request's ROOM_LIST fails by name. A connection the server must close is checked with `closedByServer`: end of file
 or a reset counts, a frame or a read that only times out does not.
 
+The app's client tests do the same with their own `noPush` (`app/internal/client/requests_more_test.go`): after the
+SEARCH_ROOMS round trip it queues an end mark on the connection's events, and any push read before the mark fails.
+
 Each of these checks was shown to fail with the fault it is about planted (the push sent, or the connection closed
 instead), while the wait it replaced stayed green.
 
