@@ -200,7 +200,7 @@ sits behind one mutex (`Server.mu`, `server/server.go:90`); the score store has 
 | Pages | `.github/workflows/pages.yml`: a build job that uploads `site/` and a separate deploy job (only when the repository variable `PAGES_ENABLED` is `true`) |
 | Container | `docker/Dockerfile` (two-stage, non-root uid 10001); compose variants in `docker/` |
 | Examples | `deploy/` (env file, systemd unit, proxy configs, fail2ban); nothing there runs by itself |
-| NAT lab | `lab/run.sh`, `lab/docker-compose.yml`, `lab/router.sh`, `lab/player.sh` (routes a player through its router, then runs natcheck), `lab/natcheck.c` |
+| NAT lab | `lab/run.sh`, `lab/docker-compose.yml`, `lab/router.sh`, `lab/player.sh` (routes a player through its router, then runs natcheck), `lab/natcheck.c`; the probe pacing scenario without Docker: `lab/pacing.py` (builds, runs and checks against its baseline) and `lab/pacing.c` (the kits with a probe-loss shim) |
 | Server action for ports' CI | `.github/actions/server/action.yml` (composite; inputs and outputs), `start.sh` (download, `SHA256SUMS` check, start, health wait), `test.sh`; [ci-action.md](ci-action.md) |
 
 ## Entry points
@@ -216,7 +216,7 @@ sits behind one mutex (`Server.mu`, `server/server.go:90`); the score store has 
 | Python client | `client/python/psnr_client.py` `Client` and its `__main__` block |
 | Generators and checks | `tools/site.py`, `tools/features.py`, `tools/badges.py`, `tools/project_facts.py`, `tools/art/make_art.py`, `tools/repo_check.py`, `tools/loopback.py`, `tools/third_party.py` (`THIRD-PARTY-WINDOW.txt` for the release), `tools/third_party_go.py` (`THIRD-PARTY-GO.txt`), `tools/single_header.py` (`psnr_single.h`) |
 | Release | `scripts/release-build.sh`, `scripts/check-release.sh`, `.github/workflows/release.yml` |
-| NAT lab | `lab/run.sh` |
+| NAT lab | `lab/run.sh`; probe pacing `lab/pacing.py` |
 
 The [hub proposal](hubs.md) describes a possible directory above these services. Federation has no runtime path in this revision.
 
@@ -380,6 +380,7 @@ Commands run from the repository root. [BUILDING.md](../BUILDING.md) and [testin
 | Known vulnerabilities | `govulncheck` for root and `app/` | `ci.yml` job `govulncheck` |
 | Secrets in history | `gitleaks git` with `.gitleaks.toml` and two historical invalid grant fixtures in `.gitleaksignore` | `ci.yml` job `secrets` |
 | NAT scenarios (cone, symmetric, symmetric-norelay, samelan) | `sh lab/run.sh` | `ci.yml` job `nat-lab` |
+| [Probe pacing baseline](../lab/README.md#probe-pacing) (pair and room kits; jittered comparison with `--compare`) | `python3 lab/pacing.py` | Not in CI; `tools/test_lab_pacing.py` checks its measures, baseline check and timer rewrite on synthetic events in the Python suite |
 | [Two-player match worksheet](../lab/pilot.md) | `lab/pilot-runs.csv`, `tools/check_pilot.py` | `tools/test_check_pilot.py` checks synthetic records in the Python suite. Gameplay requires manual review. |
 | Static analysis | CodeQL for Go and workflow files | `codeql.yml` |
 | Release assembly | `scripts/check-release.sh --tag`, `go vet`, `go test -race -count=1 ./...` (root module), vet and race tests for `app/`, `cargo test --locked` for the window, `scripts/release-build.sh` | `release.yml` job `build` |

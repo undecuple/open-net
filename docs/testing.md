@@ -112,7 +112,7 @@ necessary on Windows; cancellation behavior there has not been exercised locally
 
 These checks do not run games, prove LAN/Internet reachability, exercise NAT traversal across routers, or establish
 Medius or title compatibility. Use the full Go suites and CI for broader regression coverage, and the separate
-[NAT lab](../lab/README.md) for its Docker scenarios. Runner checks were executed on Linux; Windows and macOS execution
+[NAT lab](../lab/README.md) for its Docker scenarios and its [probe pacing baseline](../lab/README.md#probe-pacing). Runner checks were executed on Linux; Windows and macOS execution
 still need validation.
 
 A loopback pass covers the listed client paths. For a port, continue with the
