@@ -16,6 +16,9 @@ All notable changes to this project are documented here. The format follows
   names a release outside a span or another than `VERSION`, or the install steps name a fixed release.
 - Docs: the feature list, the roadmap and the PC, N64 and Xbox 360 port guides say the C client is two files, `psnr.c`
   and `psnr.h`, not one. `tools/repo_check.py` fails on a line that calls the C client one file without naming `psnr.h`.
+- Docs: "What has been tested" in docs/connecting.md says each result covers only its own build, mode and network, and
+  the J-STARS Victory VS+ row gives its port revision (not recorded) and network path. `tools/repo_check.py` fails when
+  the section loses that line or a row about a game's port states no network path.
 
 ## [0.18.1] - 2026-12-22
 
