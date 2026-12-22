@@ -177,7 +177,8 @@ func (m *Manager) Start(ctx context.Context, address string, relay bool) error {
 	var statusAddress string
 	for {
 		statusAddress, err = readStatusAddress(addrFile)
-		if err != nil {
+		locked := errors.Is(err, errAddrFileLocked)
+		if err != nil && !locked {
 			m.stopOwned()
 			return errors.New("server reported an unusable status address")
 		}
@@ -189,6 +190,9 @@ func (m *Manager) Start(ctx context.Context, address string, relay bool) error {
 			return errors.New("server could not bind its game/status ports")
 		case <-startCtx.Done():
 			m.stopOwned()
+			if locked {
+				return errors.New("server's status address file could not be read")
+			}
 			return errors.New("server did not become ready")
 		case <-tick.C:
 		}
@@ -248,13 +252,20 @@ const statusAddrFile = "status-addr"
 // startTimeout bounds a start: the wait for the child's status address and then for its authenticated readiness.
 var startTimeout = 5 * time.Second
 
-// readStatusAddress reads the status address the child wrote: "" with no error while the file does not exist yet. The
-// child writes the file whole or not at all, so anything there that is not one loopback IP and a port from 1 to 65535,
-// then a newline, is refused rather than waited on.
+// errAddrFileLocked: the status address file is there but Windows refuses to open it, which a rename in progress does
+// for a moment. Start keeps looking until its timeout; a file still refused then is reported as unreadable.
+var errAddrFileLocked = errors.New("status address file is locked")
+
+// readStatusAddress reads the status address the child wrote: "" with no error while the file does not exist yet, and
+// errAddrFileLocked while Windows refuses to open it. The child writes the file whole or not at all, so anything there
+// that is not one loopback IP and a port from 1 to 65535, then a newline, is refused rather than waited on.
 func readStatusAddress(path string) (string, error) {
 	f, err := os.Open(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return "", nil
+	}
+	if notWrittenYet(err) {
+		return "", errAddrFileLocked
 	}
 	if err != nil {
 		return "", err

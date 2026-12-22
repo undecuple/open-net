@@ -236,6 +236,15 @@ start timeout, the child is stopped and no request reaches the child's listener;
 checks that a child that reports nothing is stopped when the start timeout ends. The real-server lifecycle test in
 `host_test.go` also checks that the status origin is the address in the private folder.
 
+On Windows, a file that a rename is putting in place refuses other opens for a moment (a sharing violation or access
+denied), so both readers, the app's and the server test's, take those errors as "not written yet" and look again.
+`TestReadStatusAddressWhileFileIsLocked` (`statusaddr_windows_test.go`, Windows only) holds the file open with no sharing,
+as a rename does, and checks that the app's reader says "not yet" instead of refusing the start, then reads the address
+once the file is free; with the check removed it fails with the sharing violation. A file that stays refused until the
+start timeout (a real permissions problem, for example) is not reported as a plain timeout:
+`TestStartReportsUnreadableStatusAddress` (Windows only; `fakeChild`'s `locked` mode writes the file and holds it) checks
+that `Manager.Start` then fails with "server's status address file could not be read" and stops the child.
+
 Calibrated with 11 planted faults (the server writing the configured address instead of the bound one, a wrong port,
 mode 0644, writing in place without the rename, no folder mode check, the file left at stop; the app skipping the loopback
 check, picking the port itself and passing it on as before, skipping the port range check, leaving the child running after

@@ -22,7 +22,8 @@ import (
 //     /api/stats like the server (401 without the token the Manager passed in OPEN_NET_HTTP_TOKEN);
 //   - write: binds 127.0.0.1:0 and writes HOSTTEST_FAKE_CONTENT, with {port} replaced by the bound port, to
 //     -http-addr-file; any request that reaches it is appended to HOSTTEST_FAKE_HITS;
-//   - silent: writes nothing.
+//   - silent: writes nothing;
+//   - locked (Windows): writes an address, then holds the file open with no sharing, so the Manager cannot read it.
 //
 // Every mode then waits to be stopped.
 func fakeChild(mode string, args []string) int {
@@ -83,6 +84,11 @@ func fakeChild(mode string, args []string) int {
 			write(addrFile, strings.ReplaceAll(os.Getenv("HOSTTEST_FAKE_CONTENT"), "{port}", port))
 		}
 	case "silent":
+	case "locked":
+		write(addrFile, "127.0.0.1:1\n")
+		if !holdLocked(addrFile) {
+			return 7
+		}
 	default:
 		return 2
 	}
