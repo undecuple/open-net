@@ -14,10 +14,13 @@ class Fail2banCheckerTests(unittest.TestCase):
     def test_missing_skipped_or_failed_required_go_test_is_rejected(self):
         base = {"Package": check.PACKAGE, "Test": check.TEST}
         check.require_fixture_pass(json.dumps(dict(base, Action="pass")))
-        for events in ([], [dict(base, Action="skip")], [dict(base, Action="fail")],
-                       [dict(base, Test="DifferentTest", Action="pass")],
-                       [dict(base, Action="pass"), dict(base, Action="skip")]):
-            with self.subTest(events=events), self.assertRaises(ValueError):
+        # Each case names its own rule; a JSON error is a ValueError too and must not count.
+        for events, message in (([], "was not executed successfully"),
+                                ([dict(base, Action="skip")], "did not pass"),
+                                ([dict(base, Action="fail")], "did not pass"),
+                                ([dict(base, Test="DifferentTest", Action="pass")], "was not executed successfully"),
+                                ([dict(base, Action="pass"), dict(base, Action="skip")], "did not pass")):
+            with self.subTest(events=events), self.assertRaisesRegex(ValueError, message):
                 check.require_fixture_pass("\n".join(map(json.dumps, events)))
 
     @staticmethod
@@ -43,9 +46,11 @@ class Fail2banCheckerTests(unittest.TestCase):
 
     def test_native_resolved_action_must_select_status_port_and_protocol(self):
         self.assertEqual(check.validate_dump(self.dump(), True)["port"], "36101")
-        for change in ({"port": "ssh"}, {"port": "36100"}, {"protocol": "udp"}, {"type": "allports"},
-                       {"chain_hook": "forward"}, {"actionstart": "nft add rule udp dport 36100"}):
-            with self.subTest(change=change), self.assertRaises(ValueError):
+        scope = "not limited to direct-host TCP 36101"
+        for change, message in (({"port": "ssh"}, scope), ({"port": "36100"}, scope), ({"protocol": "udp"}, scope),
+                                ({"type": "allports"}, scope), ({"chain_hook": "forward"}, scope),
+                                ({"actionstart": "nft add rule udp dport 36100"}, "status-only scope")):
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, message):
                 check.validate_dump(self.dump(change), True)
 
     def test_logged_commands_fail_and_keep_output_instead_of_silently_passing(self):
@@ -59,16 +64,23 @@ class Fail2banCheckerTests(unittest.TestCase):
         extra = ["multi-set", "open-net-status", "action", "other",
                  [("type", "allports"), ("protocol", "all")]]
         declaration = ["set", "open-net-status", "addaction", "other"]
-        for rows in ([declaration, extra], [extra], [declaration]):
-            with self.subTest(rows=rows), self.assertRaises(ValueError):
+        one = "exactly one nftables action"
+        for rows, message in (([declaration, extra], one), ([extra], "missing, extra or ambiguous"),
+                              ([declaration], one)):
+            with self.subTest(rows=rows), self.assertRaisesRegex(ValueError, message):
                 check.validate_dump(self.dump() + "\n" + "\n".join(map(repr, rows)), True)
 
     def test_output_directory_cannot_replace_or_pollute_source(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             for out in (root, root / "new-output"):
-                with self.subTest(out=out), contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
-                    check.main(["--root", str(root), "--out", str(out)])
+                errors = io.StringIO()
+                with self.subTest(out=out):
+                    with contextlib.redirect_stderr(errors), self.assertRaises(SystemExit) as stopped:
+                        check.main(["--root", str(root), "--out", str(out)])
+                    self.assertEqual(stopped.exception.code, 2)
+                    self.assertIn("--out must be fresh and outside the source checkout", errors.getvalue())
+                    self.assertFalse((root / "new-output").exists())
 
 
 if __name__ == "__main__":

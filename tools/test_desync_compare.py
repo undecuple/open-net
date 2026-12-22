@@ -83,25 +83,27 @@ class DesyncCompareTest(unittest.TestCase):
         self.assertIn("last matching frame: 28", out)
 
     def test_malformed_line(self):
+        # Each bad line is refused for its own reason, not only at its line number.
         cases = {
-            "one field": "3\n",
-            "frame not a number": "x3 00ff\n",
-            "negative frame": "-1 00ff\n",
-            "frame too large": "4294967296 00ff\n",
-            "hash not hex": "3 00fg\n",
-            "hash too long": "3 00000000000000001\n",
-            "hash with 0x": "3 0x1\n",
-            "block without value": "3 00ff pos\n",
-            "block value not hex": "3 00ff pos=zz\n",
-            "block label bad": "3 00ff 1pos=1\n",
-            "block twice": "3 00ff pos=1 pos=2\n",
+            "one field": ("3\n", "expected 'FRAME HASH [LABEL=HEX ...]'"),
+            "frame not a number": ("x3 00ff\n", "frame 'x3' is not a decimal number"),
+            "negative frame": ("-1 00ff\n", "frame '-1' is not a decimal number"),
+            "frame too large": ("4294967296 00ff\n", "frame 4294967296 is larger than 4294967295"),
+            "hash not hex": ("3 00fg\n", "hash '00fg' is not 1 to 16 hex digits"),
+            "hash too long": ("3 00000000000000001\n", "hash '00000000000000001' is not 1 to 16 hex digits"),
+            "hash with 0x": ("3 0x1\n", "hash '0x1' is not 1 to 16 hex digits"),
+            "block without value": ("3 00ff pos\n", "block 'pos' is not LABEL=HEX"),
+            "block value not hex": ("3 00ff pos=zz\n", "block pos value 'zz' is not 1 to 16 hex digits"),
+            "block label bad": ("3 00ff 1pos=1\n", "block '1pos=1' is not LABEL=HEX"),
+            "block twice": ("3 00ff pos=1 pos=2\n", "block pos appears twice"),
         }
-        for name, bad in cases.items():
+        for name, (bad, reason) in cases.items():
             with self.subTest(name):
                 status, out, err = self.run_tool(log_lines(10), "0 1\n1 2\n" + bad)
                 self.assertEqual(status, 2)
                 self.assertEqual(out, "")
                 self.assertRegex(err, r"^desync_compare: .*b\.log:3: ")
+                self.assertTrue(err.endswith("b.log:3: " + reason + "\n"), err)
 
     def test_frames_out_of_order(self):
         for bad in ("0 1\n2 2\n1 3\n", "0 1\n1 2\n1 3\n"):
@@ -171,6 +173,8 @@ class DesyncCompareTest(unittest.TestCase):
                 self.assertEqual(status, 2)
                 self.assertEqual(out, "")
                 self.assertRegex(err, r"b\.log:2: ")   # the line number does not shift
+                # The separator does not split the line, so it has one field.
+                self.assertTrue(err.endswith("b.log:2: expected 'FRAME HASH [LABEL=HEX ...]'\n"), err)
         status, _, _ = self.run_tool("0 1\n1\t2\n", "0 1\n1 \t 2\n")
         self.assertEqual(status, 0)
 
@@ -209,10 +213,12 @@ class DesyncCompareTest(unittest.TestCase):
         self.assertIn("last matching frame: none", out)
 
     def test_usage_error_is_status_2(self):
-        with contextlib.redirect_stderr(io.StringIO()):
+        usage = io.StringIO()
+        with contextlib.redirect_stderr(usage):
             with self.assertRaises(SystemExit) as error:
                 desync_compare.main(["only-one.log"])
         self.assertEqual(error.exception.code, 2)
+        self.assertIn("error: the following arguments are required: B.log", usage.getvalue())
 
 
 @unittest.skipUnless(os.name == "posix" and shutil.which("cc"), "needs a C compiler")

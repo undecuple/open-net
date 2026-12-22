@@ -33,6 +33,10 @@ def observations():
     return rows
 
 
+MIXED = "Title, mode, platform, builds, server revision or pair differ between attempts."
+UNREADABLE = "Cannot read worksheet. Check the file and UTF-8 CSV format.\n"
+
+
 class PilotTests(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
@@ -108,17 +112,25 @@ class PilotTests(unittest.TestCase):
         self.assertNotIn("STOP", report)
         self.assertIn("0 failed, 1 blocked, 6 unrun, 0 marked pass", report)
 
+    def assert_not_ready(self, rows, *lines):
+        """Not ready, and for the planted reason: the report must carry each named line."""
+        report, ready = check_pilot.assess(rows)
+        self.assertFalse(ready)
+        for line in lines:
+            self.assertIn(line, report.splitlines())
+
     def test_mixed_builds_and_pairs(self):
         for field in check_pilot.COMBINATION:
             with self.subTest(field=field):
                 rows = observations()
                 rows["direct-3"][field] = "another"
-                self.assertFalse(check_pilot.assess(rows)[1])
+                self.assert_not_ready(rows, MIXED)
         rows = observations()
         for r in rows.values():
             if r["status"] == "pass":
                 r["build_b"] = "other-build"
-        self.assertFalse(check_pilot.assess(rows)[1])
+        self.assert_not_ready(rows, *(f"| {case} | pass | Check build mismatch |" for case in
+                                      ("direct-1", "direct-3", "automatic_relay_fallback-2")))
 
     def test_both_routes_and_both_policies_required(self):
         for kind, wrong in (("direct", "relay"), ("automatic_relay_fallback", "direct")):
@@ -129,9 +141,11 @@ class PilotTests(unittest.TestCase):
                 with self.subTest(kind=kind, field=field):
                     rows = observations()
                     rows[kind + "-1"][field] = value
-                    self.assertFalse(check_pilot.assess(rows)[1])
+                    self.assert_not_ready(rows, f"| {kind}-1 | pass | Check {field} |")
 
     def test_basic_pass_requirements(self):
+        # The report names the field it rejects; a few rules have their own names.
+        named = {("host", "A"): "host swap", ("redacted_evidence", "SAMPLE-DIRECT-1"): "reused evidence"}
         for field, value in (("server_revision", "nightly"), ("host", "A"), ("match_completed", "no"),
                              ("setup_help", "yes"), ("manual_forwarding", "yes"), ("router_changes", "yes"),
                              ("vpn_required", "yes"), ("operators_independent", "no"), ("networks_distinct", "no"),
@@ -142,7 +156,8 @@ class PilotTests(unittest.TestCase):
             with self.subTest(field=field, value=value):
                 rows = observations()
                 rows["automatic_relay_fallback-2"][field] = value
-                self.assertFalse(check_pilot.assess(rows)[1])
+                name = named.get((field, value), field)
+                self.assert_not_ready(rows, f"| automatic_relay_fallback-2 | pass | Check {name} |")
 
     def test_reuse_cannot_count_as_six_observations(self):
         rows = observations()
@@ -167,28 +182,40 @@ class PilotTests(unittest.TestCase):
 
     def test_reject_missing_cases_duplicates_bad_routes_or_hidden_attempts(self):
         rows = list(observations().values())
-        for bad in (rows[1:], rows[:-1], rows + [rows[0]], rows + [dict(rows[0], case="direct-5")],
-                    rows + [dict(rows[0], case="direct-4", status="unrun")],
-                    rows + [dict(rows[0], case="direct-4", status="private-value")],
-                    rows + [dict(rows[0], case="private-value")]):
-            status, out, err = self.run_check(bad)
-            self.assertEqual(status, 2)
-            self.assertFalse(out)
-            self.assertNotIn("private-value", err)
+        # Every SheetError exits 2; the message says which rule refused the sheet.
+        missing = "Keep all 13 cases and number retries consecutively within each route.\n"
+        last = len(rows) + 2
+        for bad, message in ((rows[1:], missing), (rows[:-1], missing),
+                             (rows + [rows[0]], f"Check case, expected_route and uniqueness at line {last}.\n"),
+                             (rows + [dict(rows[0], case="direct-5")], missing),
+                             (rows + [dict(rows[0], case="direct-4", status="unrun")],
+                              f"Observations on an unrun case at line {last}.\n"),
+                             (rows + [dict(rows[0], case="direct-4", status="private-value")],
+                              f"Check status at line {last}.\n"),
+                             (rows + [dict(rows[0], case="private-value")],
+                              f"Check case, expected_route and uniqueness at line {last}.\n")):
+            with self.subTest(message=message):
+                status, out, err = self.run_check(bad)
+                self.assertEqual(status, 2)
+                self.assertFalse(out)
+                self.assertEqual(err, message)
 
     def test_invalid_files_do_not_leak_private_fields_or_paths(self):
         header = ",".join(check_pilot.FIELDS)
-        for data in (b"private-column", b"\xff", (header + "\nprivate-value").encode(),
-                     (header + '\n"private-value').encode()):
-            self.path.write_bytes(data)
-            status, out, err = self.run_check()
-            self.assertEqual(status, 2)
-            self.assertFalse(out)
-            self.assertNotIn("private", err)
+        for data, message in ((b"private-column", "Use the template headers exactly once.\n"),
+                              (b"\xff", UNREADABLE),
+                              ((header + "\nprivate-value").encode(), "Wrong number of fields at line 2.\n"),
+                              ((header + '\n"private-value').encode(), UNREADABLE)):
+            with self.subTest(data=data):
+                self.path.write_bytes(data)
+                status, out, err = self.run_check()
+                self.assertEqual(status, 2)
+                self.assertFalse(out)
+                self.assertEqual(err, message)
         self.path.unlink()
         status, _, err = self.run_check()
         self.assertEqual(status, 2)
-        self.assertNotIn("private-sheet", err)
+        self.assertEqual(err, UNREADABLE)
 
 
 if __name__ == "__main__":

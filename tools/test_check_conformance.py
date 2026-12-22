@@ -152,13 +152,16 @@ class ConformanceCheckTest(unittest.TestCase):
         self.assertEqual(rc, 0, err)
         rc, _, err = self.run_family(events[:4] + self.family("TestConformanceA"))
         self.assertEqual(rc, 1)
+        self.assertIn("conformance: example/app:TestConformance* family: 1 tests passed, at least 3 required", err)
 
     def test_family_spec_must_be_complete(self):
         for spec in ("example/app:TestConformance", "example/app:TestConformance:0", "example/app::3", ":TestConformance:3"):
-            with contextlib.redirect_stderr(io.StringIO()):
+            usage = io.StringIO()
+            with contextlib.redirect_stderr(usage):
                 with self.assertRaises(SystemExit) as raised:
-                    self.run_family([], spec=spec)
+                    check_conformance.main(["--require-prefix", spec, "--", sys.executable, "-c", ""])
             self.assertEqual(raised.exception.code, 2, spec)
+            self.assertIn("error: --require-prefix must be PACKAGE:PREFIX:MIN with MIN of 1 or more", usage.getvalue())
 
     def test_family_and_explicit_requirements_combine(self):
         events = self.family("TestConformanceA", "TestConformanceB", "TestConformanceC")
@@ -167,10 +170,12 @@ class ConformanceCheckTest(unittest.TestCase):
         self.assertIn("example/server:TestCClient", err)
 
     def test_missing_command_fails(self):
-        with contextlib.redirect_stderr(io.StringIO()):
+        usage = io.StringIO()
+        with contextlib.redirect_stderr(usage):
             with self.assertRaises(SystemExit) as raised:
                 check_conformance.main(["--require", "example/server:TestCClient"])
         self.assertEqual(raised.exception.code, 2)
+        self.assertIn("error: provide a command after --", usage.getvalue())
 
 
 if __name__ == "__main__":
