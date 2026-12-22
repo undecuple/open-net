@@ -25,7 +25,7 @@ import (
 	"github.com/undecuple/open-net/app/internal/tui"
 )
 
-var version = "0.18.0"
+var version = "0.18.1"
 
 // checkTitle is the communication ID check uses: no real title has it, so the
 // check never sees or touches a game's rooms.

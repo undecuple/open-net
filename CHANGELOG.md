@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.18.1] - 2026-12-22
+
 Summary: a fix release for the room and pair kits: when players share one address, each player's messages now stay with that player, a port the server listed for a player is preferred, and a player is marked incompatible only on word from its own listed port or through the relay. The wire format is unchanged, so 0.18.0 and 0.18.1 kits play together.
 
 - Client: in the room kit, a member's first message from a new port is matched only by its name, so when members share an
