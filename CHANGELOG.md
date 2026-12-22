@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+Summary: re-psn is now open-net (the server under AGPL-3.0-or-later, the C client still MIT), and this release adds the pair, room (up to 16 players) and lockstep kits with rollback, a Godot 4 extension, `open-net dev` and `open-net netem` for local testing, and server calls for Matching2 bridges, invites, filtered room search and latest scores; rooms are capped at 16 members by default, a status listener outside loopback now needs a token, and it also tightens sign-in handling and adds per-address limits on rooms and scores.
+
 - **Server upgrade.** A status listener outside loopback now requires `OPEN_NET_HTTP_TOKEN` or `-http-token`
   before startup. This includes wildcard binds inside containers. [Check your configuration](docs/running.md#flags)
   before restarting. Leave `-public-rooms` off unless you intend to publish public-room members.
