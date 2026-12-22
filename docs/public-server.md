@@ -92,9 +92,11 @@ A pass is made for one friend number (random unless you give `-friend`; the serv
 `discord:<number>` names, and here the number is only a label nothing looks up), carries the connect and relay scopes and lives
 at most 60 minutes. Whoever holds it can use it until it runs out, so give it to one friend. The connection closes shortly after the
 pass runs out unless the client sends a new one, so a friend asks for a new pass for each hour of play; the passes are not
-a shared password. On a server set up with `init`, to refuse one friend sooner, list `github:<number>` in a file, add
-`OPEN_NET_PASS_REVOKED_FILE=` with its path to `open-net.env` (init writes none) and restart; later edits are read again on
-SIGHUP. To refuse every pass made so far, make a new key (`init -force` with the same answers), put the new `pass-keys` where the
+a shared password. On a server set up with `init` for systemd, to refuse one friend sooner, list `github:<number>` in a file
+owned by root with mode 0600 (`/etc/open-net/pass-revoked`, for example), add `LoadCredential=pass-revoked:/etc/open-net/pass-revoked`
+to the unit and `OPEN_NET_PASS_REVOKED_FILE=/run/credentials/open-net.service/pass-revoked` to `open-net.env` (init writes
+neither), and restart. The unit runs as a dynamic user that reads only what systemd hands it this way, and systemd copies the
+file when the service starts, so restart after each edit: a reload does not see it. To refuse every pass made so far, make a new key (`init -force` with the same answers), put the new `pass-keys` where the
 unit loads it from and restart: systemd copies the file when the service starts, so a reload does not see it. `open-net host`
 has no revoked list: its passes end within the hour they were made for. The pass crosses the game port in the clear like every token ([What you are taking on](#what-you-are-taking-on)).
 The clients' side, [what a game sends](api.md#sign-in-passes) in AUTH, is up to the game or tool; the app has no place to type a pass today.

@@ -93,7 +93,8 @@ func TestHostAsABackgroundJobKeepsServing(t *testing.T) {
 	time.Sleep(time.Second) // its console has tried to read the terminal by now
 	stat, err := os.ReadFile(fmt.Sprintf("/proc/%d/stat", pid))
 	if err != nil {
-		t.Fatal(err)
+		// A job the terminal stopped can be hung up and end once its process group is orphaned.
+		t.Fatalf("the background host has gone (%v): reading the terminal stopped it, or it stopped serving:\n%s", err, out.String())
 	}
 	if f := strings.Fields(string(stat[strings.LastIndexByte(string(stat), ')')+1:])); len(f) > 0 && (f[0] == "T" || f[0] == "t") {
 		t.Fatalf("the background host is stopped (state %s): reading the terminal stopped it", f[0])

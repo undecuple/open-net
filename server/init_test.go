@@ -80,6 +80,13 @@ func TestInitEveryAnswerCombinationIsAccepted(t *testing.T) {
 						out := filepath.Join(t.TempDir(), "out")
 						port := freeTCPPort(t)
 						code, stdout, stderr := initRun(t, "", "-address", addr, "-port", strconv.Itoa(port), "-who", who, "-data", data, "-format", format, "-out", out)
+						if runtime.GOOS == "windows" && who == whoFriends && format == formatSystemd {
+							// The unit names -out by a Unix path: init runs on the server, not on Windows.
+							if code == 0 || !strings.Contains(stderr, "LoadCredential") {
+								t.Fatalf("a friends-only systemd unit on Windows: exit %d: %s%s", code, stdout, stderr)
+							}
+							return
+						}
 						if code != 0 {
 							t.Fatalf("exit %d: %s%s", code, stdout, stderr)
 						}
@@ -211,6 +218,7 @@ func TestInitRefusesBadAnswers(t *testing.T) {
 		{"data root", []string{"-data", "/"}, "full path"},
 		{"systemd data outside var lib", []string{"-data", "/srv/scores"}, "/var/lib/<name>"},
 		{"systemd data below a state folder", []string{"-data", "/var/lib/foo/bar"}, "one folder directly under /var/lib"},
+		{"systemd data in systemd's own folder", []string{"-data", "/var/lib/private"}, "systemd keeps"},
 		{"docker data elsewhere", []string{"-format", "docker", "-data", "/data"}, "/var/lib/open-net"},
 		{"friends without out", []string{"-who", "friends"}, "needs -out"},
 		{"extra argument", []string{"stray"}, "unexpected argument"},
@@ -243,8 +251,8 @@ func TestInitDoesNotOverwrite(t *testing.T) {
 	if err := os.Mkdir(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	args := []string{"-address", "play.example.org", "-who", "friends", "-out", dir}
-	if err := os.WriteFile(filepath.Join(dir, signingName), []byte("mine"), 0o600); err != nil { // the last file init writes
+	args := []string{"-address", "play.example.org", "-who", "friends", "-format", "docker", "-out", dir} // docker: no unit path, runs on Windows too
+	if err := os.WriteFile(filepath.Join(dir, signingName), []byte("mine"), 0o600); err != nil {          // the last file init writes
 		t.Fatal(err)
 	}
 	code, _, errOut := initRun(t, "", args...)
@@ -350,7 +358,10 @@ func TestInitSettingsAreRealFlags(t *testing.T) {
 	}
 	for _, who := range []string{whoOpen, whoFriends} {
 		for _, format := range []string{formatSystemd, formatDocker} {
-			o, err := initOptions{address: "play.example.org", port: 36100, who: who, data: dataDisk, format: format, out: "x"}.validate()
+			if runtime.GOOS == "windows" && who == whoFriends && format == formatSystemd {
+				continue // refused on Windows (TestInitEveryAnswerCombinationIsAccepted)
+			}
+			o, err := initOptions{address: "play.example.org", port: 36100, who: who, data: dataDisk, format: format, out: "/etc/open-net"}.validate()
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -366,8 +377,11 @@ func TestInitSettingsAreRealFlags(t *testing.T) {
 // TestInitUnitKeepsDeployHardening: the unit init writes has every sandboxing line of deploy/open-net.service, so the two cannot
 // drift apart, and nothing in the unit that deploy's does not have except the lines init adds on purpose.
 func TestInitUnitKeepsDeployHardening(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("a friends-only systemd unit is refused on Windows: init runs on the server")
+	}
 	deploy := strings.Split(initReadFile(t, "../deploy/open-net.service"), "\n")
-	o, err := initOptions{address: "play.example.org", port: 36100, who: whoFriends, data: dataDisk, format: formatSystemd, out: "x"}.validate()
+	o, err := initOptions{address: "play.example.org", port: 36100, who: whoFriends, data: dataDisk, format: formatSystemd, out: "/etc/open-net"}.validate()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -385,7 +399,7 @@ func TestInitUnitKeepsDeployHardening(t *testing.T) {
 		}
 	}
 	added := map[string]bool{"EnvironmentFile=/etc/open-net/open-net.env": true, "StateDirectory=psnr": true,
-		"LoadCredential=pass-keys:" + filepath.Join(mustAbs(t, "x"), keysFileName): true}
+		"LoadCredential=pass-keys:/etc/open-net/" + keysFileName: true}
 	deployHas := map[string]bool{}
 	for _, l := range deploy {
 		deployHas[l] = true
@@ -395,14 +409,6 @@ func TestInitUnitKeepsDeployHardening(t *testing.T) {
 			t.Errorf("the unit init writes has %q, which deploy/open-net.service lacks", l)
 		}
 	}
-}
-
-func mustAbs(t *testing.T, p string) string {
-	a, err := filepath.Abs(p)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return a
 }
 
 // TestCheckPublicHost keeps the address rules: each answer here is what the app's add link (app/internal/addlink.Host) says too;
@@ -516,6 +522,16 @@ func TestSigningKeyFile(t *testing.T) {
 func TestInitSystemdOutPath(t *testing.T) {
 	base := []string{"-address", "play.example.org", "-who", "friends", "-data", "memory", "-format", "systemd"}
 	root := t.TempDir()
+	if runtime.GOOS == "windows" { // a drive path is no Unix path: refused, nothing made
+		out := filepath.Join(root, "keys")
+		if code, _, stderr := initRun(t, "", append(append([]string{}, base...), "-out", out)...); code == 0 || !strings.Contains(stderr, "LoadCredential") {
+			t.Fatalf("exit %d: %q", code, stderr)
+		}
+		if _, err := os.Lstat(out); !os.IsNotExist(err) {
+			t.Fatalf("the folder was made although it was refused (%v)", err)
+		}
+		return
+	}
 	for _, bad := range []string{"o%n", "o\nExecStartPre=/bin/true", "my keys"} {
 		out := filepath.Join(root, bad)
 		code, _, stderr := initRun(t, "", append(append([]string{}, base...), "-out", out)...)
@@ -575,6 +591,17 @@ func TestWriteFilesForceIsAllOrNothing(t *testing.T) {
 	if got := look(); got != "a=old a,b=old b" {
 		t.Fatalf("after a failed swap the folder holds %s, want the old a and b only", got)
 	}
+	// A NAME.new left from an interrupted run stops it before anything changes, with a message that names the file.
+	if err := os.WriteFile(filepath.Join(dir, "b.new"), []byte("stale"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeFiles(dir, files, true); err == nil || !strings.Contains(err.Error(), "b.new exists") {
+		t.Fatalf("a stale b.new: %v", err)
+	}
+	if got := look(); got != "a=old a,b=old b,b.new=stale" {
+		t.Fatalf("after a stale b.new the folder holds %s", got)
+	}
+	os.Remove(filepath.Join(dir, "b.new"))
 	if err := writeFiles(dir, files, true); err != nil {
 		t.Fatal(err)
 	}
