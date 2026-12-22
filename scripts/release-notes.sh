@@ -3,6 +3,10 @@
 # entries under that version's heading, the text of --extra FILE if given (for example the list of files), and the fixed
 # closing line "Next release: when ready". Output has LF line ends. Fails when the heading is missing or has no entries.
 # Writes nothing. release.yml builds the release notes with it, for the version in VERSION.
+# Relative Markdown links in the summary and the entries become links into the repository at the tag vX.Y.Z (with
+# --unreleased: at the nightly branch), since the release page has no files beside it: [text](docs/x.md#a) becomes
+# [text](https://github.com/undecuple/open-net/blob/vX.Y.Z/docs/x.md#a), and an image ![alt](docs/img/x.png) the raw file.
+# Links with a scheme (https:, mailto:), bare anchors (#a) and the --extra text are left as they are.
 # A section may start with one line "Summary: TEXT"; it is printed first, as "**Summary:** TEXT", and left out of the entries.
 # usage: scripts/release-notes.sh [--extra FILE] X.Y.Z
 #        scripts/release-notes.sh [--extra FILE] --unreleased   (the Unreleased entries; the notice follows VERSION)
@@ -58,6 +62,15 @@ case "$body" in
     [ -n "$body" ] || { echo "release-notes: '$want' has a Summary but no entries" >&2; exit 1; }
     ;;
 esac
+# Relative link targets: no scheme (no ':'), not a bare anchor, not rooted; a leading "./" is dropped.
+if [ "$want" = Unreleased ]; then ref=nightly; else ref="v$version"; fi
+repo_url=https://github.com/undecuple/open-net
+absolute() {
+  sed -E -e "s|(!\[[^]]*\])\((\./)?([^)#:/ ][^): ]*)\)|\1($repo_url/raw/$ref/\3)|g" \
+         -e "s|(\[[^]]*\])\((\./)?([^)#:/ ][^): ]*)\)|\1($repo_url/blob/$ref/\3)|g"
+}
+body="$(printf '%s\n' "$body" | absolute)"
+[ -z "$summary" ] || summary="$(printf '%s\n' "$summary" | absolute)"
 [ -z "$summary" ] || printf '**Summary:** %s\n\n' "$summary"
 case "$version" in
   0.*) printf '%s\n\n' "Pre-release: this is a 0.x version and may change without notice." ;;

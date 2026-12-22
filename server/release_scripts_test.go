@@ -206,6 +206,28 @@ func TestReleaseNotes(t *testing.T) {
 	if out, _, err := run(t, one, "sh", "scripts/release-notes.sh", "--unreleased"); err == nil {
 		t.Errorf("empty Unreleased: want an error, got %q", out)
 	}
+
+	// Relative links point into the repository at the release's tag (the Unreleased notes: at nightly), because the release
+	// page has no files beside it; images go to the raw file. Links with a scheme, bare anchors and the --extra text stay.
+	const repo = "https://github.com/undecuple/open-net/"
+	links := newTree(t, map[string]string{"VERSION": "0.3.1\n", "extra.md": "See [files](docs/files.md).\n", "CHANGELOG.md": "## [Unreleased]\n\n" +
+		"Summary: Read [the guide](docs/guide.md).\n\n- [Flags](docs/running.md#flags) and [the kit](client/README.md).\n\n" +
+		"## [0.3.1] - 2026-01-02\n\n- See [Flags](docs/running.md#flags), [a site](https://example.org/x), [mail](mailto:a@example.org),\n" +
+		"  [above](#top), [two](docs/a.md)[three](./docs/b.md) and ![a shot](docs/img/a.png).\n- Plain text (not a link).\n"})
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"--extra", "extra.md", "0.3.1"}, notice + "- See [Flags](" + repo + "blob/v0.3.1/docs/running.md#flags), [a site](https://example.org/x), " +
+			"[mail](mailto:a@example.org),\n  [above](#top), [two](" + repo + "blob/v0.3.1/docs/a.md)[three](" + repo + "blob/v0.3.1/docs/b.md) and " +
+			"![a shot](" + repo + "raw/v0.3.1/docs/img/a.png).\n- Plain text (not a link).\n\nSee [files](docs/files.md).\n\n" + closing},
+		{[]string{"--unreleased"}, "**Summary:** Read [the guide](" + repo + "blob/nightly/docs/guide.md).\n\n" + notice +
+			"- [Flags](" + repo + "blob/nightly/docs/running.md#flags) and [the kit](" + repo + "blob/nightly/client/README.md).\n\n" + closing},
+	} {
+		if out, errout, err := run(t, links, "sh", append([]string{"scripts/release-notes.sh"}, c.args...)...); err != nil || out != c.want {
+			t.Errorf("links %v:\n got %q (%v %s)\nwant %q", c.args, out, err, errout, c.want)
+		}
+	}
 }
 
 func TestBumpVersion(t *testing.T) {

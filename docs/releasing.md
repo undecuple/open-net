@@ -113,7 +113,9 @@ A release goes through `nightly` like any other change, and `main` then moves to
    `scripts/check-release.sh --assets` checks the list.
 
    `scripts/release-notes.sh` uses the changelog entry for `VERSION` and adds the files, checksums and
-   closing line. A `Summary: ...` line (step 1) comes first, before the pre-release notice.
+   closing line. A `Summary: ...` line (step 1) comes first, before the pre-release notice. Relative links in the entry
+   (`docs/running.md#flags`) become links into the repository at the new tag, and images link to the raw file, since the
+   release page has no files beside it; write them relative in CHANGELOG.md as usual.
 
 7. Check the draft: the notes, the assets (three server archives, three app archives, the AppImage, `install.sh`, `install.ps1`, `SHA256SUMS`: ten
    in all), and a download checked with `sha256sum -c SHA256SUMS`. A bad draft is deleted before it is published; then re-run the workflow for the same
