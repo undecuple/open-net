@@ -180,7 +180,13 @@ func TestParseAcceptsItsOwnFormat(t *testing.T) {
 }
 
 func TestParseIsStrict(t *testing.T) {
-	big := `{"version":1,"servers":[` + strings.Repeat(`{"name":"a","server":"h:1"},`, MaxEntries) + `{"name":"a","server":"h:2"}]}`
+	// One more distinct, valid entry than allowed, so the count is the only
+	// reason to refuse it.
+	var many []string
+	for i := 1; i <= MaxEntries+1; i++ {
+		many = append(many, fmt.Sprintf(`{"name":"s%d","server":"h:%d"}`, i, i))
+	}
+	big := `{"version":1,"servers":[` + strings.Join(many, ",") + `]}`
 	bad := map[string]string{
 		"empty":            ``,
 		"not json":         `servers`,
@@ -194,11 +200,16 @@ func TestParseIsStrict(t *testing.T) {
 		"credentials":      `{"version": 1, "servers": [{"name":"a","server":"h:1","status_url":"https://u:p@h/s"}]}`,
 		"duplicate":        `{"version": 1, "servers": [{"name":"a","server":"h:1"},{"name":"b","server":"H:1"}]}`,
 		"too many":         big,
-		"too big":          `{"version":1,"servers":[],"pad":"` + strings.Repeat("x", MaxFileBytes) + `"}`,
+		"too big":          good + strings.Repeat(" ", MaxFileBytes+1-len(good)),
 	}
+	// The size and count limits must be the reason, not an earlier check.
+	want := map[string]string{"too many": "the server list holds more than", "too big": "the server list is larger than"}
 	for name, in := range bad {
-		if _, err := Parse(strings.NewReader(in)); err == nil {
+		_, err := Parse(strings.NewReader(in))
+		if err == nil {
 			t.Errorf("%s: accepted", name)
+		} else if w := want[name]; w != "" && !strings.Contains(err.Error(), w) {
+			t.Errorf("%s: %v, want %q", name, err, w)
 		}
 	}
 }

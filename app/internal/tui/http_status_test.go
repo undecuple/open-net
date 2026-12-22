@@ -112,7 +112,7 @@ func TestHTTPStatusBoundsAndDeadline(t *testing.T) {
 		"negative": strings.Replace(validHTTPStats, `"clients":3`, `"clients":-1`, 1),
 		"overflow": strings.Replace(validHTTPStats, "-9223372036854775808", "9223372036854775808", 1),
 		"fraction": strings.Replace(validHTTPStats, `"clients":3`, `"clients":3.5`, 1),
-		"trailing": validHTTPStats + `{}`, "oversize": strings.Repeat(" ", maxStatusBody+1),
+		"trailing": validHTTPStats + `{}`, "oversize": validHTTPStats + strings.Repeat(" ", maxStatusBody+1-len(validHTTPStats)),
 		"text": strings.Replace(validHTTPStats, "42s", strings.Repeat("x", 65), 1),
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -122,6 +122,15 @@ func TestHTTPStatusBoundsAndDeadline(t *testing.T) {
 				t.Fatalf("unbounded/invalid body accepted: %v", err)
 			}
 		})
+	}
+	// The same padding up to exactly maxStatusBody is accepted, so the
+	// oversize body above is refused for its size alone.
+	atLimit := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, validHTTPStats+strings.Repeat(" ", maxStatusBody-len(validHTTPStats)))
+	}))
+	defer atLimit.Close()
+	if _, err := fetchHTTPStatus(context.Background(), atLimit.URL, ""); err != nil {
+		t.Fatalf("body at the size limit refused: %v", err)
 	}
 	var w map[string]json.RawMessage
 	if err := json.Unmarshal([]byte(validHTTPStats), &w); err != nil {

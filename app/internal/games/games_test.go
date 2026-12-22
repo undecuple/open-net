@@ -124,9 +124,10 @@ func TestParseIsStrict(t *testing.T) {
 			t.Errorf("%s: accepted", name)
 		}
 	}
-	big := `{"version":1,"games":[],"pad":"` + strings.Repeat("x", MaxFileBytes) + `"}`
-	if _, err := Parse(strings.NewReader(big)); err == nil {
-		t.Error("an oversize file was accepted")
+	// The valid list padded with whitespace: refused for its size alone.
+	big := ok + strings.Repeat(" ", MaxFileBytes+1-len(ok))
+	if _, err := Parse(strings.NewReader(big)); err == nil || !strings.Contains(err.Error(), "the game list is larger than") {
+		t.Errorf("an oversize file: %v", err)
 	}
 }
 

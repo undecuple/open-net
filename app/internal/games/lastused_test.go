@@ -123,11 +123,13 @@ func TestParseLastUsedIsStrict(t *testing.T) {
 		many.WriteString(fmt.Sprintf(`"T%03d":"G"`, i))
 	}
 	many.WriteString("}}")
-	if _, err := ParseLastUsed(strings.NewReader(many.String())); err == nil {
-		t.Error("accepted more titles than games")
+	if _, err := ParseLastUsed(strings.NewReader(many.String())); err == nil || !strings.Contains(err.Error(), "holds more than") {
+		t.Errorf("more titles than games: %v", err)
 	}
-	big := `{"version":1,"last_used":{"A":"` + strings.Repeat(" ", maxLastBytes) + `x"}}`
-	if _, err := ParseLastUsed(strings.NewReader(big)); err == nil {
-		t.Error("accepted an oversized file")
+	// A valid file padded with whitespace: refused for its size alone.
+	ok := `{"version":1,"last_used":{"NPWR00860_00":"A"}}`
+	big := ok + strings.Repeat(" ", maxLastBytes+1-len(ok))
+	if _, err := ParseLastUsed(strings.NewReader(big)); err == nil || !strings.Contains(err.Error(), "the last-used file is larger than") {
+		t.Errorf("an oversized file: %v", err)
 	}
 }
