@@ -46,8 +46,9 @@ func TestSetRoomDataReplyLimit(t *testing.T) {
 	if ext, in := capBlobLens(s, room); ext != 0 || in != 0 {
 		t.Fatalf("a refused write changed the room: external %d, internal %d", ext, in)
 	}
-	if n := capDrain(t, members[1]); n != 0 {
-		t.Fatalf("a member got %d pushes for refused writes", n)
+	// any push at all: a refused write must not reach the members as ROOM_DATA either (capDrain counts only joins)
+	if ps := pushesUntilReply(t, members[1]); len(ps) != 0 {
+		t.Fatalf("a member got %d pushes for refused writes, the first 0x%02X", len(ps), ps[0].t)
 	}
 
 	// exactly the slack fits
