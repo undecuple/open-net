@@ -22,7 +22,8 @@ import (
 // TestHTTPAddrFileNamesBoundListener runs the real main with -http
 // 127.0.0.1:0 and -http-addr-file, and checks that the file names the port
 // the status listener holds (a request to it is answered by this server at
-// once), is mode 0600, is never seen half written, and is removed at stop.
+// once, and with 200 once its game ports are ready), is mode 0600, is never
+// seen half written, and is removed at stop.
 func TestHTTPAddrFileNamesBoundListener(t *testing.T) {
 	if testing.Short() {
 		t.Skip("starts the server in a subprocess")
@@ -97,19 +98,31 @@ func TestHTTPAddrFileNamesBoundListener(t *testing.T) {
 					t.Fatalf("address file mode: %v %v", st.Mode(), err)
 				}
 			}
-			// The port in the file is this server's status listener, answering already: the file was written after the bind.
-			req, err := http.NewRequest(http.MethodGet, "http://"+addr+"/healthz", nil)
-			if err != nil {
-				t.Fatal(err)
-			}
-			req.Header.Set("Authorization", "Bearer synthetic-status-token")
-			res, err := (&http.Client{Timeout: 2 * time.Second, Transport: &http.Transport{Proxy: nil}}).Do(req)
-			if err != nil {
-				t.Fatalf("status listener not at the address in the file: %v", err)
-			}
-			res.Body.Close()
-			if res.StatusCode != http.StatusOK {
-				t.Fatalf("/healthz at the file's address: %d", res.StatusCode)
+			// The port in the file is this server's status listener, answering already: the file was written after the bind, so
+			// every request must be answered. The game ports open after that, so /healthz may say 503 for a moment.
+			client := &http.Client{Timeout: 2 * time.Second, Transport: &http.Transport{Proxy: nil}}
+			ready := time.Now().Add(5 * time.Second)
+			for {
+				req, err := http.NewRequest(http.MethodGet, "http://"+addr+"/healthz", nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				req.Header.Set("Authorization", "Bearer synthetic-status-token")
+				res, err := client.Do(req)
+				if err != nil {
+					t.Fatalf("status listener not at the address in the file: %v", err)
+				}
+				res.Body.Close()
+				if res.StatusCode == http.StatusOK {
+					break
+				}
+				if res.StatusCode != http.StatusServiceUnavailable {
+					t.Fatalf("/healthz at the file's address: %d", res.StatusCode)
+				}
+				if time.Now().After(ready) {
+					t.Fatal("/healthz at the file's address still answers 503 after 5 s")
+				}
+				time.Sleep(20 * time.Millisecond)
 			}
 			entries, _ := os.ReadDir(dir)
 			if len(entries) != 1 {
