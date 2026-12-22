@@ -89,8 +89,10 @@ func checkDataDir(format, dir string) (string, error) {
 	}
 	switch format {
 	case formatSystemd:
-		if !strings.HasPrefix(dir, systemdStateRoot) || strings.HasPrefix(dir, systemdStateRoot+"/") || len(dir) == len(systemdStateRoot) {
-			return "", fmt.Errorf("with systemd the data folder must be under /var/lib/<name>, where the unit's StateDirectory makes it (%s, for example), not %s", systemdDefaultData, dir)
+		rest := strings.TrimPrefix(dir, systemdStateRoot)
+		if !strings.HasPrefix(dir, systemdStateRoot) || rest == "" || strings.Contains(rest, "/") {
+			// StateDirectory makes /var/lib/<name> only, and the score store does not make missing folders.
+			return "", fmt.Errorf("with systemd the data folder must be /var/lib/<name>, one folder directly under /var/lib that the unit's StateDirectory makes (%s, for example), not %s", systemdDefaultData, dir)
 		}
 	case formatDocker:
 		if dir != dockerData {
@@ -100,11 +102,32 @@ func checkDataDir(format, dir string) (string, error) {
 	return dir, nil
 }
 
-// stateDirName is the StateDirectory name for dir (/var/lib/<name>[/...]).
+// stateDirName is the StateDirectory name for dir (/var/lib/<name>; checkDataDir allows nothing deeper).
 func stateDirName(dir string) string {
-	rest := strings.TrimPrefix(dir, systemdStateRoot)
-	name, _, _ := strings.Cut(rest, "/")
-	return name
+	return strings.TrimPrefix(dir, systemdStateRoot)
+}
+
+// unitKeysPath is the full path of pass-keys in the -out folder, as a systemd unit's LoadCredential line names it.
+func unitKeysPath(out string) string {
+	abs := out
+	if a, err := filepath.Abs(out); err == nil {
+		abs = a
+	}
+	return filepath.ToSlash(filepath.Join(abs, keysFileName))
+}
+
+// checkUnitKeysPath refuses a path systemd would not read as written: a % is a unit specifier, and a space, a newline or a
+// Windows drive or backslash has no place in a LoadCredential line.
+func checkUnitKeysPath(p string) error {
+	ok := strings.HasPrefix(p, "/")
+	for i := 0; ok && i < len(p); i++ {
+		c := p[i]
+		ok = c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '/' || c == '.' || c == '-' || c == '_'
+	}
+	if !ok {
+		return fmt.Errorf("the systemd unit's LoadCredential line names the -out folder by its full path, %q: use a folder whose full path has only letters, digits and / . - _, on the server itself (for example -out /etc/open-net)", p)
+	}
+	return nil
 }
 
 // validate checks every answer and returns the options in normal form. The first problem is the error.
@@ -133,6 +156,11 @@ func (o initOptions) validate() (initOptions, error) {
 	}
 	if o.who == whoFriends && o.out == "" {
 		return o, errors.New("a friends-only server needs -out FOLDER: its signing key is a secret and is never printed")
+	}
+	if o.who == whoFriends && o.format == formatSystemd {
+		if err := checkUnitKeysPath(unitKeysPath(o.out)); err != nil {
+			return o, err
+		}
 	}
 	return o, nil
 }
@@ -201,13 +229,9 @@ func renderUnit(o initOptions) string {
 		fmt.Fprintf(&w, "# the scores file lives in %s\nStateDirectory=%s\n", o.data, stateDirName(o.data))
 	}
 	if o.who == whoFriends {
-		abs := o.out
-		if a, err := filepath.Abs(o.out); err == nil {
-			abs = a
-		}
-		fmt.Fprintf(&w, "# the public key file reaches the service as a credential owned by its user, at %s\n", systemdKeyPath)
-		fmt.Fprintf(&w, "# (keep %s where root can read it, for example /etc/open-net/%s)\n", keysFileName, keysFileName)
-		fmt.Fprintf(&w, "LoadCredential=%s:%s\n", keysFileName, filepath.Join(abs, keysFileName))
+		fmt.Fprintf(&w, "# the public key file reaches the service as a credential owned by its user, at %s. systemd copies it at\n", systemdKeyPath)
+		fmt.Fprintf(&w, "# each start from the folder init wrote it to; if you move it (to /etc/open-net, for example), change the path here.\n")
+		fmt.Fprintf(&w, "LoadCredential=%s:%s\n", keysFileName, unitKeysPath(o.out))
 	}
 	fmt.Fprintf(&w, "\n[Install]\nWantedBy=multi-user.target\n")
 	return w.String()

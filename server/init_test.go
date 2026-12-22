@@ -208,7 +208,8 @@ func TestInitRefusesBadAnswers(t *testing.T) {
 		{"data space", []string{"-data", "/var/lib/my data"}, "character other than"},
 		{"data newline", []string{"-data", "/var/lib/x\nOPEN_NET_RELAY=true"}, "character other than"},
 		{"data root", []string{"-data", "/"}, "full path"},
-		{"systemd data outside var lib", []string{"-data", "/srv/scores"}, "under /var/lib/<name>"},
+		{"systemd data outside var lib", []string{"-data", "/srv/scores"}, "/var/lib/<name>"},
+		{"systemd data below a state folder", []string{"-data", "/var/lib/foo/bar"}, "one folder directly under /var/lib"},
 		{"docker data elsewhere", []string{"-format", "docker", "-data", "/data"}, "/var/lib/open-net"},
 		{"friends without out", []string{"-who", "friends"}, "needs -out"},
 		{"extra argument", []string{"stray"}, "unexpected argument"},
@@ -505,5 +506,37 @@ func TestSigningKeyFile(t *testing.T) {
 		if _, err := readSigningKey(wide); err == nil || !strings.Contains(err.Error(), "chmod 600") {
 			t.Fatalf("a signing key others can read: %v", err)
 		}
+	}
+}
+
+// TestInitSystemdOutPath: a friends-only systemd unit loads pass-keys from the -out folder by its full path, so that path
+// must be one systemd reads as written: a % (a unit specifier), a newline or a space is refused before anything is written,
+// and a plain path reaches the LoadCredential line exactly. The comment beside it says where the file is read from.
+func TestInitSystemdOutPath(t *testing.T) {
+	base := []string{"-address", "play.example.org", "-who", "friends", "-data", "memory", "-format", "systemd"}
+	root := t.TempDir()
+	for _, bad := range []string{"o%n", "o\nExecStartPre=/bin/true", "my keys"} {
+		out := filepath.Join(root, bad)
+		code, _, stderr := initRun(t, "", append(append([]string{}, base...), "-out", out)...)
+		if code == 0 || !strings.Contains(stderr, "LoadCredential") {
+			t.Fatalf("-out %q: exit %d, %q", bad, code, stderr)
+		}
+		if _, err := os.Lstat(out); !os.IsNotExist(err) {
+			t.Fatalf("-out %q: the folder was made although it was refused (%v)", bad, err)
+		}
+	}
+	out := filepath.Join(root, "keys")
+	if code, _, stderr := initRun(t, "", append(append([]string{}, base...), "-out", out)...); code != 0 {
+		t.Fatal(stderr)
+	}
+	unit, err := os.ReadFile(filepath.Join(out, unitFileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "\nLoadCredential=" + keysFileName + ":" + filepath.ToSlash(filepath.Join(out, keysFileName)) + "\n"; !strings.Contains(string(unit), want) {
+		t.Fatalf("no %q in the unit:\n%s", want, unit)
+	}
+	if strings.Contains(string(unit), "for example /etc/open-net/"+keysFileName) || !strings.Contains(string(unit), "change the path") {
+		t.Fatalf("the comment does not say the path is the -out folder's:\n%s", unit)
 	}
 }
