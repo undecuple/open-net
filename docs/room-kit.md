@@ -155,7 +155,7 @@ wait; if the game does not poll, the oldest are dropped. `psnr_room_step` return
 | `PSNR_ROOM_EV_MEMBER_LEFT` | The member left or was kicked. |
 | `PSNR_ROOM_EV_OWNER_CHANGED` | The owner changed (the old owner left): `member_id` is the new owner, maybe this player. |
 | `PSNR_ROOM_EV_ROOM_CLOSED` | This player is out of the room: the owner kicked it, or the server connection was lost. `reason` is a `PSNR_ROOM_E_*` code; the state is FAILED. |
-| `PSNR_ROOM_EV_MEMBER_PATH` | A linked member's path changed: `path` is the new one, `PSNR_ROOM_LINK_DIRECT` or `_RELAY` (see [Path changes](#path-changes)). Added after 0.17.0; a game that ignores unknown events loses nothing, `psnr_room_member_info` shows the same. |
+| `PSNR_ROOM_EV_MEMBER_PATH` | A linked member's path changed: `path` is the new one, `PSNR_ROOM_LINK_DIRECT` or `_RELAY` (see [Path changes](#path-changes)). Added in 0.18.0; a game that ignores unknown events loses nothing, `psnr_room_member_info` shows the same. |
 
 ## Relay modes
 

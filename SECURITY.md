@@ -14,7 +14,7 @@ address, the same as on real PSN P2P.
 - **Traffic is unencrypted.** A pass, invitation, compatibility key or peer key does not secure the transport.
   Use a trusted private network for game traffic. Keep passes and room codes out of screenshots and logs.
 - **The status page** is off by default. It shows public-room members and leaderboard leaders.
-  Keep it on `127.0.0.1:36101`. Current source requires a token for a non-loopback bind, including
+  Keep it on `127.0.0.1:36101`. From v0.18.0 the server requires a token for a non-loopback bind, including
   inside a bridged container. Use a private connection or TLS proxy to protect the token in transit.
   Older builds may only warn. Set `OPEN_NET_HTTP_TOKEN` before upgrading.
 - **Public rooms** (`-public-rooms`, off by default) make `/api/rooms` answer without the token, even when

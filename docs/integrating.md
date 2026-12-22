@@ -279,7 +279,7 @@ run of this mapping. The room and score rows are covered by server tests, which 
 
 #### Matching2 calls
 
-Three calls have messages of their own (after 0.17.0, GET_CAPS bit 10 / `PSNR_CAP_MATCHING2`; layouts and checks in
+Three calls have messages of their own (from 0.18.0, GET_CAPS bit 10 / `PSNR_CAP_MATCHING2`; layouts and checks in
 [api.md](api.md#matching2-calls) and [protocol.md](protocol.md#76-matching2-calls)). Like the rows above they are suggested, not tested in a title.
 
 | NP call | open-net message | Notes |

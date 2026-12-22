@@ -51,16 +51,14 @@ and still unknown.
 These features have working code or examples. Some remain partial. The [build comparison](docs/README.md#which-build-to-use)
 distinguishes packages from source. For each item, [feature evidence](docs/features.md) names the first release or the branch that contains it.
 
-**Available from source after v0.17.0**
+**New in v0.18.0**
 
 - [client-pair] Connect two peers by code with direct UDP or a relay fallback.
-- [client-room] Manage datagrams and events for up to 16 players. Nightly adds a [C++ roster snapshot](docs/room-kit.md).
-- [client-lockstep] Exchange inputs for two deterministic simulations with delay and desync reporting. Nightly adds rollback.
+- [client-room] Manage datagrams and events for up to 16 players, with a [C++ roster snapshot](docs/room-kit.md).
+- [client-lockstep] Exchange inputs for two deterministic simulations with delay and desync reporting, or rollback.
 - [dev-local] Start a disposable server with `open-net dev` and a development title.
 - [rooms-matching2] Update member data and query visible rooms and users.
 - [net-xlive] Discover Xbox 360 sessions on an optional, separate TCP listener. Gameplay remains the port’s responsibility.
-
-**Additional work in nightly**
 
 - [client-room-overlay] Show a copied roster with the optional [RmlUi menu](client/overlay/README.md). Each port owns its renderer and input.
 - [rooms-invites] Deliver an invitation to an online player who has requested pushes. Offline storage is a proposal.
@@ -88,7 +86,7 @@ distinguishes packages from source. For each item, [feature evidence](docs/featu
 [Limits](docs/features.md#limits), [logging](docs/features.md#logging) and the [status page](docs/features.md#status-page)
 - [limits-requests] Limits on rooms, connections, request rate and room data size, each refusal logged.
 - [logs-levels] Log levels, text or JSON output, and an optional log file.
-- [status-page] The [read-only status page](docs/running.md#status-page-appearance) and `/api/stats` are off unless `-http` is set. Nightly adds a responsive sidebar and keyboard navigation to the room and leaderboard views.
+- [status-page] The [read-only status page](docs/running.md#status-page-appearance) and `/api/stats` are off unless `-http` is set. Since v0.18.0 the room and leaderboard views have a responsive sidebar and keyboard navigation.
 - [metrics-endpoint] `/metrics` for Prometheus with `-metrics`, off by default, behind the status token, with aggregate counts only and no personal data. First in v0.15.0.
 - [status-games] `/api/stats` and the status page label rooms and leaderboards with the game's name and serials, from a small table embedded in the server; a game the table does not know keeps its communication ID. In v0.5.0.
 - [status-verified] Each public room reports how many members have a verified UDP probe, shown as `(UDP check passed for N)`; this counts accepted probes, not who the players are or whether they can reach each other. In v0.5.0.
@@ -113,7 +111,7 @@ distinguishes packages from source. For each item, [feature evidence](docs/featu
 - [net-udp-guard] UDP packets accepted only from the address of the player's TCP connection.
 - [net-guardrails] Per-source UDP rate limits, aggregate drop counters and receive-loop fuzz coverage. Repeated-failure blocking and a separate server payload limit remain open.
 - [net-relay-force] `-relay-force`, off by default and needing `-relay`, sends every stream through the relay for testing from one network, using the host's bandwidth. In v0.5.0.
-- [net-relay-rate] The per-stream and per-player default is 1 MiB/s. Optional total and per-room limits share the budget across traffic. The room limit and live load arrived after v0.17.0.
+- [net-relay-rate] The per-stream and per-player default is 1 MiB/s. Optional total and per-room limits share the budget across traffic. The room limit and live load arrived in v0.18.0.
 - [net-no-peer-titles] `-no-peer-titles` lists titles that use no peer traffic: their players get no UDP probe reply or relay but still use rooms and scores. In v0.6.0.
 - [net-caps] `GET_CAPS` after HELLO returns a bit set of what the server offers that player, plus the server version; the C client can parse it. In v0.6.0.
 - [net-peer-keys] Clients can request pairwise keys. They travel over plain TCP. The game remains responsible for how it protects gameplay traffic.
@@ -123,8 +121,8 @@ distinguishes packages from source. For each item, [feature evidence](docs/featu
 - [client-connect-policy] `psnr_set_connect_policy` in the C client registers one callback asked before each TCP connection the client opens, including relay legs; a refusal skips that address. In v0.6.0.
 - [client-c] A one-file C client with no dependencies.
 - [app-tui] The released terminal app provides a first-run choice, Rooms/Leaderboards, Settings and dark/light themes. An optional HTTP status source adds version, totals, public room members/age and board summaries, with game-protocol fallback. Since v0.7.0 it is the advanced `open-net-app tui`, with an owned Host pane; see the client work below. It does not launch or join a game.
-- [app-client] Nightly includes control requests for codes, messages, invitations, kicks, lookups and member data. The Go package leaves gameplay UDP and stream relay legs to the game.
-- [client-python] The standard-library Python client covers the control requests on nightly. The original client shipped in v0.9.0.
+- [app-client] Since v0.18.0 it includes control requests for codes, messages, invitations, kicks, lookups and member data. The Go package leaves gameplay UDP and stream relay legs to the game.
+- [client-python] The standard-library Python client covers the control requests from v0.18.0. The original client shipped in v0.9.0.
 - [app-lan-discover] Find on LAN in the desktop app lists servers started with `-discover` and fills the server field with the chosen address; typing host:port still works. In v0.5.0.
 - [app-server-view] With a status URL set, the desktop app's Status screen has a read-only Server tab showing version, uptime, relay, limits, refusals and relay payload; fields an older server omits are shown as not reported. In v0.5.0.
 - [net-checks] Partial: the desktop app's connection doctor checks the saved server step by step (name, TCP game port

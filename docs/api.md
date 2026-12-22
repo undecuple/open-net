@@ -156,11 +156,11 @@ client's `psnr_poll` sends a HEARTBEAT every 20 seconds.
 | 7 | pass for relay | `-relay` and `-require-pass relay` are on, the title is not in `-no-peer-titles` and its `-title-rules` entry sets neither `peer` nor `relay` false (before AUTH under `-require-pass connect` this is the only bit GET_CAPS shows, and its version text is empty): the relay needs a pass (see [Sign-in passes](#sign-in-passes)); bit 5 stays clear until one with the `relay` scope is accepted |
 | 8 | compatibility keys | always, from 0.13.0: SET_COMPAT_KEY is understood and rooms match only players with the same key (see [Compatibility keys](#compatibility-keys)) |
 | 9 | notice | always, from 0.14.0: the server sends NOTICE pushes to a client that asks (see "Notices" below) |
-| 10 | matching2 calls | always, after 0.17.0: SET_MEMBER_DATA, GET_ROOMS_EXTERNAL and GET_USERS are understood, and the MEMBER_DATA push exists (see [Matching2 calls](#matching2-calls)) |
-| 11 | invites | always, after 0.17.0: SEND_INVITE is understood and the server sends INVITE to a client that asks with GET_CAPS `want` bit 1 (see [Invites](#invites)) |
-| 12 | search filter | always, after 0.17.0: SEARCH_ROOMS takes a flags mask and value (see below) |
-| 13 | latest score | always, after 0.17.0: RECORD_SCORE `order` 2 and 3 keep each player's latest score, not the best. |
-| 14 | users with room | always, after 0.17.0: GET_USERS may end with a byte of 1 and then returns each player's room id. |
+| 10 | matching2 calls | always, from 0.18.0: SET_MEMBER_DATA, GET_ROOMS_EXTERNAL and GET_USERS are understood, and the MEMBER_DATA push exists (see [Matching2 calls](#matching2-calls)) |
+| 11 | invites | always, from 0.18.0: SEND_INVITE is understood and the server sends INVITE to a client that asks with GET_CAPS `want` bit 1 (see [Invites](#invites)) |
+| 12 | search filter | always, from 0.18.0: SEARCH_ROOMS takes a flags mask and value (see below) |
+| 13 | latest score | always, from 0.18.0: RECORD_SCORE `order` 2 and 3 keep each player's latest score, not the best. |
+| 14 | users with room | always, from 0.18.0: GET_USERS may end with a byte of 1 and then returns each player's room id. |
 
 A clear bit means the server does not offer the feature to this player. Ignore bits you do not know: later versions may add them. GET_CAPS before HELLO gets ERROR 7 (no hello). A server that predates GET_CAPS answers it with ERROR 1 (bad request); treat that as "nothing reported".
 
@@ -360,10 +360,10 @@ These are modelled on sceNpMatching2 rooms.
 | 0x17 | SET_ROOM_ACCESS | `room_id u64` `mode u8` (0 public, 1 invite-only) | ROOM_ACCESS |
 | 0x18 | JOIN_BY_CODE | `code [8]` `member_data blob` | ROOM_JOINED |
 | 0x19 | GET_ROOM_ACCESS | `room_id u64` | ROOM_ACCESS |
-| 0x1A | SET_MEMBER_DATA | `room_id u64` `member_data blob` | OK; the other members get MEMBER_DATA (after 0.17.0, see [Matching2 calls](#matching2-calls)) |
-| 0x1B | GET_ROOMS_EXTERNAL | `count u8` (1 to 20) `room_id u64 × count` | ROOMS_EXTERNAL (after 0.17.0) |
-| 0x1C | GET_USERS | `count u8` (1 to 20) `online_id [16] × count`, then optionally one byte, bit 0 set for room ids (GET_CAPS bit 14) | USERS (after 0.17.0) |
-| 0x1D | SEND_INVITE | `to [16]` `room_id u64` `subject blob` `body blob` `data blob` | OK; the player named gets INVITE if it asked (after 0.17.0, see [Invites](#invites)) |
+| 0x1A | SET_MEMBER_DATA | `room_id u64` `member_data blob` | OK; the other members get MEMBER_DATA (from 0.18.0, see [Matching2 calls](#matching2-calls)) |
+| 0x1B | GET_ROOMS_EXTERNAL | `count u8` (1 to 20) `room_id u64 × count` | ROOMS_EXTERNAL (from 0.18.0) |
+| 0x1C | GET_USERS | `count u8` (1 to 20) `online_id [16] × count`, then optionally one byte, bit 0 set for room ids (GET_CAPS bit 14) | USERS (from 0.18.0) |
+| 0x1D | SEND_INVITE | `to [16]` `room_id u64` `subject blob` `body blob` `data blob` | OK; the player named gets INVITE if it asked (from 0.18.0, see [Invites](#invites)) |
 
 **Details:**
 - **Room data:** `external` is shown to searchers. `internal` is shown only to
@@ -429,13 +429,13 @@ These are modelled on sceNpMatching2 rooms.
 | 0xA6 | STREAM_OFFER | `stream_id u32` `from_user u32` `vport u16`: a relayed stream is waiting for you (see "Relay") |
 | 0xA8 | PEER_KEY | `room_id u64` `user u32` `key [16]`: the key you share with that member in that room (see "Peer keys"); sent only to a member who sent PEER_AUTH, about a member who did too |
 | 0xA9 | NOTICE | `seconds u32` `text blob`: a short text from the operator (see "Notices" under Session); sent only to a client that asked with GET_CAPS `want` bit 0, from 0.14.0 |
-| 0xAB | INVITE | `from [16]` `room_id u64` `subject blob` `body blob` `data blob`: another player's invite, only to a client that set GET_CAPS `want` bit 1 (after 0.17.0, see [Invites](#invites)) |
-| 0xAA | MEMBER_DATA | `room_id u64` `member_id u16` `member_data blob`: that member replaced its own data (SET_MEMBER_DATA); to every other member, after 0.17.0 |
+| 0xAB | INVITE | `from [16]` `room_id u64` `subject blob` `body blob` `data blob`: another player's invite, only to a client that set GET_CAPS `want` bit 1 (from 0.18.0, see [Invites](#invites)) |
+| 0xAA | MEMBER_DATA | `room_id u64` `member_id u16` `member_data blob`: that member replaced its own data (SET_MEMBER_DATA); to every other member, from 0.18.0 |
 | 0xA7 | ROUTE | `room_id u64` `user u32` `flags u8`: how to reach that member; bit 0 set = streams to it go through the relay (the server sets it for a player whose probe came from an address other than the `local_ip` it sent, and who is on another network, and for every player with `-relay-force`; never, even with `-relay-force`, when either player's title is in `-no-peer-titles` or has a `-title-rules` entry with `peer` or `relay` false). Sent to both sides when a member joins, only with `-relay` |
 
 ### Matching2 calls
 
-After 0.17.0; GET_CAPS bit 10. Three requests for a bridge that maps sceNpMatching2 onto rooms
+From 0.18.0; GET_CAPS bit 10. Three requests for a bridge that maps sceNpMatching2 onto rooms
 (SetRoomMemberDataInternal, GetRoomDataExternalList, GetUserInfoList; [integrating.md](integrating.md#matching2-calls)
 has the mapping). Each counts toward the request rate limit like any other request, and each needs HELLO (ERROR 7).
 A server from before them answers ERROR 1.
@@ -474,7 +474,7 @@ A server from before them answers ERROR 1.
 
 ### Invites
 
-After 0.17.0; GET_CAPS bit 11. A carrier for a title's "invite a friend to my room" message (in the PS3 titles read so
+From 0.18.0; GET_CAPS bit 11. A carrier for a title's "invite a friend to my room" message (in the PS3 titles read so
 far, sceNpBasic SendMessageGui of the invite type). The server moves the three blobs to the named player unchanged and does
 not read them. Like every request, SEND_INVITE needs HELLO (ERROR 7) and counts toward the request rate. A server from
 before it answers ERROR 1. The full rules are in [protocol.md](protocol.md#77-invites).
@@ -488,7 +488,7 @@ before it answers ERROR 1. The full rules are in [protocol.md](protocol.md#77-in
 - **Invite-only rooms:** an invite that names one lets the player JOIN_ROOM it once within 10 minutes without the code.
   The other join checks still apply. A room holds at most 32 open grants (ERROR 6 beyond that).
 - **Not stored:** an invite to a player who is not there is lost. No friends list, presence or block list goes with it.
-- **Clients on nightly (bit 11).** the C client has `psnr_send_invite` and `psnr_invite_parse` (`PSNR_SEND_INVITE`,
+- **Clients (bit 11, from 0.18.0).** The C client has `psnr_send_invite` and `psnr_invite_parse` (`PSNR_SEND_INVITE`,
   `PSNR_INVITE`, `PSNR_CAP_INVITES`, `PSNR_WANT_INVITE`, `PSNR_INVITE_SUBJECT_MAX`/`_BODY_MAX`/`_DATA_MAX`); the desktop app's Go
   client has `Conn.SendInvite(ctx, client.OutInvite{...})`, the `*Invite` push, `client.CapInvites` and `client.WantInvite`. Both
   check the limits before sending. Ask for the push with `want` bit 1 (`PSNR_WANT_NOTICE | PSNR_WANT_INVITE` for both pushes).
@@ -727,7 +727,7 @@ host's status page. It says nothing about the path between two players; a sessio
 ## HTTP
 
 This is a separate listener, off unless `-http` names an address (for example
-`127.0.0.1:36101`). The status listener is read-only. Current source requires `-http-token` for
+`127.0.0.1:36101`). The status listener is read-only. From v0.18.0 the server requires `-http-token` for
 non-loopback binds. A loopback listener without a token trusts every process that can reach it,
 including a reverse proxy. See [listener setup](running.md#game-and-status-listeners).
 

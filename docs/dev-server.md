@@ -17,7 +17,7 @@ for other people: for that see [Running the server](running.md).
 
 ## Two-minute start
 
-1. Use [source after v0.17.0](README.md#which-build-to-use). From the checkout root run `go run ./server dev`
+1. Use [v0.18.0 or later](README.md#which-build-to-use). From the checkout root run `go run ./server dev`
    or, if you already built and installed the current server, run
 
    ```sh
