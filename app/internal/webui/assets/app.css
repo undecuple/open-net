@@ -970,6 +970,11 @@ th,td,.friend-item,.friend-group>h2,.friend-group,.setup-list,.setup-step{border
 .invite-warning:empty{
   display:none
 }
+#host-invite-link-panel{
+  margin-top:1.5rem;
+  padding-top:1rem;
+  border-top:1px solid var(--line)
+}
 .invite-qr{
   display:block;
   max-width:100%;
