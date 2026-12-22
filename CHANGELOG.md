@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+- Client: in the room kit, a member's first message from a new port is matched only by its name, so when members share an
+  address one member's messages can no longer be taken for another's.
 - Maintainers: `scripts/release-notes.sh` turns the changelog's relative links into links into the repository at the
   release's tag (images: the raw file), so the links on a release page work; with `--unreleased`, at nightly.
 

@@ -9,7 +9,8 @@
  * seen yours" (ACK), "my link is READY", "refused" (REJECT), the compat key and the name. A link is READY when it has the
  * member's hello and the member has shown it has ours (ACK or READY, or any later kit datagram).
  * Direct datagrams are matched to a member by source address; the first hello from an address not yet learned is matched by
- * the member's IP and, since members behind one NAT share an IP, by its name in the hello (names are unique on the server).
+ * the member's IP and, since members behind one NAT share an IP, by its name in the hello (names are unique on the server),
+ * and only by that: a hello naming no unlearned member at that IP teaches nothing (learn_source).
  * A member whose entry has no usable address (withheld: IP and port zero) is never sent anything directly; its link relays
  * from the start.
  */
@@ -450,23 +451,36 @@ static void on_kit(psnr_room_kit* r, member* m, const uint8_t* pkt, size_t len, 
     }
 }
 
-/* The first hello from an address no member has learned: the member that owns it, or NULL. */
+/* Whether a roster name reads as hello_name in a hello: psnr_peer_hello_parse keeps printable ASCII and turns any other byte
+ * into '?', so a UTF-8 name arrives with a '?' per byte. */
+static int same_hello_name(const char* roster, const char* hello_name)
+{
+    size_t i;
+    for (i = 0; i < PSNR_ONLINE_ID_MAX && roster[i]; i++) {
+        unsigned char ch = (unsigned char)roster[i];
+        if (hello_name[i] != ((ch >= 0x20 && ch < 0x7F) ? (char)ch : '?')) return 0;
+    }
+    return hello_name[i] == 0;
+}
+
+/* The first hello from an address no member has learned: the member it names at that IP, or NULL. Only the name decides,
+ * never "the one member left at that IP": a hello from a member not yet in this side's roster (its JOINED still on the way)
+ * would otherwise teach its port to someone else, and its datagrams would be delivered as theirs for the session. A hello
+ * that names nobody, or two members whose names read the same in a hello, teaches nothing; the sender's hellos repeat, and
+ * a link that never learns relays as usual. */
 static member* learn_source(psnr_room_kit* r, const uint8_t ip[4], uint16_t port, const uint8_t* pkt, size_t len)
 {
     psnr_peer_hello hello;
     member* by_name = NULL;
-    member* only = NULL;
     int i, count = 0;
     if (len < 1 || pkt[0] != PSNR_PEER_TAG_HELLO || !psnr_peer_hello_parse(pkt, len, &hello)) return NULL;
     for (i = 0; i < PSNR_ROOMKIT_MAX_MEMBERS; i++) {
         member* m = &r->m[i];
-        if (!m->used || m->learned || memcmp(m->ip, ip, 4) != 0) continue;
-        if (strcmp(m->name, hello.name) == 0) by_name = m;
-        only = m;
+        if (!m->used || m->learned || memcmp(m->ip, ip, 4) != 0 || !same_hello_name(m->name, hello.name)) continue;
+        by_name = m;
         count++;
     }
-    if (!by_name && count == 1) by_name = only;
-    if (!by_name) return NULL;
+    if (count != 1) return NULL;
     by_name->port = port;
     by_name->learned = 1;
     return by_name;

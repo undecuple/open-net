@@ -235,7 +235,11 @@ reached. `psnr_room_recv(r, &from, buf, cap, timeout_ms)` returns the length, 0 
   1200 bytes, and send the rest in a following datagram.
 - **Who is believed.** A datagram is accepted only from a linked member's learned address, or relayed from the server and
   unwrapped with `psnr_relay_unwrap_from` (which checks the server's address). Members behind one router share an IP, so the
-  first hello from an unknown address is matched to a member by its IP and name; later datagrams by IP and port.
+  first hello from an unknown address is matched to a member by its IP and name; later datagrams by IP and port. Only the
+  name decides: a hello that names no member this side has listed yet (its join is still on the way) teaches nothing, and the
+  sender's next hello is matched once the roster has it. Names are compared as a hello carries them (bytes outside printable
+  ASCII read as `?`), so UTF-8 names match; two members at one IP whose names read the same that way are not told apart, and
+  their links relay.
 - **Bounded.** The room holds one received game datagram at a time and reads no more from the socket until `psnr_room_recv` takes
   it, so a game that stops calling it loses datagrams in the kernel's buffer, not in memory.
 
