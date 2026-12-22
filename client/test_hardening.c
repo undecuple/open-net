@@ -28,6 +28,7 @@ static uint64_t fake_ms;
 static time_t fake_wall;
 static int hello_cost;    /* fake ms a send of the HELLO header takes */
 static int hello_stall;   /* refuse every send of the HELLO header (EAGAIN), 50 fake ms each */
+static int hello_stalls;  /* how many sends of the HELLO header were refused */
 
 ssize_t __real_send(int, const void*, size_t, int);
 int __real_clock_gettime(clockid_t, struct timespec*);
@@ -52,7 +53,7 @@ ssize_t __wrap_send(int s, const void* p, size_t n, int flags)
 {
     const uint8_t* b = (const uint8_t*)p;
     if (armed && n == 7 && b[0] == PSNR_HELLO) {
-        if (hello_stall) { fake_ms += 50; errno = EAGAIN; return -1; }
+        if (hello_stall) { hello_stalls++; fake_ms += 50; errno = EAGAIN; return -1; }
         fake_ms += (uint64_t)hello_cost;
     }
     return __real_send(s, p, n, flags);
@@ -383,13 +384,23 @@ static void test_hello_budget(void)
     armed = 1;
     fake_ms = 1000000;
     hello_stall = 1;
+    hello_stalls = 0;
     start = fake_ms;
     c = psnr_connect_timeout("127.0.0.1", (uint16_t)port, "BUDGET-T", "budget", 0, NULL, NULL, 1000);
     hello_stall = 0;
     armed = 0;
     assert(!c);
-    /* The write gave up within the 1000 ms budget (one 50 ms refused send of slack), not after PSNR_SEND_TIMEOUT_MS. */
-    printf("hello-budget: the write waited %llu fake ms\n", (unsigned long long)(fake_ms - start));
+    /* The write gave up within the 1000 ms budget (one 50 ms refused send of slack), not after PSNR_SEND_TIMEOUT_MS.
+     * It must also have tried: the HELLO send was refused at least once and the write waited out most of the budget,
+     * so a connect that fails before the HELLO is written does not pass. */
+    printf("hello-budget: the write waited %llu fake ms over %d refused HELLO sends\n",
+           (unsigned long long)(fake_ms - start), hello_stalls);
+    fflush(stdout);
+    if (hello_stalls == 0) fprintf(stderr, "hello-budget: FAIL the stalled HELLO send was never attempted\n");
+    assert(hello_stalls > 0);
+    if (fake_ms - start < 1000 - 50) fprintf(stderr, "hello-budget: FAIL the write gave up before the budget ran out\n");
+    assert(fake_ms - start >= 1000 - 50);
+    if (fake_ms - start > 1000 + 50) fprintf(stderr, "hello-budget: FAIL the write waited past the budget\n");
     assert(fake_ms - start <= 1000 + 50);
     close(listener);
 }
