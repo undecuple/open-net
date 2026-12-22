@@ -82,6 +82,14 @@ once; the largest datagram goes out whole on both paths and one byte more is ref
 planted fault in `client/psnr_room.c` (the zero-address check, the immediate relay, the relay-only punch guard, the probe's
 local address, the length bound, and the `psnr_set_compat_key` call).
 
+How the kits end is checked without a server too. `TestCClientPairCore` drives a direct-only pair that nobody answers to
+`E_PUNCH` at `fallback_ms` (a relay-fallback pair relays instead), gives each state its own error at the overall timeout,
+and checks the server-error mapping and that every error code has its own text; `TestCClientRoomCore` feeds a `KICKED` push
+for the room (`E_KICKED` and one `ROOM_CLOSED` event; another room's changes nothing) and checks the same mapping and texts.
+`TestCClientPairCore`'s subtest "name taken at connect" runs `client/test_kit_names.c` against a stand-in server that answers every HELLO with
+ERROR name taken: both kits end with `E_NAME_TAKEN`, after one HELLO each. Each check was shown to fail with a planted fault in
+`client/psnr_pair.c` or `client/psnr_room.c`.
+
 ### Isolation and cleanup
 
 The existing fixtures explicitly bind loopback: the C test uses `127.0.0.1`, and the app tests select free TCP/UDP

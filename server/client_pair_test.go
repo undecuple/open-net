@@ -17,7 +17,10 @@ import (
 // second; a lost first ping or answer is measured from an early ping, and a pong counts only for one of the last four pings.
 // Through on_datagram (hello_trust): only a hello naming the peer teaches its port, the port the server listed comes first,
 // a refusal, another version or another key counts only from the listed port (or the relay), and a hello from the
-// learned port must name the peer, while a relayed one is the peer's by user id.
+// learned port must name the peer, while a relayed one is the peer's by user id. How a pair ends: direct only with no
+// answer fails with E_PUNCH at fallback_ms, each state gets its own error at the overall timeout, server errors map to the
+// pair's and every error has its own text; and, against a stand-in server (kitNameTaken), a taken name ends both kits with
+// E_NAME_TAKEN.
 func TestCClientPairCore(t *testing.T) {
 	cc := nativeCC(t, "client/test_pair_core.c")
 	exe := filepath.Join(t.TempDir(), "test_pair_core")
@@ -31,6 +34,7 @@ func TestCClientPairCore(t *testing.T) {
 	if err != nil || !strings.Contains(string(out), "native pair core passed") {
 		t.Fatalf("native pair core: %v (context %v)\n%s", err, ctx.Err(), out)
 	}
+	t.Run("name taken at connect", kitNameTaken)
 }
 
 // TestCClientPair runs client/test_pair.c: two pair-kit handles on threads of one native process, against this

@@ -17,7 +17,9 @@ import (
 // on_datagram, which hellos teach a member's port: the first hello from a new source port is learned only under the member
 // it names at that IP, so a member not yet in the roster cannot take another member's entry; a hello from the port the
 // server listed comes first; a refusal, another version or another key counts only from the listed port (or the
-// relay); a hello from a learned port must name its member, while a relayed one is the member's by user id.
+// relay); a hello from a learned port must name its member, while a relayed one is the member's by user id. A KICKED push
+// for the room ends it with E_KICKED and one ROOM_CLOSED event (one for another room changes nothing), server errors map
+// to the kit's and every error has its own text.
 func TestCClientRoomCore(t *testing.T) {
 	cc := nativeCC(t, "client/test_room_core.c")
 	exe := filepath.Join(t.TempDir(), "test_room_core")
