@@ -5,6 +5,7 @@ import (
 	crand "crypto/rand"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -215,8 +216,8 @@ func TestCheckPassSkewAndRevocation(t *testing.T) {
 	// when the signature is right.
 	p.cfg.revoked = nil
 	delete(p.cfg.keys, "k1")
-	if _, _, err := p.cfg.checkPass([]byte(p.good(now)), now); err == nil {
-		t.Fatal("a pass for a kid that is not in the file was accepted")
+	if _, why, err := p.cfg.checkPass([]byte(p.good(now)), now); !errors.Is(err, errBadPass) || why != "key or version" {
+		t.Fatalf("a pass for a kid that is not in the file: want a refusal for its key, got %v %q", err, why)
 	}
 }
 
@@ -806,6 +807,8 @@ func TestReloadClosesRevokedAccountsAndKeepsOldSettingsOnError(t *testing.T) {
 	os.WriteFile(keyFile, []byte("k1 nonsense\n"), 0o600)
 	if err := s.reloadPass(keyFile, revFile); err == nil {
 		t.Fatal("a bad key file was accepted")
+	} else if msg := err.Error(); !strings.Contains(msg, keyFile+" line 1:") || strings.Contains(msg, "nonsense") {
+		t.Fatalf("the error should name the key file and line, not the content: %v", err)
 	}
 	if s.pass.Load().keys["k1"] == nil || !s.pass.Load().revoked["github:123"] {
 		t.Fatal("a failed reload changed the settings")

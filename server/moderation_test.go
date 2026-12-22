@@ -274,8 +274,11 @@ func TestModerationReloadOnSIGHUP(t *testing.T) {
 	if err := os.WriteFile(path, []byte("invalid\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	// The token file written above is valid, so the refusal must come from the ban file.
 	if err := a.reload(); err == nil {
 		t.Fatal("malformed ban file accepted")
+	} else if !strings.Contains(err.Error(), "invalid admin ban file at line 1") {
+		t.Fatalf("malformed ban file: want the ban file's line named, got %v", err)
 	}
 	moderationRequest(t, a, http.MethodPost, "/admin/v1/kick", old, "{}", http.StatusBadRequest)
 	record := fmt.Sprintf("address %s %d\n", address, time.Now().Unix()+defaultBanSeconds)

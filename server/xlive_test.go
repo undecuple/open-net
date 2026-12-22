@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net"
@@ -757,8 +758,8 @@ func TestXLiveShutdownLeavesNothing(t *testing.T) {
 	}
 	select {
 	case err := <-served:
-		if err == nil {
-			t.Error("ServeXLive returned nil")
+		if !errors.Is(err, net.ErrClosed) {
+			t.Errorf("ServeXLive returned %v, want net.ErrClosed", err)
 		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("ServeXLive did not return")
@@ -786,7 +787,7 @@ func TestXLiveShutdownLeavesNothing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.ServeXLive(ln2); err == nil {
-		t.Error("ServeXLive on a stopped server returned nil")
+	if err := s.ServeXLive(ln2); !errors.Is(err, net.ErrClosed) {
+		t.Errorf("ServeXLive on a stopped server returned %v, want net.ErrClosed", err)
 	}
 }
