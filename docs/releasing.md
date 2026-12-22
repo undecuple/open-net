@@ -27,9 +27,10 @@ original archive prefix for v0.2.0 through v0.17.0 and the current prefix for ne
 old check still validates the asset count, checksums and, when present, the scripts from that tag.
 
 - [`VERSION`](../VERSION) holds the version, `X.Y.Z`. The default of `var version` in `server/main.go` and in `app/cmd/open-net-app/main.go`, the newest numbered
-  heading in [CHANGELOG.md](../CHANGELOG.md) and the `<!-- version -->...<!-- /version -->` span in the
-  [README](../README.md) status line state the same number; `TestVersionAgrees` fails when they differ. Release builds
-  also set the version with `-ldflags -X main.version=...` from the tag.
+  heading in [CHANGELOG.md](../CHANGELOG.md) and the `<!-- version -->...<!-- /version -->` spans in the
+  [README](../README.md) (the status line and the release archives note) state the same number; `TestVersionAgrees`
+  fails when they differ, and `tools/repo_check.py` when the release archives note names its release outside a span.
+  Release builds also set the version with `-ldflags -X main.version=...` from the tag.
 - The project's stage is the `pre-release` label of the version badge, inside the version span in the README top row. A
   bump changes only the number in that span, not the label. Change the label by hand only when the project's stage changes
   (for example at 1.0.0), in the same pull request as that decision.

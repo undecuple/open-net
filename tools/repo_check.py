@@ -37,6 +37,11 @@ inside a file, and carries a one-line reason. Matches are reported as file:line.
 Changelog rule: under one version heading of CHANGELOG.md, no entry may say the same as an earlier one. Entries are
 compared without their leading label ("Server:", "App, fix:", "**Fixed (C client):**"), bold markers, case and line
 breaks, so a copy that a rebase carried back in under another label is caught too.
+
+Release note rule (when VERSION is tracked): the first line of the note under README.md's "Release archives" heading
+names the release only inside a <!-- version -->...<!-- /version --> span, and that span says VERSION, so
+scripts/bump-version.sh keeps it current. The first paragraph of docs/installing.md's "Install, step by step" section
+names no fixed release, since nothing updates it at a bump.
 """
 
 import argparse
@@ -61,6 +66,15 @@ LABEL = re.compile(r"(?<!\\)\[((?:\\.|[^\[\]\\]|\[[^\[\]]*\])*)\]")
 DEFINITION = re.compile(r"^ {0,3}\[([^\]]+)\]:[ \t]*(.*)$", re.MULTILINE)
 LINK_TAIL = re.compile(r'''\s*(?:(?:"[^"\n]*"|'[^'\n]*'|\([^\n]*\))\s*)?\)''')
 EXTERNAL = re.compile(r"^(?:[a-zA-Z][a-zA-Z0-9+.-]*:|//)")
+
+# The release named in the README's "Release archives" note and the install guide's example (see the module docstring).
+VERSION_FILE = "VERSION"
+README = "README.md"
+INSTALLING = "docs/installing.md"
+RELEASE_HEADING = "#### Release archives"
+INSTALL_HEADING = "## Install, step by step"
+VERSION_SPAN = re.compile(r"<!-- version -->(.*?)<!-- /version -->")
+RELEASE_NUMBER = re.compile(r"(?<![\w.])v?[0-9]+\.[0-9]+\.[0-9]+(?!\w|\.[0-9])")
 
 # The name before the open-net rename, in the four spellings the rename used (case-sensitive, as written).
 OLD_NAME = re.compile(r"re-psn|re_psn|RE_PSN|re:psn")
@@ -590,6 +604,7 @@ class Checker:
                         self.error(name, line, error)
                     else:
                         self.target(name, line, value, base=base, glob=True)
+        self.release_note()
         self.docs_index()
         self.changelog()
         return sorted(self.errors)
@@ -639,6 +654,57 @@ class Checker:
         for name in sorted(self.files):
             if posixpath.dirname(name) == "docs" and name.endswith(".md") and name != DOCS_INDEX and name not in linked:
                 self.error(DOCS_INDEX, 1, f"docs index does not link {name}; add it under the section for its readers")
+
+    def release_note(self):
+        """The README's "Release archives" note names VERSION in a version span; the install guide names no fixed release."""
+        def read(name):
+            try:
+                return tracked_file(self.root, self.files, self.root / name).read_text(encoding="utf-8").splitlines()
+            except (ValueError, OSError, RuntimeError, UnicodeDecodeError):
+                return None  # run() reports a tracked file it cannot read
+
+        if VERSION_FILE not in self.files or README not in self.files:
+            return
+        version, lines = read(VERSION_FILE), read(README)
+        if not version or lines is None:
+            return
+        version = version[0].strip()
+        start = next((i for i, line in enumerate(lines) if line.strip() == RELEASE_HEADING), None)
+        if start is None:
+            self.error(README, 1, f"release-note: no {RELEASE_HEADING!r} heading; the release note check needs it")
+            return
+        note = next((i for i in range(start + 1, len(lines)) if lines[i].startswith(">") and lines[i].strip() != "> [!NOTE]"), None)
+        if note is None or any(lines[i].startswith("#") for i in range(start + 1, note)):
+            self.error(README, start + 1, "release-note: the \"Release archives\" section has no note")
+            return
+        line = lines[note]
+        spans = [m[1] for m in VERSION_SPAN.finditer(line)]
+        outside = RELEASE_NUMBER.findall(VERSION_SPAN.sub(" ", line))
+        if not spans:
+            self.error(README, note + 1, "release-note: the \"Release archives\" note has no <!-- version --> span; "
+                                         "put its release in one so scripts/bump-version.sh keeps it current")
+        for found in outside:
+            self.error(README, note + 1, f"release-note: the \"Release archives\" note names {found} outside a "
+                                         f"<!-- version --> span; VERSION says {version}")
+        for span in spans:
+            for found in RELEASE_NUMBER.findall(span):
+                if found.lstrip("v") != version:
+                    self.error(README, note + 1, f"release-note: the \"Release archives\" note names {found}, VERSION says {version}")
+        guide = read(INSTALLING) if INSTALLING in self.files else None
+        if guide is None:
+            return
+        start = next((i for i, line in enumerate(guide) if line.strip() == INSTALL_HEADING), None)
+        if start is None:
+            self.error(INSTALLING, 1, f"release-note: no {INSTALL_HEADING!r} heading; the release note check needs it")
+            return
+        i = start + 1
+        while i < len(guide) and not guide[i].strip():
+            i += 1
+        while i < len(guide) and guide[i].strip():
+            for found in RELEASE_NUMBER.findall(guide[i]):
+                self.error(INSTALLING, i + 1, f"release-note: the install steps name {found}; name no fixed release "
+                                              "there (a bump does not update it), point to the README's release note")
+            i += 1
 
 
     def changelog(self):

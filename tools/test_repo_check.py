@@ -502,6 +502,50 @@ updates:
         self.git("rm", "--cached", "-r", ".")
         self.bad("repository has no tracked files")
 
+    # The release note rule: the README's "Release archives" note follows VERSION through a version span.
+
+    RELEASE_URL = "https://example.invalid/r/releases/tag/"
+
+    def release_tree(self, note, steps="Replace every `vX.Y.Z` below with one tag.\nUse the name its installer prints.\n"):
+        self.write("VERSION", "0.4.0\n")
+        self.write("README.md", "# Fixture\n\n#### Release archives\n\n> [!NOTE]\n> " + note + " is a pre-release.\n")
+        self.write("docs/installing.md", "# Installing\n\n## Install, step by step\n\n" + steps + "\n1. Download v0.1.0.\n")
+        self.track()
+
+    def test_release_note_in_a_current_span_passes(self):
+        self.release_tree(f"<!-- version -->[v0.4.0]({self.RELEASE_URL}v0.4.0)<!-- /version -->")
+        self.good()
+
+    def test_release_note_outside_a_span_fails(self):
+        self.release_tree(f"[v0.3.0]({self.RELEASE_URL}v0.3.0)")
+        err = self.bad("README.md:6: release-note: the \"Release archives\" note has no <!-- version --> span")
+        self.assertIn("README.md:6: release-note: the \"Release archives\" note names v0.3.0 outside a <!-- version --> span; VERSION says 0.4.0", err)
+
+    def test_release_note_with_an_old_span_fails(self):
+        self.release_tree(f"<!-- version -->[v0.3.0]({self.RELEASE_URL}v0.3.0)<!-- /version -->")
+        self.bad("README.md:6: release-note: the \"Release archives\" note names v0.3.0, VERSION says 0.4.0")
+
+    def test_release_note_half_in_a_span_fails(self):
+        self.release_tree(f"<!-- version -->[v0.4.0]<!-- /version -->({self.RELEASE_URL}v0.3.0)")
+        self.bad("names v0.3.0 outside a <!-- version --> span")
+
+    def test_release_note_heading_must_stay(self):
+        self.release_tree("<!-- version -->v0.4.0<!-- /version -->")
+        self.write("README.md", "# Fixture\n\n#### Archives\n\n> [!NOTE]\n> v0.3.0 is a pre-release.\n")
+        self.track()
+        self.bad("README.md:1: release-note: no '#### Release archives' heading")
+
+    def test_install_steps_name_no_fixed_release(self):
+        self.release_tree("<!-- version -->v0.4.0<!-- /version -->",
+                          "Replace every `vX.Y.Z` below with one tag.\nFor example, use `v0.3.0` throughout.\n")
+        err = self.bad("docs/installing.md:6: release-note: the install steps name v0.3.0; name no fixed release")
+        self.assertNotIn("v0.1.0", err, "only the first paragraph of the steps is checked")
+
+    def test_release_note_needs_version(self):
+        self.write("README.md", "# Fixture\n\n#### Release archives\n\n> [!NOTE]\n> v0.3.0 is a pre-release.\n")
+        self.track()
+        self.good()
+
     # The old-name rule: re-psn, re_psn, RE_PSN and re:psn stay out of tracked text except where the allowlist says.
 
     def test_old_name_in_a_new_docs_file_fails(self):

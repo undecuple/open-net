@@ -206,7 +206,7 @@ Set `OPEN_NET_*` variables for this source build. Earlier releases use the [orig
 #### Release archives
 
 > [!NOTE]
-> [v0.17.0](https://github.com/undecuple/open-net/releases/tag/v0.17.0) is a pre-release (GitHub marks none as "latest" yet, so use the [releases page](https://github.com/undecuple/open-net/releases)): archives for Linux (amd64, arm64) and Windows (amd64), and an x86_64 AppImage, all unsigned. The Windows and arm64 binaries are cross-built and have not been run on those systems.
+> <!-- version -->[v0.18.1](https://github.com/undecuple/open-net/releases/tag/v0.18.1)<!-- /version --> is a pre-release (GitHub marks none as "latest" yet, so use the [releases page](https://github.com/undecuple/open-net/releases)): archives for Linux (amd64, arm64) and Windows (amd64), and an x86_64 AppImage, all unsigned. The Windows and arm64 binaries are cross-built and have not been run on those systems.
 
 <details>
 <summary>What each release carries, and how to check a download</summary>
