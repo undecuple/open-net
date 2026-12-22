@@ -25,6 +25,13 @@ All notable changes to this project are documented here. The format follows
   service", never a "relay", which now means only game traffic on a host. The connection doctor's button
   names the saved server it checks, and its note on Play says the Game server form has unsaved edits and names the saved
   server the doctor would check.
+- Tests: a probe pacing scenario in the NAT lab, `lab/pacing.py`, that needs no Docker or root. It runs the pair and room
+  kits against a server on loopback, loses chosen probes, and records the current pacing as a baseline: the setup retry
+  interval, probes sent, the setup deadline, the time to the first reply after three lost probes, the keep-alive interval
+  and its gaps, the time to READY and the path for the cone and symmetric models, and how probes bunch up when eight
+  players start together. A run fails, naming the value, when the pacing leaves the baseline. `--compare` runs the same
+  with a jittered copy of the kits' two probe timers beside it; the kits themselves are unchanged
+  ([Probe pacing](lab/README.md#probe-pacing)).
 
 ## [0.18.1] - 2026-12-22
 
