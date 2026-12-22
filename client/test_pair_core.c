@@ -199,6 +199,19 @@ static void measure_burst(void)
     CHECK(psnr_pair_rtt_samples(p, out, 3) == PSNR_PAIR_RTT_SAMPLES && out[2] == 40 - PSNR_PAIR_RTT_SAMPLES + 2);
     CHECK(psnr_pair_measure_rtt(NULL, 10, 80) == 0 && psnr_pair_rtt_samples(NULL, out, 3) == 0);
     free(p);
+    {   /* a burst at READY, before any answer: it replaces the early pings, so none follows it */
+        uint64_t r;
+        p = ready_pair();
+        r = p->t_ready;
+        peer_tick(p, r);   /* the READY ping */
+        CHECK(p->early > 0 && measure_at(p, 3, 50, r + 5) && p->early == 0);
+        for (i = 0; i < 3; i++) {
+            CHECK(p->next_ping == r + 5u + 50u * (unsigned)i);
+            ping_next(p, p->next_ping);
+        }
+        CHECK(p->next_ping == r + 5u + 100u + PING_EVERY_MS);
+        free(p);
+    }
 }
 
 /* A pair in the peer phase with no relay, the compat key 0x5A..., and the peer "peer" listed at 198.51.100.7:7000. */

@@ -34,13 +34,18 @@ All notable changes to this project are documented here. The format follows
   ([Probe pacing](lab/README.md#probe-pacing)).
 - Server: `open-net init`, `open-net host` and `open-net pass`, for people who run a server. `init` asks four questions (public address, port, who may join, where data is kept) and writes a settings file and a systemd unit or Docker Compose snippet (printed, or written with mode 0600 into a folder you name; it never replaces a file without `-force`); a friends-only server uses the sign-in passes the server already has, with a signing key that is never printed. `host` starts a friends-only server in one command and prints an `open-net://add` link with the address and port only; `pass` makes a one-hour pass for a friend. Flags and settings of the server itself are unchanged. See [docs/public-server.md](docs/public-server.md#set-a-server-up-with-open-net-init). Tests: every combination of the answers is run by the real server, bad answers and existing files are refused, a client signs in to `host`, and the app's parser reads the printed link ([docs/testing.md](docs/testing.md#the-init-and-host-commands)).
 - App: an invite link and QR code for server admins. The Host page's "What to give friends" panel can make the `open-net://add` link for your running host (an **Invite link** button on each address, or a typed name or address and an optional label), with **Copy invite link** and a QR code, and `open-net-app invite [-port N] [-name LABEL] [-qr|-svg] HOST` prints the same. The link holds the server's address, port and label only, never a token, key or pass (`addlink.Invite`, `addlink.VerifyInvite`); an address only this computer can use is refused, and so is a link for a server that listens only on this computer. A shown link goes once the page sees that the server has stopped or restarted. On a friends-only server you give people the pass separately. The new `app/internal/qr` package is a QR encoder in the standard library (byte mode, level M or, for a longer link, L, versions 1 to 7, SVG and terminal output); no dependency was added. It is checked by an independent reader in its tests, and the ZBar decoder read its invite links; no phone camera has been tried. See [servers](docs/servers.md#make-the-link-and-a-qr-code-for-your-own-server) and [testing](docs/testing.md#the-qr-encoder-and-the-invite-link).
-- Client: the C lockstep kit's automatic delay (`delay = 0`) is now measured from a short burst of pings at start (10
-  pings 70 ms apart, 8 answers, 1.5 s at most) and covers the 90th-percentile round trip plus a jitter margin, up to 8
-  frames, for the game's `frame_rate` (new config field, 0 = 60). At 60 Hz a steady 120 ms round trip gives 5 frames and
-  200 ms gives 7, where the old table stopped at 4; a jittery link gets more. Rollback mode still adds no margin.
-  New: `psnr_pair_measure_rtt`, `psnr_pair_rtt_samples`, `psnr_lockstep_delay_for_samples`,
-  `psnr_lockstep_delay_samples`, and the `delay_samples`, `delay_rtt_ms` and `delay_jitter_ms` status fields. The pair
-  kit now matches a pong to any of its last 16 pings (was 4). Nothing changes on the wire.
+- Client: the C lockstep kit's automatic delay (`delay = 0`) is now measured from a short burst of pings at start (16
+  pings 50 ms apart, the last 10 of 14 answers, 1.5 s at most) and covers the 90th-percentile round trip plus a jitter
+  margin, up to 8 frames, for the game's `frame_rate` (new config field, 0 = 60; a `frame_rate` option in the Godot
+  add-on). At 60 Hz a steady 120 ms round trip gives 5 frames and 200 ms gives 7, where the old table stopped at 4; a
+  jittery link gets more. Rollback mode keeps its old choice (no margin), now from the median of the burst. New:
+  `psnr_pair_measure_rtt`, `psnr_pair_rtt_samples`, `psnr_lockstep_delay_for_samples`, `psnr_lockstep_delay_samples`,
+  and the `delay_samples`, `delay_rtt_ms` and `delay_jitter_ms` status fields (also in the Godot add-on's `get_status()`).
+  Nothing changes on the wire.
+- Client, changed behaviour: `psnr_lockstep_delay_for_rtt` follows the new formula (30 ms gives 2, was 1; an unknown
+  round trip gives 3, was 2; the range is 1 to 8, was 1 to 4). `psnr_lockstep_config` and `psnr_lockstep_status_t` have
+  new fields at the end: rebuild against the new header rather than linking an older build. The pair kit now matches a
+  pong to any of its last 16 pings (was 4), so an answer up to about 16 seconds late still counts as a round trip.
 
 ## [0.18.1] - 2026-12-22
 

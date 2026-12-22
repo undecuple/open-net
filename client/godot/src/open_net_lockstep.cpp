@@ -136,9 +136,10 @@ int OpenNetLockstep::start(const String& host, int port, const String& name, int
     int64_t hash_every = options.get("hash_every", static_cast<int64_t>(0));
     int64_t wait_timeout = options.get("wait_timeout_ms", static_cast<int64_t>(0));
     int64_t window = options.get("window", static_cast<int64_t>(PSNR_LS_DEFAULT_WINDOW));
+    int64_t frame_rate = options.get("frame_rate", static_cast<int64_t>(0));
     if (input_size < 1 || input_size > PSNR_LS_MAX_INPUT || (mode != PSNR_LOCKSTEP_DELAY && mode != PSNR_LOCKSTEP_ROLLBACK) ||
         delay < 0 || delay > PSNR_LS_MAX_DELAY || hash_every < 0 || hash_every > 0x7FFFFFFF || wait_timeout < 0 ||
-        wait_timeout > 0x7FFFFFFF || window < 1 || window > PSNR_LS_MAX_WINDOW)
+        wait_timeout > 0x7FFFFFFF || window < 1 || window > PSNR_LS_MAX_WINDOW || frame_rate < 0 || frame_rate > 1000)
         return PSNR_LS_E_ARG;
     if (mode == PSNR_LOCKSTEP_ROLLBACK &&
         (!hooks_->save.is_valid() || !hooks_->load.is_valid() || !hooks_->advance.is_valid()))
@@ -148,6 +149,7 @@ int OpenNetLockstep::start(const String& host, int port, const String& name, int
     lc.delay = static_cast<int>(delay);
     lc.hash_every = static_cast<int>(hash_every);
     lc.wait_timeout_ms = static_cast<int>(wait_timeout);
+    lc.frame_rate = static_cast<int>(frame_rate);
     lcfg_ = lc;
     window_ = static_cast<int>(window);
     hooks_->input_size = lc.input_size;
@@ -260,7 +262,7 @@ void OpenNetLockstep::poll()
         }
         if (st == PSNR_PAIR_READY) {
             emit_signal("pair_ready", psnr_pair_path(pair_), utf8(psnr_pair_peer_name(pair_)));
-            /* psnr_lockstep_open may wait up to 1.5 s for a first round trip (delay 0): on the worker. It reads the pair, which
+            /* psnr_lockstep_open may wait up to 1.5 s measuring the round trip (delay 0): on the worker. It reads the pair, which
              * the main thread leaves alone until poll() collects the job. */
             state_ = STATE_STARTING;
             auto job = std::make_shared<Job>();
@@ -423,6 +425,9 @@ Dictionary OpenNetLockstep::get_status() const
     d["desync_frame"] = static_cast<int64_t>(st.desync_frame);
     d["peer_gone"] = st.peer_gone != 0;
     d["hashes_compared"] = static_cast<int64_t>(st.hashes_compared);
+    d["delay_samples"] = st.delay_samples;
+    d["delay_rtt_ms"] = st.delay_rtt_ms;
+    d["delay_jitter_ms"] = st.delay_jitter_ms;
     return d;
 }
 

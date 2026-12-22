@@ -350,6 +350,7 @@ static int measure_at(psnr_pair* p, int count, int spacing_ms, uint64_t now)
     p->burst_t = now;
     p->burst = count;
     p->burst_spacing = (unsigned)spacing_ms;
+    p->early = 0;   /* the burst measures; no early ping follows it */
     p->n_samples = 0;
     p->next_ping = now;
     return 1;

@@ -316,7 +316,8 @@ int psnr_pair_measure_rtt(psnr_pair* p, int count, int spacing_ms);
 
 /**
  * @brief The round trips measured since the last measuring burst started (or since READY), oldest first: every answered
- * ping, the last PSNR_PAIR_RTT_SAMPLES of them.
+ * ping, the last PSNR_PAIR_RTT_SAMPLES of them. An answer to a ping sent just before the burst counts too (its round trip is
+ * measured from its own send time).
  *
  * @param out Where up to max samples go, in milliseconds; NULL to count only.
  * @param max The room in out.

@@ -15,8 +15,10 @@
  *   firstping Each side's first ping is lost, then (a new pair) each side's first pong: both sides still measure the round
  *             trip within FIRST_RTT_LIMIT_MS of READY, from the pings the kit sends 100, 300 and 700 ms after READY, not a
  *             second later. Then two delay-mode lockstep kits with an automatic delay, each side's first ping lost: both
- *             open within AUTO_OPEN_LIMIT_MS with a delay from at least 8 round trips of the measuring burst, and play 60
- *             frames with identical inputs.
+ *             open within AUTO_OPEN_LIMIT_MS with a delay from the last 10 round trips of the measuring burst (the guest's
+ *             at 30 frames a second), and play 60 frames with identical inputs. Then again with no loss but the guest
+ *             opening LATE_OPEN_MS after READY: its first answers to the host's burst are late, and the host's delay must
+ *             not be raised by them.
  * With no SCENARIO all five run in this order. */
 #include "psnr_lockstep.h"
 #include "psnr_pair.h"
@@ -45,7 +47,8 @@
 /* The first ping or pong lost: the round trip is measured from the next early ping, 100 ms after READY, and one more round
  * trip on loopback; the limit leaves room for a loaded machine and stays well under the one-second ping interval. */
 #define FIRST_RTT_LIMIT_MS 450
-#define AUTO_OPEN_LIMIT_MS 1400   /* the measuring burst: 8 answers from 10 pings 70 ms apart, under the kit's 1.5 s cap */
+#define AUTO_OPEN_LIMIT_MS 1400   /* the measuring burst: 14 answers from 16 pings 50 ms apart, under the kit's 1.5 s cap */
+#define LATE_OPEN_MS 200          /* the late-open case: the guest opens this long after READY */
 #define TAG_PING 0xC2
 #define TAG_PONG 0xC3
 
@@ -597,6 +600,8 @@ typedef struct {
     long open_ms;     /* psnr_lockstep_open's wait for the round trip */
     int rtt, delay, frames_done;
     int samples[PSNR_PAIR_RTT_SAMPLES], n_samples;   /* the round trips the automatic delay came from */
+    int late_ms, frame_rate;                         /* sleep this long after READY before opening; the config's frame_rate */
+    psnr_lockstep_status_t st;                       /* the status right after open */
     uint8_t log[START_FRAMES][2][IN];
 } startplayer;
 
@@ -614,12 +619,15 @@ static void* run_start_player(void* arg)
     psnr_lockstep_config_init(&cfg);
     cfg.input_size = IN;
     cfg.delay = 0;   /* from the round trip */
+    cfg.frame_rate = pl->frame_rate;
+    if (pl->late_ms) usleep((useconds_t)pl->late_ms * 1000u);   /* the pair kit is not called meanwhile: no answers */
     t0 = ms_now();
     CHECK(psnr_lockstep_open(p, &cfg, NULL, &ls) == PSNR_LS_OK);
     pl->open_ms = ms_now() - t0;
     pl->rtt = psnr_pair_rtt_ms(p);
     pl->delay = psnr_lockstep_delay(ls);
     pl->n_samples = psnr_lockstep_delay_samples(ls, pl->samples, PSNR_PAIR_RTT_SAMPLES);
+    CHECK(psnr_lockstep_status(ls, &pl->st) == PSNR_LS_OK);
     for (f = 0; f < START_FRAMES; f++) {
         uint8_t in[IN], p1[IN], p2[IN];
         int r;
@@ -644,34 +652,61 @@ static void* run_start_player(void* arg)
     return NULL;
 }
 
-static void lockstep_start(void)
+/* The p90 and jitter psnr_lockstep_status should report for these samples. */
+static void spread_of(const int* s, int n, int* p90, int* jitter)
+{
+    int v[PSNR_PAIR_RTT_SAMPLES], i, j, lo;
+    for (i = 0; i < n; i++) v[i] = s[i];
+    for (i = 1; i < n; i++)
+        for (j = i; j > 0 && v[j - 1] > v[j]; j--) { int x = v[j]; v[j] = v[j - 1]; v[j - 1] = x; }
+    lo = n ? v[0] : -1;
+    *p90 = n ? v[(9 * n + 9) / 10 - 1] : -1;
+    *jitter = n ? *p90 - lo : -1;
+}
+
+static void lockstep_start(int late_ms)
 {
     static startplayer h, g;
     pthread_t a, b;
     long d0 = shim_dropped(0), d1 = shim_dropped(1);
-    int f;
+    int f, p90, jitter;
+    const startplayer* both[2];
     memset(&h, 0, sizeof(h));
     memset(&g, 0, sizeof(g));
     h.idx = 0; h.role = PSNR_PAIR_HOST; h.name = "paths-st-host";
     g.idx = 1; g.role = PSNR_PAIR_GUEST; g.name = "paths-st-guest";
+    g.frame_rate = 30;
+    g.late_ms = late_ms;
     reset_room();
     ls_finished = 0;
-    shim_drop_kit(0, TAG_PING, 1);
-    shim_drop_kit(1, TAG_PING, 1);
+    if (!late_ms) {
+        shim_drop_kit(0, TAG_PING, 1);
+        shim_drop_kit(1, TAG_PING, 1);
+    }
     CHECK(pthread_create(&a, NULL, run_start_player, &h) == 0);
     CHECK(pthread_create(&b, NULL, run_start_player, &g) == 0);
     CHECK(pthread_join(a, NULL) == 0);
     CHECK(pthread_join(b, NULL) == 0);
     shim_clear();
-    if (shim_dropped(0) - d0 != 1 || shim_dropped(1) - d1 != 1)
+    if (!late_ms && (shim_dropped(0) - d0 != 1 || shim_dropped(1) - d1 != 1))
         fail("lockstep start", "dropped %ld (host) and %ld (guest) pings, want one each", shim_dropped(0) - d0, shim_dropped(1) - d1);
     if (h.rtt < 0 || g.rtt < 0 || h.open_ms > AUTO_OPEN_LIMIT_MS || g.open_ms > AUTO_OPEN_LIMIT_MS)
         fail("lockstep start", "open waited %ld ms (host) and %ld ms (guest), limit %d, round trip %d/%d ms", h.open_ms, g.open_ms,
              AUTO_OPEN_LIMIT_MS, h.rtt, g.rtt);
-    if (h.n_samples < 8 || g.n_samples < 8)   /* the burst measured, not the first answer alone */
-        fail("lockstep start", "the delay came from %d (host) and %d (guest) round trips, want at least 8", h.n_samples, g.n_samples);
+    if (h.n_samples != 10 || g.n_samples != 10)   /* the burst measured, not the first answer alone */
+        fail("lockstep start", "the delay came from %d (host) and %d (guest) round trips, want the last 10", h.n_samples, g.n_samples);
     CHECK(h.delay == psnr_lockstep_delay_for_samples(h.samples, h.n_samples, 60) &&
-          g.delay == psnr_lockstep_delay_for_samples(g.samples, g.n_samples, 60));
+          g.delay == psnr_lockstep_delay_for_samples(g.samples, g.n_samples, 30));
+    both[0] = &h;
+    both[1] = &g;
+    for (f = 0; f < 2; f++) {   /* the status reports what the delay came from */
+        spread_of(both[f]->samples, both[f]->n_samples, &p90, &jitter);
+        CHECK(both[f]->st.delay_samples == both[f]->n_samples && both[f]->st.delay_rtt_ms == p90 &&
+              both[f]->st.delay_jitter_ms == jitter && both[f]->st.delay == both[f]->delay);
+    }
+    if (late_ms && h.delay > 2)   /* loopback: a round trip of a millisecond or so is 1 frame, 2 with scheduling noise */
+        fail("lockstep start", "the guest opened %d ms late and the host's delay became %d (round trips %d..%d ms)", late_ms,
+             h.delay, h.samples[0], h.samples[h.n_samples - 1]);
     CHECK(h.frames_done == START_FRAMES && g.frames_done == START_FRAMES);
     for (f = 0; f < START_FRAMES; f++) {
         uint8_t e1[IN], e2[IN];
@@ -682,8 +717,8 @@ static void lockstep_start(void)
         CHECK(memcmp(h.log[f][0], e1, IN) == 0 && memcmp(h.log[f][1], e2, IN) == 0);
         CHECK(memcmp(g.log[f][0], e1, IN) == 0 && memcmp(g.log[f][1], e2, IN) == 0);
     }
-    printf("lockstep start: first pings lost, open waited %ld/%ld ms (limit %d) for %d/%d round trips (last %d/%d ms), "
-           "delay %d/%d, %d frames with identical inputs\n", h.open_ms, g.open_ms, AUTO_OPEN_LIMIT_MS, h.n_samples, g.n_samples,
+    printf("lockstep start: %s, open waited %ld/%ld ms (limit %d) for %d/%d round trips (last %d/%d ms), "
+           "delay %d/%d, %d frames with identical inputs\n", late_ms ? "the guest opens late" : "first pings lost", h.open_ms, g.open_ms, AUTO_OPEN_LIMIT_MS, h.n_samples, g.n_samples,
            h.rtt, g.rtt, h.delay, g.delay, START_FRAMES);
 }
 
@@ -700,7 +735,8 @@ int main(int argc, char** argv)
     if (!*only || strcmp(only, "firstping") == 0) {
         first_lost("first ping lost", TAG_PING);
         first_lost("first pong lost", TAG_PONG);
-        lockstep_start();
+        lockstep_start(0);
+        lockstep_start(LATE_OPEN_MS);
     }
     printf("native pair paths passed\n");
     return 0;

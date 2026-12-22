@@ -117,8 +117,10 @@ func run(args: PackedStringArray) -> void:
 	pollers = [ls]
 	ls.set_callbacks(save_state, load_state, advance_frame, free_state)
 	var opts := {"title": TITLE, "compat_key": "open-net godot rollback test".sha256_buffer(), "relay": OpenNetLockstep.DIRECT_ONLY,
-		"input_size": INPUT_SIZE, "mode": OpenNetLockstep.MODE_ROLLBACK, "delay": 0, "window": 8}
+		"input_size": INPUT_SIZE, "mode": OpenNetLockstep.MODE_ROLLBACK, "delay": 0, "window": 8, "frame_rate": 60}
 	check(ls.host(HOST, port, "rb-x", {"title": TITLE}) == OpenNetLockstep.E_ARG, "the options must name input_size")
+	check(ls.host(HOST, port, "rb-x", opts.merged({"frame_rate": -1}, true)) == OpenNetLockstep.E_ARG and
+		ls.host(HOST, port, "rb-x", opts.merged({"frame_rate": 1001}, true)) == OpenNetLockstep.E_ARG, "frame_rate is 0 to 1000")
 	if role == "host":
 		check(ls.host(HOST, port, "rb-host", opts) == OK, "host starts")
 		if not await wait_for(func(): return rec.has("code_ready") or rec.has("failed"), "the room code", 20000):
@@ -189,6 +191,10 @@ func run(args: PackedStringArray) -> void:
 	check(stats["rollbacks"] == rec.count("rolled_back") and stats["frames_resimulated"] == advances and stats["rollbacks"] == loads,
 		"stats match the signals and the callbacks: %s" % [stats])
 	check(not rec.has("desync") and not rec.has("peer_left") and not rec.has("peer_timeout"), "no desync, nobody left")
+	var st := ls.get_status()
+	# delay 0: the status says what the automatic delay came from (rollback: the median of the burst's last 10 round trips)
+	check(st.has("delay_samples") and st["delay_samples"] >= 1 and st["delay_samples"] <= 10 and st["delay_rtt_ms"] >= 0 and
+		st["delay_jitter_ms"] >= 0, "the status reports the measured start: %s" % [st])
 	print("%s: %d frames, %d rollbacks, %d frames replayed, at most %d, %d predicted, %d stall ticks, %d idles, delay %d" % [
 		role, played, stats["rollbacks"], stats["frames_resimulated"], stats["max_rollback"], predicted, stall_ticks, idles,
 		ls.get_delay()])
