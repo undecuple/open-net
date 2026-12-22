@@ -61,7 +61,8 @@ static void fuzz_pair_datagrams(long n)
         fz_buf pkt = { 0, 0, 0 }, dg = { 0, 0, 0 };
         uint8_t ip[4];
         uint16_t port;
-        int src, state_before;
+        int src, state_before, learned_before;
+        uint16_t port_before;
         unsigned i;
         static uint8_t snap[sizeof(struct psnr_pair)];
         size_t cmp;
@@ -86,6 +87,7 @@ static void fuzz_pair_datagrams(long n)
         p->t_ready = now_ms() - fz_below(1000);
         memcpy(p->server_ip, SERVER_IP, 4); p->server_port = SERVER_PORT;
         memcpy(p->peer_ip, PEER_IP, 4); p->peer_port = PEER_PORT; p->peer_user = PEER_USER;
+        p->peer_listed_port = p->peer_learned && fz_below(2) ? (uint16_t)(PEER_PORT + 1) : PEER_PORT;   /* learned by name, or listed */
         p->user = 5;
 
         kit_packet(&pkt, (int)fz_below(4), key);
@@ -100,8 +102,9 @@ static void fuzz_pair_datagrams(long n)
             memcpy(ip, SERVER_IP, 4); port = SERVER_PORT;
             fz_put(&dg, "PSNR", 4); fz_u8(&dg, 3); fz_u32(&dg, PEER_USER + 1 + fz_below(1000)); fz_put(&dg, pkt.p, pkt.n);
             break;
-        case 2: /* the peer's address */
-            memcpy(ip, PEER_IP, 4); port = fz_below(2) ? PEER_PORT : (uint16_t)fz_next();
+        case 2: /* the peer's address: its port, its listed port or another */
+            memcpy(ip, PEER_IP, 4);
+            port = fz_below(3) == 0 ? (uint16_t)fz_next() : fz_below(2) ? PEER_PORT : p->peer_listed_port;
             fz_put(&dg, pkt.p, pkt.n);
             break;
         case 3: /* somebody else */
@@ -124,6 +127,8 @@ static void fuzz_pair_datagrams(long n)
         cmp = offsetof(struct psnr_pair, rx);
         memcpy(snap, p, cmp);
         state_before = p->state;
+        learned_before = p->peer_learned;
+        port_before = p->peer_port;
         on_datagram(p, ip, port, dg.n);
         on_datagram(p2, ip, port, dg.n);
         if (memcmp(p, p2, cmp) != 0) FZ_FAIL("the result depends on bytes after the datagram (src %d, %zu bytes)", src, dg.n);
@@ -138,6 +143,8 @@ static void fuzz_pair_datagrams(long n)
             }
         }
         if (state_before == PSNR_PAIR_FAILED) FZ_CHECK(p->state == PSNR_PAIR_FAILED);
+        if (src == 2 && state_before != PSNR_PAIR_FAILED && p->state == PSNR_PAIR_FAILED && p->error == PSNR_PAIR_E_INCOMPATIBLE)
+            FZ_CHECK(port == p->peer_listed_port || (learned_before && port == port_before));   /* only from a known port */
         if (p->pend_len) {
             FZ_CHECK(p->state == PSNR_PAIR_READY && p->got_hello);
             FZ_CHECK(p->pend_off >= 1 && p->pend_off + p->pend_len <= sizeof p->rx);

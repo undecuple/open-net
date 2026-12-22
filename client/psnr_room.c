@@ -477,7 +477,7 @@ static member* listed_source(psnr_room_kit* r, const uint8_t ip[4], uint16_t por
     if (len < 1 || pkt[0] != PSNR_PEER_TAG_HELLO || !psnr_peer_hello_parse(pkt, len, &hello)) return NULL;
     for (i = 0; i < PSNR_ROOMKIT_MAX_MEMBERS; i++) {
         member* m = &r->m[i];
-        if (!m->used || (m->learned && m->port == port) || m->adv_port != port || memcmp(m->ip, ip, 4) != 0 ||
+        if (!m->used || m->adv_port != port || memcmp(m->ip, ip, 4) != 0 ||
             !same_hello_name(m->name, hello.name)) continue;
         found = m;
         count++;

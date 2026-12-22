@@ -184,6 +184,16 @@ static void hello_in(psnr_pair* p, const uint8_t ip[4], uint16_t port, unsigned 
     on_datagram(p, ip, port, PSNR_PEER_HELLO_LEN);
 }
 
+/* The same, with another kit version in the hello. */
+static void hello_in_version(psnr_pair* p, const uint8_t ip[4], uint16_t port, const char* name, uint8_t version)
+{
+    uint8_t key[PSNR_PEER_KEY_LEN];
+    memset(key, 0x5A, sizeof key);
+    psnr_peer_hello_build(p->rx, 0, key, name);
+    p->rx[3] = version;
+    on_datagram(p, ip, port, PSNR_PEER_HELLO_LEN);
+}
+
 static void hello_trust(void)
 {
     static const uint8_t nat[4] = { 198, 51, 100, 7 }, other[4] = { 198, 51, 100, 8 };
@@ -204,6 +214,7 @@ static void hello_trust(void)
     p = peer_pair();                                           /* verdicts: not from an unknown port */
     hello_in(p, nat, 40070, HF_REJECT, 0x5A, "peer");
     hello_in(p, nat, 40071, 0, 0x33, "peer");
+    hello_in_version(p, nat, 40073, "peer", PAIR_VERSION + 1);
     CHECK(p->state == PSNR_PAIR_PUNCHING && !p->peer_learned && !p->got_hello);
     hello_in(p, nat, 7000, HF_REJECT, 0x5A, "peer");           /* from the listed port it counts */
     CHECK(p->state == PSNR_PAIR_FAILED && p->error == PSNR_PAIR_E_INCOMPATIBLE);
@@ -212,6 +223,10 @@ static void hello_trust(void)
     hello_in(p, nat, 40072, 0, 0x5A, "peer");                  /* and from a port learned from a compatible hello */
     CHECK(p->peer_learned && p->peer_port == 40072);
     hello_in(p, nat, 40072, 0, 0x33, "peer");
+    CHECK(p->state == PSNR_PAIR_FAILED && p->error == PSNR_PAIR_E_INCOMPATIBLE);
+    free(p);
+    p = peer_pair();                                           /* another kit version from the listed port counts too */
+    hello_in_version(p, nat, 7000, "peer", PAIR_VERSION + 1);
     CHECK(p->state == PSNR_PAIR_FAILED && p->error == PSNR_PAIR_E_INCOMPATIBLE);
     free(p);
 
@@ -223,6 +238,16 @@ static void hello_trust(void)
     CHECK(p->state == PSNR_PAIR_PUNCHING && !p->got_hello && strcmp(p->peer_name, "peer") == 0);
     hello_in(p, nat, 40080, 0, 0x5A, "peer");
     CHECK(p->got_hello);
+    free(p);
+
+    p = peer_pair();                                           /* through the relay a hello is the peer's by its user id */
+    {
+        uint8_t key[PSNR_PEER_KEY_LEN];
+        memset(key, 0x5A, sizeof key);
+        psnr_peer_hello_build(p->rx, 0, key, "someone");
+        on_kit(p, p->rx, PSNR_PEER_HELLO_LEN, 1);
+        CHECK(p->got_hello);
+    }
     free(p);
 }
 
