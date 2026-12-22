@@ -94,6 +94,9 @@ func checkDataDir(format, dir string) (string, error) {
 			// StateDirectory makes /var/lib/<name> only, and the score store does not make missing folders.
 			return "", fmt.Errorf("with systemd the data folder must be /var/lib/<name>, one folder directly under /var/lib that the unit's StateDirectory makes (%s, for example), not %s", systemdDefaultData, dir)
 		}
+		if rest == "private" {
+			return "", fmt.Errorf("%s is the folder systemd keeps for services with DynamicUser, as this unit has: give another name", dir)
+		}
 	case formatDocker:
 		if dir != dockerData {
 			return "", fmt.Errorf("with Docker the data folder is %s, the folder the image prepares for its user; to keep data elsewhere, mount a volume there", dockerData)
@@ -353,8 +356,10 @@ func writeFiles(dir string, files []outFile, force bool) error {
 		exists := statErr == nil
 		target := p
 		if exists {
-			if _, err := os.Lstat(p + ".old"); !os.IsNotExist(err) {
-				return undo(fmt.Errorf("%s.old exists, perhaps from an interrupted run: move it away first", p))
+			for _, left := range []string{".new", ".old"} {
+				if _, err := os.Lstat(p + left); !os.IsNotExist(err) {
+					return undo(fmt.Errorf("%s%s exists, perhaps from an interrupted run: move it away first", p, left))
+				}
 			}
 			target = p + ".new"
 		}
