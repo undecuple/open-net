@@ -242,8 +242,8 @@ reached. `psnr_room_recv(r, &from, buf, cap, timeout_ms)` returns the length, 0 
   - Otherwise members behind one router share an IP, so the first compatible hello from an unknown port is matched to the
     member it names at that IP, and a member's datagrams are not taken for another's by mistake. A hello that names no
     member this side has listed yet (its join is still on the way) teaches nothing, and the sender's next hello is matched
-    once the roster has it. Two members at one IP whose names read the same are not told apart, and their links relay
-    (or, in direct-only mode, do not come up).
+    once the roster has it. Two members at one IP whose names read the same are told apart only by hellos from their
+    listed ports; otherwise their links relay (or, in direct-only mode, do not come up).
   - A hello from a member's learned port that names anyone else is ignored.
   - A refusal, another kit version or another compat key counts only from a member's learned or listed port, or through
     the relay; from any other port it decides nothing. In direct-only mode, a member with another build whose datagrams

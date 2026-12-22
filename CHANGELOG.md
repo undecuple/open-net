@@ -11,9 +11,10 @@ All notable changes to this project are documented here. The format follows
   player's port only from a hello carrying that player's name.
 - Client: in the room and pair kits, a hello from the port the server listed for a player is learned first, replacing a
   port learned earlier from the name alone, and no other port replaces it.
-- Client: in the room and pair kits, a refusal or another build's key in a hello from a port that is neither learned nor
-  listed is ignored; it counts from a learned or listed port, or through the relay. In direct-only mode, a player with
-  another build heard only from an unlisted port stays CONNECTING (room kit) or ends with `E_PUNCH` (pair kit).
+- Client: in the room and pair kits, a refusal, another kit version or another build's key in a hello from a port that is
+  neither learned nor listed is ignored; it counts from a learned or listed port, or through the relay. In direct-only
+  mode, a player with another build heard only from an unlisted port stays CONNECTING (room kit) or ends with `E_PUNCH`
+  (pair kit).
 - Client: in the room and pair kits, a hello from a player's learned port that carries another name is ignored.
 - Maintainers: `scripts/release-notes.sh` turns the changelog's relative links into links into the repository at the
   release's tag (images: the raw file), so the links on a release page work; with `--unreleased`, at nightly.

@@ -299,6 +299,16 @@ static void hello_in(psnr_room_kit* r, const uint8_t ip[4], uint16_t port, unsig
     on_datagram(r, ip, port, PSNR_PEER_HELLO_LEN);
 }
 
+/* The same, with another kit version in the hello. */
+static void hello_in_version(psnr_room_kit* r, const uint8_t ip[4], uint16_t port, const char* name, uint8_t version)
+{
+    uint8_t key[PSNR_PEER_KEY_LEN];
+    memset(key, 0x5A, sizeof key);
+    psnr_peer_hello_build(r->rx, 0, key, name);
+    r->rx[3] = version;
+    on_datagram(r, ip, port, PSNR_PEER_HELLO_LEN);
+}
+
 /* A refusal from a port nobody has learned, naming nobody in the roster, changes nothing: it is not taken as the only member
  * left at that IP refusing the link. */
 static void unmatched_refusal(void)
@@ -323,10 +333,13 @@ static void unmatched_refusal(void)
  * takes its place. */
 static void advertised_port_first(void)
 {
-    static const uint8_t nat[4] = { 198, 51, 100, 7 };
+    static const uint8_t nat[4] = { 198, 51, 100, 7 }, other[4] = { 198, 51, 100, 8 };
     psnr_room_kit* r = live_kit();
+    psnr_member mb;
     put_member(r, 0, nat, "alpha");                          /* advertised 7000 */
     put_member(r, 1, nat, "bravo");                          /* advertised 7001 */
+    hello_in(r, other, 7000, 0, 0x5A, "alpha");              /* alpha's listed port number from another IP: nothing */
+    CHECK(!r->m[0].learned && r->m[0].port == 7000);
     hello_in(r, nat, 40030, 0, 0x5A, "alpha");               /* from another port first: learned by its name */
     CHECK(r->m[0].learned && r->m[0].port == 40030);
     hello_in(r, nat, 7000, 0, 0x5A, "alpha");                /* then from the listed port: that one wins */
@@ -339,6 +352,40 @@ static void advertised_port_first(void)
     hello_in(r, nat, 7001, 0, 0x5A, "bravo");                /* bravo's own: learned at once */
     CHECK(r->m[1].learned && r->m[1].port == 7001);
     CHECK(r->m[0].link == PSNR_ROOM_LINK_CONNECTING && r->m[1].link == PSNR_ROOM_LINK_CONNECTING);
+
+    /* After the switch the old port is nobody's: a game datagram from it is not delivered as alpha's; one from 7000 is. */
+    r->m[0].ready = r->m[0].got_hello = 1;
+    r->rx[0] = PSNR_PEER_TAG_DATA; r->rx[1] = 0x42;
+    on_datagram(r, nat, 40030, 2);
+    CHECK(r->pend_len == 0);
+    r->rx[0] = PSNR_PEER_TAG_DATA; r->rx[1] = 0x42;
+    on_datagram(r, nat, 7000, 2);
+    CHECK(r->pend_len == 1 && r->pend_from == r->m[0].id);
+    r->pend_len = 0;
+
+    /* Two entries with one name at one listed address (the same player reconnecting): neither is learned from it. */
+    memset(r->m, 0, sizeof(r->m));
+    put_member(r, 0, nat, "alpha");
+    put_member(r, 1, nat, "alpha");
+    r->m[1].port = r->m[1].adv_port = 7000;
+    hello_in(r, nat, 7000, 0, 0x5A, "alpha");
+    CHECK(!r->m[0].learned && !r->m[1].learned);
+
+    /* add_member keeps the listed port, so a member from the roster is learned from it. */
+    memset(r->m, 0, sizeof(r->m));
+    r->my_id = 1;
+    r->user = 1;
+    memset(&mb, 0, sizeof mb);
+    mb.member_id = 9;
+    mb.user_id = 99;
+    snprintf(mb.online_id, sizeof mb.online_id, "%s", "charlie");
+    memcpy(mb.ip, nat, 4);
+    mb.p2p_port = 7009;
+    add_member(r, &mb);
+    CHECK(r->m[0].used && r->m[0].adv_port == 7009);
+    r->m[0].port = 1;                                        /* even with the advertised value already overwritten */
+    hello_in(r, nat, 7009, 0, 0x5A, "charlie");
+    CHECK(r->m[0].learned && r->m[0].port == 7009);
     free(r);
 }
 
@@ -347,12 +394,14 @@ static void advertised_port_first(void)
  * member INCOMPATIBLE. */
 static void verdicts_from_known_ports(void)
 {
-    static const uint8_t nat[4] = { 198, 51, 100, 7 };
+    static const uint8_t nat[4] = { 198, 51, 100, 7 }, other[4] = { 198, 51, 100, 8 };
     psnr_room_kit* r = live_kit();
     psnr_room_event ev;
     put_member(r, 0, nat, "alpha");
     hello_in(r, nat, 40040, PSNR_PEER_HF_REJECT, 0x5A, "alpha");   /* alpha's name, a refusal, an unknown port */
     hello_in(r, nat, 40041, 0, 0x33, "alpha");                     /* alpha's name, another key, an unknown port */
+    hello_in_version(r, nat, 40043, "alpha", PSNR_PEER_VERSION + 1);   /* another kit version, an unknown port */
+    hello_in(r, other, 7000, PSNR_PEER_HF_REJECT, 0x5A, "alpha");  /* alpha's listed port number, another IP */
     CHECK(r->m[0].link == PSNR_ROOM_LINK_CONNECTING && !r->m[0].learned && r->m[0].port == 7000 && r->ev_count == 0);
     hello_in(r, nat, 40042, 0, 0x5A, "alpha");                     /* then a compatible one from that IP is learned */
     CHECK(r->m[0].learned && r->m[0].port == 40042);
@@ -364,6 +413,9 @@ static void verdicts_from_known_ports(void)
     hello_in(r, nat, 7001, 0, 0x33, "bravo");
     CHECK(r->m[1].link == PSNR_ROOM_LINK_INCOMPATIBLE);
     CHECK(psnr_room_next_event(r, &ev) && ev.type == PSNR_ROOM_EV_MEMBER_INCOMPATIBLE && ev.reason == PSNR_ROOM_WHY_KEY);
+    put_member(r, 2, nat, "charlie");                              /* and another kit version from charlie's */
+    hello_in_version(r, nat, 7002, "charlie", PSNR_PEER_VERSION + 1);
+    CHECK(r->m[2].link == PSNR_ROOM_LINK_INCOMPATIBLE);
     free(r);
 }
 
@@ -383,6 +435,14 @@ static void learned_port_names(void)
     CHECK(!r->m[1].got_hello && !r->m[1].learned);
     hello_in(r, nat, 40050, 0, 0x5A, "alpha");                     /* its own name: taken */
     CHECK(r->m[0].got_hello);
+
+    {   /* through the relay a hello is the member's by the server's user id, whatever name it carries */
+        uint8_t key[PSNR_PEER_KEY_LEN];
+        memset(key, 0x5A, sizeof key);
+        psnr_peer_hello_build(r->rx, 0, key, "someone");
+        on_kit(r, &r->m[1], r->rx, PSNR_PEER_HELLO_LEN, 1);
+        CHECK(r->m[1].got_hello);
+    }
     free(r);
 }
 

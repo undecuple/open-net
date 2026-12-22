@@ -63,7 +63,8 @@ int main(int argc, char** argv)
         uint16_t port;
         int src, nm = 1 + (int)fz_below(PSNR_ROOMKIT_MAX_MEMBERS - 1), i, target;   /* 1 to 15 others */
         size_t cmp;
-        int incompatible_before[PSNR_ROOMKIT_MAX_MEMBERS];
+        int incompatible_before[PSNR_ROOMKIT_MAX_MEMBERS], learned_before[PSNR_ROOMKIT_MAX_MEMBERS];
+        uint16_t port_before[PSNR_ROOMKIT_MAX_MEMBERS];
         char name[16];
 
         for (i = 0; i < (int)sizeof key; i++) key[i] = (uint8_t)(i * 7);
@@ -85,6 +86,7 @@ int main(int argc, char** argv)
             m->ip[0] = 10; m->ip[3] = (uint8_t)(20 + (fz_below(3) == 0 ? 0 : i));   /* two members may share an address */
             m->port = (uint16_t)(5000 + i);
             m->learned = (int)fz_below(2);
+            m->adv_port = m->learned && fz_below(2) ? (uint16_t)(6000 + i) : m->port;   /* learned from the name, or listed */
             m->link = (int)fz_below(4);
             m->got_hello = (int)fz_below(2);
             m->peer_acked = (int)fz_below(2);
@@ -93,7 +95,11 @@ int main(int argc, char** argv)
             m->ping_id[7 % PING_SLOTS] = fz_below(2) ? 7 : 0;   /* ping 7 awaits its pong, or was answered */
             m->ping_t = m->ping_at[7 % PING_SLOTS] = now_ms() - fz_below(100);
         }
-        for (i = 0; i < PSNR_ROOMKIT_MAX_MEMBERS; i++) incompatible_before[i] = r->m[i].used && r->m[i].link == PSNR_ROOM_LINK_INCOMPATIBLE;
+        for (i = 0; i < PSNR_ROOMKIT_MAX_MEMBERS; i++) {
+            incompatible_before[i] = r->m[i].used && r->m[i].link == PSNR_ROOM_LINK_INCOMPATIBLE;
+            learned_before[i] = r->m[i].learned;
+            port_before[i] = r->m[i].port;
+        }
 
         target = (int)fz_below((uint32_t)nm);
         snprintf(name, sizeof name, "%s", fz_below(4) ? r->m[target].name : "stranger");
@@ -109,12 +115,14 @@ int main(int argc, char** argv)
             memcpy(ip, SERVER_IP, 4); port = SERVER_PORT;
             fz_put(&dg, "PSNR", 4); fz_u8(&dg, 3); fz_u32(&dg, 900u + fz_below(100)); fz_put(&dg, pkt.p, pkt.n);
             break;
-        case 2: /* from a member's address, its port or another */
-            memcpy(ip, r->m[target].ip, 4); port = fz_below(2) ? r->m[target].port : (uint16_t)fz_next();
+        case 2: /* from a member's address: its port, its listed port or another */
+            memcpy(ip, r->m[target].ip, 4);
+            port = fz_below(3) == 0 ? (uint16_t)fz_next() : fz_below(2) ? r->m[target].port : r->m[target].adv_port;
             fz_put(&dg, pkt.p, pkt.n);
             break;
-        case 3: /* an address no member has */
-            ip[0] = 10; ip[1] = 0; ip[2] = 7; ip[3] = (uint8_t)fz_next(); port = (uint16_t)fz_next();
+        case 3: /* an address no member has, from any port or a member's listed port number */
+            ip[0] = 10; ip[1] = 0; ip[2] = 7; ip[3] = (uint8_t)fz_next();
+            port = fz_below(2) ? (uint16_t)fz_next() : r->m[target].adv_port;
             fz_put(&dg, pkt.p, pkt.n);
             break;
         default: /* the server's address, anything */
@@ -146,6 +154,11 @@ int main(int argc, char** argv)
         }
         for (i = 0; i < PSNR_ROOMKIT_MAX_MEMBERS; i++)
             if (incompatible_before[i]) FZ_CHECK(r->m[i].link == PSNR_ROOM_LINK_INCOMPATIBLE);   /* never relinked */
+        if (src == 2)   /* a direct verdict comes only from the member's learned port or its listed one */
+            for (i = 0; i < PSNR_ROOMKIT_MAX_MEMBERS; i++)
+                if (!incompatible_before[i] && r->m[i].used && r->m[i].link == PSNR_ROOM_LINK_INCOMPATIBLE)
+                    FZ_CHECK(memcmp(r->m[i].ip, ip, 4) == 0 &&
+                             (port == r->m[i].adv_port || (learned_before[i] && port_before[i] == port)));
         FZ_CHECK(r->ev_count >= 0 && r->ev_count <= EV_MAX && r->ev_head >= 0 && r->ev_head < EV_MAX);
         if (r->pend_len) {
             int found = 0;
