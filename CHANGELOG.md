@@ -6,6 +6,9 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+- Maintainers: `scripts/release-notes.sh` turns the changelog's relative links into links into the repository at the
+  release's tag (images: the raw file), so the links on a release page work; with `--unreleased`, at nightly.
+
 ## [0.18.0] - 2026-12-22
 
 Summary: re-psn is now open-net (the server under AGPL-3.0-or-later, the C client still MIT), and this release adds the pair, room (up to 16 players) and lockstep kits with rollback, a Godot 4 extension, `open-net dev` and `open-net netem` for local testing, and server calls for Matching2 bridges, invites, filtered room search and latest scores; rooms are capped at 16 members by default, a status listener outside loopback now needs a token, and it also tightens sign-in handling and adds per-address limits on rooms and scores.
