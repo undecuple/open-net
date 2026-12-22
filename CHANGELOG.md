@@ -19,6 +19,12 @@ All notable changes to this project are documented here. The format follows
 - Docs: "What has been tested" in docs/connecting.md says each result covers only its own build, mode and network, and
   the J-STARS Victory VS+ row gives its port revision (not recorded) and network path. `tools/repo_check.py` fails when
   the section loses that line or a row about a game's port states no network path.
+- App: clearer wording in the window. Where the page says a saved server you chose to show rooms for is asked about
+  every 30 seconds, it now says to untick Show this server's rooms to stop. The LAN search button reads "Find nearby
+  servers"; the broadcast is explained in its confirm step. The service that keeps friend lists is called the "friends
+  service", never a "relay", which now means only game traffic on a host. The connection doctor's button
+  names the saved server it checks, and its note on Play says the Game server form has unsaved edits and names the saved
+  server the doctor would check.
 
 ## [0.18.1] - 2026-12-22
 

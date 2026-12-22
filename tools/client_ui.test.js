@@ -65,7 +65,8 @@ test('page text names room watching as the one thing contacted without a button 
   const js = fs.readFileSync(path.join(__dirname, '../app/internal/webui/assets/app.js'), 'utf8');
   const exception = 'you chose to show rooms for, which the app asks about every 30 seconds or so while this window is open';
   assert.equal(html.split(exception).length - 1, 3);
-  for (const old of ['Nothing here is contacted until you press Check', 'Nothing in it is contacted until you press Check', 'Nothing is contacted until you press a button. These']) assert.equal(html.includes(old), false, old);
+  assert.equal(html.split(exception + ". To stop that, untick Show this server's rooms on that server's page.").length - 1, 3, 'each exception says how to stop it');
+  for (const old of ['Nothing here is contacted until you press Check', 'Nothing in it is contacted until you press Check', 'Nothing is contacted until you press a button. These', 'Nothing is contacted until you press a button, except'])assert.equal(html.includes(old), false, old);
   assert.equal(js.includes('Nothing is contacted until you do'), false);
 });
 test('the saved-server checkbox starts unchecked and Edit restores the saved choice', () => {
@@ -649,7 +650,8 @@ test('the LAN panel markup has the ids the script uses, a status role, a hidden 
   const root = path.join(__dirname, '../app/internal/webui/assets'), html = fs.readFileSync(path.join(root, 'index.html'), 'utf8'), js = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   for (const id of ['lan-panel', 'lan-title', 'lan-find', 'lan-confirm', 'lan-go', 'lan-cancel', 'lan-status', 'lan-list']) assert.match(html, new RegExp('id="' + id + '"'));
   assert.match(html, /id="lan-status" role="status" aria-live="polite"/); assert.match(html, /id="lan-confirm" hidden/);
-  assert.match(html, />Find on my network \(broadcasts to this subnet\)</);
+  assert.match(html, /id="lan-find" data-mutates>Find nearby servers<\/button>/); assert.doesNotMatch(html, /broadcasts to this subnet/);
+  assert.match(html, /id="lan-confirm" hidden><p>This sends one broadcast message to every computer on this network/);
   assert.match(html, /id="lan-find" data-mutates/); assert.match(html, /id="lan-go" data-mutates/);
   // The panel sits on the Play page, ahead of the saved servers.
   const play = html.indexOf('id="page-play"'), panel = html.indexOf('id="lan-panel"'), saved = html.indexOf('id="servers-panel"');
@@ -716,7 +718,7 @@ test('the doctor runs only from its button, is never polled or loaded with the s
 test('the doctor markup sits on the Play page with real buttons, a labelled report and status roles', () => {
   const root = path.join(__dirname, '../app/internal/webui/assets'), html = fs.readFileSync(path.join(root, 'index.html'), 'utf8'), css = fs.readFileSync(path.join(root, 'app.css'), 'utf8');
   for (const id of ['doctor-panel', 'doctor-title', 'doctor-run', 'doctor-status', 'doctor-list', 'doctor-report-box', 'doctor-report', 'doctor-copy', 'doctor-copy-note']) assert.match(html, new RegExp('id="' + id + '"'));
-  assert.match(html, /<button type="button" id="doctor-run" data-mutates>Run connection doctor<\/button>/);
+  assert.match(html, /<button type="button" id="doctor-run" data-mutates>Run connection doctor on the saved server<\/button>/);
   assert.match(html, /<button type="button" id="doctor-copy">Copy report<\/button>/);
   assert.match(html, /<label>Report to copy when asking for help<textarea id="doctor-report" readonly/);
   assert.match(html, /id="doctor-status" role="status" aria-live="polite"/); assert.match(html, /id="doctor-copy-note" role="status"/);
@@ -1425,12 +1427,15 @@ test('game page Details starts closed, keeps focus and edits the saved values in
 });
 
 test('game page doctor names its saved server even with dirty Play boxes and drops the report on a switch', async () => {
-  const {$, calls, app, server, game, games, page} = gameHarness();
+  const {$, calls, app, state, server, game, games, page} = gameHarness();
   app.api.post = (url, body) => { calls.push([url, body]); return {report: 'Sample report', steps: []}; };
   page('play').click(); $('play-server').fire('input'); $('doctor-run').click();
   assert.equal($('doctor-run').disabled, true); assert.deepEqual(calls, []);
+  assert.equal($('doctor-run').textContent, 'Run connection doctor on ' + state.settings.server);
+  assert.equal($('doctor-dirty').textContent, ui.doctorGate(true, state.settings.server)); assert.ok($('doctor-dirty').textContent.includes(state.settings.server));
   games()[0].click(); $('game-details-toggle').click();
   assert.ok($('game-details').contains($('doctor-run')));
+  assert.equal($('doctor-run').textContent, 'Run connection doctor on ' + server.server, 'the button names the game\'s saved server');
   $('doctor-run').click(); await settled();
   assert.deepEqual(calls, [['/api/doctor', {server: server.server, status_url: server.status_url, title: game.title_id}]]);
   assert.equal($('doctor-report').value, 'Sample report'); assert.equal($('doctor-report-box').hidden, false);
@@ -2185,8 +2190,11 @@ test('a link-set room matches one room ID exactly, and Show all rooms, Dismiss a
   assert.match(html, /<div class="actions" id="rooms-linked" hidden><span class="tag" id="rooms-linked-note" role="status"><\/span><button type="button" id="rooms-linked-clear">Show all rooms<\/button><\/div>/);
 });
 test('the connection doctor waits while the Play boxes hold unsaved edits', () => {
-  assert.equal(ui.doctorGate(false), '');
-  assert.equal(ui.doctorGate(true), 'Save & check the server first; the doctor checks the saved game server.');
+  assert.equal(ui.doctorGate(false, 'play.example.org:36100'), '');
+  assert.equal(ui.doctorGate(true, 'play.example.org:36100'), 'The Game server form above has unsaved edits. The doctor checks the saved game server, play.example.org:36100, so press Save & check server first to check what you typed.');
+  assert.equal(ui.doctorGate(true, ''), 'The Game server form above has unsaved edits. The doctor checks only a saved game server, so press Save & check server first.');
+  assert.equal(ui.doctorLabel('play.example.org:36100'), 'Run connection doctor on play.example.org:36100');
+  assert.equal(ui.doctorLabel(''), 'Run connection doctor on the saved server');
   const src = fs.readFileSync(path.join(__dirname, '../app/internal/webui/assets/app.js'), 'utf8');
   assert.match(src, /off\('doctor-run', blocked \|\| !state\.settings\.server \|\| playDirty\);/);
   assert.match(src, /\$\('doctor-run'\)\.addEventListener\('click', \(\) => \{\s+if \(doctorRunning \|\| !state \|\| \$\('doctor-run'\)\.disabled\) return;/);
@@ -3521,14 +3529,20 @@ test('the sidebar says how many rooms a server lists, from its check or a newer 
   assert.ok(marks().every(([, label]) => !/\d{4}|checked /.test(label)), 'no time in the sidebar labels');
 });
 
-test('Home says in plain words when there is no friends service or no friends list yet', () => {
+test('Home says in plain words when there is no friends service or no friends list yet, and counts the friends on one', () => {
   const {$, state, app} = sidebarHarness('play');
   assert.equal($('overview-friends').textContent, 'No friends service set up');
   state.settings.social_origin = 'https://friends.example.org'; app.render(state);
   assert.equal($('overview-friends').textContent, 'No friends list yet: register or refresh on Friends');
+  // With a list, the count names the service in the singular and the plural.
+  const list = {origin: state.settings.social_origin, fetched_at: 1000, state: {friends: [{id: 'rp1-a', name: 'East'}]}};
+  state.profile = state.profile || {}; state.profile.relays = [list]; app.render(state);
+  assert.equal($('overview-friends').textContent, '1 friend on this service');
+  state.profile.relays = [{...list, state: {friends: [{id: 'rp1-a', name: 'East'}, {id: 'rp1-b', name: 'West'}]}}]; app.render(state);
+  assert.equal($('overview-friends').textContent, '2 friends on this service');
   const html = fs.readFileSync(path.join(__dirname, '../app/internal/webui/assets/index.html'), 'utf8');
   const js = fs.readFileSync(path.join(__dirname, '../app/internal/webui/assets/app.js'), 'utf8');
-  assert.doesNotMatch(html + js, /No relay data yet|No relay selected/);
+  assert.doesNotMatch(html + js, /No relay data yet|No relay selected|friends? relay/i);
 });
 
 test('times are relative with the full local date and time as the title, never both in the text', () => {

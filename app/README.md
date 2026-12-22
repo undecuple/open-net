@@ -103,8 +103,8 @@ history, rooms, leaderboards and links to games. **Check server** posts the save
 `/api/play/preview` for a single Play snapshot without a saved reader credential or any change to the
 Play target, last Play snapshot, saved list or history. **Use as Play target** is in Settings under Details.
 
-**Run connection doctor** in game or server **Details** sends the saved pair `server` and `status_url` with the title to
-`POST /api/doctor`. Only a matching saved entry can be checked. The doctor contacts its game address and leaves
+**Run connection doctor on** (the button names the saved server) in game or server **Details** sends the saved pair
+`server` and `status_url` with the title to `POST /api/doctor`. Only a matching saved entry can be checked. The doctor contacts its game address and leaves
 the Play target alone. On Play the same request omits the pair and still checks the saved Play target.
 
 Choosing a role or saving settings starts no server, broker or registration. Closing a browser tab leaves the controller

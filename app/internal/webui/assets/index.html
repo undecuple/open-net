@@ -35,7 +35,7 @@
     <section id="setup" class="setup" aria-labelledby="setup-title" hidden>
       <p class="eyebrow">Getting started</p>
       <h1 id="setup-title">Get started.</h1>
-      <p class="lede">Nothing is contacted until you press a button, except saved servers you chose to show rooms for, which the app asks about every 30 seconds or so while this window is open. These buttons only open the page where you do each step.</p>
+      <p class="lede">A server is contacted only when you press a button, except saved servers you chose to show rooms for, which the app asks about every 30 seconds or so while this window is open. To stop that, untick Show this server's rooms on that server's page. These buttons only open the page where you do each step.</p>
       <p class="muted" id="setup-count">0 of 0 done</p>
       <ol id="setup-list" class="setup-list"></ol>
       <div class="actions"><button type="button" class="primary" id="setup-skip" data-mutates>Skip setup</button><button type="button" id="setup-ap">Use Archipelago</button></div>
@@ -129,7 +129,7 @@
             <p class="muted" id="doctor-play-help">If your game cannot connect, this checks the saved game server step by step and says what to try. It contacts only that server: one name lookup, one game connection and a few small UDP messages. Many servers run with their relay off, so players must reach each other directly; the doctor shows what may stop that. It checks for the title communication ID under Protocol filters, or for your saved game on this server; without one it checks the server's default rules, and a game may have its own.</p>
             <p class="muted" id="doctor-server-help" hidden>Checks this saved server with a name lookup, one game connection and a few small UDP messages. It uses the title in Protocol filters, a title your games on this server agree on, or the server’s default rules.</p>
             <p class="muted" id="doctor-game-help" hidden>This checks the saved server for this game with one name lookup, one game connection and a few small UDP messages. When no title communication ID is set, it uses the one other games on this server agree on, or the server’s default rules.</p>
-            <div class="actions"><button type="button" id="doctor-run" data-mutates>Run connection doctor</button></div>
+            <div class="actions"><button type="button" id="doctor-run" data-mutates>Run connection doctor on the saved server</button></div>
             <p class="muted" id="doctor-dirty" hidden></p>
             <p class="muted" id="doctor-status" role="status" aria-live="polite"></p>
             <ol class="doctor-list" id="doctor-list" aria-label="Connection doctor results"></ol>
@@ -138,7 +138,7 @@
           </div>
           <div id="play-lan"><div class="panel" id="lan-panel" aria-labelledby="lan-title"><h2 id="lan-title">Find on your network</h2>
             <p class="muted">Looks for servers on the same local network that have discovery turned on. It sends one small broadcast message and listens for about two seconds. Nothing is saved or checked, and it does not cross a router.</p>
-            <div class="actions"><button type="button" id="lan-find" data-mutates>Find on my network (broadcasts to this subnet)</button></div>
+            <div class="actions"><button type="button" id="lan-find" data-mutates>Find nearby servers</button></div>
             <div class="callout" id="lan-confirm" hidden><p>This sends one broadcast message to every computer on this network, and only servers that have discovery turned on answer.</p><div class="actions"><button class="primary" type="button" id="lan-go" data-mutates>Send the broadcast</button><button type="button" id="lan-cancel">Cancel</button></div></div>
             <p class="muted" id="lan-status" role="status" aria-live="polite"></p>
             <ul class="invite-list" id="lan-list"></ul>
@@ -150,7 +150,7 @@
             <div id="watched-servers-list"></div>
           </section>
           <div class="panel table-panel" id="servers-panel"><div class="panel-heading"><h2 id="servers-title">Saved servers</h2><span class="muted" id="servers-count">0 of 64</span></div>
-            <div class="panel-pad"><p class="section-note">A list you keep yourself, on this computer only. A server here is contacted only when you press Check, except one you chose to show rooms for, which the app asks about every 30 seconds or so while this window is open. The app never fetches a list from anywhere.</p>
+            <div class="panel-pad"><p class="section-note">A list you keep yourself, on this computer only. A server here is contacted only when you press Check, except one you chose to show rooms for, which the app asks about every 30 seconds or so while this window is open. To stop that, untick Show this server's rooms on that server's page. The app never fetches a list from anywhere.</p>
             <p class="callout" id="servers-error" role="alert" hidden></p>
             <p class="muted" id="servers-copy-note" role="status" aria-live="polite" hidden></p>
             <p class="muted" id="servers-history-note" hidden></p>
@@ -199,7 +199,7 @@
           <p id="servers-problem" role="alert"></p>
           <div id="servers-empty" hidden>
             <p>No saved servers yet.</p>
-            <button type="button" id="servers-find">Find on my network</button>
+            <button type="button" id="servers-find">Find nearby servers</button>
             <p>See <a href="#server-guide">Servers you can try</a> for help finding an address.</p>
             <p class="muted" id="server-guide" tabindex="-1">Open Servers you can try in the project documentation (docs/servers.md), or ask a friend for the server address and port. The app never downloads a list.</p>
           </div>
@@ -362,29 +362,29 @@
         <section id="page-trophies" class="page" aria-labelledby="trophies-title" hidden>
           <div class="page-heading"><h1 id="trophies-title">Trophies</h1><span class="badge">Game-reported</span></div>
           <p class="lede">Reports stay on this machine. They are not PSN-verified and are never uploaded by this app.</p>
-          <div class="profile-needed callout" data-needs-profile><strong>A local profile keeps your collection.</strong><p>No account on a relay is needed.</p><button type="button" data-page="profile">Create a local profile →</button></div>
+          <div class="profile-needed callout" data-needs-profile><strong>A local profile keeps your collection.</strong><p>No friends service account is needed.</p><button type="button" data-page="profile">Create a local profile →</button></div>
           <div class="panel"><div class="panel-heading"><h2>Titles</h2><span id="trophy-total" class="muted">0 reported</span></div><label>Selected title<select id="trophy-title"></select></label><div class="actions"><button type="button" id="grant-start" data-mutates>Enable game reporting</button><button type="button" id="grant-revoke" data-mutates>Revoke game reporting</button></div><p id="grant-message" class="section-note">Local game reporting is off.</p><p id="grant-path" class="mono break" hidden></p><div class="table-scroll"><table><thead><tr><th scope="col">Trophy</th><th scope="col">Grade</th><th scope="col">Status</th></tr></thead><tbody id="trophies-body"></tbody></table></div></div>
           <form id="catalog-form" class="panel"><h2>Approve a developer catalog</h2><p class="muted">Choose the catalog supplied by your recomp developer. The repository includes synthetic examples only.</p><label>Catalog JSON file<input id="catalog-file" type="file" accept=".json,application/json"></label><p id="catalog-preview" class="section-note">No catalog selected.</p><button type="submit" data-mutates>Approve catalog</button></form>
         </section>
 
         <section id="page-friends" class="page" aria-labelledby="friends-title" hidden>
-          <div class="page-heading"><h1 id="friends-title">Friends</h1><button type="button" id="friends-refresh" data-mutates>Refresh from relay</button></div>
+          <div class="page-heading"><h1 id="friends-title">Friends</h1><button type="button" id="friends-refresh" data-mutates>Refresh from friends service</button></div>
           <p class="lede">Every friends service keeps its own registrations, friendships and moderation. A portable identity can join more than one.</p>
-          <div class="profile-needed callout" data-needs-profile><strong>Create a local profile first.</strong><p>Registration on a friend relay remains a separate choice.</p><button type="button" data-page="profile">Open Profile →</button></div>
-          <div class="panel"><div class="panel-heading"><h2>Selected friends service</h2><span class="tag">Cached snapshot</span></div><p id="friend-origin" class="mono break">No friend relay selected</p><p id="friend-freshness" class="muted">No authenticated snapshot yet. Online presence is not provided.</p><div class="actions"><button type="button" id="friend-register" data-mutates>Register this identity</button><button type="button" data-page="settings">Choose relay / trust settings</button></div></div>
+          <div class="profile-needed callout" data-needs-profile><strong>Create a local profile first.</strong><p>Registering with a friends service remains a separate choice.</p><button type="button" data-page="profile">Open Profile →</button></div>
+          <div class="panel"><div class="panel-heading"><h2>Selected friends service</h2><span class="tag">Cached snapshot</span></div><p id="friend-origin" class="mono break">No friends service selected</p><p id="friend-freshness" class="muted">No authenticated snapshot yet. Online presence is not provided.</p><div class="actions"><button type="button" id="friend-register" data-mutates>Register this identity</button><button type="button" data-page="settings">Choose friends service / trust settings</button></div></div>
           <form id="friend-request-form" class="panel"><label>Friend's public account ID<input id="friend-id" placeholder="rp1-…" pattern="rp1-[a-f0-9]{64}" title="Use a full open-net public account ID" maxlength="68" autocomplete="off" spellcheck="false" required></label><div class="actions"><button type="submit" data-mutates>Send friend request</button><span class="muted">The recipient must accept.</span></div></form>
           <div class="friend-groups" id="friend-groups"></div>
         </section>
 
         <section id="page-profile" class="page" aria-labelledby="profile-title" hidden>
           <div class="page-heading"><h1 id="profile-title">Profile &amp; backup</h1><span class="badge">Optional</span></div>
-          <p class="lede">A local profile holds your trophy reports and identity. Reusing its public ID across relays makes those registrations linkable.</p>
+          <p class="lede">A local profile holds your trophy reports and identity. Reusing its public ID across friends services makes those registrations linkable.</p>
           <div id="profile-details" class="panel" hidden><h2 id="profile-label">Local profile</h2><label>Public account ID<input id="profile-id" readonly spellcheck="false"></label><p class="muted">This proves control of your open-net key. It is not a PSN login or a GitHub/Discord verification badge.</p></div>
-          <form id="profile-create-form" class="panel"><h2>Create a local profile</h2><label>Display label<input id="profile-name" maxlength="128" autocomplete="off" placeholder="Your display label" required></label><p class="muted">Creating it registers with no relay and publishes nothing.</p><button class="primary" type="submit" data-mutates>Create profile</button></form>
+          <form id="profile-create-form" class="panel"><h2>Create a local profile</h2><label>Display label<input id="profile-name" maxlength="128" autocomplete="off" placeholder="Your display label" required></label><p class="muted">Creating it registers with no friends service and publishes nothing.</p><button class="primary" type="submit" data-mutates>Create profile</button></form>
           <p id="profile-error" class="section-note"></p>
           <div class="backup-grid">
             <form id="export-form" class="panel"><h2>Encrypted backup</h2><p class="muted">Moves your identity and local trophies. Keep the passphrase separately; it cannot be reset.</p><label>Backup passphrase<input id="export-passphrase" type="password" minlength="12" maxlength="1024" autocomplete="new-password" required></label><label>Confirm passphrase<input id="export-confirm" type="password" minlength="12" maxlength="1024" autocomplete="new-password" required></label><button type="submit" data-mutates>Download encrypted backup</button></form>
-            <form id="restore-form" class="panel"><h2>Restore a backup</h2><p id="restore-note" class="muted">Restore into a new, empty profile. Imported data cannot restore another relay's approvals or friendships.</p><label>Encrypted backup<input id="restore-file" type="file" required></label><label>Backup passphrase<input id="restore-passphrase" type="password" minlength="12" maxlength="1024" autocomplete="off" required></label><button type="submit" data-mutates>Restore into this new profile</button></form>
+            <form id="restore-form" class="panel"><h2>Restore a backup</h2><p id="restore-note" class="muted">Restore into a new, empty profile. Imported data cannot restore approvals or friendships kept by a friends service.</p><label>Encrypted backup<input id="restore-file" type="file" required></label><label>Backup passphrase<input id="restore-passphrase" type="password" minlength="12" maxlength="1024" autocomplete="off" required></label><button type="submit" data-mutates>Restore into this new profile</button></form>
           </div>
         </section>
 
@@ -406,7 +406,7 @@
                 <button type="button" id="target-use" data-mutates>Use as Play target</button></div>
               <p class="muted">This saves the target for Play, the terminal interface and check.</p>
             </details>
-            <div class="panel"><h2>Friends service</h2><div class="form-grid"><label>HTTPS origin<input id="setting-social-origin" type="url" maxlength="2048" autocomplete="off" placeholder="https://relay.example.org:36443"></label><label>Optional private CA file on this computer<input id="setting-social-ca" maxlength="4096" autocomplete="off" spellcheck="false" placeholder="Leave empty for system trust"></label></div><p class="muted">Saving a relay does not register or contact it. Trust settings are not imported from a portable backup.</p></div>
+            <div class="panel"><h2>Friends service</h2><div class="form-grid"><label>HTTPS origin<input id="setting-social-origin" type="url" maxlength="2048" autocomplete="off" placeholder="https://friends.example.org:36443"></label><label>Optional private CA file on this computer<input id="setting-social-ca" maxlength="4096" autocomplete="off" spellcheck="false" placeholder="Leave empty for system trust"></label></div><p class="muted">Saving a friends service does not register with it or contact it. Trust settings are not imported from a portable backup.</p></div>
             <div class="panel"><h2>Local host</h2><div class="form-grid"><label>Listen on<input id="setting-host-address" maxlength="255" autocomplete="off" placeholder="127.0.0.1:36100"></label><label class="checkbox"><input id="setting-host-relay" type="checkbox">Enable game traffic relay</label></div><p class="muted">Saved separately from your Play target. Start hosting explicitly from Host.</p></div>
             <div class="actions"><button class="primary" type="submit" data-mutates>Save settings</button><button type="button" id="settings-reset">Discard edits</button></div>
           </form>
@@ -449,11 +449,11 @@
           <dt>Status URL</dt><dd>The web address of a server's status page, the same page you can open in a browser. When it is set, the app reads rooms, leaderboards and counters from it, read-only, instead of asking over the game connection.</dd>
           <dt>Reachable</dt><dd>Your last check completed and the app got the server's snapshot. It does not mean a game is running, or that the server is still up now. Unavailable means the check failed or timed out; Not checked means you have not asked.</dd>
           <dt>Protocol filters, title communication ID</dt><dd>Optional. A title communication ID names one game (for example NPWR00001_00); with it set, the rooms and leaderboards shown are that game's only.</dd>
-          <dt>Saved servers</dt><dd>A list you keep on this computer. A server in it is contacted only when you press Check, except one you chose to show rooms for, which the app asks about every 30 seconds or so while this window is open. "Local network address" means the entry is on your own network, so checking it reaches inside it.</dd>
+          <dt>Saved servers</dt><dd>A list you keep on this computer. A server in it is contacted only when you press Check, except one you chose to show rooms for, which the app asks about every 30 seconds or so while this window is open. To stop that, untick Show this server's rooms on that server's page. "Local network address" means the entry is on your own network, so checking it reaches inside it.</dd>
           <dt>Local server</dt><dd>A game server this app started on your computer (the Host page). Stop server or Stop app ends it; a server you started yourself is never touched.</dd>
           <dt>Both</dt><dd>Keeps your Play target and your owned host separate. Use this host as Play target copies the host's address into the Play target when you press it.</dd>
           <dt>Relay (on a host)</dt><dd>An optional mode where a game server passes game traffic between players who cannot reach each other directly. It is off unless you enable it.</dd>
-          <dt>Friends service</dt><dd>A different thing from a relay: an HTTPS service (a friend relay, in the protocol docs) that keeps friend lists for people who register with it. Optional; saving one contacts nothing, and each one has its own registrations.</dd>
+          <dt>Friends service</dt><dd>A different thing from a relay: an HTTPS service that keeps friend lists for people who register with it. Optional; saving one contacts nothing, and each one has its own registrations.</dd>
         </dl>
       </details>
       <button type="button" id="words-wizard" data-mutates>Run the setup wizard again</button>
