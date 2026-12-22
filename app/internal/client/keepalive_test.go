@@ -179,9 +179,8 @@ func TestKeepAliveStopsAtCancel(t *testing.T) {
 }
 
 // When the connection ends, KeepAlive returns why, before its next tick. What it returns is the connection's end
-// error (endErr): ErrClosed after a local Close, but "connection ended: <cause>" wrapping the read error when the server
-// hangs up. Whether that second error should also match ErrClosed (client.go's ErrClosed doc says requests on an ended
-// connection return it) is left open: the test checks only the cause, which holds either way.
+// error (endErr): ErrClosed after a local Close, and when the server hangs up an error that is ErrClosed too, reads
+// "connection ended: <cause>" and wraps the read error.
 func TestKeepAliveStopsWhenTheConnectionEnds(t *testing.T) {
 	const every = 10 * time.Second
 	t.Run("local close", func(t *testing.T) {
@@ -217,6 +216,9 @@ func TestKeepAliveStopsWhenTheConnectionEnds(t *testing.T) {
 			checkHeartbeats(t, h, 1, every)
 			peer.Close()
 			err := awaitKeepAlive(t, result, every/4, "the server hung up")
+			if !errors.Is(err, ErrClosed) {
+				t.Errorf("KeepAlive after the server hung up: %v, want an error that is ErrClosed", err)
+			}
 			if !errors.Is(err, io.EOF) || !strings.HasPrefix(err.Error(), "connection ended: ") {
 				t.Fatalf("KeepAlive after the server hung up: %v, want \"connection ended: \" wrapping io.EOF", err)
 			}
