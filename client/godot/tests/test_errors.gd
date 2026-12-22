@@ -87,7 +87,9 @@ func run(args: PackedStringArray) -> void:
 	if await wait_for(func(): return rm.has("connected") and rk.has("room_ready"), "connected to the server that will stop"):
 		write_file(dir.path_join("ready"), "ok")
 		if await wait_for(func(): return rm.has("disconnected") and rk.has("room_closed"), "the loss is reported", 20000):
-			check(rm.first("disconnected")[1] != 0 and m.get_state() == OpenNetClient.STATE_DISCONNECTED, "disconnected: %s" % [rm.first("disconnected")])
+			# The server closed or reset the connection; a full queue, no memory or a send timeout is another fault.
+			var lost: int = rm.first("disconnected")[1]
+			check(lost in [OpenNetClient.DEAD_PEER_CLOSED, OpenNetClient.DEAD_IO_ERROR] and m.get_state() == OpenNetClient.STATE_DISCONNECTED, "disconnected: %s" % [rm.first("disconnected")])
 			var e := rk.first("room_closed")
 			check(e[1] == OpenNetRoom.E_SERVER and k.get_state() == OpenNetRoom.STATE_FAILED, "room_closed: %s" % [e])
 			check(m.create_room(2) == OpenNetClient.E_NOT_CONNECTED, "requests after the loss: E_NOT_CONNECTED")
