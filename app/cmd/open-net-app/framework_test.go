@@ -3,9 +3,11 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/undecuple/open-net/app/framework"
@@ -71,8 +73,30 @@ func TestProfileCommandsOfflineAndEncryptedRestore(t *testing.T) {
 	if code := call("profile", "show", "--dir", restored); code != 0 {
 		t.Fatal(code, errs.String())
 	}
-	if code := call("friends", "list", "--dir", dir, "--relay", "http://127.0.0.1:1"); code == 0 {
-		t.Fatal("plaintext social origin accepted")
+	// A plain-HTTP relay is refused by the origin check before any connection:
+	// the listener sees no dial, and the reason is the invalid-input error, not
+	// a failed request.
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	var dials atomic.Int32
+	go func() {
+		for {
+			c, err := l.Accept()
+			if err != nil {
+				return
+			}
+			dials.Add(1)
+			c.Close()
+		}
+	}()
+	if code := call("friends", "list", "--dir", dir, "--relay", "http://"+l.Addr().String()); code == 0 || errs.String() != "open-net-app: "+framework.ErrInvalid.Error()+"\n" {
+		t.Fatalf("plaintext social origin: exit %d, stderr %q, want the invalid-input refusal", code, errs.String())
+	}
+	if n := dials.Load(); n != 0 {
+		t.Fatalf("plaintext social origin was dialled %d times", n)
 	}
 }
 

@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -451,15 +452,35 @@ func TestHelloChecksFieldsBeforeSending(t *testing.T) {
 	defer b.Close()
 	c := newConn(a)
 	defer c.Close()
-	for _, h := range []Hello{
-		{CommID: "", OnlineID: "x"},
-		{CommID: testTitle, OnlineID: ""},
-		{CommID: testTitle + "X", OnlineID: "x"},
-		{CommID: testTitle, OnlineID: strings.Repeat("x", 17)},
-	} {
-		if _, err := c.Hello(testCtx(t), h); err == nil || !strings.HasPrefix(err.Error(), "hello: ") {
-			t.Errorf("Hello(%+v): %v, want a hello: error", h, err)
+	// Drain the far end, so a hello sent without the check is counted here
+	// instead of blocking the write until the context ends.
+	var sent atomic.Int64
+	go func() {
+		buf := make([]byte, 512)
+		for {
+			n, err := b.Read(buf)
+			sent.Add(int64(n))
+			if err != nil {
+				return
+			}
 		}
+	}()
+	for _, tc := range []struct {
+		h    Hello
+		want string
+	}{
+		{Hello{CommID: "", OnlineID: "x"}, "hello: comm id "},
+		{Hello{CommID: testTitle, OnlineID: ""}, "hello: online id "},
+		{Hello{CommID: testTitle + "X", OnlineID: "x"}, "hello: comm id "},
+		{Hello{CommID: testTitle, OnlineID: strings.Repeat("x", 17)}, "hello: online id "},
+	} {
+		ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
+		_, err := c.Hello(ctx, tc.h)
+		cancel()
+		refusedHere(t, fmt.Sprintf("Hello(%+v)", tc.h), err, tc.want)
+	}
+	if n := sent.Load(); n != 0 {
+		t.Errorf("refused hellos wrote %d bytes", n)
 	}
 }
 
