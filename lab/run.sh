@@ -25,6 +25,14 @@ docker build -q -t psnr-lab-server -f ../docker/Dockerfile .. >/dev/null &&
   docker build -q -t psnr-lab-node -f Dockerfile .. >/dev/null || { echo "image build failed"; exit 1; }
 
 bad=0
+# stopped_without_relay PLAYER, with the player's log on stdin: it was told where the other player is, and then no
+# PONG came. natcheck exits 1 for other reasons too (no server, no probe reply, no room, nobody joined); those are not
+# the failure symmetric-norelay expects.
+stopped_without_relay() {
+  log=$(cat)
+  printf '%s\n' "$log" | grep -qF "$1: the other player is at " &&
+    printf '%s\n' "$log" | grep -qF "FAIL $1: no PONG: the other player never got through"
+}
 scenario() {   # name expect "players" [VAR=value ...]
   name=$1 expect=$2 players=$3
   shift 3
@@ -44,6 +52,14 @@ scenario() {   # name expect "players" [VAR=value ...]
   if [ "$name" = samelan ] && ! compose logs carol | grep -q "other player is at 192.168.10.10:"; then
     echo "carol wasn't given alice's LAN address"
     got=fail
+  fi
+  if [ "$expect" = fail ] && [ "$got" = fail ]; then
+    for p in $players; do
+      if ! compose logs --no-log-prefix "$p" | stopped_without_relay "$p"; then
+        echo "$p failed before or without the no-PONG stop (needs both \"the other player is at\" and \"no PONG\")"
+        got=other-fail
+      fi
+    done
   fi
   if [ "$got" = "$expect" ]; then echo "-> $got, as expected"; else echo "-> $got, expected $expect"; bad=1; fi
 }
