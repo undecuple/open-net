@@ -208,6 +208,28 @@ func TestInviteOnlyToClientsThatAsked(t *testing.T) {
 	}
 }
 
+// An invite to oneself is dropped like one to a player who is not there: OK, and no INVITE comes back, even to a
+// sender who asked for invites. Bob, who also asked, shows the same send does arrive when it names someone else.
+func TestInviteToOneselfIsDropped(t *testing.T) {
+	_, addr := capServer(t)
+	alice := dial(t, addr, invTitle, "alice", 3658)
+	bob := dial(t, addr, invTitle, "bob", 3659)
+	wantInvites(t, alice)
+	wantInvites(t, bob)
+	if rt, code := inviteTo(alice, "alice", 0, nil); rt != msgOK {
+		t.Fatalf("an invite to oneself: got 0x%02X (error %d), want OK", rt, code)
+	}
+	if got := invites(t, alice); len(got) != 0 {
+		t.Fatalf("the sender got %d invites from inviting itself", len(got))
+	}
+	if rt, _ := inviteTo(alice, "bob", 0, nil); rt != msgOK {
+		t.Fatalf("an invite to bob: got 0x%02X", rt)
+	}
+	if got := invites(t, bob); len(got) != 1 || got[0].from != "alice" {
+		t.Fatalf("bob got %+v, want one invite from alice", got)
+	}
+}
+
 // The room named must be one the sender is in.
 func TestInviteRoomMustBeTheSenders(t *testing.T) {
 	_, addr := capServer(t)
