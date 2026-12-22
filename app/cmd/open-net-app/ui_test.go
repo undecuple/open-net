@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"github.com/undecuple/open-net/app/internal/appinstance"
 	"io"
+	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -45,13 +47,26 @@ func TestCancelWhenClosedWaitsForEndOfInput(t *testing.T) {
 	pr, pw := io.Pipe()
 	stopped := make(chan struct{})
 	cancelWhenClosed(pr, func() { close(stopped) })
-	if _, err := pw.Write([]byte("ignored input")); err != nil {
-		t.Fatal(err)
+	// A pipe write returns only once the watcher has read it, so the second write is the barrier: the watcher came back
+	// for more input, and whatever it does on reading the first has been done. stopped is then read without waiting.
+	for _, input := range []string{"ignored input", "more input"} {
+		wrote := make(chan error, 1)
+		go func() { _, err := pw.Write([]byte(input)); wrote <- err }()
+		select {
+		case err := <-wrote:
+			if err != nil {
+				t.Fatal(err)
+			}
+		case <-stopped:
+			t.Fatal("stopped while the parent was still connected")
+		case <-time.After(3 * time.Second):
+			t.Fatal("stopped reading input while the parent was still connected")
+		}
 	}
 	select {
 	case <-stopped:
 		t.Fatal("stopped while the parent was still connected")
-	case <-time.After(200 * time.Millisecond):
+	default:
 	}
 	pw.Close()
 	select {
@@ -78,19 +93,55 @@ func TestUIExitsCleanlyWhenParentPipeCloses(t *testing.T) {
 		done <- runUI([]string{"--config", cfg, "--no-open", "--exit-with-parent", "--url-file", link}, &out, &errs)
 	}()
 	deadline := time.Now().Add(5 * time.Second)
+	var launch string
 	for {
 		if b, err := os.ReadFile(link); err == nil && strings.HasSuffix(string(b), "\n") {
+			launch = strings.TrimSpace(string(b))
 			break
+		}
+		select {
+		case code := <-done:
+			t.Fatal("exited before the parent closed", code, errs.String())
+		default:
 		}
 		if time.Now().After(deadline) {
 			t.Fatal("app did not publish its launch link", errs.String())
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
+	// Two round trips are the barrier. A pipe write returns only once the watcher has read it, so the watcher has seen
+	// input and not its end; an answer from the app's own address means Serve was still answering, and runUI closes that
+	// listener before it returns. An exit the parent did not ask for has then failed the request or is on done, which is
+	// read without waiting.
+	wrote := make(chan error, 1)
+	go func() { _, err := pw.Write([]byte("parent still here")); wrote <- err }()
+	select {
+	case err := <-wrote:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case code := <-done:
+		t.Fatal("exited before the parent closed", code, errs.String())
+	case <-time.After(5 * time.Second):
+		t.Fatal("the app did not read its standard input")
+	}
+	u, err := url.Parse(launch)
+	if err != nil || u.Host == "" {
+		t.Fatal("launch link is not a URL", err)
+	}
+	client := &http.Client{Timeout: 5 * time.Second}
+	resp, err := client.Get("http://" + u.Host + "/favicon.ico")
+	if err != nil {
+		t.Fatal("the app UI did not answer while the parent was still connected", err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusNoContent {
+		t.Fatal("the app UI answered", resp.Status)
+	}
 	select {
 	case code := <-done:
-		t.Fatal("exited before the parent closed", code)
-	case <-time.After(200 * time.Millisecond):
+		t.Fatal("exited before the parent closed", code, errs.String())
+	default:
 	}
 	pw.Close()
 	select {

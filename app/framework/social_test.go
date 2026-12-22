@@ -18,6 +18,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -489,7 +490,7 @@ func syntheticResponse(id string, revision uint64) *http.Response {
 }
 
 // socialWaitLimit bounds the waits whose expiry fails a test. A passing run never waits it out, so a loaded CI runner
-// gets room without slowing the test; the 50 ms check that the second client stays behind is unchanged.
+// gets room without slowing the test.
 const socialWaitLimit = 10 * time.Second
 
 func TestSocialClientsShareProfileRequestOrdering(t *testing.T) {
@@ -533,11 +534,7 @@ func TestSocialClientsShareProfileRequestOrdering(t *testing.T) {
 			time.Sleep(time.Millisecond)
 		}
 	}
-	select {
-	case <-secondEntered:
-		t.Fatal("second client overtook outstanding response")
-	case <-time.After(50 * time.Millisecond):
-	}
+	// That the queued client stays behind is TestSocialSecondClientStaysBehindOutstandingResponse, with a barrier.
 	// Network serialization must not hold the trophy store's state lock.
 	trophyDone := make(chan error, 1)
 	go func() { _, err := s.Unlock("SYNTHETIC", 7); trophyDone <- err }()
@@ -559,6 +556,63 @@ func TestSocialClientsShareProfileRequestOrdering(t *testing.T) {
 	if got := s.View().Relays[0].State.Revision; got != 2 {
 		t.Fatal("older response overwrote newer cache", got)
 	}
+}
+
+// A second client of the same profile does not reach the network while the first one's response is outstanding. The
+// test runs in a synctest bubble, and synctest.Wait is the barrier: it returns once every goroutine of the test is
+// blocked, so a second client that would reach the network has reached it, and the check after it does not wait. The
+// bubble's clock is moved one second first (the clients' own timeout is 5 s), so a client that gets there late is
+// caught too, at no real cost.
+func TestSocialSecondClientStaysBehindOutstandingResponse(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := fixtureStore(t, "Synthetic cache player")
+		one := socialClient(t, s, "https://example.invalid", nil)
+		two := socialClient(t, s, "https://example.invalid", nil)
+		id := s.View().AccountID
+		firstEntered, secondEntered, release := make(chan struct{}), make(chan struct{}), make(chan struct{})
+		one.client.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			close(firstEntered)
+			select {
+			case <-release:
+				return syntheticResponse(id, 1), nil
+			case <-r.Context().Done():
+				return nil, r.Context().Err()
+			}
+		})
+		two.client.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			close(secondEntered)
+			return syntheticResponse(id, 2), nil
+		})
+		firstDone, secondDone := make(chan error, 1), make(chan error, 1)
+		go func() { _, err := one.State(context.Background()); firstDone <- err }()
+		<-firstEntered
+		go func() { _, err := two.State(context.Background()); secondDone <- err }()
+		time.Sleep(time.Second)
+		synctest.Wait()
+		select {
+		case <-secondEntered:
+			t.Fatal("second client overtook outstanding response")
+		default:
+		}
+		select {
+		case err := <-secondDone:
+			t.Fatal("second client finished while the first was outstanding", err)
+		default:
+		}
+		if len(two.gate) == 0 {
+			t.Fatal("second client did not queue")
+		}
+		close(release)
+		if err := <-firstDone; err != nil {
+			t.Fatal(err)
+		}
+		if err := <-secondDone; err != nil {
+			t.Fatal(err)
+		}
+		if got := s.View().Relays[0].State.Revision; got != 2 {
+			t.Fatal("older response overwrote newer cache", got)
+		}
+	})
 }
 func TestSocialSharedProfileQueueCancellation(t *testing.T) {
 	s := fixtureStore(t, "Synthetic shared cancellation")
