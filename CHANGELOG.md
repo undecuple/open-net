@@ -9,6 +9,8 @@ All notable changes to this project are documented here. The format follows
 - App: when the server or the network ends the desktop app's connection, requests and the keep-alive return an error
   that matches `ErrClosed`, as its comment says, and that still names the cause. Before, only a connection the app
   closed itself matched.
+- Server: the `open-net dev` banner says its room code lines are for a game on the pair or room kit, and gives the
+  room-number form (`PSNR_ROOM=ROOM`) for a game on the core client's `psnr_env_room64`, which reads no code.
 
 ## [0.18.1] - 2026-12-22
 
