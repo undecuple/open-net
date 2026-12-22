@@ -1,9 +1,11 @@
 package main
 
 import (
+	"fmt"
 	"net"
 	"os"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"testing"
@@ -11,9 +13,115 @@ import (
 )
 
 // The layouts of docs/protocol.md section 4, checked against a running server: every reply and push the server sends is
-// read at its exact size and field by field, with the sizes the tables give. The fixed sizes in the tables' "Payload
-// bytes" columns are also read out of the document and compared with what the server sent, so a table that drifts from
-// the code fails here.
+// read at its exact size and field by field. The sizes in the tables' "Payload bytes" columns, plain numbers and
+// formulas like "30 + subject + body + data" alike, are read out of the document and compared with what the server
+// sent, so a table that drifts from the code fails here.
+
+// sizing is one reply or push as the server sent it: its payload length and, under the names its size formula uses,
+// what each variable part came to. A part is its own bytes (a blob's bytes without its u16 length field, which the
+// formula's base counts), or, for a "K x name" term, the count. A fixed-size message has no parts.
+type sizing struct {
+	total int
+	parts map[string]int
+}
+
+func (s sizing) String() string {
+	if len(s.parts) == 0 {
+		return fmt.Sprintf("%d bytes", s.total)
+	}
+	var names []string
+	for name := range s.parts {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for i, name := range names {
+		names[i] = fmt.Sprintf("%s %d", name, s.parts[name])
+	}
+	return fmt.Sprintf("%d bytes with %s", s.total, strings.Join(names, ", "))
+}
+
+// sizeTerm is one name added to a formula's base: the part's own bytes when times is 0, else times x the part's count.
+type sizeTerm struct {
+	times int
+	name  string
+}
+
+// sizeFormula is one way a "Payload bytes" cell gives a size: "13", "26 + blobs + members", "4 + 18 x count".
+type sizeFormula struct {
+	text  string
+	base  int
+	terms []sizeTerm
+}
+
+var sizeTermRe = regexp.MustCompile(`^(?:(\d+) x )?([a-z][a-z ]*[a-z])$`)
+
+// parseSize reads a "Payload bytes" cell: one formula, or several joined by ", or ". A note after a formula, in
+// parentheses or starting "with", is not part of it: "4 (8 for that AUTH)", "6 + text (7 to 206)", "4 + 26 x count with
+// the GET_USERS flag (...)".
+func parseSize(cell string) ([]sizeFormula, bool) {
+	var out []sizeFormula
+	for _, text := range strings.Split(cell, ", or ") {
+		f := text
+		if i := strings.Index(f, " ("); i >= 0 {
+			f = f[:i]
+		}
+		if i := strings.Index(f, " with "); i >= 0 {
+			f = f[:i]
+		}
+		words := strings.Split(f, " + ")
+		base, err := strconv.Atoi(words[0])
+		if err != nil {
+			return nil, false
+		}
+		sf := sizeFormula{text: text, base: base}
+		for _, w := range words[1:] {
+			m := sizeTermRe.FindStringSubmatch(w)
+			if m == nil {
+				return nil, false
+			}
+			times := 0
+			if m[1] != "" {
+				times, _ = strconv.Atoi(m[1])
+			}
+			sf.terms = append(sf.terms, sizeTerm{times, m[2]})
+		}
+		out = append(out, sf)
+	}
+	return out, true
+}
+
+// impliedBase is the base that s gives under f: its length less the parts f names. It is false when f names other parts
+// than the ones measured.
+func (f sizeFormula) impliedBase(s sizing) (int, bool) {
+	if len(f.terms) != len(s.parts) {
+		return 0, false
+	}
+	n := s.total
+	named := map[string]bool{}
+	for _, tm := range f.terms {
+		v, ok := s.parts[tm.name]
+		if !ok || named[tm.name] {
+			return 0, false
+		}
+		named[tm.name] = true
+		if tm.times > 0 {
+			v *= tm.times
+		}
+		n -= v
+	}
+	return n, true
+}
+
+// The variable parts inside the replies and pushes, as docs/protocol.md 4.2 defines them, each with its blob's length
+// field: a `member` is 29 bytes plus its blob, 31 with the length field; an `entry` is room_id 8, owner 16, cur 1,
+// max 1, flags 4 and the external blob, 32 plus its bytes; a `result` is 9 bytes when not found, else 33 plus the blob;
+// a `row` is rank 4, online_id 16, score 8, recorded 8 and the comment blob, 38 plus its bytes.
+func memberSize(data string) int { return 31 + len(data) }
+func entrySize(ext string) int   { return 32 + len(ext) }
+func resultSize(ext string) int  { return 33 + len(ext) }
+func rowSize(comment string) int { return 38 + len(comment) }
+
+const resultNotFound = 9
 
 // plen is the payload length of a reply whose reader has been read up to the field after `req`.
 func plen(r *reader) int { return 4 + len(r.b) }
@@ -38,12 +146,17 @@ func ofType(ps []pkt, typ byte) []int {
 
 func TestProtocolLayouts(t *testing.T) {
 	s, addr := startRelay(t, true)
-	observed := map[string]int{} // fixed payload sizes by message name, compared with the document below
-	note := func(name string, n int) {
-		if old, ok := observed[name]; ok && old != n {
-			t.Errorf("%s came as %d bytes and as %d", name, old, n)
+	observed := map[string][]sizing{} // payload sizes by message name, compared with the document below
+	sized := func(name string, total int, parts map[string]int) {
+		observed[name] = append(observed[name], sizing{total, parts})
+	}
+	note := func(name string, n int) { // a fixed size
+		for _, s := range observed[name] {
+			if s.parts == nil && s.total != n {
+				t.Errorf("%s came as %d bytes and as %d", name, s.total, n)
+			}
 		}
-		observed[name] = n
+		sized(name, n, nil)
 	}
 	want := func(what string, got, exp int) {
 		t.Helper()
@@ -87,7 +200,7 @@ func TestProtocolLayouts(t *testing.T) {
 	n := plen(r)
 	bits, ver := r.u32(), r.blob()
 	_ = bits
-	want("CAPS", n, 10+len(ver))
+	sized("CAPS", n, map[string]int{"length of version": len(ver)})
 	want("CAPS fields", len(r.b), 0)
 
 	// PEER_AUTH, SET_COMPAT_KEY, HEARTBEAT
@@ -111,7 +224,7 @@ func TestProtocolLayouts(t *testing.T) {
 	if rt != msgRoomJoined {
 		t.Fatalf("CREATE_ROOM answered 0x%02X", rt)
 	}
-	want("ROOM_JOINED with one member", plen(r), 26+len("ext")+len("int")+(29+2+len("md-a")))
+	sized("ROOM_JOINED", plen(r), map[string]int{"blobs": len("ext") + len("int"), "members": memberSize("md-a")})
 	room := r.u64()
 	r.u16()
 	r.u16()
@@ -142,14 +255,14 @@ func TestProtocolLayouts(t *testing.T) {
 	if rt != msgRoomList {
 		t.Fatalf("SEARCH_ROOMS answered 0x%02X", rt)
 	}
-	want("ROOM_LIST with one entry", plen(r), 8+(8+16+1+1+4+2+len("ext")))
+	sized("ROOM_LIST", plen(r), map[string]int{"entries": entrySize("ext")})
 	sw = &writer{}
 	sw.u16(0)
 	sw.u16(0)
 	if rt, r = cb.call(msgSearchRooms, sw.b); rt != msgRoomList {
 		t.Fatalf("SEARCH_ROOMS answered 0x%02X", rt)
 	}
-	want("ROOM_LIST with no entry", plen(r), 8)
+	sized("ROOM_LIST", plen(r), map[string]int{"entries": 0})
 
 	// JOIN_ROOM -> ROOM_JOINED with two members; the pushes to the first member in order
 	jw := &writer{}
@@ -159,7 +272,10 @@ func TestProtocolLayouts(t *testing.T) {
 	if rt != msgRoomJoined {
 		t.Fatalf("JOIN_ROOM answered 0x%02X", rt)
 	}
-	want("ROOM_JOINED with two members", plen(r), 26+len("ext")+len("int")+2*(29+2+len("md-a")))
+	sized("ROOM_JOINED", plen(r), map[string]int{
+		"blobs":   len("ext") + len("int"),
+		"members": memberSize("md-a") + memberSize("md-b"),
+	})
 	pa := collect(t, ca)
 	var order []byte
 	for _, p := range pa {
@@ -169,7 +285,7 @@ func TestProtocolLayouts(t *testing.T) {
 		t.Errorf("pushes to the owner after a join: % X", order)
 	}
 	for _, n := range ofType(pa, msgMemberJoined) {
-		want("MEMBER_JOINED", n, 8+29+2+len("md-b"))
+		sized("MEMBER_JOINED", n, map[string]int{"member": memberSize("md-b")})
 	}
 	for _, n := range ofType(pa, msgRoute) {
 		note("ROUTE", n)
@@ -252,13 +368,13 @@ func TestProtocolLayouts(t *testing.T) {
 	}
 	pb := collect(t, cb)
 	for _, n := range ofType(pb, msgRoomData) {
-		want("ROOM_DATA", n, 11+len("E2"))
+		sized("ROOM_DATA", n, map[string]int{"data": len("E2")})
 	}
 	for _, n := range ofType(pb, msgRoomMsg) {
-		want("ROOM_MSG", n, 14+len("hi"))
+		sized("ROOM_MSG", n, map[string]int{"data": len("hi")})
 	}
 	for _, n := range ofType(pb, msgMemberData) {
-		want("MEMBER_DATA", n, 12+len("new-md"))
+		sized("MEMBER_DATA", n, map[string]int{"data": len("new-md")})
 	}
 	if len(ofType(pb, msgRoomData)) != 1 || len(ofType(pb, msgRoomMsg)) != 1 || len(ofType(pb, msgMemberData)) != 1 {
 		t.Errorf("pushes to the second member: ROOM_DATA %v ROOM_MSG %v MEMBER_DATA %v",
@@ -274,7 +390,7 @@ func TestProtocolLayouts(t *testing.T) {
 	if rt != msgRoomsExternal {
 		t.Fatalf("GET_ROOMS_EXTERNAL answered 0x%02X", rt)
 	}
-	want("ROOMS_EXTERNAL", plen(r), 5+(33+len("E2"))+9)
+	sized("ROOMS_EXTERNAL", plen(r), map[string]int{"results": resultSize("E2") + resultNotFound})
 
 	// GET_USERS -> USERS: count x (online_id [16], online u8, in_room_count u8), no count field
 	uw := &writer{}
@@ -285,7 +401,7 @@ func TestProtocolLayouts(t *testing.T) {
 	if rt != msgUsers {
 		t.Fatalf("GET_USERS answered 0x%02X", rt)
 	}
-	want("USERS", plen(r), 4+2*18)
+	sized("USERS", plen(r), map[string]int{"count": 2})
 
 	// GET_USERS with the flags byte, bit 0 set (GET_CAPS bit 14) -> USERS: count x (online_id [16], online u8,
 	// in_room_count u8, room_id u64)
@@ -294,7 +410,7 @@ func TestProtocolLayouts(t *testing.T) {
 	if rt != msgUsers {
 		t.Fatalf("GET_USERS with room ids answered 0x%02X", rt)
 	}
-	want("USERS with room ids", plen(r), 4+2*26)
+	sized("USERS", plen(r), map[string]int{"count": 2})
 
 	// SEND_INVITE -> INVITE, to a player who asked for invites (want bit 1): from [16], room_id u64, subject blob,
 	// body blob, data blob
@@ -308,13 +424,13 @@ func TestProtocolLayouts(t *testing.T) {
 	if rt, _ := ca.call(msgSendInvite, iw.b); rt != msgOK {
 		t.Fatalf("SEND_INVITE answered 0x%02X", rt)
 	}
-	want("INVITE", len(cb.next(msgInvite).b), 30+1+2+3)
+	sized("INVITE", len(cb.next(msgInvite).b), map[string]int{"subject": len("S"), "body": len("BB"), "data": len("DDD")})
 
 	// NOTICE, to a player who asked for notices (want bit 0): seconds u32, text blob
 	if _, err := s.sendNotice("hello", 30, time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	want("NOTICE", len(cb.next(msgNotice).b), 6+len("hello"))
+	sized("NOTICE", len(cb.next(msgNotice).b), map[string]int{"text": len("hello")})
 
 	// RECORD_SCORE -> SCORE_RECORDED: rank u32; GET_RANKING and GET_RANKING_BY_ID -> RANKING: total u32, count u16, rows of
 	// rank u32, online_id [16], score s64, comment blob, recorded u64
@@ -342,7 +458,7 @@ func TestProtocolLayouts(t *testing.T) {
 	if rt != msgRanking {
 		t.Fatalf("GET_RANKING answered 0x%02X", rt)
 	}
-	want("RANKING with two rows", plen(r), 10+(38+len("bb"))+(38+len("c")))
+	sized("RANKING", plen(r), map[string]int{"rows": rowSize("bb") + rowSize("c")})
 	gw = &writer{}
 	gw.u32(7)
 	gw.u16(2)
@@ -352,7 +468,8 @@ func TestProtocolLayouts(t *testing.T) {
 	if rt != msgRanking {
 		t.Fatalf("GET_RANKING_BY_ID answered 0x%02X", rt)
 	}
-	want("RANKING by id, one row per name", plen(r), 10+(38+len("c"))+38)
+	// one row per name, "nobody" with no score and no comment
+	sized("RANKING", plen(r), map[string]int{"rows": rowSize("c") + rowSize("")})
 
 	// KICK_MEMBER and LEAVE_ROOM: KICKED room u64, MEMBER_LEFT room u64, member_id u16, owner u16
 	kw := &writer{}
@@ -399,35 +516,89 @@ func TestProtocolLayouts(t *testing.T) {
 	}
 	note("ERROR", plen(r))
 
-	// the sizes the document gives as plain numbers must be the ones observed
+	// The "Payload bytes" cells of the replies and pushes (4.2 and 4.3), plain numbers and formulas, must fit what the
+	// server sent: every observation fits one of its row's formulas, base included, and every formula fits one
+	// observation. A row this test cannot observe goes in unchecked with the reason; none does today, and a row that is
+	// neither observed nor listed fails, as does a size cell this test cannot read.
+	unchecked := map[string]string{}
 	raw, err := os.ReadFile("../docs/protocol.md")
 	if err != nil {
 		t.Fatal(err)
 	}
 	// Windows checkouts can use CRLF. Match the same table rows on both platforms.
 	doc := strings.ReplaceAll(string(raw), "\r\n", "\n")
-	doc = doc[strings.Index(doc, "## 4. Message catalogue"):strings.Index(doc, "## 5. ")]
-	row := regexp.MustCompile(`^\| 0x[0-9A-F]{2} \| ([A-Z_]+) \|.*\| (\d+) \|$`)
-	seen := map[string]bool{"OK": true} // its row says "4 (8 for that AUTH)": the AUTH reply is read in pass_test.go
-	for _, line := range strings.Split(doc, "\n") {
+	start, end := strings.Index(doc, "### 4.2 "), strings.Index(doc, "### 4.4 ")
+	if start < 0 || end < start {
+		t.Fatal("docs/protocol.md has no sections 4.2 and 4.3 before 4.4")
+	}
+	row := regexp.MustCompile(`^\| 0x[0-9A-F]{2} \| ([A-Z_]+) \|.*\| ([^|]+) \|$`)
+	documented := map[string]bool{}
+	for _, line := range strings.Split(doc[start:end], "\n") {
+		if !strings.HasPrefix(line, "| 0x") {
+			continue
+		}
 		m := row.FindStringSubmatch(line)
 		if m == nil {
+			t.Errorf("docs/protocol.md has a row this test cannot read: %s", line)
 			continue
 		}
-		size, _ := strconv.Atoi(m[2])
-		got, ok := observed[m[1]]
+		name, cell := m[1], m[2]
+		documented[name] = true
+		formulas, ok := parseSize(cell)
 		if !ok {
-			t.Errorf("docs/protocol.md gives %s a fixed size of %d and this test did not see it", m[1], size)
+			t.Errorf("docs/protocol.md gives %s a size of %q, which this test cannot read", name, cell)
 			continue
 		}
-		seen[m[1]] = true
-		if got != size {
-			t.Errorf("docs/protocol.md says %s is %d payload bytes; the server sent %d", m[1], size, got)
+		seen, listed := observed[name]
+		if reason, skip := unchecked[name]; skip {
+			if listed {
+				t.Errorf("%s is listed as unchecked (%s) and this test saw it", name, reason)
+			}
+			continue
+		}
+		if !listed {
+			t.Errorf("docs/protocol.md gives %s a size of %q; this test did not see it and does not list it as unchecked",
+				name, cell)
+			continue
+		}
+		used := make([]bool, len(formulas))
+		for _, s := range seen {
+			var why []string
+			fit := false
+			for i, f := range formulas {
+				base, ok := f.impliedBase(s)
+				switch {
+				case ok && base == f.base:
+					fit, used[i] = true, true
+				case !ok:
+					why = append(why, fmt.Sprintf("docs/protocol.md says %s is %q; the server sent %v, "+
+						"other parts than the formula names", name, f.text, s))
+				case len(f.terms) == 0:
+					why = append(why, fmt.Sprintf("docs/protocol.md says %s is %d payload bytes; the server sent %d",
+						name, f.base, s.total))
+				default:
+					why = append(why, fmt.Sprintf("docs/protocol.md says %s is %q, a base of %d; the server sent %v, "+
+						"a base of %d", name, f.text, f.base, s, base))
+				}
+			}
+			if !fit {
+				t.Error(strings.Join(why, "; and "))
+			}
+		}
+		for i, f := range formulas {
+			if !used[i] && len(formulas) > 1 {
+				t.Errorf("docs/protocol.md gives %s a size of %q and nothing the server sent fits it", name, f.text)
+			}
 		}
 	}
-	for name := range observed {
-		if !seen[name] {
-			t.Errorf("%s is %d bytes here and has no fixed size in the tables of docs/protocol.md", name, observed[name])
+	for name, seen := range observed {
+		if !documented[name] {
+			t.Errorf("%s came as %v and has no row in the tables of docs/protocol.md", name, seen[0])
+		}
+	}
+	for name := range unchecked {
+		if !documented[name] {
+			t.Errorf("%s is listed as unchecked and has no row in the tables of docs/protocol.md", name)
 		}
 	}
 }

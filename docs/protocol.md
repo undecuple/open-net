@@ -1052,7 +1052,7 @@ in-process server.
 | Rooms: limits and sizes | `TestBlobLimit`, `TestPlayerRoomLimit`, `TestSetRoomDataReplyLimit`, `TestJoinReplyLimitJoinRoom`, `TestJoinReplyLimitByCode`, `TestJoinReplyLimitRejoin`, `TestJoinedSizeMatchesReply`, `TestSearchReplyFitsPacket`, `TestSearchFirstEntryTooBig` |
 | Rooms: kick, access and codes | `TestRoomKick`, `TestRoomKickDispatchOrder`, `TestInviteOnlyRoom`, `TestRoomAccessErrors`, `TestCodeGuessesCloseTheConnection`, `TestCodeLeavesWithTheRoom`, `TestCodeShape`, `TestCodeMissesCountByAddressAcrossConnections`, `TestAddressCodeMissesExpireWithTheWindow`, `TestAddressCodeMissesAreForgotten` |
 | Rooms: message order | `TestRoomEventsFollowTransitions` |
-| Layouts of the replies and pushes (sizes and fields, with the fixed sizes of section 4 read out of this page) | `TestProtocolLayouts`, `TestProtocolEdgeAnswers` |
+| Layouts of the replies and pushes (sizes and fields, with the sizes and size formulas of section 4 read out of this page) | `TestProtocolLayouts`, `TestProtocolEdgeAnswers` |
 | Peer keys | `TestPeerKeyPair`, `TestPeerKeysPerPair`, `TestPeerKeyNeedsBoth`, `TestPeerKeyLateOptIn`, `TestPeerKeyRepeatAndRejoin`, `TestPeerAuthNeedsHello` |
 | Scores | `TestBoardLimitAnswersSix`, `TestRankingByIDRefusesBeforeReading`, `TestRankingByIDLargeCountWire` |
 | Connection limits and rate | `TestConnLimitPerAddr`, `TestRequestRateLimit`, `TestMaxConnsRefusesBeyondTheTotal`, `TestMaxConnsAndPerAddrCountSeparately`, `TestMaxConnsDefault` |
