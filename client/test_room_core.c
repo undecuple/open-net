@@ -5,12 +5,15 @@
  *   wrapped huge value: that wrap made healthy direct-only links fail at once.
  * - The ping schedule of a link after it comes up, on a simulated clock, as in the pair kit: a ping when the link comes up,
  *   early pings 100, 300 and 700 ms after it until a round trip is measured, then one a second; a lost first ping or answer is
- *   measured from an early ping instead of a second later. Each link keeps its own schedule. The kit is live with no server
+ *   measured from an early ping instead of a second later. Each link keeps its own schedule.
+ * - Which member the first hello from a new source port is learned under (learn_source): only the one it names at that IP,
+ *   never the only member left there, and UTF-8 names still match (hello_matching). The kit is live with no server
  *   connection, no relay and members with no address, so its sends go nowhere and nothing opens a socket. */
 #include "psnr_room.c"
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #define CHECK(cond) do { if (!(cond)) { fprintf(stderr, "%s:%d: check failed: %s\n", __FILE__, __LINE__, #cond); exit(1); } } while (0)
 
@@ -189,6 +192,65 @@ static void pong_matching(void)
     free(r);
 }
 
+/* A member's roster entry, unlearned, at ip, with the advertised port 7000 + i. */
+static void put_member(psnr_room_kit* r, int i, const uint8_t ip[4], const char* name)
+{
+    member* m = &r->m[i];
+    memset(m, 0, sizeof(*m));
+    m->used = 1;
+    m->id = (uint16_t)(i + 2);
+    memcpy(m->ip, ip, 4);
+    m->port = (uint16_t)(7000 + i);
+    snprintf(m->name, sizeof(m->name), "%s", name);
+}
+
+/* The hello a member named name sends. */
+static const uint8_t* hello_from(const char* name)
+{
+    static uint8_t h[PSNR_PEER_HELLO_LEN];
+    uint8_t key[PSNR_PEER_KEY_LEN];
+    memset(key, 0x5A, sizeof key);
+    psnr_peer_hello_build(h, 0, key, name);
+    return h;
+}
+
+/* The first hello from a new source port teaches that port to the member it names, and to nobody else. Members behind one
+ * NAT share an IP, so the name decides. A hello from someone this side has not yet added to its roster (its MEMBER_JOINED
+ * still on the way) teaches nothing, even when only one member at that IP is unlearned: given to that member, the other
+ * player's datagrams would be delivered as that member's for the whole session. Names are compared as the hello carries
+ * them (bytes outside printable ASCII as '?'), so a UTF-8 name still matches; two names that read the same that way are
+ * ambiguous and teach nothing (those members relay). */
+static void hello_matching(void)
+{
+    static const uint8_t nat[4] = { 198, 51, 100, 7 }, other[4] = { 198, 51, 100, 8 };
+    psnr_room_kit* r = (psnr_room_kit*)calloc(1, sizeof(*r));
+    CHECK(r != NULL);
+    put_member(r, 0, nat, "alpha");
+    put_member(r, 1, nat, "bravo");
+    r->m[1].learned = 1;                                   /* bravo is linked already: alpha is the only one left at nat */
+    CHECK(learn_source(r, nat, 40001, hello_from("charlie"), PSNR_PEER_HELLO_LEN) == NULL);   /* not in the roster yet */
+    CHECK(!r->m[0].learned && r->m[0].port == 7000);
+    CHECK(learn_source(r, other, 40002, hello_from("alpha"), PSNR_PEER_HELLO_LEN) == NULL);   /* alpha's name, wrong IP */
+    CHECK(learn_source(r, nat, 40003, hello_from("alpha"), PSNR_PEER_HELLO_LEN) == &r->m[0]);
+    CHECK(r->m[0].learned && r->m[0].port == 40003);
+    CHECK(learn_source(r, nat, 40004, hello_from("alpha"), PSNR_PEER_HELLO_LEN) == NULL);     /* learned: not again */
+    CHECK(learn_source(r, nat, 40005, (const uint8_t*)"\x01junk", 5) == NULL);                 /* not a hello */
+
+    put_member(r, 0, nat, "Zo\xc3\xab");                   /* a UTF-8 name, with another member unlearned at the same IP */
+    put_member(r, 1, nat, "delta");
+    CHECK(learn_source(r, nat, 40006, hello_from("Zo\xc3\xab"), PSNR_PEER_HELLO_LEN) == &r->m[0]);
+    CHECK(r->m[0].port == 40006 && !r->m[1].learned);
+    put_member(r, 0, nat, "Zo\xc3\xab");                   /* alone at that IP */
+    r->m[1].learned = 1;
+    CHECK(learn_source(r, nat, 40007, hello_from("Zo\xc3\xab"), PSNR_PEER_HELLO_LEN) == &r->m[0]);
+
+    put_member(r, 0, nat, "Zo\xc3\xab");                   /* two names that read "Zo??" in a hello */
+    put_member(r, 1, nat, "Zo\xc3\xaa");
+    CHECK(learn_source(r, nat, 40008, hello_from("Zo\xc3\xab"), PSNR_PEER_HELLO_LEN) == NULL);
+    CHECK(!r->m[0].learned && !r->m[1].learned);
+    free(r);
+}
+
 int main(void)
 {
     CHECK(since(1000, 400) == 600);
@@ -200,6 +262,7 @@ int main(void)
     CHECK(since(UINT64_MAX, 0) == UINT64_MAX);
     ping_schedule();
     pong_matching();
+    hello_matching();
     printf("native room core passed\n");
     return 0;
 }

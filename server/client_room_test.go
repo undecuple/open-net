@@ -13,7 +13,9 @@ import (
 
 // TestCClientRoomCore runs client/test_room_core.c: the room kit's timing helpers with no network. A time stamped after the
 // caller read the clock counts as no time passed, never as a wrapped huge value; and each link's pings, on a simulated clock,
-// go out when it comes up and 100, 300 and 700 ms later until a round trip is measured, then once a second.
+// go out when it comes up and 100, 300 and 700 ms later until a round trip is measured, then once a second. The first hello
+// from a new source port is learned only under the member it names at that IP, so a member not yet in the roster cannot
+// take another member's entry.
 func TestCClientRoomCore(t *testing.T) {
 	cc := nativeCC(t, "client/test_room_core.c")
 	exe := filepath.Join(t.TempDir(), "test_room_core")
