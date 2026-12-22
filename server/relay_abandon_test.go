@@ -1,9 +1,12 @@
 package main
 
 import (
+	"bytes"
+	"encoding/binary"
 	"io"
 	"net"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -125,31 +128,108 @@ func TestAbandonedStreamsAreAllReleased(t *testing.T) {
 	}
 }
 
-// Bytes the connecting side sends before READY are not lost: they reach the accepting side first, in order.
+// readCounter is a listener whose connections count the bytes the server has read from them, by the client's address.
+type readCounter struct {
+	net.Listener
+	mu   sync.Mutex
+	read map[string]int
+}
+
+type countedConn struct {
+	net.Conn
+	rc *readCounter
+}
+
+func (l *readCounter) Accept() (net.Conn, error) {
+	conn, err := l.Listener.Accept()
+	if err != nil {
+		return nil, err
+	}
+	return &countedConn{conn, l}, nil
+}
+
+func (c *countedConn) Read(p []byte) (int, error) {
+	n, err := c.Conn.Read(p)
+	c.rc.mu.Lock()
+	c.rc.read[c.RemoteAddr().String()] += n
+	c.rc.mu.Unlock()
+	return n, err
+}
+
+// from is how many bytes the server has read from the client end conn.
+func (l *readCounter) from(conn net.Conn) int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.read[conn.LocalAddr().String()]
+}
+
+// Bytes the connecting side sends before READY are not lost: they reach the accepting side first, in order and once, ahead
+// of what is sent after READY, and the relay counts them like the rest. The accept is sent only after the server has read
+// every early byte from the leg, so none of them can have been left for the splice to read.
 func TestBytesSentBeforeReadyAreCarried(t *testing.T) {
-	s, addr := startRelay(t, true)
-	s.relayForce = true
+	s := NewServer(10, false)
+	s.relay = true
+	inner, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { inner.Close() })
+	ln := &readCounter{Listener: inner, read: map[string]int{}}
+	go s.Serve(ln)
+	addr := ln.Addr().String()
 	a, b := join(t, addr, "alice"), join(t, addr, "bob")
-	meet(t, a, b)
+	room := meet(t, a, b)
+
+	// Every four bytes are their own position, so a missing, repeated or moved piece shows. The early part takes the
+	// server several reads.
+	const nEarly, nLater = 12000, 4000
+	var sent []byte
+	for len(sent) < nEarly+nLater {
+		sent = binary.BigEndian.AppendUint32(sent, uint32(len(sent)))
+	}
 	leg := connectLeg(t, addr, a, b)
-	if _, err := leg.Write([]byte("early-bytes")); err != nil {
+	if _, err := leg.Write(sent[:nEarly]); err != nil {
 		t.Fatal(err)
 	}
 	id := offerID(t, b)
-	time.Sleep(100 * time.Millisecond) // the server has read them by now
+	const connectFrame = 3 + 18 // STREAM_CONNECT with its header
+	waitFor(t, "the server to read the early bytes", func() bool { return ln.from(leg) == connectFrame+nEarly })
+	if waiting, _ := streamsHeld(s); waiting != 1 {
+		t.Fatalf("%d streams wait for an accept once the early bytes were read, want 1", waiting)
+	}
+
 	bc, rt := streamLeg(t, addr, msgStreamAccept, acceptBody(b, id))
 	if rt != msgStreamReady {
-		t.Fatalf("accept: type 0x%02X", rt)
+		t.Fatalf("accept: type 0x%02X, want READY", rt)
 	}
 	leg.SetReadDeadline(time.Now().Add(3 * time.Second))
 	if rt, _, err := readPacket(leg); err != nil || rt != msgStreamReady {
-		t.Fatalf("connect leg: type 0x%02X, %v", rt, err)
+		t.Fatalf("connect leg: type 0x%02X, %v, want READY", rt, err)
 	}
-	leg.Write([]byte("-and-later"))
-	got := make([]byte, len("early-bytes-and-later"))
-	bc.SetReadDeadline(time.Now().Add(3 * time.Second))
-	if _, err := io.ReadFull(bc, got); err != nil || string(got) != "early-bytes-and-later" {
-		t.Fatalf("accepting side read %q, %v", got, err)
+	if _, err := leg.Write(sent[nEarly:]); err != nil {
+		t.Fatal(err)
+	}
+	leg.Close() // ends the stream, so the accepting side reads all there is
+	bc.SetReadDeadline(time.Now().Add(5 * time.Second))
+	got, err := io.ReadAll(bc)
+	if err != nil {
+		t.Fatalf("the accepting side read %d bytes and then %v, want %d and the end of the stream", len(got), err, len(sent))
+	}
+	if !bytes.Equal(got, sent) {
+		same := 0
+		for same < len(got) && same < len(sent) && got[same] == sent[same] {
+			same++
+		}
+		t.Fatalf("the accepting side read %d bytes, want the %d early and then the %d later ones; the first difference is at byte %d", len(got), nEarly, nLater, same)
+	}
+	if waiting, live := waitStreams(s, 3*time.Second); waiting != 0 || live != 0 { // over: nothing more is counted
+		t.Fatalf("%d waiting and %d live streams remain after the stream ended", waiting, live)
+	}
+	if n := roomBytes(s, room); n != uint64(len(sent)) {
+		t.Fatalf("the room's meter counted %d bytes, want %d early and %d later", n, nEarly, nLater)
+	}
+	if n := atomic.LoadUint64(&s.relayed); n != uint64(len(sent)) {
+		t.Fatalf("the server's relayed total is %d bytes, want %d early and %d later", n, nEarly, nLater)
 	}
 }
 

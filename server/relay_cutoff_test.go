@@ -1,10 +1,12 @@
 package main
 
 import (
+	"context"
 	"crypto/ed25519"
 	crand "crypto/rand"
 	"errors"
 	"io"
+	"log/slog"
 	"net"
 	"os"
 	"path/filepath"
@@ -29,7 +31,7 @@ type cutEnv struct {
 	log     *syncBuf
 }
 
-func newCutEnv(t *testing.T) *cutEnv {
+func newCutEnv(t *testing.T, more ...func(*Server)) *cutEnv {
 	t.Helper()
 	p := newPassTool(t)
 	pub2, priv2, _ := ed25519.GenerateKey(crand.Reader)
@@ -38,7 +40,8 @@ func newCutEnv(t *testing.T) *cutEnv {
 	e.keyFile, e.revFile = filepath.Join(dir, "keys"), filepath.Join(dir, "revoked")
 	e.writeKeys(true, true)
 	e.writeRevoked()
-	e.s, e.addr = startPassServer(t, p, true, func(s *Server) { s.log = newLogger(e.log, levelFor(false), "text") })
+	more = append([]func(*Server){func(s *Server) { s.log = newLogger(e.log, levelFor(false), "text") }}, more...)
+	e.s, e.addr = startPassServer(t, p, true, more...)
 	e.reload()
 	return e
 }
@@ -470,5 +473,90 @@ func TestRelayLegArrivingAfterCutIsClosed(t *testing.T) {
 	}
 	if n := e.live(); n != 0 {
 		t.Fatalf("%d streams still tracked", n)
+	}
+}
+
+// holdCut is a log handler that holds the "relay stream closed" line until release is closed. The server writes that line
+// after it has marked the stream cut and before it closes the legs, so while the line is held only the connecting leg's own
+// goroutine can close them.
+type holdCut struct {
+	slog.Handler
+	reached, release chan struct{}
+}
+
+func (h *holdCut) Handle(ctx context.Context, r slog.Record) error {
+	if r.Message == "relay stream closed" {
+		h.reached <- struct{}{}
+		<-h.release
+	}
+	return h.Handler.Handle(ctx, r)
+}
+
+// A stream cut while its connecting leg waits ends there and then: the goroutine that waited closes the connecting leg with
+// no answer, and a second leg that arrives after the cut too. TestRelayCutWhileWaitingReleasesAtOnce and
+// TestRelayLegArrivingAfterCutIsClosed see the same from outside, where the close by whoever cut the stream usually comes
+// first.
+func TestRelayWaitingLegClosesBothLegsOnCut(t *testing.T) {
+	for _, late := range []bool{false, true} {
+		t.Run(map[bool]string{false: "no second leg", true: "second leg arrives late"}[late], func(t *testing.T) {
+			hold := &holdCut{reached: make(chan struct{}, 1), release: make(chan struct{})}
+			e := newCutEnv(t, func(s *Server) {
+				hold.Handler = s.log.Handler()
+				s.log = slog.New(hold)
+			})
+			var once sync.Once
+			letCloserGo := func() { once.Do(func() { close(hold.release) }) }
+			t.Cleanup(letCloserGo)
+			taken, arrive := make(chan struct{}), make(chan struct{})
+			e.s.acceptHook = func() {
+				close(taken)
+				<-arrive
+			}
+			var arriveOnce sync.Once
+			letLegArrive := func() { arriveOnce.Do(func() { close(arrive) }) }
+			t.Cleanup(letLegArrive)
+			within := func(ch <-chan struct{}, what string) {
+				t.Helper()
+				select {
+				case <-ch:
+				case <-time.After(5 * time.Second):
+					t.Fatalf("not within 5 s: %s", what)
+				}
+			}
+
+			a, b := e.player("ca", "k1", "github:1"), e.player("cb", "k2", "github:2")
+			meet(t, a, b)
+			legA := connectLeg(t, e.addr, a, b)
+			id := offerID(t, b)
+			var legB *tc
+			if late { // it has taken the stream from the table and is held before its READY
+				legB = streamFirst(t, e.addr, msgStreamAccept, acceptBody(b, id))
+				within(taken, "the accepting leg takes the stream")
+			}
+			e.writeRevoked("github:1")
+			reloaded := make(chan error, 1)
+			go func() { reloaded <- e.s.reloadPass(e.keyFile, e.revFile) }()
+			within(hold.reached, "the reload cuts the stream")
+			if late {
+				letLegArrive()
+				legB.conn.SetReadDeadline(time.Now().Add(3 * time.Second))
+				if rt, _, err := readPacket(legB.conn); err != nil || rt != msgStreamReady {
+					t.Fatalf("the late leg's first frame: type 0x%02X, %v, want READY", rt, err)
+				}
+				if !closedByServer(t, legB.conn) {
+					t.Fatal("the second leg, which arrived after the cut, was not closed")
+				}
+			}
+			if !closedByServer(t, legA) {
+				t.Fatal("the connecting leg of a stream cut while it waited was answered or left open, want it closed")
+			}
+			if waiting, live := waitStreams(e.s, 2*time.Second); waiting != 0 || live != 0 {
+				t.Fatalf("%d waiting and %d live streams remain after the cut", waiting, live)
+			}
+			letCloserGo()
+			if err := <-reloaded; err != nil {
+				t.Fatal(err)
+			}
+		})
 	}
 }
