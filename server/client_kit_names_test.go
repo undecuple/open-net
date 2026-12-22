@@ -72,3 +72,48 @@ func refuseEveryName(c net.Conn, hellos *atomic.Int32) {
 		}
 	}
 }
+
+// kitConnectWait runs client/test_kit_connect_wait.c (a subtest of TestCClientPairCore) against a stand-in server that
+// accepts and never answers HELLO. For both kits: a psnr_*_wait that runs out while connecting leaves the kit connecting
+// with no error and the next wait connects again; waits that keep running out end at the overall timeout with E_SERVER;
+// psnr_*_step ends the connect at connect_ms with E_SERVER.
+func kitConnectWait(t *testing.T) {
+	cc := nativeCC(t, "client/test_kit_connect_wait.c")
+	exe := filepath.Join(t.TempDir(), "test_kit_connect_wait")
+	args := []string{"-std=gnu11", "-Wall", "-Wextra", "../client/psnr.c", "../client/psnr_peer.c", "../client/psnr_pair.c",
+		"../client/psnr_room.c", "../client/test_kit_connect_wait.c", "-o", exe}
+	if out, err := exec.Command(cc, args...).CombinedOutput(); err != nil {
+		t.Fatalf("build native kit connect wait test: %v\n%s", err, out)
+	}
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	var conns atomic.Int32
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			conns.Add(1)
+			go func() { // read and never answer, until the kit closes or the test ends
+				defer c.Close()
+				_ = c.SetDeadline(time.Now().Add(30 * time.Second))
+				_, _ = io.Copy(io.Discard, c)
+			}()
+		}
+	}()
+	_, port, _ := net.SplitHostPort(ln.Addr().String())
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, exe, port).CombinedOutput()
+	if err != nil || !strings.Contains(string(out), "native kit connect wait passed") {
+		t.Fatalf("native kit connect wait: %v (context %v)\n%s", err, ctx.Err(), out)
+	}
+	// Per kit: two waits that each connect, at least one before the overall timeout, one step.
+	if n := conns.Load(); n < 8 {
+		t.Fatalf("the stand-in saw %d connections, want at least 8\n%s", n, out)
+	}
+}

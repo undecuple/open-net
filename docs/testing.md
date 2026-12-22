@@ -87,8 +87,12 @@ How the kits end is checked without a server too. `TestCClientPairCore` drives a
 and checks the server-error mapping and that every error code has its own text; `TestCClientRoomCore` feeds a `KICKED` push
 for the room (`E_KICKED` and one `ROOM_CLOSED` event; another room's changes nothing) and checks the same mapping and texts.
 `TestCClientPairCore`'s subtest "name taken at connect" runs `client/test_kit_names.c` against a stand-in server that answers every HELLO with
-ERROR name taken: both kits end with `E_NAME_TAKEN`, after one HELLO each. Each check was shown to fail with a planted fault in
-`client/psnr_pair.c` or `client/psnr_room.c`.
+ERROR name taken: both kits end with `E_NAME_TAKEN`, after one HELLO each. Its subtest "connect wait on a silent server" runs
+`client/test_kit_connect_wait.c` against a stand-in that accepts and never answers HELLO: a `psnr_pair_wait` or
+`psnr_room_wait` of 200 ms that runs out while connecting leaves the kit connecting with no error, and the next one connects
+again; waits that keep running out end at the overall timeout with `E_SERVER`; `psnr_*_step` ends the connect at
+`connect_ms` with `E_SERVER`. Each check was shown to fail with a planted fault in `client/psnr_pair.c` or
+`client/psnr_room.c`.
 
 ### Isolation and cleanup
 

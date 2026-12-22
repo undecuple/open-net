@@ -19,8 +19,9 @@ import (
 // a refusal, another version or another key counts only from the listed port (or the relay), and a hello from the
 // learned port must name the peer, while a relayed one is the peer's by user id. How a pair ends: direct only with no
 // answer fails with E_PUNCH at fallback_ms, each state gets its own error at the overall timeout, server errors map to the
-// pair's and every error has its own text; and, against a stand-in server (kitNameTaken), a taken name ends both kits with
-// E_NAME_TAKEN.
+// pair's and every error has its own text; and, against stand-in servers, a taken name ends both kits with E_NAME_TAKEN
+// (kitNameTaken), and a server that never answers HELLO leaves a short psnr_*_wait still connecting, to retry on the next
+// one, until the overall timeout (kitConnectWait).
 func TestCClientPairCore(t *testing.T) {
 	cc := nativeCC(t, "client/test_pair_core.c")
 	exe := filepath.Join(t.TempDir(), "test_pair_core")
@@ -35,6 +36,7 @@ func TestCClientPairCore(t *testing.T) {
 		t.Fatalf("native pair core: %v (context %v)\n%s", err, ctx.Err(), out)
 	}
 	t.Run("name taken at connect", kitNameTaken)
+	t.Run("connect wait on a silent server", kitConnectWait)
 }
 
 // TestCClientPair runs client/test_pair.c: two pair-kit handles on threads of one native process, against this
