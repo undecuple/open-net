@@ -201,6 +201,14 @@ check "--dir: installed there" test "$rc" = 0 -a -x "$T/home/custom/bin/open-net
 EXTRA_ENV="OPEN_NET_INSTALL_DIR=$T/home/envdir" run Linux x86_64 1000
 check "OPEN_NET_INSTALL_DIR: installed there" test "$rc" = 0 -a -x "$T/home/envdir/open-net"
 
+# Dry runs, so nothing could be written to / if the refusal were missing.
+run Linux x86_64 1000 --dry-run --dir /
+check "--dir /: refused before any download" test "$rc" = 1 -a ! -e "$F/calls"
+check "--dir /: says why" has "refusing to install into /."
+EXTRA_ENV="OPEN_NET_INSTALL_DIR=/" run Linux x86_64 1000 --dry-run
+check "OPEN_NET_INSTALL_DIR=/: refused before any download" test "$rc" = 1 -a ! -e "$F/calls"
+check "OPEN_NET_INSTALL_DIR=/: says why" has "refusing to install into /."
+
 TEST_PATH="$B:$bin" run Linux x86_64 1000
 check "PATH hint: none when the dir is on PATH" test "$rc" = 0
 check "PATH hint: no export line" test "$(grep -c 'export PATH' "$T/out")" = 0
