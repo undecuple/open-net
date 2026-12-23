@@ -531,6 +531,146 @@ func TestNetemTCPPassThrough(t *testing.T) {
 	}
 }
 
+// portListener stands in for net.Listen and net.ListenPacket: it opens real sockets, but refuses the ones a test picks, and
+// remembers what it was asked for and what it opened.
+type portListener struct {
+	refuseTCP, refuseUDP func(port string) bool // nil refuses nothing
+	anyTCP               bool                   // open a free TCP port whatever was asked for, so no other program can be in the way
+	tcpAsked, udpAsked   []string               // ports, in order
+	opened               []net.Listener
+}
+
+var errPortRefused = errors.New("port refused by the test")
+
+func (l *portListener) tcp(network, address string) (net.Listener, error) {
+	_, port, _ := net.SplitHostPort(address)
+	l.tcpAsked = append(l.tcpAsked, port)
+	if l.refuseTCP != nil && l.refuseTCP(port) {
+		return nil, errPortRefused
+	}
+	if l.anyTCP {
+		address = "127.0.0.1:0"
+	}
+	ln, err := net.Listen(network, address)
+	if err == nil {
+		l.opened = append(l.opened, ln)
+	}
+	return ln, err
+}
+
+func (l *portListener) udp(network, address string) (net.PacketConn, error) {
+	_, port, _ := net.SplitHostPort(address)
+	l.udpAsked = append(l.udpAsked, port)
+	if l.refuseUDP != nil && l.refuseUDP(port) {
+		return nil, errPortRefused
+	}
+	return net.ListenPacket(network, address)
+}
+
+// checkTCPClosed fails for a TCP listener that is still open, apart from keep.
+func (l *portListener) checkTCPClosed(t *testing.T, keep net.Listener) {
+	t.Helper()
+	for _, ln := range l.opened {
+		if ln == keep {
+			continue
+		}
+		if err := ln.Close(); !errors.Is(err, net.ErrClosed) {
+			t.Errorf("the TCP listener on %v was left open", ln.Addr())
+		}
+	}
+}
+
+// bindNetem binds a proxy on listen through l and closes its sockets when the test ends.
+func bindNetem(t *testing.T, l *portListener, listen string, tcp bool) (*netem, error) {
+	t.Helper()
+	p, err := newNetem(netemOptions{listen: listen, to: "127.0.0.1:9", tcp: tcp})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.listenTCP, p.listenUDP = l.tcp, l.udp
+	err = p.start()
+	if err == nil {
+		t.Cleanup(p.Close)
+	}
+	return p, err
+}
+
+// TestNetemFreePortReservedForTCP: with port 0 the proxy starts although every port UDP would pick is reserved for TCP, as on
+// Windows, where free UDP ports come in a row and TCP ports are reserved in blocks. So TCP has to pick the port.
+func TestNetemFreePortReservedForTCP(t *testing.T) {
+	l := &portListener{refuseTCP: func(port string) bool { return port != "0" }}
+	p, err := bindNetem(t, l, "127.0.0.1:0", true)
+	if err != nil {
+		t.Fatalf("no free port found: %v (TCP asked for %v)", err, l.tcpAsked)
+	}
+	if tcp, udp := p.tcp.Addr().(*net.TCPAddr).Port, p.Addr().Port; tcp != udp || udp == 0 {
+		t.Fatalf("TCP on port %d, UDP on port %d", tcp, udp)
+	}
+}
+
+// TestNetemFreePortTakenForUDP: when the port TCP got is taken for UDP, the proxy lets it go and tries another; when that
+// never ends, it gives up with the error and leaves nothing open.
+func TestNetemFreePortTakenForUDP(t *testing.T) {
+	left := 3
+	l := &portListener{refuseUDP: func(string) bool { left--; return left >= 0 }}
+	p, err := bindNetem(t, l, "127.0.0.1:0", true)
+	if err != nil {
+		t.Fatalf("no free port found after 3 taken ones: %v", err)
+	}
+	// More than 4 when another program has a UDP port TCP got.
+	if len(l.udpAsked) < 4 || p.tcp.Addr().(*net.TCPAddr).Port != p.Addr().Port {
+		t.Fatalf("UDP asked for %v; TCP on %v, UDP on %v", l.udpAsked, p.tcp.Addr(), p.Addr())
+	}
+	l.checkTCPClosed(t, p.tcp)
+
+	l = &portListener{refuseUDP: func(string) bool { return true }}
+	if _, err := bindNetem(t, l, "127.0.0.1:0", true); !errors.Is(err, errPortRefused) {
+		t.Fatalf("every UDP port taken: %v", err)
+	}
+	if n := len(l.udpAsked); n < 2 || n > 100 {
+		t.Fatalf("gave up after %d tries", n)
+	}
+	l.checkTCPClosed(t, nil)
+}
+
+// TestNetemGivenPortTaken: a port named in -listen is tried once, never swapped for another, whichever of TCP and UDP has it.
+func TestNetemGivenPortTaken(t *testing.T) {
+	const addr, port = "127.0.0.1:36200", "36200" // never opened
+	refuse := func(string) bool { return true }
+
+	l := &portListener{refuseUDP: refuse, anyTCP: true}
+	if _, err := bindNetem(t, l, addr, true); !errors.Is(err, errPortRefused) {
+		t.Fatalf("UDP port taken: %v", err)
+	}
+	if len(l.tcpAsked) != 1 || l.tcpAsked[0] != port || len(l.udpAsked) != 1 {
+		t.Fatalf("TCP asked for %v, want only %s; UDP asked for %v, want one try", l.tcpAsked, port, l.udpAsked)
+	}
+	if _, got, _ := net.SplitHostPort(l.opened[0].Addr().String()); l.udpAsked[0] != got {
+		t.Fatalf("UDP asked for %s, TCP is on %s", l.udpAsked[0], got)
+	}
+	l.checkTCPClosed(t, nil)
+
+	l = &portListener{refuseTCP: refuse}
+	if _, err := bindNetem(t, l, addr, true); !errors.Is(err, errPortRefused) {
+		t.Fatalf("TCP port taken: %v", err)
+	}
+	if len(l.tcpAsked) != 1 || l.tcpAsked[0] != port {
+		t.Fatalf("TCP asked for %v, want only %s", l.tcpAsked, port)
+	}
+}
+
+// TestNetemUDPOnly: with -tcp=false no TCP port is asked for.
+func TestNetemUDPOnly(t *testing.T) {
+	l := &portListener{}
+	p, err := bindNetem(t, l, "127.0.0.1:0", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(l.tcpAsked) != 0 || p.tcp != nil || p.Addr().Port == 0 {
+		t.Fatalf("TCP asked for %v, listener %v, UDP on %v", l.tcpAsked, p.tcp, p.Addr())
+	}
+}
+
 // TestRunNetemBannerAndStop: the settings are printed at start, and a stop signal (Ctrl-C) ends the proxy with exit 0 and
 // a count of what it passed and dropped.
 func TestRunNetemBannerAndStop(t *testing.T) {

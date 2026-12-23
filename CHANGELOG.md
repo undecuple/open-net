@@ -48,6 +48,8 @@ All notable changes to this project are documented here. The format follows
   pong to any of its last 16 pings (was 4), so an answer up to about 16 seconds late still counts as a round trip.
 - Setup: `./setup.sh` runs as the README says. The file was not marked executable, so the command failed with
   "Permission denied" on Linux and macOS.
+- Server: `open-net netem -listen HOST:0` finds a free port on Windows when the ports it tries first are reserved for TCP.
+  It could stop with "forbidden by its access permissions" there.
 
 ## [0.18.1] - 2026-12-22
 

@@ -144,17 +144,28 @@ func newHostServer(o hostOptions, k *signingKey, scores store.Store, logger *slo
 	return s
 }
 
-// listenHost opens the game's TCP and UDP sockets on listen:port. For port 0 it takes a free TCP port and tries the same UDP
-// port, a few times.
+// listenHost opens the game's TCP and UDP sockets on listen:port.
 func listenHost(listen string, port int) (net.Listener, net.PacketConn, error) {
+	return listenTCPAndUDP(net.Listen, net.ListenPacket, listen, port)
+}
+
+type (
+	listenTCPFunc func(network, address string) (net.Listener, error)
+	listenUDPFunc func(network, address string) (net.PacketConn, error)
+)
+
+// listenTCPAndUDP opens TCP and UDP on the same port of host. For port 0 it takes a free TCP port and tries the same UDP port,
+// a few times. TCP picks the port because Windows reserves blocks of TCP ports: it hands out free UDP ports in a row, so
+// ports picked by UDP can all fall in one such block.
+func listenTCPAndUDP(listenTCP listenTCPFunc, listenUDP listenUDPFunc, host string, port int) (net.Listener, net.PacketConn, error) {
 	var last error
 	for try := 0; try < 20; try++ {
-		ln, err := net.Listen("tcp", net.JoinHostPort(listen, strconv.Itoa(port)))
+		ln, err := listenTCP("tcp", net.JoinHostPort(host, strconv.Itoa(port)))
 		if err != nil {
 			return nil, nil, err
 		}
 		p := ln.Addr().(*net.TCPAddr).Port
-		pc, err := net.ListenPacket("udp", net.JoinHostPort(listen, strconv.Itoa(p)))
+		pc, err := listenUDP("udp", net.JoinHostPort(host, strconv.Itoa(p)))
 		if err == nil {
 			return ln, pc, nil
 		}
