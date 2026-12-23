@@ -50,6 +50,8 @@ All notable changes to this project are documented here. The format follows
   "Permission denied" on Linux and macOS.
 - Server: `open-net netem -listen HOST:0` finds a free port on Windows when the ports it tries first are reserved for TCP.
   It could stop with "forbidden by its access permissions" there.
+- Install script: `install.sh` also refuses to install into `/` when it is written another way, such as `//` or `/.`, or
+  reached through a symlink.
 
 ## [0.18.1] - 2026-12-22
 
