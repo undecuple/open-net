@@ -52,6 +52,8 @@ All notable changes to this project are documented here. The format follows
   It could stop with "forbidden by its access permissions" there.
 - Install script: `install.sh` also refuses to install into `/` when it is written another way, such as `//` or `/.`, or
   reached through a symlink.
+- App: the connection doctor no longer says a server name "has only IPv6 addresses" when eight or more of them come before
+  its IPv4 address.
 
 ## [0.18.1] - 2026-12-22
 

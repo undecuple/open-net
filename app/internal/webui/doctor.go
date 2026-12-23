@@ -15,6 +15,7 @@ import (
 	"net"
 	"net/netip"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -90,7 +91,7 @@ type doctorFacts struct {
 	BadAddress bool // Server is not host:port
 
 	Literal   bool         // Host is an IP address, so no lookup was needed
-	Resolved  []netip.Addr // what the name resolved to, at most 8
+	Resolved  []netip.Addr // what the name resolved to, at most 8, with its first IPv4 address among them
 	LookupErr string       // "", "not_found", "timeout" or "failed"
 	Target    netip.AddrPort
 
@@ -532,8 +533,10 @@ func gatherDoctor(ctx context.Context, server, title string, list addrLister) do
 			return f
 		}
 		for _, a := range found {
-			if len(f.Resolved) < 8 {
-				f.Resolved = append(f.Resolved, a.Unmap())
+			if a = a.Unmap(); len(f.Resolved) < 8 {
+				f.Resolved = append(f.Resolved, a)
+			} else if a.Is4() && !slices.ContainsFunc(f.Resolved, netip.Addr.Is4) {
+				f.Resolved[7] = a
 			}
 		}
 	}
