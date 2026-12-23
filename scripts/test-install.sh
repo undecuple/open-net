@@ -202,12 +202,53 @@ EXTRA_ENV="OPEN_NET_INSTALL_DIR=$T/home/envdir" run Linux x86_64 1000
 check "OPEN_NET_INSTALL_DIR: installed there" test "$rc" = 0 -a -x "$T/home/envdir/open-net"
 
 # Dry runs, so nothing could be written to / if the refusal were missing.
-run Linux x86_64 1000 --dry-run --dir /
-check "--dir /: refused before any download" test "$rc" = 1 -a ! -e "$F/calls"
-check "--dir /: says why" has "refusing to install into /."
+# rootlink is /, and so is usrlink/..: the folder above /usr, not the one that holds the link.
+ln -s / "$T/rootlink"
+ln -s /usr "$T/usrlink"
+for d in / // /// /. /./ /dev/.. //dev/../ "$T/rootlink" "$T/usrlink/.."; do
+  run Linux x86_64 1000 --dry-run --dir "$d"
+  check "--dir ${d##"$T"/}: refused before any download" test "$rc" = 1 -a ! -e "$F/calls"
+  check "--dir ${d##"$T"/}: says why" has "refusing to install into /."
+done
+rm "$T/rootlink" "$T/usrlink"
 EXTRA_ENV="OPEN_NET_INSTALL_DIR=/" run Linux x86_64 1000 --dry-run
 check "OPEN_NET_INSTALL_DIR=/: refused before any download" test "$rc" = 1 -a ! -e "$F/calls"
 check "OPEN_NET_INSTALL_DIR=/: says why" has "refusing to install into /."
+
+# Other odd spellings still work: a folder that is not there yet, and one written with // and ..
+run Linux x86_64 1000 --dir "$T/home//new/./deep/"
+check "--dir with // and /./: installed there" test "$rc" = 0 -a -x "$T/home/new/deep/open-net"
+mkdir "$T/odd"
+run Linux x86_64 1000 --dir "$T/odd/../home/up"
+check "--dir with ..: installed there" test "$rc" = 0 -a -x "$T/home/up/open-net"
+rmdir "$T/odd"
+mkdir "$T/above" "$T/above/deep"
+ln -s "$T/above/deep" "$T/deeplink"
+run Linux x86_64 1000 --dir "$T/deeplink/.."
+check "--dir with a symlink and ..: installed above the symlink's target" test "$rc" = 0 -a -x "$T/above/open-net" -a ! -e "$T/open-net"
+rm -r "$T/above" "$T/deeplink"
+if [ "$(cd -P /bin/.. && pwd -P)" != / ]; then   # /bin is a symlink to usr/bin on many systems, so /bin/.. is /usr
+  run Linux x86_64 1000 --dry-run --dir /bin/..
+  check "--dir /bin/..: not taken for /" test "$rc" = 0
+fi
+
+# A folder that is only there, and only then known to be /, once the installer has made it: as root, /new/.. is one. Here a
+# stub mkdir makes it a symlink to /. Not run as root, which could write to / if the refusal were missing.
+if [ "$(id -u)" != 0 ]; then
+  mkdir "$T/bin4"
+  cat > "$T/bin4/mkdir" <<EOF
+#!/bin/sh
+for a in "\$@"; do last="\$a"; done
+[ "\$last" = "$T/late" ] || exec "$B/mkdir" "\$@"
+"$(command -v ln)" -s / "\$last"
+EOF
+  chmod 0755 "$T/bin4/mkdir"
+  TEST_PATH="$T/bin4:$B" run Linux x86_64 1000 --dir "$T/late"
+  check "--dir that becomes /: refused" test "$rc" = 1 -a -L "$T/late"
+  check "--dir that becomes /: says why" has "refusing to install into /."
+  check "--dir that becomes /: temporary directory removed" empty "$T/tmp"
+  rm "$T/late"
+fi
 
 TEST_PATH="$B:$bin" run Linux x86_64 1000
 check "PATH hint: none when the dir is on PATH" test "$rc" = 0

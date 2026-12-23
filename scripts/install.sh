@@ -112,7 +112,13 @@ fi
 [ -n "$dir" ] || dir="$HOME/.local/bin"
 case "$dir" in /*) ;; *) dir="$(pwd)/$dir" ;; esac
 dir="${dir%/}"
-[ -n "$dir" ] || die "refusing to install into /."
+# Other names for / count too: //, /., /usr/.. or a symlink. cd -P reads link/.. as mkdir and mv do: the folder above the
+# link's target. bash answers // for some of them. A folder that is not there yet is checked again once it is made.
+refuse_root() {
+  case "$(cd -P "${dir:-/}" 2>/dev/null && pwd -P)" in /|//) die "refusing to install into /." ;; esac
+  return 0   # ksh would return the failed cd of a folder that is not there
+}
+refuse_root
 
 if [ -n "$version" ]; then
   case "$version" in v*) ;; *) version="v$version" ;; esac
@@ -290,6 +296,7 @@ fi
 # 5. Stage before replacement. The app pair has rollback for reported move
 # failures, but two flat filenames cannot be replaced atomically across a crash.
 mkdir -p "$dir"
+refuse_root   # /new/.. is / once mkdir has made /new
 if [ "$app" = 1 ]; then
   for old_target in "$dir/open-net-app" "$dir/open-net-host" "$dir/open-net-window"; do
     if [ -L "$old_target" ] || { [ -e "$old_target" ] && [ ! -f "$old_target" ]; }; then
