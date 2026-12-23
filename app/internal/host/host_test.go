@@ -30,6 +30,11 @@ func TestMain(m *testing.M) {
 	if mode := os.Getenv("HOSTTEST_FAKE_CHILD"); mode != "" {
 		os.Exit(fakeChild(mode, os.Args[1:])) // started by a Manager in host_addr_test.go
 	}
+	if os.Getenv("HOSTTEST_PRINT_BINARY") != "" { // a copy of this program, started by TestNewFindsTheServerBesideTheApp
+		m := New("")
+		fmt.Print(filepath.Base(m.binary), " ", m.View().Available)
+		os.Exit(0)
+	}
 	code := m.Run()
 	if serverBuild.dir != "" {
 		_ = os.RemoveAll(serverBuild.dir)
