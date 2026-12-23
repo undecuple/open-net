@@ -235,10 +235,12 @@ type proc struct {
 	done chan error
 }
 
+// spawn starts the test binary as another process (see TestHelperProcess), without the server settings of
+// whoever runs the tests, under the current name or an older one: only those in env reach it.
 func spawn(t *testing.T, mode, xdg string, env []string, args ...string) *proc {
 	p := &proc{t: t, done: make(chan error, 1)}
 	p.cmd = exec.Command(os.Args[0], append([]string{"-test.run=^TestHelperProcess$", "--"}, args...)...)
-	p.cmd.Env = append(os.Environ(), append([]string{"OPEN_NET_TEST_HELPER=" + mode, "XDG_RUNTIME_DIR=" + xdg}, env...)...)
+	p.cmd.Env = append(cleanEnv(), append([]string{"OPEN_NET_TEST_HELPER=" + mode, "XDG_RUNTIME_DIR=" + xdg}, env...)...)
 	p.cmd.Stdout, p.cmd.Stderr = &p.out, &p.out
 	if err := p.cmd.Start(); err != nil {
 		t.Fatal(err)
@@ -324,6 +326,24 @@ func needReplace(t *testing.T) {
 	}
 	if !replaceSupported {
 		t.Skip("-replace is Linux only")
+	}
+}
+
+// Server settings in the environment of whoever runs the tests do not reach the server under test: with any of these the
+// server would refuse to start.
+func TestSpawnDropsInheritedSettings(t *testing.T) {
+	needReplace(t) // for the pidfile
+	for _, name := range []string{envName("max-rooms"), rePSNEnvName("max-rooms"), oldEnvName("max-rooms")} {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv(name, "not a number")
+			xdg, addr := t.TempDir(), freeAddr(t)
+			p := spawn(t, "server", xdg, nil, "-addr", addr, "-http=")
+			up := pidfileNames(t, xdg, addr, p.cmd.Process.Pid)
+			waitFor(t, "the server to start or stop", func() bool { return up() || !p.running() })
+			if !p.running() {
+				t.Fatalf("the server stopped:\n%s", p.out.String())
+			}
+		})
 	}
 }
 
