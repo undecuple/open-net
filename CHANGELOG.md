@@ -46,6 +46,8 @@ All notable changes to this project are documented here. The format follows
   round trip gives 3, was 2; the range is 1 to 8, was 1 to 4). `psnr_lockstep_config` and `psnr_lockstep_status_t` have
   new fields at the end: rebuild against the new header rather than linking an older build. The pair kit now matches a
   pong to any of its last 16 pings (was 4), so an answer up to about 16 seconds late still counts as a round trip.
+- Setup: `./setup.sh` runs as the README says. The file was not marked executable, so the command failed with
+  "Permission denied" on Linux and macOS.
 
 ## [0.18.1] - 2026-12-22
 
