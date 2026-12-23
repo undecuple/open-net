@@ -38,6 +38,9 @@ func RecompService(program string, args []string) string {
 	return id + ".SingleInstance"
 }
 
+// The system's dbus-send, never a program from the game's directory or PATH. Tests replace the list.
+var dbusSend = []string{"/usr/bin/dbus-send", "/run/current-system/sw/bin/dbus-send", "/bin/dbus-send"}
+
 // LauncherOwner asks the login session about one Tauri single-instance name.
 // Do not start a session bus, enumerate other applications or inspect processes.
 func LauncherOwner(ctx context.Context, service string) (string, error) {
@@ -52,8 +55,7 @@ func LauncherOwner(ctx context.Context, service string) (string, error) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
-	// Use the system client, never a program from the game's directory or PATH.
-	for _, path := range []string{"/usr/bin/dbus-send", "/run/current-system/sw/bin/dbus-send", "/bin/dbus-send"} {
+	for _, path := range dbusSend {
 		cmd := exec.CommandContext(ctx, path, "--session", "--print-reply=literal", "--reply-timeout=1200",
 			"--dest=org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus.GetNameOwner", "string:"+service)
 		closeInherited()
