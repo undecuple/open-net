@@ -305,6 +305,8 @@ type netem struct {
 	idle        time.Duration
 	maxSessions int
 	dial        func(*net.UDPAddr) (*net.UDPConn, error) // a socket towards -to for a new game socket; tests replace it
+	listenTCP   listenTCPFunc                            // net.Listen; tests replace it
+	listenUDP   listenUDPFunc                            // net.ListenPacket; tests replace it
 
 	mu       sync.Mutex
 	sessions map[netip.AddrPort]*netemSession
@@ -345,6 +347,8 @@ func newNetem(o netemOptions) (*netem, error) {
 		idle:        netemIdle,
 		maxSessions: netemMaxSessions,
 		dial:        func(to *net.UDPAddr) (*net.UDPConn, error) { return net.DialUDP("udp", nil, to) },
+		listenTCP:   net.Listen,
+		listenUDP:   net.ListenPacket,
 		sessions:    make(map[netip.AddrPort]*netemSession),
 		tcpConns:    make(map[net.Conn]struct{}),
 		done:        make(chan struct{}),
@@ -371,31 +375,21 @@ func (p *netem) start() error {
 	return nil
 }
 
-// bind opens the UDP socket and, with -tcp, the TCP listener on the same port. With port 0 it retries a few times when the
-// port UDP got is taken for TCP.
+// bind opens the UDP socket and, with -tcp, the TCP listener on the same port.
 func (p *netem) bind(listen netip.AddrPort) error {
-	tries := 1
-	if listen.Port() == 0 {
-		tries = 10
-	}
+	var pc net.PacketConn
 	var err error
-	for range tries {
-		p.udp, err = net.ListenUDP("udp", net.UDPAddrFromAddrPort(listen))
-		if err != nil {
-			return err
-		}
-		_ = p.udp.SetReadBuffer(netemSocketBuffer)
-		if !p.opts.tcp {
-			return nil
-		}
-		port := p.udp.LocalAddr().(*net.UDPAddr).Port
-		p.tcp, err = net.Listen("tcp", net.JoinHostPort(listen.Addr().String(), strconv.Itoa(port)))
-		if err == nil {
-			return nil
-		}
-		p.udp.Close()
+	if p.opts.tcp {
+		p.tcp, pc, err = listenTCPAndUDP(p.listenTCP, p.listenUDP, listen.Addr().String(), int(listen.Port()))
+	} else {
+		pc, err = p.listenUDP("udp", listen.String())
 	}
-	return err
+	if err != nil {
+		return err
+	}
+	p.udp = pc.(*net.UDPConn)
+	_ = p.udp.SetReadBuffer(netemSocketBuffer)
+	return nil
 }
 
 // Addr is the UDP address the proxy listens on.
