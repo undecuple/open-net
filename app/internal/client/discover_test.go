@@ -4,9 +4,11 @@ import (
 	"context"
 	"encoding/binary"
 	"errors"
+	"maps"
 	"net"
 	"net/netip"
 	"runtime"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -162,5 +164,120 @@ func TestBroadcastTargetsStartWithLimited(t *testing.T) {
 		if !a.Addr().Is4() || a.Port() != 0x1234 {
 			t.Fatalf("target %v", a)
 		}
+	}
+}
+
+// A target that cannot be sent to is only an error when no other could be. The socket is IPv4, so an IPv6 target fails here
+// without anything leaving this computer.
+func TestDiscoverSendFailures(t *testing.T) {
+	bad := netip.MustParseAddrPort("[2001:db8::1]:36100")
+	start := time.Now()
+	if got, err := discover(context.Background(), 5*time.Second, []netip.AddrPort{bad, bad}); err == nil || got != nil {
+		t.Fatalf("no target could be sent to: got %v, %v", got, err)
+	}
+	if d := time.Since(start); d > 2*time.Second {
+		t.Fatalf("waited %v for answers to nothing", d)
+	}
+
+	to := responder(t, func(n uint32) [][]byte { return [][]byte{discoverReply(n, 1, 2, 0, 0, "x", "v")} })
+	for _, targets := range [][]netip.AddrPort{{bad, to}, {to, bad}} {
+		if got, err := discover(context.Background(), 300*time.Millisecond, targets); err != nil || len(got) != 1 {
+			t.Fatalf("%v: got %v, %v", targets, got, err)
+		}
+	}
+}
+
+// The context's deadline only ends the wait: what was found by then is returned without an error.
+func TestDiscoverDeadlineIsNotAnError(t *testing.T) {
+	to := responder(t, func(n uint32) [][]byte { return [][]byte{discoverReply(n, 1, 2, 0, 0, "x", "v")} })
+	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	got, err := discover(ctx, 10*time.Second, []netip.AddrPort{to})
+	if err != nil || len(got) != 1 {
+		t.Fatalf("got %v, %v", got, err)
+	}
+	if d := time.Since(start); d < 250*time.Millisecond || d > 3*time.Second {
+		t.Fatalf("waited %v, want about the context's 300ms", d)
+	}
+}
+
+// Nothing is sent once the context has ended: the next search's request is the first to arrive.
+func TestDiscoverWithAnEndedContextSendsNothing(t *testing.T) {
+	var asked atomic.Int32
+	to := responder(t, func(n uint32) [][]byte {
+		asked.Add(1)
+		return [][]byte{discoverReply(n, 1, 2, 0, 0, "x", "v")}
+	})
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if got, err := discover(ctx, time.Second, []netip.AddrPort{to}); got != nil || !errors.Is(err, context.Canceled) {
+		t.Fatalf("got %v, %v", got, err)
+	}
+	if got, err := discover(context.Background(), 300*time.Millisecond, []netip.AddrPort{to}); err != nil || len(got) != 1 {
+		t.Fatalf("got %v, %v", got, err)
+	}
+	if n := asked.Load(); n != 1 {
+		t.Fatalf("%d requests arrived, want only the second search's", n)
+	}
+}
+
+func TestParseReplySender(t *testing.T) {
+	p := discoverReply(7, 1, 2, 0, 0, "x", "v")
+	if f, ok := parseReply(p, 7, netip.MustParseAddr("::ffff:192.0.2.1")); !ok || f.IP != netip.MustParseAddr("192.0.2.1") {
+		t.Errorf("IPv4-mapped sender: %+v, %v", f, ok)
+	}
+	if f, ok := parseReply(p, 7, netip.MustParseAddr("2001:db8::1")); ok {
+		t.Errorf("IPv6 sender accepted: %+v", f)
+	}
+}
+
+// directedBroadcasts is the last address of each IPv4 network this computer is on, the loopback interface apart.
+func directedBroadcasts(t *testing.T) map[netip.Addr]bool {
+	t.Helper()
+	ifs, err := net.Interfaces()
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := map[netip.Addr]bool{}
+	for _, ifc := range ifs {
+		addrs, err := ifc.Addrs()
+		if err != nil || ifc.Flags&net.FlagUp == 0 || ifc.Flags&net.FlagLoopback != 0 {
+			continue
+		}
+		for _, a := range addrs {
+			p, err := netip.ParsePrefix(a.String())
+			if err != nil || !p.Addr().Is4() {
+				continue
+			}
+			last := p.Masked().Addr().As4()
+			binary.BigEndian.PutUint32(last[:], binary.BigEndian.Uint32(last[:])|uint32(1<<(32-p.Bits())-1))
+			out[netip.AddrFrom4(last)] = true
+		}
+	}
+	return out
+}
+
+// Besides the limited broadcast, each IPv4 network this computer is on is asked once, and loopback never.
+func TestBroadcastTargetsNameEachNetworkOnce(t *testing.T) {
+	want := directedBroadcasts(t)
+	got := broadcastTargets(36100)
+	if again := directedBroadcasts(t); !maps.Equal(want, again) {
+		t.Skip("this computer's network addresses changed during the test")
+	}
+	if len(want) == 0 {
+		t.Log("this computer has no IPv4 network: only the limited broadcast is checked")
+	}
+	limited := netip.MustParseAddr("255.255.255.255")
+	want[limited] = true
+	seen := map[netip.Addr]bool{}
+	for _, a := range got {
+		if seen[a.Addr()] || !want[a.Addr()] {
+			t.Errorf("unexpected or repeated target in a list of %d", len(got))
+		}
+		seen[a.Addr()] = true
+	}
+	if len(seen) != len(want) {
+		t.Errorf("%d targets for %d networks", len(seen)-1, len(want)-1)
 	}
 }
