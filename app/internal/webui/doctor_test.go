@@ -611,6 +611,31 @@ func TestGatherDoctorKeepsEightAddresses(t *testing.T) {
 	}
 }
 
+// The first IPv4 address is among the 8 kept, however many IPv6 ones come before it: games connect over IPv4, so without it
+// the doctor would say the name has none.
+func TestGatherDoctorKeepsTheIPv4Address(t *testing.T) {
+	_, port, err := net.SplitHostPort(fakeGameServer(t, true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, before := range []int{7, 8, 12} {
+		var found []netip.Addr
+		for a := netip.MustParseAddr("2001:db8::1"); len(found) < before; a = a.Next() {
+			found = append(found, a)
+		}
+		v6 := found[:7]
+		found = append(found, netip.MustParseAddr("::ffff:127.0.0.1"), netip.MustParseAddr("192.0.2.1"))
+		useDoctorLookup(t, func(context.Context, string, string) ([]netip.Addr, error) { return found, nil })
+		f := gatherDoctor(context.Background(), "play.example.org:"+port, "", loopbackOnly)
+		if f.Target.String() != "127.0.0.1:"+port || f.Dial != "ok" || addrList(f.Resolved) != addrList(v6)+", 127.0.0.1" {
+			t.Errorf("after %d IPv6 addresses: target %v, dial %q, resolved %s", before, f.Target, f.Dial, addrList(f.Resolved))
+		}
+		if d := buildDoctor(f, "synthetic", time.Now()); stepResults(d)["name"] != "pass" {
+			t.Errorf("after %d IPv6 addresses: %s", before, stepText(d, "name"))
+		}
+	}
+}
+
 // Each way a lookup fails has its own word, and nothing is contacted after it.
 func TestGatherDoctorLookupFailures(t *testing.T) {
 	old := doctorLookupWait
