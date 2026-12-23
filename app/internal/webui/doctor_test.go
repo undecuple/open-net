@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"io"
 	"net"
 	"net/http/httptest"
@@ -558,6 +559,98 @@ func TestDoctorSaysWhichRules(t *testing.T) {
 		if txt := stepText(d, id); strings.Contains(txt, "rules") {
 			t.Errorf("a step not tried names rules: %s", txt)
 		}
+	}
+}
+
+// useDoctorLookup answers the doctor's name lookups with lookup, so no test asks a real name server.
+func useDoctorLookup(t *testing.T, lookup func(ctx context.Context, network, host string) ([]netip.Addr, error)) {
+	t.Helper()
+	old := doctorLookup
+	doctorLookup = lookup
+	t.Cleanup(func() { doctorLookup = old })
+}
+
+// A server given by name, the usual case: the name is looked up once, and its first IPv4 address is the one checked.
+func TestGatherDoctorLooksUpAName(t *testing.T) {
+	_, port, err := net.SplitHostPort(fakeGameServer(t, true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var asked []string
+	useDoctorLookup(t, func(_ context.Context, network, host string) ([]netip.Addr, error) {
+		asked = append(asked, network+" "+host)
+		// An IPv6 address first, and the IPv4 one in the mapped form some resolvers give.
+		return []netip.Addr{netip.MustParseAddr("2001:db8::1"), netip.MustParseAddr("::ffff:127.0.0.1"), netip.MustParseAddr("192.0.2.1")}, nil
+	})
+	f := gatherDoctor(context.Background(), "play.example.org:"+port, "", loopbackOnly)
+	if len(asked) != 1 || asked[0] != "ip play.example.org" {
+		t.Fatalf("lookups: %q", asked)
+	}
+	if f.Literal || f.LookupErr != "" || f.Target.String() != "127.0.0.1:"+port || f.Dial != "ok" || f.Hello != "ok" {
+		t.Fatalf("facts: %+v", f)
+	}
+	if got := addrList(f.Resolved); got != "2001:db8::1, 127.0.0.1, 192.0.2.1" {
+		t.Fatalf("resolved: %s", got)
+	}
+}
+
+// At most 8 of a name's addresses are kept.
+func TestGatherDoctorKeepsEightAddresses(t *testing.T) {
+	_, port, err := net.SplitHostPort(fakeGameServer(t, true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var found []netip.Addr
+	for a := netip.MustParseAddr("127.0.0.1"); len(found) < 12; a = a.Next() {
+		found = append(found, a)
+	}
+	useDoctorLookup(t, func(context.Context, string, string) ([]netip.Addr, error) { return found, nil })
+	f := gatherDoctor(context.Background(), "play.example.org:"+port, "", loopbackOnly)
+	if addrList(f.Resolved) != addrList(found[:8]) || f.Dial != "ok" {
+		t.Fatalf("facts: %+v", f)
+	}
+}
+
+// Each way a lookup fails has its own word, and nothing is contacted after it.
+func TestGatherDoctorLookupFailures(t *testing.T) {
+	old := doctorLookupWait
+	doctorLookupWait = 50 * time.Millisecond
+	t.Cleanup(func() { doctorLookupWait = old })
+	for _, tc := range []struct {
+		name, want string
+		lookup     func(ctx context.Context) error
+	}{
+		{"no such name", "not_found", func(context.Context) error {
+			return &net.DNSError{Err: "no such host", Name: "play.example.org", IsNotFound: true}
+		}},
+		{"the resolver timed out", "timeout", func(context.Context) error {
+			return &net.DNSError{Err: "i/o timeout", Name: "play.example.org", IsTimeout: true, IsTemporary: true}
+		}},
+		{"the doctor's own time limit", "timeout", func(ctx context.Context) error {
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(5 * time.Second):
+				return errors.New("the lookup had no time limit")
+			}
+		}},
+		{"the resolver failed", "failed", func(context.Context) error {
+			return &net.DNSError{Err: "server misbehaving", Name: "play.example.org", IsTemporary: true}
+		}},
+		{"another error", "failed", func(context.Context) error { return errors.New("synthetic") }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			useDoctorLookup(t, func(ctx context.Context, _, _ string) ([]netip.Addr, error) {
+				return []netip.Addr{netip.MustParseAddr("127.0.0.1")}, tc.lookup(ctx) // an address that comes with an error is not used
+			})
+			f := gatherDoctor(context.Background(), "play.example.org:36100", "", func() ([]net.IP, error) {
+				t.Error("went on after a failed lookup")
+				return nil, nil
+			})
+			if f.LookupErr != tc.want || f.Host != "play.example.org" || len(f.Resolved) != 0 || f.Target.IsValid() || f.Dial != "" {
+				t.Fatalf("facts: %+v, want the lookup error %q", f, tc.want)
+			}
+		})
 	}
 }
 

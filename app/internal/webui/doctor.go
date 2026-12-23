@@ -74,6 +74,9 @@ var (
 	doctorProbeEvery = 250 * time.Millisecond
 )
 
+// doctorLookup looks up a server's name. Tests replace it.
+var doctorLookup = net.DefaultResolver.LookupNetIP
+
 // gameP2PPort is the UDP port a game takes peer traffic on unless the runtime is told otherwise (docs/connecting.md).
 const gameP2PPort = 3658
 
@@ -514,7 +517,7 @@ func gatherDoctor(ctx context.Context, server, title string, list addrLister) do
 		f.Literal, f.Resolved = true, []netip.Addr{ip.Unmap()}
 	} else {
 		lctx, cancel := context.WithTimeout(ctx, doctorLookupWait)
-		found, err := net.DefaultResolver.LookupNetIP(lctx, "ip", host)
+		found, err := doctorLookup(lctx, "ip", host)
 		cancel()
 		if err != nil {
 			var dns *net.DNSError
