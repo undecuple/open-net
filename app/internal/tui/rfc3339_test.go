@@ -15,7 +15,7 @@ var rfc3339UTC = regexp.MustCompile(`^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01]
 
 // TestCachedSnapshotTimeIsRFC3339 checks the one timestamp the terminal UI shows as RFC 3339 that a test can reach without
 // a running server: the time of a cached friends snapshot (profile.go). The hosted server's start time (host.go) uses the
-// same layout. See docs/standards.md.
+// same layout; TestHostStartAndStop checks it. See docs/standards.md.
 func TestCachedSnapshotTimeIsRFC3339(t *testing.T) {
 	at := time.Date(2026, 3, 4, 5, 6, 7, 800_000_000, time.UTC)
 	m := New(Options{SocialOrigin: "https://relay.example.invalid"})
