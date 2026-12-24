@@ -21,7 +21,7 @@ For a published release through v0.17.0, see the [original image name and settin
 
 | File | What it is |
 |---|---|
-| `Dockerfile` | A two-stage build: Go 1.26 on Alpine 3.24 in the first stage, Alpine 3.24 with one static binary in the second. Both bases are pinned by digest, and the server runs as user 10001. |
+| `Dockerfile` | A two-stage build: Go 1.27 on Alpine 3.24 in the first stage, Alpine 3.25 with one static binary in the second. Both bases are pinned by digest, and the server runs as user 10001. |
 | `docker-compose.yml` | The same, with the ports and a restart policy. |
 | `docker-compose.host.yml` | Opt-in, Linux only: the same server on the host's network, with no published ports. |
 | `docker-compose.public.yml` | For a host who exposes their own server to the internet: hardened, with the recommended settings. [Why each setting](../docs/public-compose.md). |
@@ -168,14 +168,14 @@ Compose files can say `user: "10001:10001"`. There is no `HEALTHCHECK` instructi
 [docker-compose.public.yml](docker-compose.public.yml) uses it to call `/healthz` on the status listener with the token (so it needs the
 status listener and `OPEN_NET_HTTP_TOKEN`). The other compose files define no health check.
 
-Both base images are pinned by digest (`FROM image:tag@sha256:...`, the multi-arch index digest): `golang:1.26-alpine3.24` (Go 1.26.10 when
-this was written; `go.mod` says `go 1.22`, a minimum) and `alpine:3.24`. Dependabot's docker ecosystem updates the tag and the digest
+Both base images are pinned by digest (`FROM image:tag@sha256:...`, the multi-arch index digest): `golang:1.27-alpine3.24` (`go.mod` says
+`go 1.22`, a minimum) and `alpine:3.25`. Dependabot's docker ecosystem updates the tag and the digest
 together. The image was built and run with rootless Podman 6.1.4 only (Docker is not installed on the test machine): `podman exec` showed
 `uid=10001(open-net)`, and `client/test_psnr.c` passed against it on the host network. The [NAT lab](../lab/README.md) runs in CI with Docker and maintains its own base tag in `lab/Dockerfile`.
 
 ## The published image
 
-From v0.18.0: `docker pull ghcr.io/undecuple/open-net:0.18.0`. For v0.17.0, use the
+From v0.18.0 on, the tag is the version, for example `docker pull ghcr.io/undecuple/open-net:0.18.1`. For v0.17.0, use the
 [versioned pull command](../docs/renamed.md#container-tags).
 The rename changed both the registry path and the environment variable prefix.
 
