@@ -51,7 +51,7 @@ decides whether to call `psnr_connect` again. The server drops a connection that
   a separate issuer. The companion’s desktop profiles are independent of these game identities.
 - There is no general player directory. [GET_USERS](api.md#matching2-calls) reports only information
   visible through shared or discoverable rooms. With bit 14 it can include a room id.
-- [Online invitations](api.md#invites) on `nightly` need a recipient name and opt-in. The server provides
+- [Online invitations](api.md#invites) (v0.18.0 or later) need a recipient name and opt-in. The server provides
   no offline inbox, game-wide friend list or presence service. Keep those in the title’s own service.
 - The probe, hole punching and relay are server-wide settings, except that `-no-peer-titles` (`OPEN_NET_NO_PEER_TITLES`) names
   titles that use no peer traffic. For their players the server answers no UDP probe (so nobody learns a UDP endpoint to

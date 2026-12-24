@@ -21,8 +21,10 @@ All notable changes to this project are documented here. The format follows
   the section loses that line or a row about a game's port states no network path.
 - Docs: stale statements fixed. The PC, N64 and Xbox 360 guides mention rollback (partial); the pass notes say a host
   mints passes with `open-net pass`; the Docker README names Go 1.27 and Alpine 3.25 and pulls 0.18.1; the Caddy example
-  no longer contradicts its loopback check; NOTICE and the app README give Bubble Tea v2.4.1, and NOTICE lists the
-  pair, room and lockstep kits as MIT; AGENTS.md points to `tools/art/controls.css`.
+  no longer contradicts its loopback check; NOTICE and the app README give Bubble Tea v2.4.1, and NOTICE lists the pair,
+  room and lockstep kits as MIT; AGENTS.md points to `tools/art/controls.css`. Pages that still said "on `nightly`" or
+  "not released yet" about netem, invites, latest scores, GET_USERS bit 14, Companion projects and the CI action now say
+  v0.18.0 or later, and docs/README.md names v0.18.1 as the current release.
 - App: clearer wording in the window. Where the page says a saved server you chose to show rooms for is asked about
   every 30 seconds, it now says to untick Show this server's rooms to stop. The LAN search button reads "Find nearby
   servers"; the broadcast is explained in its confirm step. The service that keeps friend lists is called the "friends

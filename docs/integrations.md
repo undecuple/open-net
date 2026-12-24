@@ -1,7 +1,7 @@
 # Companion projects for open-net
 
 Choose **Companion projects** in the first-run wizard, on Home or on **Play / connect** in the
-`nightly` desktop client. Opening the list does not start a program, check a server or contact a project.
+desktop client (v0.18.0 or later). Opening the list does not start a program, check a server or contact a project.
 Each **Project page** opens the project's GitHub repository. Use **Copy link** if your window blocks it.
 
 | Goal | Use | What you need |

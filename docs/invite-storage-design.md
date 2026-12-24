@@ -1,6 +1,6 @@
 # Design note: storing invites for players who are not online
 
-**Offline delivery is a proposal.** On `nightly` the [online carrier](protocol.md#77-invites)
+**Offline delivery is a proposal.** Since v0.18.0 the [online carrier](protocol.md#77-invites)
 delivers to a connected player who opted in. A private room can grant one join for ten minutes.
 That in-memory permission is separate from an inbox. No message is queued for a disconnected player.
 
