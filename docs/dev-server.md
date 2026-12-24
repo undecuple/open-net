@@ -116,7 +116,7 @@ one, with different IDs never see each other's rooms or scores. No request and n
 
 ## Testing on a bad network
 
-Use a `nightly` build for `netem`. First confirm that both players can exchange traffic on a clean connection.
+`netem` needs v0.18.0 or later. First confirm that both players can exchange traffic on a clean connection.
 
 Two copies of a game on one PC see a perfect network: no delay and no loss, so lag and loss bugs hide. `open-net netem` is a
 small UDP proxy that puts them back. It holds each datagram back for a delay with a random jitter around it, and drops a share

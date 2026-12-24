@@ -7,7 +7,8 @@ health endpoint answers, and gives you the address. It is for Linux runners only
 
 > [!IMPORTANT]
 > The examples target v0.18.0 or later. v0.17.0 still has the [original filenames](renamed.md#what-does-not-change).
-> Until a compatible release is published, build the server from your checkout using [the local guide](dev-server.md).
+> The action needs v0.18.0 or later. To test a change that is not released yet, build the server from your checkout using
+> [the local guide](dev-server.md).
 > CI exercises the action with local fixtures. See [What is not proven yet](#what-is-not-proven-yet).
 
 ## Contents
@@ -158,8 +159,8 @@ Pin both things the workflow names:
 
 ## What is not proven yet
 
-These checks need a published release with the open-net file names, which does not exist yet (the newest release, v0.17.0,
-uses the re-psn names), and a commit with the action on `main`:
+v0.18.0 and later are published with the open-net file names, and the action is on `main`, but these checks have not been
+run against them yet:
 
 - The download from GitHub's release URLs and the redirect to its file servers. The tests serve the files with a stub
   `curl` that follows the same URL layout and file names as `scripts/release-build.sh`.
