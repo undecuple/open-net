@@ -909,7 +909,7 @@
    "status": "available",
    "since": "0.9.0",
    "evidence": "server/pass.go, TestCheckPassRefusals, TestRelayUDPNeedsPassesAtBothEnds, TestStreamsNeedPassesAtBothEnds, TestReloadClosesRevokedAccountsAndKeepsOldSettingsOnError, TestCClientAuth, TestAuthConnectMode",
-   "note": "No login service exists yet, so nothing can mint a pass outside tests; a test-only throwaway key is all that has been run.",
+   "note": "No login service exists yet. A host can mint passes from its own signing key with `open-net pass` or `open-net host` (unreleased, in nightly); beyond that, only test keys have been run.",
    "status_label": "available",
    "status_class": "ok"
   },
@@ -921,7 +921,7 @@
    "status": "available",
    "since": "0.9.0",
    "evidence": "server/pass.go, TestConnectGateRefusesEveryRequestBeforeAuth, TestConnectDeadlineNotExtendedByHeartbeat, TestConnectNameClashAtAuth, TestConnectUnauthLimits, TestCClientAuth, TestAuthConnectMode",
-   "note": "No login service exists yet, so nothing can mint a pass outside tests; a test-only throwaway key is all that has been run. Names are still not authenticated.",
+   "note": "No login service exists yet. A host can mint passes from its own signing key with `open-net pass` or `open-net host` (unreleased, in nightly); beyond that, only test keys have been run. Names are still not authenticated.",
    "status_label": "available",
    "status_class": "ok"
   },
@@ -933,7 +933,7 @@
    "status": "available",
    "since": "0.9.0",
    "evidence": "client/psnr.c, client/test_auth.c, app/internal/client/requests.go, TestCClientAuth, TestAuthConnectMode, TestAuthRefusals, TestAuthRelayOnlyMode, TestAuthOldServerAnswersBadRequest",
-   "note": "No login service and no sign-in screen in the app, so nothing outside tests holds a pass. Run on Linux against the real server with throwaway keys; not run on Windows or macOS. The Go client has no GET_CAPS call, so bit 7 is a C-client constant only. Relative to a real title and a real login service: untested.",
+   "note": "No login service and no sign-in screen in the app; a pass comes from the host (`open-net pass`, unreleased). Run on Linux against the real server with throwaway keys; not run on Windows or macOS. The Go client has no GET_CAPS call, so bit 7 is a C-client constant only. Relative to a real title and a real login service: untested.",
    "status_label": "available",
    "status_class": "ok"
   },
