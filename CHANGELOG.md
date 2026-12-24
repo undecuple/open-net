@@ -19,6 +19,10 @@ All notable changes to this project are documented here. The format follows
 - Docs: "What has been tested" in docs/connecting.md says each result covers only its own build, mode and network, and
   the J-STARS Victory VS+ row gives its port revision (not recorded) and network path. `tools/repo_check.py` fails when
   the section loses that line or a row about a game's port states no network path.
+- Docs: stale statements fixed. The PC, N64 and Xbox 360 guides mention rollback (partial); the pass notes say a host
+  mints passes with `open-net pass`; the Docker README names Go 1.27 and Alpine 3.25 and pulls 0.18.1; the Caddy example
+  no longer contradicts its loopback check; NOTICE and the app README give Bubble Tea v2.4.1, and NOTICE lists the
+  pair, room and lockstep kits as MIT; AGENTS.md points to `tools/art/controls.css`.
 - App: clearer wording in the window. Where the page says a saved server you chose to show rooms for is asked about
   every 30 seconds, it now says to untick Show this server's rooms to stop. The LAN search button reads "Find nearby
   servers"; the broadcast is explained in its confirm step. The service that keeps friend lists is called the "friends

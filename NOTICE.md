@@ -8,7 +8,7 @@ who wrote the changes since the fork. The server, the C client and the protocol 
 
 | Part | Licence | Text |
 |---|---|---|
-| The C client: everything in `client/` (`psnr.c`, `psnr.h`, `psnr_app.c`, `psnr_app.h`, their tests and examples) | MIT for the whole folder; the four library sources (`psnr.c`, `psnr.h`, `psnr_app.c`, `psnr_app.h`) also say `SPDX-License-Identifier: MIT` | [client/LICENSE](client/LICENSE) |
+| The C client: everything in `client/` (`psnr.c`, `psnr.h`, `psnr_app.c`, `psnr_app.h`, the pair, room and lockstep kits `psnr_peer.c`, `psnr_pair.*`, `psnr_room.*`, `psnr_lockstep.*`, their tests and examples) | MIT for the whole folder; every library source also says `SPDX-License-Identifier: MIT` | [client/LICENSE](client/LICENSE) |
 | Everything else (the server, the desktop app and window, tools, scripts, workflows, docs and the website), as changed since 2026-12-15 | AGPL-3.0-or-later | [LICENSE](LICENSE) |
 | Code and text from upstream psnr (sp00nz and its contributors, up to upstream commit `78f4a72`) wherever it remains, and open-net's changes made before 2026-12-15 | MIT, which still applies to those parts | [LICENSE-MIT](LICENSE-MIT) |
 
@@ -28,8 +28,8 @@ Light colours of the desktop app and the status page from gruvbox-material (http
 | Component | Use | Licence |
 |---|---|---|
 | Go standard library | the server (`server/`) uses nothing else | BSD-3-Clause (Go) |
-| [Bubble Tea](https://github.com/charmbracelet/bubbletea) v2.3.0, [Lip Gloss](https://github.com/charmbracelet/lipgloss) v2.1.1, `github.com/charmbracelet/x/term` and the modules they need ([list](app/README.md#dependencies)) | the desktop app's terminal UI, built into `open-net-app` (`app/`); not in the server | MIT (Charmbracelet, Inc. and the authors of each module); `golang.org/x/sync` and `golang.org/x/sys`: BSD-3-Clause (Go); `github.com/bits-and-blooms/bitset`: BSD-3-Clause (the bitset authors) |
-| `client/psnr.c`, `client/psnr.h`, `client/psnr_app.c`, `client/psnr_app.h` | the C client and its local trophy SDK, four files with no dependencies; `psnr.c` and `psnr.h` were written for upstream psnr | MIT ([client/LICENSE](client/LICENSE)); stays MIT under open-net |
+| [Bubble Tea](https://github.com/charmbracelet/bubbletea) v2.4.1, [Lip Gloss](https://github.com/charmbracelet/lipgloss) v2.1.1, `github.com/charmbracelet/x/term` and the modules they need ([list](app/README.md#dependencies)) | the desktop app's terminal UI, built into `open-net-app` (`app/`); not in the server | MIT (Charmbracelet, Inc. and the authors of each module); `golang.org/x/sync` and `golang.org/x/sys`: BSD-3-Clause (Go); `github.com/bits-and-blooms/bitset`: BSD-3-Clause (the bitset authors) |
+| `client/psnr.c`, `client/psnr.h`, `client/psnr_app.c`, `client/psnr_app.h` and the kits (`psnr_peer.c`, `psnr_pair.*`, `psnr_room.*`, `psnr_lockstep.*`) | the C client, its local trophy SDK and the pair, room and lockstep kits, with no dependencies; `psnr.c` and `psnr.h` were written for upstream psnr | MIT ([client/LICENSE](client/LICENSE)); stays MIT under open-net |
 | [godot-cpp](https://github.com/godotengine/godot-cpp) 10.0.1-stable, commit `7d69bf214ce5f4bd2a75ce9047f606bdd536e679` | the C++ bindings the Godot extension (`client/godot/`) is built with; fetched by `client/godot/fetch-godot-cpp.sh` and checked against that commit, never committed; compiled into the extension library | MIT (Godot Engine contributors); its notice is in `client/godot/addons/open_net/LICENSE.md` |
 | [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) | the font in the images in `docs/img/`; fetched by `tools/art/make_art.py`, not committed or shipped | SIL Open Font License 1.1, JetBrains |
 | [Pillow](https://python-pillow.org/) | runs `tools/art/make_art.py`; in CI only, not shipped | MIT-CMU |

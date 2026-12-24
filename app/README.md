@@ -565,7 +565,7 @@ with `-mod=readonly`, and `govulncheck` runs on the module):
 
 | Module | Version | Why | Licence |
 |---|---|---|---|
-| [charm.land/bubbletea/v2](https://github.com/charmbracelet/bubbletea) | v2.3.0 | the terminal UI's event loop and renderer | MIT |
+| [charm.land/bubbletea/v2](https://github.com/charmbracelet/bubbletea) | v2.4.1 | the terminal UI's event loop and renderer | MIT |
 | [charm.land/lipgloss/v2](https://github.com/charmbracelet/lipgloss) | v2.1.1 | colours, frames and layout | MIT |
 | [github.com/charmbracelet/x/term](https://github.com/charmbracelet/x) | v0.2.2 | the "is this a terminal" check (already needed by the two above) | MIT |
 

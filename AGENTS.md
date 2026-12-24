@@ -71,7 +71,7 @@ only to preview, then restore the generated files (the last command under [Befor
 | `docs/features.md` | `docs/features.tsv`, `ROADMAP.md` | `python3 tools/features.py` |
 | `site/index.html`, `data.json`, `action.html`, `discuss.html`, `favicon.svg`, `discord-badge.svg` | features list, `VERSION`, `docs/running.md` settings table, `CHANGELOG.md`, `docs/art/palette.json` | `python3 tools/site.py` |
 | `site/docs/index.html`, `catalog.json`, `search.js` | the public C headers in `client/`, headings of the tracked `docs/*.md` and `docs/*/*.md`, features list, `VERSION`, `tools/docs_index.js` | `python3 tools/site.py` |
-| Desktop and status UI art | `tools/art/ui.py`, `docs/art/controls.css`, `docs/art/palette.json` | `python3 tools/art/ui.py` |
+| Desktop and status UI art | `tools/art/ui.py`, `tools/art/controls.css`, `docs/art/palette.json` | `python3 tools/art/ui.py` |
 | `docs/img/badges/` | `tools/badges.py` | `python3 tools/badges.py` |
 | `docs/project-facts.svg` | `tools/project_facts.py` | `python3 tools/project_facts.py` |
 | `docs/img/banner.svg`, `banner.png`, `social.png`, `term-*.png`, `tools/art/art.json` | `tools/art/make_art.py`, `docs/art/` | see [docs/developers.md](docs/developers.md) (pinned Pillow) |

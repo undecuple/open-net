@@ -157,9 +157,9 @@ On the ps3recomp side (upstream's work):
   ([ps3recomp#202](https://github.com/sp00nznet/ps3recomp/pull/202)).
 
 [Sign-in passes](docs/features.md#network)
-- [net-pass-relay] Optional `-require-pass relay` makes the relay carry traffic only for players holding a short-lived signed pass checked offline; off by default. No login service exists yet, so nothing can mint a pass outside tests. In v0.9.0.
+- [net-pass-relay] Optional `-require-pass relay` makes the relay carry traffic only for players holding a short-lived signed pass checked offline; off by default. No login service exists yet; a host can mint passes from its own key with `open-net pass` (unreleased). In v0.9.0.
 - [net-pass-connect] Optional `-require-pass connect` makes a connection a player only after AUTH accepts a pass, with a 30 s sign-in deadline; off by default. No login service exists yet, and names are still not authenticated. In v0.9.0.
-- [client-pass-auth] The C, Go and Python clients send AUTH with an opaque pass and return the server's answer. No login service and no app sign-in screen exist yet, so nothing outside tests holds a pass. In v0.9.0.
+- [client-pass-auth] The C, Go and Python clients send AUTH with an opaque pass and return the server's answer. No login service and no app sign-in screen exist yet; a pass comes from the host (`open-net pass`, unreleased). In v0.9.0.
 
 ### Desktop app, trophies and friends
 

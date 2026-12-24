@@ -48,8 +48,8 @@ caddy run --config deploy/caddy/Caddyfile --adapter caddyfile
 Release archives have carried this directory as `examples/caddy/` since v0.4.0.
 In an archive, use `examples/caddy/Caddyfile` instead. Validation checks the config, not the reachability of
 the upstream or the effectiveness of the status-page token. Test unauthenticated rejection, an authenticated page
-load and forwarded client addresses before relying on it. No Caddy binary, image or third-party module was run for
-this example.
+load and forwarded client addresses before relying on it. Apart from the loopback check above, no Caddy binary,
+image or third-party module was run for this example.
 
 To expose HTTPS, replace the first line of the site block with a hostname you control, replace the loopback `bind`
 with the intended public interface, and configure DNS and firewall access for it. Keep the backend on loopback and
