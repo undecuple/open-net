@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+- App: the window's lockfile takes `field-offset` 0.3.8; every earlier release of that crate is now yanked, which failed
+  the cargo-audit check.
 - App: when the server or the network ends the desktop app's connection, requests and the keep-alive return an error
   that matches `ErrClosed`, as its comment says, and that still names the cause. Before, only a connection the app
   closed itself matched.
