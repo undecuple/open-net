@@ -111,7 +111,7 @@ sidebar. You can [check the address before saving](docs/servers.md#add-a-server-
 the [settings for your port](#using-it-from-a-game). If you cannot connect, see [Connecting players](docs/connecting.md).
 
 For the public test server, enter `play.undecuple.com:36100` under **Game server (host and port)**. Check the
-[server guide](https://open-net.undecuple.com/) for rules and logging details. Rooms and scores may reset.
+[server guide](https://open-net.undecuple.com/) for rules and logging details. Rooms may reset; scores are kept.
 Only add a status URL if the host provides one. You can also choose a community server.
 
 <p align="center"><img src="docs/img/divider.svg" alt="" width="660"></p>
