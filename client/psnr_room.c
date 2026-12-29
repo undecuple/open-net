@@ -297,6 +297,36 @@ static void fail(psnr_room_kit* r, int error)
     }
 }
 
+/* Once the server is lost, nobody can tell this kit that a member left: a member leaves the room here instead, with reason
+ * PSNR_ROOM_E_SERVER. With no member left the room is over, as it was before 0.19 for any server loss. */
+static void lose_member(psnr_room_kit* r, member* m)
+{
+    int i;
+    push_event(r, PSNR_ROOM_EV_MEMBER_LEFT, m->id, m->name, 0, PSNR_ROOM_E_SERVER);
+    m->used = 0;
+    for (i = 0; i < PSNR_ROOMKIT_MAX_MEMBERS; i++) if (r->m[i].used) return;
+    fail(r, PSNR_ROOM_E_SERVER);
+}
+
+/* The server connection was lost in a live room. Direct links that are up stay: the match goes on between them, with no new
+ * members, no relay and no owner changes (PSNR_ROOM_EV_SERVER_LOST). Links on the relay, and links not up yet, are gone. */
+static void server_gone(psnr_room_kit* r)
+{
+    int i, kept = 0;
+    r->server_lost = 1;
+    r->relay_avail = 0;
+    for (i = 0; i < PSNR_ROOMKIT_MAX_MEMBERS; i++) {
+        member* m = &r->m[i];
+        if (m->used && m->ready && m->path == PSNR_ROOM_LINK_DIRECT) kept++;
+    }
+    if (!kept) { fail(r, PSNR_ROOM_E_SERVER); return; }
+    push_event(r, PSNR_ROOM_EV_SERVER_LOST, 0, NULL, 0, PSNR_ROOM_E_SERVER);
+    for (i = 0; i < PSNR_ROOMKIT_MAX_MEMBERS; i++) {
+        member* m = &r->m[i];
+        if (m->used && !(m->ready && m->path == PSNR_ROOM_LINK_DIRECT)) lose_member(r, m);
+    }
+}
+
 static int relay_active(const psnr_room_kit* r, const member* m, uint64_t now)
 {
     if (r->cfg.relay == PSNR_ROOM_DIRECT_ONLY || !r->relay_avail) return 0;
@@ -676,8 +706,8 @@ static void pump(psnr_room_kit* r, uint64_t now)
         int k = psnr_poll(r->c, &m);
         if (k == 0) return;
         if (k < 0) {
-            r->server_lost = 1;
-            fail(r, PSNR_ROOM_E_SERVER);
+            if (r->phase == PH_LIVE) server_gone(r);
+            else { r->server_lost = 1; fail(r, PSNR_ROOM_E_SERVER); }
             return;
         }
         if (r->phase == PH_CAPS && m.req == r->room_req && m.req != 0) {
@@ -767,11 +797,17 @@ static void send_room_request(psnr_room_kit* r, uint64_t now)
 static void live_tick(psnr_room_kit* r, uint64_t now)
 {
     int i;
-    if (now >= r->next_probe) { send_probe(r); r->next_probe = now + PROBE_EVERY_MS; }
+    if (!r->server_lost && now >= r->next_probe) { send_probe(r); r->next_probe = now + PROBE_EVERY_MS; }
     for (i = 0; i < PSNR_ROOMKIT_MAX_MEMBERS; i++) {
         member* m = &r->m[i];
         if (!m->used || m->link == PSNR_ROOM_LINK_INCOMPATIBLE) continue;
         if (m->ready) {
+            /* No server: a direct path that went silent is a member that left (or lost its network). */
+            if (r->server_lost && since(now, m->direct_ok) >= DIRECT_SILENCE_MS) {
+                lose_member(r, m);
+                if (r->state == PSNR_ROOM_FAILED) return;
+                continue;
+            }
             /* The direct path went silent: the relay carries the link from now on, and direct is still probed to come back. */
             if (m->path == PSNR_ROOM_LINK_DIRECT && r->cfg.relay == PSNR_ROOM_RELAY_FALLBACK && r->relay_avail &&
                 since(now, m->direct_ok) >= DIRECT_SILENCE_MS) {

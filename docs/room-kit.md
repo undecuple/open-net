@@ -152,10 +152,39 @@ wait; if the game does not poll, the oldest are dropped. `psnr_room_step` return
 | `PSNR_ROOM_EV_MEMBER_JOINED` | A member is in the room (also for each member already there when this player joins). Its link is CONNECTING. |
 | `PSNR_ROOM_EV_MEMBER_LINKED` | The link came up; `path` is `PSNR_ROOM_LINK_DIRECT` or `_RELAY`. |
 | `PSNR_ROOM_EV_MEMBER_INCOMPATIBLE` | The member's build differs. `reason` is `PSNR_ROOM_WHY_KEY` (its hello's key differs) or `_REFUSED` (it told us so). |
-| `PSNR_ROOM_EV_MEMBER_LEFT` | The member left or was kicked. |
+| `PSNR_ROOM_EV_MEMBER_LEFT` | The member left or was kicked. `reason` is `PSNR_ROOM_E_SERVER` when the kit dropped it after a server loss (see [Server loss](#server-loss)), else 0. |
 | `PSNR_ROOM_EV_OWNER_CHANGED` | The owner changed (the old owner left): `member_id` is the new owner, maybe this player. |
-| `PSNR_ROOM_EV_ROOM_CLOSED` | This player is out of the room: the owner kicked it, or the server connection was lost. `reason` is a `PSNR_ROOM_E_*` code; the state is FAILED. |
+| `PSNR_ROOM_EV_ROOM_CLOSED` | This player is out of the room: the owner kicked it, or the server connection was lost with no direct link left. `reason` is a `PSNR_ROOM_E_*` code; the state is FAILED. |
 | `PSNR_ROOM_EV_MEMBER_PATH` | A linked member's path changed: `path` is the new one, `PSNR_ROOM_LINK_DIRECT` or `_RELAY` (see [Path changes](#path-changes)). Added in 0.18.0; a game that ignores unknown events loses nothing, `psnr_room_member_info` shows the same. |
+| `PSNR_ROOM_EV_SERVER_LOST` | The server connection was lost; the room stays IN_ROOM with its direct links (see [Server loss](#server-loss)). `reason` is `PSNR_ROOM_E_SERVER`. Added in 0.19.0; a game that ignores unknown events still sees the relayed members leave. |
+
+## Server loss
+
+When the server connection is lost in a live room (a restart, a crash, the network to the server), the match goes on
+between the members this player reaches directly:
+
+- members whose link is DIRECT and up stay, and `psnr_room_send` and `psnr_room_broadcast` keep working for them;
+- members on the relay, and members whose link was not up yet, leave (`PSNR_ROOM_EV_MEMBER_LEFT`, reason
+  `PSNR_ROOM_E_SERVER`); the game hears `PSNR_ROOM_EV_SERVER_LOST` first;
+- from then on nobody joins, there is no relay, and owner changes are not heard; a member whose direct path stays
+  silent for about 3.5 s leaves the same way, since no server can say it left;
+- with no member left, or none linked directly at the loss, the room closes as before (`PSNR_ROOM_EV_ROOM_CLOSED`,
+  `PSNR_ROOM_E_SERVER`, state FAILED).
+
+Keep calling `psnr_room_step` (or send and receive) after a loss: about 3.5 s without it, a loading screen for example,
+drops every member for good, and so can a lossy link, since there is no relay to fall back on. A member that was already
+silent at the loss leaves a step later; if it was the last, `PSNR_ROOM_EV_MEMBER_LEFT` and `PSNR_ROOM_EV_ROOM_CLOSED` arrive
+a tick apart.
+
+If the owner leaves or is dropped after the loss, the room has no owner: `psnr_room_owner_id` keeps the old id and
+`is_owner` is false for every member. The room code and `psnr_room_id` still read back, but nobody can join with them.
+
+The loss can be one-sided: when only this player's connection to the server breaks, the server keeps it for up to 90 s
+and may let new members in that this player never sees. Rosters then differ until the server drops the player: the
+others hear it leave and stop answering it, its direct paths go silent, and its room closes.
+
+The kit does not reconnect. A game that wants new players after a loss closes the room and starts a new one. Before the
+room is entered, a server loss still fails the handle with `PSNR_ROOM_E_SERVER`. Before 0.19.0 any server loss closed the room.
 
 ## Relay modes
 
