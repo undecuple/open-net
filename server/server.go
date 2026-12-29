@@ -498,6 +498,11 @@ func (s *Server) run(c *client) {
 			return
 		}
 		c.stopOutput()
+		// While the server stops, every connection closes at once: telling the members still connected that this one
+		// left would end their rooms, which can go on between members linked directly (docs/room-kit.md, Server loss).
+		s.lifeMu.Lock()
+		stopping := s.stopping
+		s.lifeMu.Unlock()
 		s.mu.Lock()
 		player = c.registered
 		var out []push
@@ -506,7 +511,9 @@ func (s *Server) run(c *client) {
 		}
 		delete(s.clients, c.id)
 		s.dropSub(c)
-		s.flush(out)
+		if !stopping {
+			s.flush(out)
+		}
 		s.mu.Unlock()
 		c.waitOutput()
 		if !player { // never registered as a player: a flood of such connections must not be a flood of lines

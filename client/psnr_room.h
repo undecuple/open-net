@@ -116,7 +116,13 @@ enum {
     PSNR_ROOM_LINK_GONE = 4          /**< the member left; only seen in an event, not in psnr_room_member_info */
 };
 
-/** @brief Event types (psnr_room_event::type). */
+/** @brief Event types (psnr_room_event::type).
+ *
+ * Server loss in a live room: members whose link is DIRECT and up stay, and the game keeps sending to them. Members on the
+ * relay, or not linked yet, leave (MEMBER_LEFT, reason PSNR_ROOM_E_SERVER). From then on no member joins, the relay is gone,
+ * owner changes are not heard, and a member whose direct path stays silent for about 3.5 s leaves the same way. When no member
+ * is left, or none was linked directly, the room closes as before (ROOM_CLOSED, PSNR_ROOM_E_SERVER). Before entering the room
+ * a server loss still fails it. */
 enum {
     PSNR_ROOM_EV_NONE = 0,
     PSNR_ROOM_EV_MEMBER_JOINED = 1,       /**< a member is in the room; its link is CONNECTING */
@@ -125,7 +131,8 @@ enum {
     PSNR_ROOM_EV_MEMBER_LEFT = 4,         /**< the member left the room (or was kicked) */
     PSNR_ROOM_EV_OWNER_CHANGED = 5,       /**< the room's owner is now member_id (maybe this player) */
     PSNR_ROOM_EV_ROOM_CLOSED = 6,         /**< this player is out of the room: reason is a PSNR_ROOM_E_* code; the room is FAILED */
-    PSNR_ROOM_EV_MEMBER_PATH = 7          /**< a linked member's path changed; path is the new one, PSNR_ROOM_LINK_DIRECT or _RELAY */
+    PSNR_ROOM_EV_MEMBER_PATH = 7,         /**< a linked member's path changed; path is the new one, PSNR_ROOM_LINK_DIRECT or _RELAY */
+    PSNR_ROOM_EV_SERVER_LOST = 8          /**< the server connection was lost; the room stays IN_ROOM with its direct links (see below) */
 };
 
 /** @brief Why a member is incompatible (psnr_room_event::reason of PSNR_ROOM_EV_MEMBER_INCOMPATIBLE). */
@@ -198,7 +205,8 @@ typedef struct psnr_room_event {
     uint16_t member_id;                          /**< the member concerned (for OWNER_CHANGED, the new owner) */
     char     name[PSNR_ONLINE_ID_MAX + 1];       /**< the member's name (JOINED, LINKED, INCOMPATIBLE, LEFT) */
     int      path;                               /**< LINKED, MEMBER_PATH: PSNR_ROOM_LINK_DIRECT or PSNR_ROOM_LINK_RELAY */
-    int      reason;                             /**< INCOMPATIBLE: PSNR_ROOM_WHY_*; ROOM_CLOSED: PSNR_ROOM_E_* */
+    int      reason;                             /**< INCOMPATIBLE: PSNR_ROOM_WHY_*; ROOM_CLOSED, SERVER_LOST: PSNR_ROOM_E_*;
+                                                      MEMBER_LEFT: PSNR_ROOM_E_SERVER if the kit dropped it after a server loss, else 0 */
 } psnr_room_event;
 
 /** @brief Fills cfg with the defaults: PSNR_DEFAULT_PORT, host role, fallback mode, 4 members, fallback_ms 6000, timeout 30000. */
